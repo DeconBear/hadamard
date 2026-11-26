@@ -1,0 +1,27 @@
+import type { NotebookEditorData } from '../notebook/types.js';
+import type { KernelDescriptor, KernelManager, KernelScope } from './kernelManager.js';
+
+export interface NotebookEditorOptions {
+  host: HTMLElement;
+  title: string;
+  subtitle: string;
+  kernels: KernelDescriptor[];
+  scope: KernelScope;
+  data: NotebookEditorData;
+  request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
+  getKernelManager(): KernelManager | null;
+  exportIncludeOutputs?: boolean;
+  persist(data: NotebookEditorData): Promise<void>;
+  persistOutputs?(data: NotebookEditorData): void;
+  onSaveConflict?(error: unknown): void;
+  onAddToCanvas?(cellId: string): void;
+  onCellChange?(cellId?: string): void;
+  initialFocusCellId?: string;
+  toast(message: string, kind?: 'info' | 'success' | 'error'): void;
+}
+
+export interface NotebookEditorHandle {
+  dispose(): void;
+  flush(force?: boolean): Promise<void>;
+  runAll(): Promise<void>;
+}

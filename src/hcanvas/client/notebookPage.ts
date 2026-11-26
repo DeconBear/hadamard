@@ -10,7 +10,7 @@ export interface NotebookPageDeps {
   getKernelManager(): import('./kernelManager.js').KernelManager | null;
   getKernels(): KernelDescriptor[];
   getDocumentId(): string;
-  savePageData(pageId: string, data: unknown): Promise<boolean>;
+  savePageData(pageId: string, data: unknown): Promise<boolean | number>;
   addToCanvas(source: NotebookSource, cellId: string): void;
   notifyCellChange(source: NotebookSource, cellId?: string): void;
   consumeFocusCell(source: NotebookSource): string | null;

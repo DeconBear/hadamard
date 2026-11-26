@@ -30,39 +30,16 @@ import {
 } from '../notebook/variables.js';
 import { renderRuntimeEvent } from './execCell.js';
 import { notebookExecutionCenter, type NotebookExecutionTask } from './notebookExecutionCenter.js';
-import type { KernelDescriptor, KernelManager, KernelOutputEvent, KernelScope } from './kernelManager.js';
+import type { KernelOutputEvent } from './kernelManager.js';
 import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js';
 import { esc, genId } from './utils.js';
+import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
 export type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js';
-
-export interface NotebookEditorOptions {
-  host: HTMLElement;
-  title: string;
-  subtitle: string;
-  kernels: KernelDescriptor[];
-  scope: KernelScope;
-  data: NotebookEditorData;
-  request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
-  getKernelManager(): KernelManager | null; exportIncludeOutputs?: boolean;
-  persist(data: NotebookEditorData): Promise<void>;
-  persistOutputs?(data: NotebookEditorData): void;
-  /** Notified when persist throws, so a viewer can offer conflict recovery. */
-  onSaveConflict?(error: unknown): void;
-  onAddToCanvas?(cellId: string): void;
-  onCellChange?(cellId?: string): void;
-  initialFocusCellId?: string;
-  toast(message: string, kind?: 'info' | 'success' | 'error'): void;
-}
-
-export interface NotebookEditorHandle {
-  dispose(): void;
-  flush(force?: boolean): Promise<void>;
-  runAll(): Promise<void>;
-}
+export type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
 const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 1.8v8.4L10 6z"/></svg>';
 const STOP = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/></svg>';

@@ -32,6 +32,7 @@ import { mountPdfPreview } from './pdfPreview.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { showFileConflictBanner } from './fileConflictUi.js';
 import { fileConflictFromError, writeFileWithVersion } from './fileSaveVersion.js';
+import { WorkspaceViewLifecycle } from './workspaceViewLifecycle.js';
 
 interface FileRoot { id: string; name: string; path: string; }
 interface FileEntry { name: string; path: string; type: 'file' | 'directory'; ext?: string; size?: number; }
@@ -194,7 +195,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   let tabs: FileTab[] = [];
   let canvasTabs: CanvasTab[] = [];
   const viewTabs = new Map<string, WorkspaceViewTab>();
-  const viewMounts = new Map<string, { flush?(): Promise<void> | void; dispose?(): void }>();
+  const viewLifecycle = new WorkspaceViewLifecycle();
   const closedCanvasTabs = new Set<string>();
   let activeId = '';
   let canvasLabel = options.canvasLabel();
@@ -271,13 +272,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
 
   function teardownActiveView(): void {
     if (!activeId.startsWith('view:')) return;
-    const id = activeId.slice('view:'.length);
-    const mounted = viewMounts.get(id);
-    if (mounted) {
-      try { void Promise.resolve(mounted.flush?.()).catch(() => undefined); } catch { /* view cleanup is best-effort */ }
-      try { mounted.dispose?.(); } catch { /* view cleanup is best-effort */ }
-      viewMounts.delete(id);
-    }
+    viewLifecycle.dispose(activeId.slice('view:'.length));
     document.body.classList.remove('workspace-view-mode');
   }
 
@@ -297,26 +292,18 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     surface = host;
     try {
       const mounted = tab.mount(host);
-      if (mounted && typeof mounted === 'object') viewMounts.set(tab.id, mounted);
+      if (mounted && typeof mounted === 'object') viewLifecycle.track(tab.id, mounted);
     } catch (error) {
       host.innerHTML = '<p class="files-empty">' + escapeHtml(error instanceof Error ? error.message : String(error)) + '</p>';
     }
   }
 
-  async function flushActiveView(): Promise<void> {
-    if (!activeId.startsWith('view:')) return;
-    await viewMounts.get(activeId.slice('view:'.length))?.flush?.();
-  }
+  async function flushActiveView(): Promise<void> { if (activeId.startsWith('view:')) await viewLifecycle.flush(activeId.slice('view:'.length)); }
 
   function closeViewTab(id: string): void {
     const tab = viewTabs.get(id);
     if (!tab) return;
-    const mounted = viewMounts.get(id);
-    if (mounted) {
-      try { void Promise.resolve(mounted.flush?.()).catch(() => undefined); } catch { /* ignore */ }
-      try { mounted.dispose?.(); } catch { /* ignore */ }
-      viewMounts.delete(id);
-    }
+    viewLifecycle.dispose(id);
     viewTabs.delete(id);
     if (activeId !== 'view:' + id) { renderTabs(); return; }
     surface?.remove();
@@ -1047,12 +1034,8 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     openViewTab(tab: WorkspaceViewTab): void {
       openViewTab(tab);
     },
-    openFile(rootId: string, path: string): Promise<void> {
-      return openFile(rootId, path);
-    },
-    flushActiveView(): Promise<void> {
-      return flushActiveView();
-    },
+    openFile(rootId: string, path: string): Promise<void> { return openFile(rootId, path); },
+    flushActiveView(): Promise<void> { return flushActiveView(); },
     closeViewTab(id: string): void {
       closeViewTab(id);
     },
