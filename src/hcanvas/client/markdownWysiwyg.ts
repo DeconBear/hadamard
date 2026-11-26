@@ -76,9 +76,19 @@ function blockOf(node: Node | null): HTMLElement | null {
   return element?.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,div,td,th') || null;
 }
 
-export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: 'en' | 'zh' = 'en'): void {
+export interface MarkdownWysiwygOptions {
+  root?: HTMLElement;
+  editableSelector?: string;
+  openFormula?(math: HTMLElement): void;
+  runnableKernels?(): Array<{ id: string; label: string }>;
+  insertRunnable?(kernelId: string, block: HTMLElement): void;
+}
+
+export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: 'en' | 'zh' = 'en', options: MarkdownWysiwygOptions = {}): () => void {
   injectStyle(doc);
-  doc.querySelectorAll<HTMLElement>('.hc-math-inline[data-tex], .hc-math-block[data-tex]').forEach(math => {
+  const root = options.root || doc.body;
+  let activeEditable: HTMLElement | null = null;
+  root.querySelectorAll<HTMLElement>('.hc-math-inline[data-tex], .hc-math-block[data-tex]').forEach(math => {
     math.contentEditable = 'false';
     math.style.userSelect = 'none';
   });
@@ -108,9 +118,13 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   };
 
   const emit = (): void => {
-    doc.body.dispatchEvent(new Event('input', { bubbles: true }));
+    (activeEditable || root).dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const formulaEditor = new MarkdownFormulaEditor(doc, emit);
+  const formulaEditor = options.openFormula ? null : new MarkdownFormulaEditor(doc, emit);
+  const openFormula = (math: HTMLElement): void => {
+    if (options.openFormula) options.openFormula(math);
+    else formulaEditor?.open(math);
+  };
 
   const closeMenu = (): void => {
     menu?.remove();
@@ -132,6 +146,19 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     item.appendChild(doc.createElement('br'));
     list.appendChild(item);
     return list;
+  };
+
+  const removeSlashTrigger = (block: HTMLElement, query: string): void => {
+    const selection = doc.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    if (!range || !block.contains(range.startContainer) || range.startContainer.nodeType !== Node.TEXT_NODE) return;
+    const text = range.startContainer.textContent || '';
+    const start = range.startOffset - query.length - 1;
+    if (start >= 0 && text.slice(start, start + 1) === '/') {
+      range.setStart(range.startContainer, start);
+      range.deleteContents();
+      emit();
+    }
   };
 
   const insertFormula = (block: HTMLElement, query: string): void => {
@@ -164,12 +191,18 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     range.collapse(true);
     if (selection) { selection.removeAllRanges(); selection.addRange(range); }
     emit();
-    formulaEditor.open(math);
+    openFormula(math);
   };
 
   function execute(id: string): void {
     const block = slashBlock || blockOf(doc.getSelection()?.anchorNode || null);
     if (!block) return;
+    if (id.startsWith('runnable:') && options.insertRunnable) {
+      removeSlashTrigger(block, menuQuery);
+      options.insertRunnable(id.slice('runnable:'.length), block);
+      closeMenu();
+      return;
+    }
     switch (id) {
       case 'text': { const p = doc.createElement('p'); p.appendChild(doc.createElement('br')); replaceBlock(block, p); return; }
       case 'h1': case 'h2': case 'h3': {
@@ -240,7 +273,8 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   function renderMenu(query: string): void {
     if (!menu) return;
     const normalized = query.trim().toLowerCase();
-    items = COMMANDS.filter(command => !normalized || commandLabel(command, language).toLowerCase().includes(normalized) || command.id.startsWith(normalized));
+    const availableCommands: Command[] = [...COMMANDS, ...(options.runnableKernels?.() || []).map(kernel => ({ id: 'runnable:' + kernel.id, label: 'Runnable ' + kernel.label, icon: '▶', group: 'Common' as const }))];
+    items = availableCommands.filter(command => !normalized || commandLabel(command, language).toLowerCase().includes(normalized) || command.id.startsWith(normalized));
     if (!items.length) {
       menu.innerHTML = '<div class="hc-slash-empty">' + (language === 'zh' ? '没有匹配的命令' : 'No matching commands') + '</div>';
       return;
@@ -287,7 +321,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     const block = blockOf(doc.getSelection()?.anchorNode || null);
     if (!block || block.tagName.toLowerCase() === 'li') return false;
     const text = textBeforeCaret(block);
-    const heading = /^(#{1,3})\s$/.exec(text);
+    const heading = /^(#{1,6})\s$/.exec(text);
     if (heading) {
       const tag = 'h' + heading[1]!.length;
       const replacement = doc.createElement(tag);
@@ -316,9 +350,13 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     return false;
   }
 
-  doc.addEventListener('input', event => {
+  const onInput = (event: Event): void => {
     if ((event as InputEvent).isComposing) return;
-    if ((event.target as HTMLElement)?.closest('.hc-slash-menu')) return;
+    const target = event.target as HTMLElement | null;
+    if (!target || !root.contains(target) || target.closest('.hc-slash-menu')) return;
+    const editable = options.editableSelector ? target.closest<HTMLElement>(options.editableSelector) : root;
+    if (!editable) return;
+    activeEditable = editable;
     const sel = doc.getSelection();
     if (!sel?.anchorNode) return;
     if (applyShortcut()) { closeMenu(); return; }
@@ -328,27 +366,38 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     const command = /(?:^|\s)\/([^\s]*)$/.exec(before);
     if (command) showMenu(block, command[1] || '');
     else closeMenu();
-  });
+  };
 
-  doc.addEventListener('keydown', event => {
+  const onKeydown = (event: KeyboardEvent): void => {
     if (!menu || event.isComposing || event.keyCode === 229) return;
     if (event.key === 'ArrowDown') { event.preventDefault(); activeIndex = (activeIndex + 1) % Math.max(1, items.length); renderMenu(menuQuery); return; }
     if (event.key === 'ArrowUp') { event.preventDefault(); activeIndex = (activeIndex - 1 + items.length) % Math.max(1, items.length); renderMenu(menuQuery); return; }
     if (event.key === 'Enter') { event.preventDefault(); if (items[activeIndex]) execute(items[activeIndex]!.id); return; }
     if (event.key === 'Escape') { event.preventDefault(); closeMenu(); return; }
-  }, true);
+  };
 
-  doc.addEventListener('click', event => {
+  const onClick = (event: MouseEvent): void => {
     const math = (event.target as Element)?.closest?.('.hc-math-inline[data-tex], .hc-math-block[data-tex]') as HTMLElement | null;
-    if (!math) return;
+    if (!math || !root.contains(math) || options.openFormula) return;
     event.preventDefault();
     event.stopPropagation();
-    formulaEditor.open(math);
-  });
+    openFormula(math);
+  };
 
-  doc.addEventListener('pointerdown', event => {
+  const onPointerdown = (event: PointerEvent): void => {
     if (menu && !menu.contains(event.target as Node)) closeMenu();
-  }, true);
+  };
 
+  doc.addEventListener('input', onInput);
+  doc.addEventListener('keydown', onKeydown, true);
+  doc.addEventListener('click', onClick);
+  doc.addEventListener('pointerdown', onPointerdown, true);
   parent.postMessage({ type: 'hcanvas:wysiwyg-ready', pageId }, '*');
+  return () => {
+    closeMenu();
+    doc.removeEventListener('input', onInput);
+    doc.removeEventListener('keydown', onKeydown, true);
+    doc.removeEventListener('click', onClick);
+    doc.removeEventListener('pointerdown', onPointerdown, true);
+  };
 }

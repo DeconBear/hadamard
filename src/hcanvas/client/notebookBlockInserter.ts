@@ -131,6 +131,22 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
       hide();
     }
   });
+  root.addEventListener('hcanvas:notebook-insert-code', event => {
+    const detail = (event as CustomEvent<{ kernelId?: string; block?: HTMLElement }>).detail;
+    const block = detail?.block;
+    const view = block?.closest<HTMLElement>('[data-nb-markdown-view]');
+    const kernel = options.kernels.find(item => item.id === detail?.kernelId);
+    if (!block || !view || !kernel || !root.contains(block)) return;
+    const children = Array.from(view.children);
+    let direct = block;
+    while (direct.parentElement !== view && direct.parentElement) direct = direct.parentElement;
+    const index = children.indexOf(direct);
+    if (index < 0) return;
+    const codeIndex = children.slice(0, index).filter(child => child instanceof HTMLElement && !empty(child)).length;
+    const renderedCount = children.filter(child => child instanceof HTMLElement && !empty(child)).length;
+    options.insertCode(view.dataset.nbMarkdownView || '', codeIndex, renderedCount, kernel);
+    hide();
+  }, { signal });
   document.addEventListener('pointerdown', event => {
     if (!plus.contains(event.target as Node) && !menu.contains(event.target as Node)) hide();
   }, { signal });

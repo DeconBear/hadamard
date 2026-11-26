@@ -227,10 +227,12 @@ export function installNotebookRichEditing(options: RichEditingOptions): () => v
     activate(event);
   };
   options.root.addEventListener('click', activate);
+  options.root.addEventListener('hcanvas:notebook-formula-open', activate);
   options.root.addEventListener('keydown', keydown);
   return () => {
     activePopover?.();
     options.root.removeEventListener('click', activate);
+    options.root.removeEventListener('hcanvas:notebook-formula-open', activate);
     options.root.removeEventListener('keydown', keydown);
   };
 }

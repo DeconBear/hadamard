@@ -64,7 +64,11 @@ export function installNotebookOutline(host: HTMLElement, cellsHost: HTMLElement
   };
   const schedule = (): void => { if (!frame && !disposed) frame = requestAnimationFrame(render); };
   const observer = new MutationObserver(mutations => {
-    if (mutations.some(mutation => mutation.target === cellsHost || (mutation.target as Element).closest?.('[data-nb-markdown-view]'))) schedule();
+    if (mutations.some(mutation => {
+      const target = mutation.target;
+      const element = target.nodeType === Node.TEXT_NODE ? target.parentElement : target as Element;
+      return target === cellsHost || element?.closest('[data-nb-markdown-view]');
+    })) schedule();
   });
   observer.observe(cellsHost, { childList: true, subtree: true, characterData: true });
   render();

@@ -12,6 +12,7 @@ import { insertNotebookCodeInMarkdown } from './notebookCodeInsertion.js';
 import { renderNotebookCodeCell, renderNotebookMarkdownCell, renderNotebookKernelOptions } from './notebookCellMarkup.js';
 import { MANAGE_NOTEBOOK_KERNELS } from './notebookKernelChoices.js';
 import { installNotebookOutline } from './notebookOutline.js';
+import { installNotebookTyping } from './notebookTyping.js';
 import { exportNotebookHtml } from './notebookExport.js';
 import { focusNotebookMarkdownAtEnd, mergeNotebookMarkdownSegments } from './notebookMarkdownSegments.js';
 import { renderNotebookTaskPanel } from './notebookTaskPanel.js';
@@ -965,7 +966,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
   renderVariables(); renderCells();
-  const outline = installNotebookOutline(host, cellsHost);
+  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels);
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {
@@ -980,7 +981,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       cellsAbort?.abort();
       disposeRichEditing();
       disposeCellDragAndDrop();
-      disposeBlockInserter(); outline.dispose();
+      disposeBlockInserter(); outline.dispose(); disposeTyping();
       window.removeEventListener('message', onWindowMessage);
       window.removeEventListener('hcanvas:extensions-changed', onExtensionsChanged);
       document.removeEventListener('keydown', onDocumentKeydown);
