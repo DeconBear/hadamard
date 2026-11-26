@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 export const HCANVAS_SCHEMA = 'hadamard-canvas/1';
 
 export type HcPageMode = 'canvas' | 'html' | 'infinite' | 'extension';
-export type HcBlockType = 'html' | 'text' | 'markdown' | 'code' | 'image' | 'shape' | 'freehand' | 'arrow' | 'curve' | (string & {});
+export type HcBlockType = 'html' | 'text' | 'markdown' | 'code' | 'image' | 'shape' | 'freehand' | 'arrow' | 'curve' | 'notebook-ref' | (string & {});
 export type HcShape =
   | 'rect'
   | 'roundRect'

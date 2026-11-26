@@ -1,4 +1,4 @@
-import { notebookCellKey, parseNotebook, serializeNotebook, type NotebookCell, type ParsedNotebook } from '../notebook/format.js';
+import { notebookCellCacheKeys, parseNotebook, serializeNotebook, type NotebookCell, type ParsedNotebook } from '../notebook/format.js';
 import { selectOutputCacheEntries, type HcStoredOutput } from '../execOutputs.js';
 import type { KernelDescriptor, KernelManager } from './kernelManager.js';
 import { esc, genId } from './utils.js';
@@ -16,30 +16,40 @@ export interface NotebookViewerDeps {
 }
 
 interface NotebookFileContext { rootId: string; path: string; }
-interface OutputCache { v: number; cells: Record<string, { outputs: HcStoredOutput[]; count?: number }>; }
+export interface NotebookCachedOutputs { outputs: HcStoredOutput[]; count?: number; source?: string; }
+export interface NotebookOutputCache { v: number; cells: Record<string, NotebookCachedOutputs>; }
 
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 const DEFAULT_OUTPUT_CACHE_BYTES = 4 * 1024 * 1024;
 
-function cacheKeyFor(rootId: string, path: string): string { return 'hcanvas.notebook.outputs.v2:' + rootId + ':' + path; }
-function legacyCacheKeyFor(rootId: string, path: string): string { return 'hcanvas.notebook.outputs.v1:' + rootId + ':' + path; }
+function cacheKeysFor(rootId: string, path: string): string[] {
+  return [3, 2, 1].map(version => 'hcanvas.notebook.outputs.v' + version + ':' + rootId + ':' + path);
+}
 
-function loadCache(rootId: string, path: string): OutputCache {
-  for (const key of [cacheKeyFor(rootId, path), legacyCacheKeyFor(rootId, path)]) {
+export function loadNotebookOutputCache(rootId: string, path: string): NotebookOutputCache {
+  for (const key of cacheKeysFor(rootId, path)) {
     try {
       const raw = localStorage.getItem(key);
       if (!raw) continue;
-      const parsed = JSON.parse(raw) as OutputCache;
-      if (parsed && (parsed.v === 1 || parsed.v === CACHE_VERSION) && parsed.cells && typeof parsed.cells === 'object') return { v: CACHE_VERSION, cells: parsed.cells };
+      const parsed = JSON.parse(raw) as NotebookOutputCache;
+      if (parsed && Number.isInteger(parsed.v) && parsed.v >= 1 && parsed.v <= CACHE_VERSION && parsed.cells && typeof parsed.cells === 'object') return { v: CACHE_VERSION, cells: parsed.cells };
     } catch { /* Try the previous cache or start empty. */ }
   }
   return { v: CACHE_VERSION, cells: {} };
 }
 
-function saveCache(rootId: string, path: string, cache: OutputCache, budgetBytes = DEFAULT_OUTPUT_CACHE_BYTES): void {
+export function findNotebookCachedOutputs(cache: NotebookOutputCache, index: number, source: string, id?: string): NotebookCachedOutputs | undefined {
+  for (const key of notebookCellCacheKeys(index, source, id)) {
+    const cached = cache.cells[key];
+    if (cached) return cached;
+  }
+  return undefined;
+}
+
+function saveCache(rootId: string, path: string, cache: NotebookOutputCache, budgetBytes = DEFAULT_OUTPUT_CACHE_BYTES): void {
   try {
     const entries = selectOutputCacheEntries(Object.entries(cache.cells).slice(-80), budgetBytes);
-    localStorage.setItem(cacheKeyFor(rootId, path), JSON.stringify({ v: CACHE_VERSION, cells: Object.fromEntries(entries) }));
+    localStorage.setItem(cacheKeysFor(rootId, path)[0]!, JSON.stringify({ v: CACHE_VERSION, cells: Object.fromEntries(entries) }));
   } catch { /* Outputs remain in memory if storage is full. */ }
 }
 
@@ -112,16 +122,20 @@ function withFrontmatterValues(parsed: ParsedNotebook, data: NotebookEditorData,
   parsed.frontmatter.values.variables_initialized = String(initialized);
 }
 
-function toEditorData(parsed: ParsedNotebook, kernels: KernelDescriptor[], cache: OutputCache): NotebookEditorData {
+export function notebookEditorDataFromFile(parsed: ParsedNotebook, kernels: KernelDescriptor[], cache: NotebookOutputCache): NotebookEditorData {
   const cells = parsed.cells.map((cell, index) => {
     const id = cell.id || genId('nbcell');
     if (cell.kind === 'markdown') return { id, kind: 'markdown' as const, source: cell.source };
-    const cached = cache.cells[notebookCellKey(index, cell.source)];
+    const cached = findNotebookCachedOutputs(cache, index, cell.source, cell.id);
     const kernel = kernels.find(item => item.language === cell.language || item.id === cell.language || (item.defaultFor || []).includes(cell.language));
     return {
       id, kind: 'code' as const, source: cell.source, language: cell.language, executable: cell.exec,
       ...(kernel ? { kernelId: kernel.id } : {}),
-      ...(cached ? { outputs: cached.outputs, executionCount: cached.count || 0 } : {}),
+      ...(cached ? {
+        outputs: cached.outputs,
+        executionCount: cached.count || 0,
+        ...(cached.source !== undefined && cached.source !== cell.source ? { stale: true } : {}),
+      } : {}),
     };
   });
   if (!cells.length) cells.push({ id: genId('nbcell'), kind: 'markdown', source: '# Untitled notebook\n\nWrite Markdown here. Add a code cell below, then press **Shift+Enter** to run it.' });
@@ -135,12 +149,13 @@ function toEditorData(parsed: ParsedNotebook, kernels: KernelDescriptor[], cache
   };
 }
 
-function persistOutputCache(cache: OutputCache, data: NotebookEditorData): void {
+function persistOutputCache(cache: NotebookOutputCache, data: NotebookEditorData): void {
   data.cells.forEach((cell, index) => {
     if (cell.kind !== 'code') return;
-    const key = notebookCellKey(index, cell.source);
-    if (cell.outputs?.length) cache.cells[key] = { outputs: cell.outputs, count: cell.executionCount || 0 };
-    else delete cache.cells[key];
+    const keys = notebookCellCacheKeys(index, cell.source, cell.id);
+    const key = keys[0]!;
+    if (cell.outputs?.length) cache.cells[key] = { outputs: cell.outputs, count: cell.executionCount || 0, source: cell.source };
+    for (const previousKey of cell.outputs?.length ? keys.slice(1) : keys) delete cache.cells[previousKey];
   });
 }
 
@@ -235,8 +250,8 @@ function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: No
       removeConflictBanner();
       const parsed = parseNotebook(result.file.content);
       const kernels = deps.getKernels();
-      const cache = loadCache(file.rootId, file.path);
-      const data = toEditorData(parsed, kernels, cache);
+      const cache = loadNotebookOutputCache(file.rootId, file.path);
+      const data = notebookEditorDataFromFile(parsed, kernels, cache);
       if (!data.defaultKernelId) data.defaultKernelId = kernels[0]?.id || '';
       editor = mountNotebookEditor({
         host,

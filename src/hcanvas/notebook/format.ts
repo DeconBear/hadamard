@@ -237,7 +237,7 @@ export function serializeNotebook(parsed: Pick<ParsedNotebook, 'frontmatter' | '
   return parsed.trailingNewline ? body + parsed.eol : body;
 }
 
-/** Stable cache key for outputs: cell ordinal + short content hash. */
+/** Legacy output-cache key: cell ordinal + short content hash. */
 export function notebookCellKey(index: number, source: string): string {
   let hash = 2166136261;
   for (let i = 0; i < source.length; i += 1) {
@@ -246,6 +246,11 @@ export function notebookCellKey(index: number, source: string): string {
   }
   const hex = (hash >>> 0).toString(16).padStart(8, '0');
   return index + ':' + hex;
+}
+
+export function notebookCellCacheKeys(index: number, source: string, id?: string): string[] {
+  const legacy = notebookCellKey(index, source);
+  return id ? ['id:' + id, legacy] : [legacy];
 }
 
 export function notebookCodeCells(parsed: ParsedNotebook): Array<{ cell: NotebookCodeCell; index: number }> {
