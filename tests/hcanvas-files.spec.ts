@@ -47,6 +47,16 @@ describe('HcFileService', () => {
     expect((await service.read(root.id, 'note.md')).content).toBe('# new');
   });
 
+  it('reports a missing file with the shared not-found error', async () => {
+    const project = await tempDir();
+    const service = new HcFileService(path.join(project, '.hcanvas'));
+    await service.init();
+    const root = service.listRoots()[0]!;
+    const { HcNotFoundError } = await import('../src/hcanvas/store.js');
+    await expect(service.read(root.id, 'missing.hnb.md')).rejects.toBeInstanceOf(HcNotFoundError);
+    await expect(service.read(root.id, 'missing.hnb.md')).rejects.toThrow('File or folder not found: missing.hnb.md');
+  });
+
   it('rejects writes based on a stale content hash without overwriting', async () => {
     const project = await tempDir();
     const service = new HcFileService(path.join(project, '.hcanvas'));

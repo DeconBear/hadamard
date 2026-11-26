@@ -485,12 +485,17 @@ export class HcFileService {
   }
 
   private async resolveExisting(root: HcFileRoot, relative: string): Promise<string> {
-    const rootReal = await realpath(root.path);
-    const target = path.resolve(rootReal, relative || '.');
-    if (target !== rootReal && !target.startsWith(rootReal + path.sep)) throw new HcValidationError('Path escapes workspace root');
-    const real = await realpath(target);
-    if (real !== rootReal && !real.startsWith(rootReal + path.sep)) throw new HcValidationError('Path escapes workspace root');
-    return real;
+    try {
+      const rootReal = await realpath(root.path);
+      const target = path.resolve(rootReal, relative || '.');
+      if (target !== rootReal && !target.startsWith(rootReal + path.sep)) throw new HcValidationError('Path escapes workspace root');
+      const real = await realpath(target);
+      if (real !== rootReal && !real.startsWith(rootReal + path.sep)) throw new HcValidationError('Path escapes workspace root');
+      return real;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new HcNotFoundError('File or folder not found: ' + relative);
+      throw error;
+    }
   }
 
   private async resolveForWrite(root: HcFileRoot, relative: string): Promise<string> {
