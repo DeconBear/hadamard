@@ -17,6 +17,7 @@ import { esc } from './utils.js';
 export interface NotebookReferenceBlockDeps {
   broker: NotebookReferenceBroker;
   openSource?(reference: NotebookCellReference): void;
+  runSource?(reference: NotebookCellReference): Promise<void>;
 }
 
 interface MountedReference {
@@ -30,8 +31,9 @@ function sourceLabel(source: NotebookSource): string {
   return source.kind === 'page' ? source.pageId : source.path;
 }
 
-function header(reference: NotebookCellReference, title: string, openButton: boolean): string {
+function header(reference: NotebookCellReference, title: string, openButton: boolean, runButton = true): string {
   return '<header class="notebook-ref-head"><div><strong>' + esc(title) + '</strong><small>' + esc(sourceLabel(reference.source)) + ' · ' + esc(reference.cellId) + '</small></div><div class="notebook-ref-actions">' +
+    (runButton ? '<button type="button" data-notebook-ref-run title="Run source cell" aria-label="Run source cell">▶</button>' : '') +
     '<button type="button" data-notebook-ref-refresh title="Refresh from Notebook" aria-label="Refresh from Notebook">↻</button>' +
     (openButton ? '<button type="button" data-notebook-ref-open title="Open source cell" aria-label="Open source cell">↗</button>' : '') +
     '</div></header>';
@@ -58,7 +60,7 @@ function errorMarkup(reference: NotebookCellReference | null, error: unknown, op
   const title = code === 'cell-missing' ? 'Source cell missing' : code === 'source-missing' ? 'Source Notebook missing' : code === 'not-notebook' ? 'Source is not a Notebook' : code === 'invalid-reference' ? 'Invalid Notebook reference' : 'Notebook reference unavailable';
   const message = error instanceof Error ? error.message : String(error);
   const fallback = reference || createErrorReference();
-  return header(fallback, title, Boolean(reference && openButton)) + '<div class="notebook-ref-error" data-notebook-ref-error="' + esc(code) + '"><strong>' + esc(title) + '</strong><p>' + esc(message) + '</p><small>The reference is preserved. Restore the source or delete this block.</small></div>';
+  return header(fallback, title, Boolean(reference && openButton), false) + '<div class="notebook-ref-error" data-notebook-ref-error="' + esc(code) + '"><strong>' + esc(title) + '</strong><p>' + esc(message) + '</p><small>The reference is preserved. Restore the source or delete this block.</small></div>';
 }
 
 function createErrorReference(): NotebookCellReference {
@@ -103,7 +105,20 @@ export function createNotebookReferenceBlockRenderer(deps: NotebookReferenceBloc
         const button = (event.target as Element | null)?.closest('button');
         const current = mounted.get(host);
         if (!button || !current) return;
-        if (button.hasAttribute('data-notebook-ref-refresh')) {
+        if (button.hasAttribute('data-notebook-ref-run')) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!deps.runSource || button.disabled) return;
+          button.disabled = true;
+          button.textContent = '…';
+          host.dataset.notebookRefRunning = 'true';
+          void deps.runSource(current.reference).catch(() => undefined).finally(() => {
+            if (host.isConnected) {
+              delete host.dataset.notebookRefRunning;
+              load(current);
+            }
+          });
+        } else if (button.hasAttribute('data-notebook-ref-refresh')) {
           event.preventDefault();
           event.stopPropagation();
           load(current);

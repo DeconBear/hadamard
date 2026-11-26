@@ -1,6 +1,7 @@
 import type { HcDocument } from '../types.js';
 import { parseNotebook } from '../notebook/format.js';
 import type { NotebookEditorCell } from '../notebook/types.js';
+import type { NotebookVariables } from '../notebook/variables.js';
 import {
   notebookReferenceKey,
   notebookSourceKey,
@@ -30,6 +31,7 @@ export interface ResolvedNotebookCell {
   source: NotebookSource;
   title: string;
   cell: NotebookEditorCell;
+  variables: NotebookVariables;
   sourceRevision?: number;
   sourceHash?: string;
 }
@@ -72,6 +74,7 @@ async function resolvePage(reference: NotebookCellReference & { source: Extract<
     source: reference.source,
     title: doc.title + ' / ' + page.name,
     cell: findCell(data.cells, reference),
+    variables: data.variables || {},
     sourceRevision: doc.revision,
   };
 }
@@ -96,6 +99,7 @@ async function resolveFile(reference: NotebookCellReference & { source: Extract<
     source: reference.source,
     title: parsed.frontmatter.values.title || reference.source.path.split('/').pop() || reference.source.path,
     cell: findCell(data.cells, reference),
+    variables: data.variables || {},
     ...(hash ? { sourceHash: hash } : {}),
   };
 }

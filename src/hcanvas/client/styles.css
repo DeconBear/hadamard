@@ -1828,6 +1828,8 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .notebook-ref-actions { display:flex; flex:none; gap:4px; }
 .notebook-ref-actions button { width:25px; height:25px; padding:0; border:1px solid #dfd8e9; border-radius:6px; background:#fff; color:#6f5a91; cursor:pointer; }
 .notebook-ref-actions button:hover { background:#f0eaf8; border-color:#c9b9df; }
+.notebook-ref-actions button:disabled { opacity:.65; cursor:wait; }
+.notebook-reference[data-notebook-ref-running="true"] .notebook-ref-linked { background:#e9e4f7; color:#6b51a0; }
 .notebook-ref-badges { display:flex; gap:5px; padding:7px 12px 0; color:#81788e; font-size:8px; text-transform:uppercase; letter-spacing:.06em; }
 .notebook-ref-badges span { padding:2px 5px; border-radius:4px; background:#eeeaf3; }
 .notebook-ref-badges .notebook-ref-linked { background:#e7f3eb; color:#317052; }

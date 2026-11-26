@@ -1,10 +1,12 @@
 import type { HcBlock, HcDocument, HcPage } from '../types.js';
-import type { KernelDescriptor, KernelRequest } from './kernelManager.js';
+import type { KernelDescriptor, KernelManager, KernelRequest } from './kernelManager.js';
 import { NotebookReferenceBroker } from './notebookReferences.js';
 import { createNotebookReferenceBlockRenderer } from './notebookReferenceBlocks.js';
+import { runNotebookReference } from './notebookReferenceExecution.js';
 import { loadNotebookReferenceDocuments, openNotebookReferencePicker, type NotebookReferenceTarget } from './notebookReferenceActions.js';
 import {
   NOTEBOOK_REFERENCE_BLOCK,
+  notebookReferenceKey,
   sameNotebookSource,
   type NotebookCellReference,
   type NotebookSource,
@@ -13,6 +15,7 @@ import {
 export interface NotebookReferenceControllerDeps {
   request: KernelRequest;
   getKernels(): KernelDescriptor[];
+  getKernelManager(): KernelManager | null;
   getDocument(): HcDocument | null;
   getActivePageId(): string | null;
   newId(prefix: string): string;
@@ -45,7 +48,7 @@ export function createNotebookReferenceController(deps: NotebookReferenceControl
     })();
   };
 
-  const renderer = createNotebookReferenceBlockRenderer({ broker, openSource });
+  const renderer = createNotebookReferenceBlockRenderer({ broker, openSource, runSource: reference => runSource(reference) });
 
   const submit = async (reference: NotebookCellReference, target: NotebookReferenceTarget): Promise<void> => {
     await deps.flushSources();
@@ -71,8 +74,28 @@ export function createNotebookReferenceController(deps: NotebookReferenceControl
     deps.toast('Notebook reference added. Re-run the source cell to update it.', 'success');
   };
 
+  const running = new Map<string, Promise<void>>();
+  const runSource = (reference: NotebookCellReference): Promise<void> => {
+    const key = notebookReferenceKey(reference);
+    const existing = running.get(key);
+    if (existing) return existing;
+    const promise = runNotebookReference(reference, { request: deps.request, getKernels: deps.getKernels, getKernelManager: deps.getKernelManager })
+      .then(task => {
+        const failed = task.status !== 'ok';
+        deps.toast(failed ? 'Source cell finished with errors. See the referenced output.' : 'Source cell run complete.', failed ? 'error' : 'success');
+      })
+      .catch(error => { deps.toast(error instanceof Error ? error.message : String(error), 'error'); throw error; })
+      .finally(() => {
+        running.delete(key);
+        broker.publish({ source: reference.source, cellId: reference.cellId });
+      });
+    running.set(key, promise);
+    return promise;
+  };
+
   return {
     mount(host: HTMLElement, block: HcBlock): void { renderer.mount(host, block); },
+    runSource,
     addToCanvas(source: NotebookSource, cellId: string): void {
       const currentDocId = deps.getDocument()?.id || '';
       if (!currentDocId) { deps.toast('Open a document before adding a Notebook reference.', 'info'); return; }

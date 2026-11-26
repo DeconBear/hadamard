@@ -231,6 +231,22 @@ async function main() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await crossDocumentReference.getByText('native-2').waitFor();
     assert('cross-document reference survives a full reload', true);
+    const crossCanvasTabId = await page.locator('.workspace-tab.canvas-tab.active').getAttribute('data-tab-id');
+    const crossCanvasTab = page.locator('.workspace-tab.canvas-tab[data-tab-id="' + crossCanvasTabId + '"]');
+    await crossDocumentReference.locator('[data-notebook-ref-open]').click();
+    await nativeCell.waitFor();
+    await nativeEditor.click();
+    await nativeEditor.press('Control+A');
+    await nativeEditor.type('print("native-3")');
+    await crossCanvasTab.click();
+    await crossDocumentReference.getByText('Outdated').waitFor();
+    await crossDocumentReference.locator('[data-notebook-ref-run]').click();
+    await crossDocumentReference.getByText('native-3').waitFor();
+    const directRunState = await api('/api/state');
+    assert('canvas Run executes the source without leaving the destination document', directRunState.body.active.docId === secondDocId && directRunState.body.active.pageId === secondPageId, JSON.stringify(directRunState.body.active));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await crossDocumentReference.getByText('native-3').waitFor();
+    assert('canvas-run output is persisted in the native source Notebook', true);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
     console.log('Notebook canvas links E2E passed');
   } finally {

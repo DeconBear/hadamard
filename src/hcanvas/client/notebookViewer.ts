@@ -95,7 +95,7 @@ export function resolveNotebookVariableState(values: Record<string, string>): Re
   return { initialVariables, variables, variablesInitialized };
 }
 
-function withFrontmatterValues(parsed: ParsedNotebook, data: NotebookEditorData, kernels: KernelDescriptor[]): void {
+export function withFrontmatterValues(parsed: ParsedNotebook, data: NotebookEditorData, kernels: KernelDescriptor[]): void {
   const kernel = kernels.find(item => item.id === data.defaultKernelId);
   const initial = Object.keys(data.initialVariables || {}).length ? JSON.stringify(data.initialVariables) : '';
   const current = Object.keys(data.variables || {}).length ? JSON.stringify(data.variables) : '';
@@ -152,6 +152,12 @@ function persistOutputCache(cache: NotebookOutputCache, data: NotebookEditorData
     if (cell.outputs?.length) cache.cells[key] = { outputs: cell.outputs, count: cell.executionCount || 0, source: cell.source };
     for (const previousKey of cell.outputs?.length ? keys.slice(1) : keys) delete cache.cells[previousKey];
   });
+}
+
+export function storeNotebookCellOutputs(rootId: string, path: string, cell: NotebookEditorData['cells'][number]): void {
+  const cache = loadNotebookOutputCache(rootId, path);
+  persistOutputCache(cache, { cells: [cell] });
+  saveCache(rootId, path, cache);
 }
 
 export function createNotebookViewer(deps: NotebookViewerDeps): BuiltinViewer {

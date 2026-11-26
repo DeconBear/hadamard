@@ -203,7 +203,7 @@ const state: UiState = {
 const saveExtensionPageData = createExtensionPageDataWriter({ getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: ops => applyOps(ops, { refreshArtboard: false }) });
 const notebookReferences = createNotebookReferenceController({
-  request: api, getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution),
+  request: api, getKernelManager: () => kernelManager, getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution),
   getDocument: () => state.doc, getActivePageId: () => state.activePageId, newId: genId,
   selectPage, addPage: addPluginPage, addBlock, openDoc, openModal, closeModal, toast,
   flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, notifyCanvasTab: () => notifyCanvasTab(),
