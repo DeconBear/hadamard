@@ -10,6 +10,9 @@ export interface NotebookEditorOptions {
   data: NotebookEditorData;
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
   getKernelManager(): KernelManager | null;
+  getKernels?(): KernelDescriptor[];
+  getKernelChoices?(): KernelDescriptor[];
+  onManageKernels?(): void;
   exportIncludeOutputs?: boolean;
   persist(data: NotebookEditorData): Promise<void>;
   persistOutputs?(data: NotebookEditorData): void;

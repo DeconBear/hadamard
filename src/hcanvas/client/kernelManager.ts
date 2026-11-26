@@ -15,6 +15,8 @@ export interface KernelDescriptor {
   language: string;
   features?: string[];
   defaultFor?: string[];
+  disabled?: boolean;
+  statusLabel?: string;
 }
 
 export type KernelOutputEvent =

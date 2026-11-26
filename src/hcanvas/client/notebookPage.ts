@@ -9,6 +9,8 @@ export interface NotebookPageDeps {
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
   getKernelManager(): import('./kernelManager.js').KernelManager | null;
   getKernels(): KernelDescriptor[];
+  getKernelChoices(): KernelDescriptor[];
+  manageKernels(): void;
   getDocumentId(): string;
   savePageData(pageId: string, data: unknown): Promise<boolean | number>;
   addToCanvas(source: NotebookSource, cellId: string): void;
@@ -132,6 +134,9 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
     data,
     request: deps.request,
     getKernelManager: deps.getKernelManager,
+    getKernels: deps.getKernels,
+    getKernelChoices: deps.getKernelChoices,
+    onManageKernels: deps.manageKernels,
     onAddToCanvas: cellId => deps.addToCanvas(source, cellId),
     onCellChange: cellId => deps.notifyCellChange(source, cellId),
     initialFocusCellId: deps.consumeFocusCell(source) || undefined,

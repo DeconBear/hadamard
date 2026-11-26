@@ -174,6 +174,34 @@ async function main() {
   assert('notebook viewer opens .hnb.md', (await page.locator('.notebook-view').count()) === 1, await page.locator('.workspace-view-surface').innerText().catch(() => 'missing workspace view surface'));
   assert('notebook renders markdown and code cells', (await page.locator('.nb-markdown').count()) === 1 && (await page.locator('.nb-code').count()) === 1);
   assert('notebook uses native CodeMirror code cells', (await page.locator('.nb-code-input .cm-editor').count()) === 1);
+  const kernelSelect = page.locator('[data-nb-cell-kernel]').first();
+  assert('disabled C++ and Octave kernels remain visible', await kernelSelect.locator('option[value="cpp"]:disabled').count() === 1 && await kernelSelect.locator('option[value="octave"]:disabled').count() === 1);
+  await kernelSelect.selectOption('__manage_notebook_kernels__');
+  await page.locator('.plugin-manager-modal').waitFor();
+  assert('kernel selector opens the real Extensions manager', (await page.locator('.plugin-manager-modal').innerText()).includes('Extensions'));
+  for (const id of ['com.hadamard.kernel-cpp', 'com.hadamard.kernel-octave']) {
+    const row = page.locator('.extension-row[data-extension-id="' + id + '"]');
+    await row.locator('[data-extension-toggle]').check();
+    await page.waitForFunction(id => {
+      const input = document.querySelector('.extension-row[data-extension-id="' + id + '"] [data-extension-toggle]');
+      return input && input.checked && !input.disabled;
+    }, id);
+    await row.locator('[data-extension-trust]').click();
+    await page.locator('#confirmOk').click();
+    await page.waitForFunction(id => document.querySelector('.extension-row[data-extension-id="' + id + '"]')?.textContent?.includes('process allowed'), id);
+    console.log('PASS enabled and trusted ' + id);
+  }
+  await page.locator('.plugin-manager-modal .modal-foot [data-close]').click();
+  try {
+    await page.waitForFunction(() => {
+      const select = document.querySelector('[data-nb-cell-kernel]');
+      const option = value => select?.querySelector('option[value="' + value + '"]');
+      return option('cpp') && option('octave') && !option('cpp').disabled && !option('octave').disabled;
+    });
+  } catch (error) {
+    throw new Error('kernel choices did not refresh: ' + await kernelSelect.innerHTML() + ' catalog=' + JSON.stringify((await api('/api/extensions')).body.extensions?.filter(item => item.id.startsWith('com.hadamard.kernel-')).map(item => ({ id: item.id, enabled: item.enabled, trusted: item.trusted }))));
+  }
+  assert('enabled and trusted kernels refresh the open Notebook without restart', true);
   await page.locator('.nb-markdown-body').first().click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' AUTOSAVE-MARKER');

@@ -39,6 +39,8 @@ import { registerBuiltinViewer } from './builtinViewers.js';
 import { createNotebookViewer } from './notebookViewer.js';
 import { createNotebookPageDefinition, loadPreferredKernel, notebookPageMarkup } from './notebookPage.js';
 import { createNotebookReferenceController } from './notebookReferenceController.js';
+import { listNotebookKernelChoices } from './notebookKernelChoices.js';
+import { openExtensionManager } from './extensionManagerV2.js';
 import { bindNotebookReferenceInspector, notebookReferenceActionMarkup, notebookReferenceInspectorMarkup } from './notebookReferenceInspector.js';
 import { createExtensionPageDataWriter, disposeExtensionPage, flushExtensionPage, installExtensionPage, renderExtensionPage } from './extensionPage.js';
 import { installAssetLibrary, type HcAssetView } from './assetLibrary.js';
@@ -872,12 +874,9 @@ function bindStaticActions(): void {
   });
   installExtensionPage({ viewport: () => el('viewport'), runtime: () => extensionRuntime });
   registerBuiltinViewer('hcanvas.notebook', createNotebookViewer({
-    request: api,
-    getKernelManager: () => kernelManager,
-    getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution),
-    getDocumentId: () => state.doc?.id || '', addToCanvas: notebookReferences.addToCanvas, notifyCellChange: notebookReferences.notifyCellChange, consumeFocusCell: notebookReferences.consumeFocusCell,
-    savePageData: saveExtensionPageData,
-    toast,
+    request: api, getKernelManager: () => kernelManager, getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution), getKernelChoices: listNotebookKernelChoices,
+    manageKernels: () => { void openExtensionManager({ request: api, openModal, closeModal, confirm: confirmDialog, toast }); }, getDocumentId: () => state.doc?.id || '', addToCanvas: notebookReferences.addToCanvas, notifyCellChange: notebookReferences.notifyCellChange, consumeFocusCell: notebookReferences.consumeFocusCell,
+    savePageData: saveExtensionPageData, toast,
   }));
   commandRegistry.register({ id: 'page.addExtension', title: 'Page: Add extension page', category: 'Page', handler: () => openAddExtensionPageModal() });
   commandRegistry.register({ id: 'terminal.toggle', title: 'Terminal: Toggle terminal panel', category: 'Terminal', handler: () => terminalDock?.toggle() });

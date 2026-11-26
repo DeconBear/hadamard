@@ -156,6 +156,7 @@ export async function openExtensionManager(ctx: ExtensionManagerContext): Promis
     '<p class="inspector-note">Project extensions: <code>.hcanvas/extensions/</code> · user extensions: <code>Hcanvas data root/hcanvas/extensions/</code>. v1 plugins in <code>.hcanvas/plugins/</code> remain supported.</p>' +
     '</div><div class="modal-foot">' + renderWorkspaceTrustButton(catalog.trust) + '<button class="btn tiny" data-extensions-gallery>Gallery</button><button class="btn tiny" data-extensions-install-npm>Install from npm…</button><button class="btn tiny" data-extensions-install-folder>Install folder…</button><button class="btn tiny" data-extensions-reload>Reload</button><button class="btn primary tiny" data-close>Done</button></div></div>';
   ctx.openModal(html);
+  window.dispatchEvent(new CustomEvent('hcanvas:extensions-changed'));
   const root = document.querySelector('.plugin-manager-modal');
   const refresh = async (): Promise<void> => {
     try { await loadExtensionCatalog(ctx.request); } catch { /* keep current */ }

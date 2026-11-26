@@ -9,7 +9,8 @@ import { installNotebookCellDragAndDrop } from './notebookCellDragAndDrop.js';
 import { installNotebookVariableDock } from './notebookVariableDock.js';
 import { installNotebookBlockInserter } from './notebookBlockInserter.js';
 import { insertNotebookCodeInMarkdown } from './notebookCodeInsertion.js';
-import { renderNotebookCodeCell, renderNotebookMarkdownCell } from './notebookCellMarkup.js';
+import { renderNotebookCodeCell, renderNotebookMarkdownCell, renderNotebookKernelOptions } from './notebookCellMarkup.js';
+import { MANAGE_NOTEBOOK_KERNELS } from './notebookKernelChoices.js';
 import { exportNotebookHtml } from './notebookExport.js';
 import { focusNotebookMarkdownAtEnd, mergeNotebookMarkdownSegments } from './notebookMarkdownSegments.js';
 import { renderNotebookTaskPanel } from './notebookTaskPanel.js';
@@ -47,6 +48,7 @@ const STOP = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3" y="3" widt
 export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEditorHandle {
   const { host, data } = options;
   const kernels = options.kernels;
+  const kernelChoices = options.getKernelChoices?.() || [...kernels];
   const editors = new Map<string, EditorView>();
   const markdownRevisions = new Map<string, number>();
   const undoHistory = new NotebookUndoHistory(20);
@@ -524,7 +526,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     });
   };
 
-  const renderCodeCell = (cell: NotebookEditorCell, index: number): string => renderNotebookCodeCell(data, kernels, cell, index);
+  const renderCodeCell = (cell: NotebookEditorCell, index: number): string => renderNotebookCodeCell(data, kernels, cell, index, kernelChoices);
   const renderMarkdownCell = (cell: NotebookEditorCell, index: number): string => renderNotebookMarkdownCell(cell, index, data.cells.length);
 
   function bindMarkdown(view: HTMLElement, signal: AbortSignal): void {
@@ -597,7 +599,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
         section.querySelectorAll<HTMLButtonElement>('[data-nb-down]').forEach(button => { button.disabled = index === data.cells.length - 1; });
         if (cell.kind === 'code') {
           const select = section.querySelector<HTMLSelectElement>('[data-nb-cell-kernel]');
-          if (select) select.value = cellKernel(data, kernels, cell)?.id || '';
+          if (select) { select.innerHTML = renderNotebookKernelOptions(kernelChoices, cell.kernelId || cellKernel(data, kernels, cell)?.id); select.value = cell.kernelId || cellKernel(data, kernels, cell)?.id || ''; }
           const count = section.querySelector<HTMLElement>('[data-nb-execution-count]');
           if (count) count.textContent = '[' + (cell.executionCount || ' ') + ']';
           const toggle = section.querySelector<HTMLElement>('[data-nb-toggle-code]');
@@ -721,6 +723,11 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     const select = (event.target as Element | null)?.closest<HTMLSelectElement>('[data-nb-cell-kernel]');
     if (!select) return;
     const cell = data.cells.find(item => item.id === select.dataset.nbCellKernel);
+    if (select.value === MANAGE_NOTEBOOK_KERNELS) {
+      select.value = cell?.kernelId || (cell ? cellKernel(data, kernels, cell)?.id : '') || '';
+      options.onManageKernels?.();
+      return;
+    }
     const kernel = kernels.find(item => item.id === select.value);
     if (!cell || !kernel) return;
     pushUndo();
@@ -952,6 +959,12 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     event.preventDefault();
   };
   document.addEventListener('keydown', onDocumentKeydown);
+  const onExtensionsChanged = (): void => {
+    kernels.splice(0, kernels.length, ...(options.getKernels?.() || options.kernels));
+    kernelChoices.splice(0, kernelChoices.length, ...(options.getKernelChoices?.() || kernels));
+    if (!disposed) renderCells();
+  };
+  window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
   renderVariables();
   renderCells();
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
@@ -970,6 +983,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       disposeCellDragAndDrop();
       disposeBlockInserter();
       window.removeEventListener('message', onWindowMessage);
+      window.removeEventListener('hcanvas:extensions-changed', onExtensionsChanged);
       document.removeEventListener('keydown', onDocumentKeydown);
       for (const editor of editors.values()) editor.destroy();
       editors.clear();
