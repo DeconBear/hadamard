@@ -48,6 +48,8 @@ No MCP or browser automation required. Just HTTP + JSON.
 
 Create a **Notebook page** in the app, or open a `.hnb.md` file from **Files**. Markdown is edited directly in the document, code cells run through enabled kernel extensions, and variables keep separate initial/current values. Bundled Python, C++ and GNU Octave kernel extensions are included; install the matching language runtime on PATH and trust the workspace before running process kernels. Jupyter `.ipynb` files are not imported or exported.
 
+Use **Add to canvas** on a code cell to place a live source/output reference on a Canvas or Infinite page. References retain the source Notebook and cell ID, resolve the latest output after a run, and can open and focus the source cell. They remain diagnostic placeholders if the source is missing; no output copy is stored in the canvas block.
+
 ## Extensions
 
 Manage extensions in the app or from the CLI. User-scope extensions live under your Hcanvas data root; project-scope extensions live in `.hcanvas/extensions/`. NPM installation verifies the tarball integrity and never runs package lifecycle scripts.

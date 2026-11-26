@@ -110,6 +110,8 @@ hcanvas doctor
 
 从 **Pages** 新建 Notebook 页面，或从 **Files** 打开 `.hnb.md` 文件。Markdown 在连续文档中直接编辑，代码单元通过已启用的内核扩展执行。内核补全会随输入出现，也可用 **Ctrl+Space** 触发；按 **Tab** 接受选中的补全项。变量区分**初始值**与**当前值**：Initialize / Run all 应用初始值，普通运行发布当前值；共享变量可在 Python、C++、GNU Octave 内核之间流转。
 
+代码单元头部的 **Add to canvas** 可将完整单元、仅源码或仅输出引用到 Canvas/Infinite 页面，也可新建 Infinite 页面。画布保存的是源 Notebook 与单元 ID 的引用，不是内容副本；重新运行源单元后，引用会读取最新结果。通过引用右上角的 **↗** 或 Inspector 的 **Open source cell** 可打开并定位源单元。源文件、页面或单元缺失时，引用会保留并显示诊断，恢复来源后可再次刷新。
+
 `.hnb.md` 的输出缓存在本地 Hcanvas 配置中，Notebook 页面的输出保存在原生文档中。HTML 导出会内联当前可见输出（包括图片资源），可以在 Hcanvas 之外打开。不导入或导出 Jupyter `.ipynb` 文件。
 
 ## 继续探索

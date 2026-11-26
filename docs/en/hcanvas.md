@@ -110,6 +110,8 @@ Open **Project Hub → Settings** in the desktop app. The dialog stores preferen
 
 Create a Notebook page from **Pages**, or open a `.hnb.md` file from **Files**. Markdown is edited directly in the continuous document; code cells run through enabled kernel extensions. Kernel completion opens while typing or with **Ctrl+Space**; press **Tab** to accept the selected completion. Variables keep separate **initial** and **current** values: Initialize/Run all applies initial values, while normal runs publish current values. Shared variables flow across Python, C++ and GNU Octave kernels.
 
+Use **Add to canvas** in a code cell header to reference the whole cell, source only, or output only from a Canvas/Infinite page, or create a new Infinite page. The canvas stores the Notebook source and cell ID rather than a content copy; re-running the source cell lets the reference resolve the latest result. Open and focus the source cell with **↗** on the reference or **Open source cell** in the Inspector. A reference remains visible with a diagnostic if its source file, page, or cell is missing, and can be refreshed after the source is restored.
+
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
 
 ## Keep exploring
