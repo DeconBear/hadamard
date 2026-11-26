@@ -22,7 +22,7 @@ async function main() {
     await mkdir(path.join(workspace, 'extensions'), { recursive: true });
     await cp(path.join(root, 'examples/hcanvas-extensions/python-kernel'), path.join(workspace, 'extensions/python-kernel'), { recursive: true });
     const fence = String.fromCharCode(96).repeat(3);
-    const source = ['---', 'hcanvas: notebook', 'kernel: python', '---', '', '# Interaction notebook', '', 'Energy: $E=mc^2$', '', fence + 'python exec', 'a = 1\nprint(a)', fence, '', fence + 'python exec', 'b = 2\nprint(b)', fence, ''].join('\n');
+    const source = ['---', 'hcanvas: notebook', 'kernel: python', '---', '', '# Interaction notebook', '', 'Energy: $E=mc^2$', '', fence + 'python exec', 'a = 1\nprint(a)', fence, '', fence + 'python exec', 'b = 2\nprint(b)', fence, '', '## Outline tail', ''].join('\n');
     await writeFile(path.join(workspace, 'interaction.hnb.md'), source, 'utf8');
     const layoutSource = ['# Layout', '', 'First **bold** paragraph.', '', 'Second paragraph.', '', 'Third paragraph.', '', fence + 'python exec', 'print("layout")', fence, ''].join('\n');
     await writeFile(path.join(workspace, 'layout.hnb.md'), layoutSource, 'utf8');
@@ -82,6 +82,14 @@ async function main() {
     assert('bottom Add a cell control is removed', await page.locator('[data-nb-end-add], .nb-end-add').count() === 0);
     assert('Notebook toolbar groups run and session controls', await page.locator('.nb-run-group [data-nb-runall], .nb-run-group [data-nb-run-scope], .nb-session-group [data-nb-restart], .nb-session-group [data-nb-tasks]').count() === 4);
     assert('variable dock starts collapsed without toolbar variable or global kernel controls', await page.locator('[data-nb-variable-body]').evaluate(element => element.classList.contains('hidden')) && await page.locator('[data-nb-variables], [data-nb-default-kernel]').count() === 0);
+    assert('Notebook outline starts as a compact collapsed rail', await page.locator('.nb-outline.collapsed').count() === 1);
+    await page.locator('[data-nb-outline-toggle]').click();
+    assert('Notebook outline expands to all headings', await page.locator('[data-nb-heading]').count() === 2 && await page.locator('[data-nb-outline-toggle]').getAttribute('aria-expanded') === 'true');
+    await page.locator('[data-nb-heading="1"]').click();
+    await page.waitForFunction(() => document.querySelector('.nb-markdown-body h2')?.classList.contains('nb-heading-target'));
+    assert('outline click navigates to the matching heading', true);
+    await page.locator('[data-nb-outline-toggle]').click();
+    assert('outline collapses after navigation', await page.locator('.nb-outline.collapsed').count() === 1);
 
     const firstEditor = page.locator('.nb-code-input').first();
     await firstEditor.evaluate(element => { element.dataset.nbKeep = 'preserved'; });
