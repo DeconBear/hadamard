@@ -435,10 +435,8 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     commandMode = false;
     markDirty();
     renderCells();
-    requestAnimationFrame(() => {
-      if (kind === 'code') editors.get(cell.id)?.focus();
-      else focusNotebookMarkdownAtEnd(cellElement(activeCellId)?.querySelector<HTMLElement>('[data-nb-markdown-view]'));
-    });
+    if (kind === 'code') focusCell(cell.id, true);
+    else requestAnimationFrame(() => focusNotebookMarkdownAtEnd(cellElement(activeCellId)?.querySelector<HTMLElement>('[data-nb-markdown-view]')));
   };
   const moveCell = (id: string, delta: number): void => {
     const index = data.cells.findIndex(cell => cell.id === id);

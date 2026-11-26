@@ -88,6 +88,9 @@ async function main() {
     await page.locator('[data-nb-add-code]').click();
     assert('insert preserves existing editor DOM', await firstEditor.evaluate(element => element.dataset.nbKeep) === 'preserved');
     assert('insert adds a cell', await page.locator('.nb-code').count() === 3);
+    const insertedEditor = page.locator('.nb-code').nth(2).locator('.cm-content');
+    await insertedEditor.waitFor();
+    assert('insert focuses the new code editor without Enter', await insertedEditor.evaluate(element => element === document.activeElement));
 
     const ids = await page.locator('.nb-code').evaluateAll(cells => cells.map(cell => cell.dataset.nbCell));
     await page.locator('.nb-code-input .cm-content').first().press('Shift+Enter');
