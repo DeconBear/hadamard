@@ -58,6 +58,8 @@ jobs:
         run: npm run test:hcanvas:e2e
       - name: Run Notebook interaction E2E
         run: npm run test:hcanvas:notebook:e2e
+      - name: Run Notebook canvas links E2E
+        run: npm run test:hcanvas:notebook:links:e2e
       - name: Run Notebook execution/edit E2E
         run: npm run test:hcanvas:notebook:execute-edit:e2e
       - name: Run extension E2E

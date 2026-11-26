@@ -1,5 +1,6 @@
 import type { HcPage } from '../types.js';
 import type { HcStoredOutput } from '../execOutputs.js';
+import type { NotebookSource } from '../notebook/references.js';
 import type { KernelDescriptor } from './kernelManager.js';
 import { genId } from './utils.js';
 import { mountNotebookEditor, type NotebookEditorCell, type NotebookEditorData, type NotebookEditorHandle } from './notebookEditor.js';
@@ -8,7 +9,11 @@ export interface NotebookPageDeps {
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
   getKernelManager(): import('./kernelManager.js').KernelManager | null;
   getKernels(): KernelDescriptor[];
+  getDocumentId(): string;
   savePageData(pageId: string, data: unknown): Promise<boolean>;
+  addToCanvas(source: NotebookSource, cellId: string): void;
+  notifyCellChange(source: NotebookSource, cellId?: string): void;
+  consumeFocusCell(source: NotebookSource): string | null;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
@@ -114,6 +119,7 @@ export function createNotebookPageDefinition(kernels: KernelDescriptor[], name =
 export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, context: NotebookPageContext): NotebookEditorHandle | null {
   if (!context.pageId) return null;
   const pageId = context.pageId;
+  const source: NotebookSource = { kind: 'page', docId: deps.getDocumentId(), pageId };
   const kernels = deps.getKernels();
   const data = normalizeNotebookPageData(context.data, kernels);
   host.classList.add('notebook-page-host');
@@ -126,6 +132,9 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
     data,
     request: deps.request,
     getKernelManager: deps.getKernelManager,
+    onAddToCanvas: cellId => deps.addToCanvas(source, cellId),
+    onCellChange: cellId => deps.notifyCellChange(source, cellId),
+    initialFocusCellId: deps.consumeFocusCell(source) || undefined,
     toast: deps.toast,
     persist: async snapshot => {
       const payload: NotebookPageData = { version: 1, ...snapshot };

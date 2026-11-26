@@ -13,6 +13,7 @@ export interface ClientBlockRenderContext {
   wrapHtml(html: string, pageId?: string, blockId?: string): string;
   setupHtmlEditing(iframe: HTMLIFrameElement, pageId: string, blockId?: string): void;
   execCell?(host: HTMLElement, block: HcBlock, page: HcPage): void;
+  notebookReference?(host: HTMLElement, block: HcBlock): void;
 }
 
 export interface ClientBlockDefinition {
@@ -136,6 +137,14 @@ function renderExec(block: HcBlock, page: HcPage, context: ClientBlockRenderCont
   return host;
 }
 
+function renderNotebookReference(block: HcBlock, context: ClientBlockRenderContext): HTMLElement {
+  const host = document.createElement('div');
+  host.className = 'notebook-reference';
+  if (context.notebookReference) context.notebookReference(host, block);
+  else host.innerHTML = '<div class="notebook-ref-error"><strong>Notebook references are unavailable</strong></div>';
+  return host;
+}
+
 function renderPlugin(block: HcBlock): HTMLElement {
   const host = document.createElement('div');
   host.className = 'block-plugin';
@@ -160,6 +169,7 @@ const definitions: ClientBlockDefinition[] = [
   { type: 'markdown', render: block => renderMarkdown(block) },
   { type: 'code', render: block => renderCode(block) },
   { type: 'exec', render: renderExec },
+  { type: 'notebook-ref', render: (block, _page, context) => renderNotebookReference(block, context) },
   { type: 'image', render: block => renderImage(block) },
   { type: 'math', render: block => renderMath(block) },
   { type: 'curve', render: block => renderCurve(block) },

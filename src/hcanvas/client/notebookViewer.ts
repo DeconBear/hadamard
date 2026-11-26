@@ -1,19 +1,14 @@
 import { notebookCellCacheKeys, parseNotebook, serializeNotebook, type NotebookCell, type ParsedNotebook } from '../notebook/format.js';
 import { selectOutputCacheEntries, type HcStoredOutput } from '../execOutputs.js';
-import type { KernelDescriptor, KernelManager } from './kernelManager.js';
+import type { KernelDescriptor } from './kernelManager.js';
 import { esc, genId } from './utils.js';
 import type { BuiltinViewer, BuiltinViewerContext } from './builtinViewers.js';
-import { mountNotebookPage, type NotebookPageContext } from './notebookPage.js';
+import { mountNotebookPage, type NotebookPageContext, type NotebookPageDeps } from './notebookPage.js';
 import { mountNotebookEditor, type NotebookEditorData, type NotebookEditorHandle } from './notebookEditor.js';
 import type { NotebookVariables } from '../notebook/variables.js';
+import type { NotebookSource } from '../notebook/references.js';
 
-export interface NotebookViewerDeps {
-  request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
-  getKernelManager(): KernelManager | null;
-  getKernels(): KernelDescriptor[];
-  savePageData(pageId: string, data: unknown): Promise<boolean>;
-  toast(message: string, kind?: 'info' | 'success' | 'error'): void;
-}
+export type NotebookViewerDeps = NotebookPageDeps;
 
 interface NotebookFileContext { rootId: string; path: string; }
 export interface NotebookCachedOutputs { outputs: HcStoredOutput[]; count?: number; source?: string; }
@@ -174,7 +169,8 @@ export function createNotebookViewer(deps: NotebookViewerDeps): BuiltinViewer {
   };
 }
 
-function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: NotebookFileContext): { dispose(): void } {
+function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: NotebookFileContext): { dispose(): void; flush(): Promise<void> } {
+  const source: NotebookSource = { kind: 'file', rootId: file.rootId, path: file.path };
   let disposed = false;
   let editor: NotebookEditorHandle | null = null;
   let outputCacheBudget = DEFAULT_OUTPUT_CACHE_BYTES;
@@ -252,6 +248,7 @@ function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: No
       const kernels = deps.getKernels();
       const cache = loadNotebookOutputCache(file.rootId, file.path);
       const data = notebookEditorDataFromFile(parsed, kernels, cache);
+      const needsStableIds = parsed.cells.some(cell => cell.kind === 'code' && !cell.id);
       if (!data.defaultKernelId) data.defaultKernelId = kernels[0]?.id || '';
       editor = mountNotebookEditor({
         host,
@@ -262,6 +259,9 @@ function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: No
         data,
         request: deps.request,
         getKernelManager: deps.getKernelManager,
+        onAddToCanvas: cellId => deps.addToCanvas(source, cellId),
+        onCellChange: cellId => deps.notifyCellChange(source, cellId),
+        initialFocusCellId: deps.consumeFocusCell(source) || undefined,
         exportIncludeOutputs: settings?.settings?.notebook?.htmlExportIncludeOutputs !== false,
         toast: deps.toast,
         onSaveConflict: showConflict,
@@ -304,12 +304,14 @@ function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: No
           saveCache(file.rootId, file.path, cache, outputCacheBudget);
         },
       });
+      if (needsStableIds) void editor.flush(true);
     } catch (error) {
       if (!disposed) host.innerHTML = '<div class="extension-viewer-error"><strong>Notebook failed to open</strong><small>' + esc(error instanceof Error ? error.message : String(error)) + '</small></div>';
     }
   };
   void boot();
   return {
+    async flush() { await editor?.flush(); },
     dispose() {
       disposed = true;
       editor?.dispose();

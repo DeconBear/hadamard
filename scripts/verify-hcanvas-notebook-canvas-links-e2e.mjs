@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const root = process.cwd();
+const port = Number(process.env.HCANVAS_LINKS_E2E_PORT || 46950);
+let browser;
+let server;
+
+function assert(name, condition, detail = '') {
+  if (!condition) throw new Error(name + (detail ? ': ' + detail : ''));
+  console.log('PASS ' + name);
+}
+
+const fence = String.fromCharCode(96).repeat(3);
+const initialNotebook = [
+  '---', 'hcanvas: notebook', 'title: Linked experiment', 'kernel: python', '---', '',
+  '# Linked experiment', '',
+  fence + 'python hc-cell=cell_main exec', 'print("version-1")', fence, '',
+  fence + 'python hc-cell=cell_other exec', 'print("other")', fence, '',
+].join('\n');
+
+async function main() {
+  const workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-notebook-links-'));
+  try {
+    await mkdir(path.join(workspace, 'extensions'), { recursive: true });
+    await cp(path.join(root, 'examples/hcanvas-extensions/python-kernel'), path.join(workspace, 'extensions/python-kernel'), { recursive: true });
+    await writeFile(path.join(workspace, 'linked.hnb.md'), initialNotebook, 'utf8');
+    server = spawn(process.execPath, ['bin/hcanvas.js', 'serve', '--workspace', workspace, '--port', String(port)], {
+      cwd: root,
+      env: { ...process.env, HCANVAS_CONFIG_HOME: path.join(workspace, '.config'), HCANVAS_HOME: path.join(workspace, '.home'), HADAMARD_HOME: path.join(workspace, '.home') },
+      stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+    });
+    let output = '';
+    const info = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('server startup timed out: ' + output)), 20_000);
+      server.stdout.on('data', chunk => {
+        output += String(chunk);
+        for (const line of output.split(/\r?\n/)) {
+          try { const value = JSON.parse(line); if (value.url && value.token) { clearTimeout(timer); resolve(value); return; } } catch { /* startup output */ }
+        }
+      });
+      server.stderr.on('data', chunk => { output += String(chunk); });
+      server.once('error', reject);
+      server.once('exit', code => reject(new Error('server exited ' + code + ': ' + output)));
+    });
+    const base = String(info.url).replace(/\/$/, '');
+    const api = async (pathname, init = {}) => {
+      const response = await fetch(base + pathname, { ...init, headers: { 'x-hcanvas-token': info.token, ...(init.body ? { 'content-type': 'application/json' } : {}) } });
+      return { status: response.status, body: await response.json() };
+    };
+    await api('/api/workspace/trust', { method: 'POST', body: JSON.stringify({ trust: 'trusted' }) });
+    await api('/api/extensions/trust', { method: 'POST', body: JSON.stringify({ id: 'com.hadamard.examples.python-kernel', trusted: true }) });
+
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    page.setDefaultTimeout(30_000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(700);
+    await page.locator('[data-sidebar-target="files"]').click();
+    await page.locator('#refreshFilesBtn').click();
+    await page.locator('.file-tree-root-name').first().click();
+    await page.locator('.file-tree-node', { hasText: 'linked.hnb.md' }).first().click();
+    await page.locator('.nb-code').first().waitFor();
+
+    const firstCell = page.locator('.nb-code[data-nb-cell="cell_main"]');
+    await firstCell.locator('[data-nb-run]').click();
+    await firstCell.locator('.nb-output').getByText('version-1').waitFor();
+    await firstCell.hover();
+    await firstCell.locator('[data-nb-add-canvas]').click();
+    await page.locator('.notebook-reference-picker').waitFor();
+    const targetPageId = await page.locator('#notebookRefTarget option').evaluateAll(options => {
+      const option = options.find(item => item.textContent?.includes('Infinite'));
+      return option?.value || '';
+    });
+    assert('target picker lists an Infinite canvas', Boolean(targetPageId));
+    await page.locator('#notebookRefView').selectOption('output');
+    await page.locator('#notebookRefTarget').selectOption(targetPageId);
+    await page.locator('#notebookRefCreate').click();
+    const reference = page.locator('.notebook-reference[data-notebook-ref-cell="cell_main"]');
+    await reference.waitFor();
+    await reference.getByText('version-1').waitFor();
+    assert('output reference renders the source result', await reference.locator('.notebook-ref-output').count() === 1);
+
+    await page.locator('body').click({ position: { x: 20, y: 20 } });
+    await page.keyboard.press('Control+Z');
+    await page.waitForFunction(() => !document.querySelector('.notebook-reference[data-notebook-ref-cell="cell_main"]'));
+    assert('canvas undo removes the reference', true);
+    await page.keyboard.press('Control+Shift+Z');
+    await reference.waitFor();
+    await reference.getByText('version-1').waitFor();
+    assert('canvas redo restores the same reference', true);
+
+    await page.waitForTimeout(250);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reference.waitFor();
+    await reference.getByText('version-1').waitFor();
+    assert('reference survives a full browser reload', true);
+
+    await reference.locator('[data-notebook-ref-open]').click();
+    await page.locator('.nb-code[data-nb-cell="cell_main"].nb-cell-active').waitFor();
+    assert('open source focuses the referenced file cell', true);
+    const editor = firstCell.locator('.cm-content');
+    await editor.click();
+    await editor.press('Control+A');
+    await editor.type('print("version-2")');
+    await firstCell.locator('[data-nb-run]').click();
+    await firstCell.locator('.nb-output').getByText('version-2').waitFor();
+    await page.locator('.workspace-tab.canvas-tab[data-tab-id$=":' + targetPageId + '"]').click();
+    await reference.getByText('version-2').waitFor();
+    assert('reference resolves the updated result after re-running the source', true);
+
+    await reference.locator('.block-hit').count().then(async count => {
+      if (count) return;
+      await page.locator('.block-wrap:has(.notebook-reference) .block-hit').click();
+    });
+    await page.locator('#blockNotebookRefView').waitFor();
+    await page.locator('#blockNotebookRefView').selectOption('source');
+    await page.locator('.notebook-reference .notebook-ref-source').getByText('print("version-2")').waitFor();
+    assert('Inspector switches a reference to read-only source view', await page.locator('.notebook-reference .notebook-ref-output').count() === 0);
+    await page.locator('#blockNotebookRefView').selectOption('output');
+    await reference.getByText('version-2').waitFor();
+
+    const remainingNotebook = [
+      '---', 'hcanvas: notebook', 'title: Linked experiment', 'kernel: python', '---', '',
+      '# Linked experiment', '',
+      fence + 'python hc-cell=cell_other exec', 'print("other")', fence, '',
+    ].join('\n');
+    await api('/api/files/write', { method: 'POST', body: JSON.stringify({ root: 'root_default', path: 'linked.hnb.md', content: remainingNotebook }) });
+    await reference.locator('[data-notebook-ref-refresh]').click();
+    await page.locator('[data-notebook-ref-error="cell-missing"]').waitFor();
+    assert('missing source cell preserves a diagnostic reference', (await reference.innerText()).includes('cell_main'));
+
+    await api('/api/files/delete', { method: 'POST', body: JSON.stringify({ root: 'root_default', path: 'linked.hnb.md' }) });
+    await reference.locator('[data-notebook-ref-refresh]').click();
+    await page.locator('[data-notebook-ref-error="source-missing"]').waitFor();
+    assert('missing source file has a distinct recoverable state', true);
+    assert('no browser page errors', errors.length === 0, errors.join('; '));
+    console.log('Notebook canvas links E2E passed');
+  } finally {
+    if (browser) await browser.close().catch(() => undefined);
+    if (server) server.kill();
+    await rm(workspace, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

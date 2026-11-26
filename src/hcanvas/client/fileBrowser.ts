@@ -62,7 +62,7 @@ export interface WorkspaceViewTab {
   id: string;
   title: string;
   icon?: string;
-  mount(host: HTMLElement): void | { dispose?(): void };
+  mount(host: HTMLElement): void | { flush?(): Promise<void> | void; dispose?(): void };
 }
 
 export interface FileBrowserOptions {
@@ -83,7 +83,9 @@ export interface FileBrowserOptions {
 export interface FileBrowserController {
   syncCanvasTab(docId: string, pageId: string, label: string): void;
   openViewTab(tab: WorkspaceViewTab): void;
+  openFile(rootId: string, path: string): Promise<void>;
   closeViewTab(id: string): void;
+  flushActiveView(): Promise<void>;
   refreshWorkspace(): Promise<void>;
 }
 
@@ -192,7 +194,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   let tabs: FileTab[] = [];
   let canvasTabs: CanvasTab[] = [];
   const viewTabs = new Map<string, WorkspaceViewTab>();
-  const viewDisposers = new Map<string, () => void>();
+  const viewMounts = new Map<string, { flush?(): Promise<void> | void; dispose?(): void }>();
   const closedCanvasTabs = new Set<string>();
   let activeId = '';
   let canvasLabel = options.canvasLabel();
@@ -270,10 +272,11 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   function teardownActiveView(): void {
     if (!activeId.startsWith('view:')) return;
     const id = activeId.slice('view:'.length);
-    const dispose = viewDisposers.get(id);
-    if (dispose) {
-      try { dispose(); } catch { /* view cleanup is best-effort */ }
-      viewDisposers.delete(id);
+    const mounted = viewMounts.get(id);
+    if (mounted) {
+      try { void Promise.resolve(mounted.flush?.()).catch(() => undefined); } catch { /* view cleanup is best-effort */ }
+      try { mounted.dispose?.(); } catch { /* view cleanup is best-effort */ }
+      viewMounts.delete(id);
     }
     document.body.classList.remove('workspace-view-mode');
   }
@@ -294,19 +297,26 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     surface = host;
     try {
       const mounted = tab.mount(host);
-      if (mounted && typeof mounted === 'object' && typeof mounted.dispose === 'function') {
-        viewDisposers.set(tab.id, () => mounted.dispose?.());
-      }
+      if (mounted && typeof mounted === 'object') viewMounts.set(tab.id, mounted);
     } catch (error) {
       host.innerHTML = '<p class="files-empty">' + escapeHtml(error instanceof Error ? error.message : String(error)) + '</p>';
     }
   }
 
+  async function flushActiveView(): Promise<void> {
+    if (!activeId.startsWith('view:')) return;
+    await viewMounts.get(activeId.slice('view:'.length))?.flush?.();
+  }
+
   function closeViewTab(id: string): void {
     const tab = viewTabs.get(id);
     if (!tab) return;
-    const dispose = viewDisposers.get(id);
-    if (dispose) { try { dispose(); } catch { /* ignore */ } viewDisposers.delete(id); }
+    const mounted = viewMounts.get(id);
+    if (mounted) {
+      try { void Promise.resolve(mounted.flush?.()).catch(() => undefined); } catch { /* ignore */ }
+      try { mounted.dispose?.(); } catch { /* ignore */ }
+      viewMounts.delete(id);
+    }
     viewTabs.delete(id);
     if (activeId !== 'view:' + id) { renderTabs(); return; }
     surface?.remove();
@@ -1018,10 +1028,11 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     if (tab) {
       const activeFile = tabs.some(item => item.id === activeId);
       if (detail.reopen === true || !activeFile) {
+        if (activeId.startsWith('view:')) teardownActiveView();
         activeId = tab.id;
         surface?.remove();
         surface = null;
-        document.body.classList.remove('file-browser-mode');
+        document.body.classList.remove('file-browser-mode', 'workspace-view-mode');
       }
       hideNoTabs();
       renderTabs();
@@ -1035,6 +1046,12 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     },
     openViewTab(tab: WorkspaceViewTab): void {
       openViewTab(tab);
+    },
+    openFile(rootId: string, path: string): Promise<void> {
+      return openFile(rootId, path);
+    },
+    flushActiveView(): Promise<void> {
+      return flushActiveView();
     },
     closeViewTab(id: string): void {
       closeViewTab(id);

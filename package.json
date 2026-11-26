@@ -264,6 +264,7 @@
     "test:hcanvas:extensions:e2e": "node scripts/verify-hcanvas-extensions-e2e.mjs",
     "test:hcanvas:npm-extension:e2e": "node scripts/verify-hcanvas-npm-extension-e2e.mjs",
     "test:hcanvas:notebook:e2e": "node scripts/verify-hcanvas-notebook-interactions-e2e.mjs",
+    "test:hcanvas:notebook:links:e2e": "node scripts/verify-hcanvas-notebook-canvas-links-e2e.mjs",
     "test:hcanvas:notebook:execute-edit:e2e": "node scripts/verify-hcanvas-notebook-execution-edit-e2e.mjs",
     "test:hcanvas:maxwell:e2e": "node scripts/verify-hcanvas-maxwell-e2e.mjs",
     "test:hcanvas:package": "node scripts/verify-hcanvas-package.mjs",

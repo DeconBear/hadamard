@@ -52,12 +52,15 @@ export interface NotebookEditorOptions {
   persistOutputs?(data: NotebookEditorData): void;
   /** Notified when persist throws, so a viewer can offer conflict recovery. */
   onSaveConflict?(error: unknown): void;
+  onAddToCanvas?(cellId: string): void;
+  onCellChange?(cellId?: string): void;
+  initialFocusCellId?: string;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
 export interface NotebookEditorHandle {
   dispose(): void;
-  flush(): Promise<void>;
+  flush(force?: boolean): Promise<void>;
   runAll(): Promise<void>;
 }
 
@@ -149,14 +152,14 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     });
     return saved;
   };
-  const flush = (): Promise<void> => {
-    if (editVersion === savedVersion) return saveChain;
+  const flush = (force = false): Promise<void> => {
+    if (!force && editVersion === savedVersion) return saveChain;
     const markdownSaved = syncMarkdownSources();
     const targetVersion = editVersion;
     const snapshot = copy(data);
     status('Saving…', 'saving');
     saveChain = saveChain.then(async () => {
-      if (savedVersion >= targetVersion) return;
+      if (!force && savedVersion >= targetVersion) return;
       try {
         await options.persist(snapshot);
         savedVersion = targetVersion;
@@ -245,6 +248,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     if (activeCellId) selectedCellIds.add(activeCellId);
     changeCellId = '';
     markDirty();
+    options.onCellChange?.();
     renderVariables();
     renderCells(true);
     syncSelection();
@@ -339,6 +343,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
         updateVariables(current.events);
         refreshOutput(cell);
         options.persistOutputs?.(data);
+        options.onCellChange?.(cell.id);
         markDirty();
         setCellStatus(cell.id, current.status === 'ok' ? (current.durationMs !== undefined ? (current.durationMs / 1000).toFixed(1) + 's' : 'Done') : current.status, current.status === 'ok' ? 'ok' : 'error');
         if (current.status === 'error' || current.status === 'failed') options.toast(current.error || 'Cell failed. See the output below the cell.', 'error');
@@ -513,7 +518,10 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     }
     const firstIndex = data.cells.findIndex(cell => removed.has(cell.id));
     data.cells = data.cells.filter(cell => !removed.has(cell.id));
-    for (const id of removed) selectedCellIds.delete(id);
+    for (const id of removed) {
+      selectedCellIds.delete(id);
+      options.onCellChange?.(id);
+    }
     if (removed.has(activeCellId)) activeCellId = data.cells[Math.min(Math.max(0, firstIndex), data.cells.length - 1)]?.id || '';
     activeCellId = mergeNotebookMarkdownSegments(data, activeCellId, selectedCellIds, markdownRevisions);
     if (!selectedCellIds.size && activeCellId) selectedCellIds.add(activeCellId);
@@ -704,7 +712,8 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     if (button.dataset.nbRun) {
       const cell = data.cells.find(item => item.id === button.dataset.nbRun);
       if (cell) void runCell(cell);
-    } else if (button.dataset.nbDelete) deleteCell(button.dataset.nbDelete);
+    } else if (button.dataset.nbAddCanvas) options.onAddToCanvas?.(button.dataset.nbAddCanvas);
+    else if (button.dataset.nbDelete) deleteCell(button.dataset.nbDelete);
     else if (button.dataset.nbUp) moveCell(button.dataset.nbUp, -1);
     else if (button.dataset.nbDown) moveCell(button.dataset.nbDown, 1);
     else if (button.dataset.nbInsertCode) insertCell(data.cells.findIndex(cell => cell.id === button.dataset.nbInsertCode) + 1, 'code');
@@ -729,6 +738,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
         refreshOutput(cell);
         markDirty();
         options.persistOutputs?.(data);
+        options.onCellChange?.(cell.id);
       }
     }
   });
@@ -969,6 +979,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   document.addEventListener('keydown', onDocumentKeydown);
   renderVariables();
   renderCells();
+  if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {
     flush,

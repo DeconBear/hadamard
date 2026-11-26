@@ -38,6 +38,10 @@ import { commandRegistry } from './commandRegistry.js';
 import { registerBuiltinViewer } from './builtinViewers.js';
 import { createNotebookViewer } from './notebookViewer.js';
 import { createNotebookPageDefinition, loadPreferredKernel, notebookPageMarkup } from './notebookPage.js';
+import { NotebookReferenceBroker } from './notebookReferences.js';
+import { createNotebookReferenceBlockRenderer } from './notebookReferenceBlocks.js';
+import { openNotebookReferencePicker, type NotebookReferenceTarget } from './notebookReferenceActions.js';
+import { NOTEBOOK_REFERENCE_BLOCK, notebookReferenceFromData, sameNotebookSource, type NotebookCellReference, type NotebookSource } from '../notebook/references.js';
 import { disposeExtensionPage, flushExtensionPage, installExtensionPage, renderExtensionPage } from './extensionPage.js';
 import { installAssetLibrary, type HcAssetView } from './assetLibrary.js';
 import { installHistoryPanel } from './historyPanel.js';
@@ -196,6 +200,15 @@ const state: UiState = {
   presenting: false, presentIndex: 0, sourceModalOpen: false,
   tool: 'select', showGrid: true, snap: true, spaceHeld: false, pendingInsert: null, pendingShape: null,
 };
+let pendingNotebookFocus: { source: NotebookSource; cellId: string } | null = null;
+const notebookReferenceBroker = new NotebookReferenceBroker({
+  request: api,
+  getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution),
+});
+const notebookReferenceBlocks = createNotebookReferenceBlockRenderer({
+  broker: notebookReferenceBroker,
+  openSource: reference => { void openNotebookSource(reference).catch(error => toast(error instanceof Error ? error.message : String(error), 'error')); },
+});
 const markdownPages = new MarkdownPageController({
   getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: (ops, options) => applyOps(ops, options),
@@ -870,6 +883,15 @@ function bindStaticActions(): void {
     request: api,
     getKernelManager: () => kernelManager,
     getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution),
+    getDocumentId: () => state.doc?.id || '',
+    addToCanvas: (source, cellId) => showNotebookReferencePicker(source, cellId),
+    notifyCellChange: (source, cellId) => notebookReferenceBroker.publish({ source, ...(cellId ? { cellId } : {}) }),
+    consumeFocusCell: source => {
+      if (!pendingNotebookFocus || !sameNotebookSource(pendingNotebookFocus.source, source)) return null;
+      const cellId = pendingNotebookFocus.cellId;
+      pendingNotebookFocus = null;
+      return cellId;
+    },
     savePageData: async (pageId, data) => {
       const page = state.doc?.pages.find(item => item.id === pageId);
       // A stale save must not write the old page into the new document.
@@ -2055,7 +2077,7 @@ function renderCanvasPage(container: HTMLElement, page: HcPage): void {
     const editing = state.editing?.pageId === page.id && state.editing?.blockId === block.id;
     const content = document.createElement('div');
     content.className = 'block-content';
-    content.appendChild(renderCanvasBlockContent(block, page, { editing, wrapHtml: wrapBlockHtml, setupHtmlEditing, execCell: (host, bloc, pg) => mountExecCell(host, bloc, pg) }));
+    content.appendChild(renderCanvasBlockContent(block, page, { editing, wrapHtml: wrapBlockHtml, setupHtmlEditing, execCell: (host, bloc, pg) => mountExecCell(host, bloc, pg), notebookReference: (host, block) => notebookReferenceBlocks.mount(host, block) }));
     wrap.appendChild(content);
     if (!editing) {
       const hit = document.createElement('div');
@@ -2075,7 +2097,7 @@ function previewBlockStyle(blockId: string, stylePatch: Record<string, unknown>)
   const content = wrap?.querySelector<HTMLElement>('.block-content');
   if (!block || !content) return;
   const preview = { ...block, style: { ...(block.style || {}), ...stylePatch } };
-  content.replaceChildren(renderCanvasBlockContent(preview, page, { editing: false, wrapHtml: wrapBlockHtml, setupHtmlEditing, execCell: (host, bloc, pg) => mountExecCell(host, bloc, pg) }));
+  content.replaceChildren(renderCanvasBlockContent(preview, page, { editing: false, wrapHtml: wrapBlockHtml, setupHtmlEditing, execCell: (host, bloc, pg) => mountExecCell(host, bloc, pg), notebookReference: (host, block) => notebookReferenceBlocks.mount(host, block) }));
 }
 function previewPageBackground(color: string): void {
   const page = activePage();
@@ -2854,6 +2876,7 @@ function renderBlockInspector(): void {
   const block = activeBlock();
   const page = activePage();
   if (!block || !page) return;
+  const notebookReference = notebookReferenceFromData(block.data);
   const root = el('inspectorPanel');
   let html = '<section class="inspector-section"><div class="inspector-title">Block · ' + esc(block.type) + '</div>';
   html += field('blockName', 'Name', '<input id="blockName" value="' + esc(block.name || '') + '" placeholder="Optional label">');
@@ -2861,11 +2884,16 @@ function renderBlockInspector(): void {
   html += '<div class="field-row">' + field('blockW', 'W', '<input id="blockW" type="number" value="' + block.w + '">') + field('blockH', 'H', '<input id="blockH" type="number" value="' + block.h + '">') + '</div>';
   if (block.type === 'html') html += '<div class="hint-card">Double-click the block to edit HTML in place. Stable IDs stay attached to elements.</div>';
   if (block.shape === 'frame') html += '<div class="hint-card">A frame is a visual container, not a canvas boundary. It does not clip content. Drag the frame to move its <code>frameId</code> children, or <strong>Dissolve frame</strong> to keep children and remove the frame.</div>';
+  if (block.type === NOTEBOOK_REFERENCE_BLOCK) {
+    html += '<div class="field"><span>Notebook content</span><select id="blockNotebookRefView"><option value="cell"' + (notebookReference?.view === 'cell' ? ' selected' : '') + '>Code and output</option><option value="source"' + (notebookReference?.view === 'source' ? ' selected' : '') + '>Source only</option><option value="output"' + (notebookReference?.view === 'output' ? ' selected' : '') + '>Output only</option></select></div>';
+    html += '<div class="hint-card">Linked to <code>' + esc(notebookReference?.cellId || 'invalid reference') + '</code>. Edit and run code in the source Notebook; this canvas block stays read-only.</div>';
+  }
   html += '<div class="actions-row">';
   if (block.type === 'html') html += '<button id="blockEditHtmlBtn" class="btn tiny primary">Edit HTML</button><button id="blockSourceBtn" class="btn tiny">Source</button>';
   if (block.type === 'markdown' || block.type === 'code' || block.type === 'text') html += '<button id="blockSourceBtn" class="btn tiny">Edit source</button>';
   if (block.type === 'math') html += '<button id="blockMathEditBtn" class="btn tiny primary">Edit formula</button>';
   if (block.type === 'image') html += '<button id="blockImageBtn" class="btn tiny">Set image URL</button>';
+  if (block.type === NOTEBOOK_REFERENCE_BLOCK) html += '<button id="blockNotebookRefOpen" class="btn tiny primary">Open source cell</button><button id="blockNotebookRefRefresh" class="btn tiny">Refresh</button>';
   if (block.shape === 'frame') html += '<button id="blockDissolveFrameBtn" class="btn tiny">Dissolve frame</button>';
   html += '<button id="blockFrontBtn" class="btn tiny">Front</button><button id="blockBackBtn" class="btn tiny">Back</button><button id="blockDeleteBtn" class="btn tiny danger">Delete</button></div></section>';
   html += '<section class="inspector-section"><div class="inspector-title">Style</div>';
@@ -2913,6 +2941,15 @@ function bindBlockInspector(block: HcBlock): void {
   qs<HTMLButtonElement>('#blockEditHtmlBtn')?.addEventListener('click', () => enterHtmlEdit(page.id, block.id));
   qs<HTMLButtonElement>('#blockSourceBtn')?.addEventListener('click', () => openSourceEditor({ pageId: page.id, blockId: block.id }));
   qs<HTMLButtonElement>('#blockImageBtn')?.addEventListener('click', () => openImageModal(block));
+  const notebookReference = notebookReferenceFromData(block.data);
+  if (notebookReference) {
+    qs<HTMLSelectElement>('#blockNotebookRefView')?.addEventListener('change', event => {
+      const view = (event.target as HTMLSelectElement).value as NotebookCellReference['view'];
+      void update({ data: { notebookReference: { ...notebookReference, view } } });
+    });
+    qs<HTMLButtonElement>('#blockNotebookRefOpen')?.addEventListener('click', () => { void openNotebookSource(notebookReference).catch(error => toast(error instanceof Error ? error.message : String(error), 'error')); });
+    qs<HTMLButtonElement>('#blockNotebookRefRefresh')?.addEventListener('click', () => notebookReferenceBroker.publish({ source: notebookReference.source, cellId: notebookReference.cellId }));
+  }
   qs<HTMLInputElement>('#blockRotation')?.addEventListener('change', event => { void update({ rotation: Number((event.target as HTMLInputElement).value) || 0 }); });
   qs<HTMLButtonElement>('#blockMathEditBtn')?.addEventListener('click', () => openFormulaModal(block));
   qs<HTMLTextAreaElement>('#blockMathTex')?.addEventListener('change', event => { void update({ data: { ...(block.data || {}), tex: (event.target as HTMLTextAreaElement).value } }); });
@@ -3205,10 +3242,10 @@ async function dissolveFrame(block: HcBlock): Promise<void> {
   setBlockSelection(children.map(child => child.id));
   toast('Frame dissolved; ' + children.length + ' child block(s) kept', 'success');
 }
-async function addBlock(type: HcBlock['type'], extra: Partial<HcBlock> = {}, position?: { x: number; y: number }): Promise<void> {
+async function addBlock(type: HcBlock['type'], extra: Partial<HcBlock> = {}, position?: { x: number; y: number }): Promise<boolean> {
   const page = activePage();
-  if (!page) return;
-  if (page.mode === 'html' || page.mode === 'extension') { toast('Add blocks on a canvas or infinite page, not an HTML or extension page.', 'error'); return; }
+  if (!page) return false;
+  if (page.mode === 'html' || page.mode === 'extension') { toast('Add blocks on a canvas or infinite page, not an HTML or extension page.', 'error'); return false; }
   const z = Math.max(0, ...(page.blocks || []).map(block => block.z)) + 1;
   const center = position || (page.mode === 'infinite' ? viewportWorldCenter() : { x: page.width / 2, y: page.height / 2 });
   const blockW = Number(extra.w) || 420;
@@ -3228,6 +3265,7 @@ async function addBlock(type: HcBlock['type'], extra: Partial<HcBlock> = {}, pos
   };
   const result = await applyOps([{ op: 'add_block', pageId: page.id, block }], { refreshArtboard: true });
   if (result) setBlockSelection([block.id], block.id);
+  return Boolean(result);
 }
 function openImageModal(block?: HcBlock): void {
   const page = activePage();
@@ -3355,6 +3393,56 @@ async function openAddPageModal(): Promise<void> {
 async function addPluginPage(page: HcPage): Promise<void> {
   const result = await applyOps([{ op: 'add_page', page }], { refreshArtboard: false });
   if (result) { state.activePageId = page.id; state.activeBlockId = null; state.fittedPageId = null; renderAll(); void syncActive(); }
+}
+
+function showNotebookReferencePicker(source: NotebookSource, cellId: string): void {
+  if (!state.doc) { toast('Open a document before adding a Notebook reference.', 'info'); return; }
+  openNotebookReferencePicker({
+    doc: state.doc,
+    source,
+    cellId,
+    openModal,
+    closeModal,
+    submit: submitNotebookReference,
+    toast,
+  });
+}
+
+async function submitNotebookReference(reference: NotebookCellReference, target: NotebookReferenceTarget): Promise<void> {
+  await fileBrowser?.flushActiveView();
+  await flushExtensionPage();
+  await notebookReferenceBroker.resolve(reference);
+  if (target.kind === 'new-infinite') {
+    const page: HcPage = { id: genId('page'), name: 'Notebook links', mode: 'infinite', width: 4800, height: 3200, background: '#f8f6f1', blocks: [] };
+    await addPluginPage(page);
+    if (state.activePageId !== page.id) throw new Error('The destination canvas could not be created.');
+    notifyCanvasTab();
+  } else {
+    if (!state.doc?.pages.some(page => page.id === target.pageId && (page.mode === 'canvas' || page.mode === 'infinite'))) throw new Error('The destination canvas no longer exists.');
+    selectPage(target.pageId);
+  }
+  const created = await addBlock(NOTEBOOK_REFERENCE_BLOCK, {
+    name: 'Notebook ' + reference.view,
+    data: { notebookReference: reference },
+    w: reference.view === 'source' ? 560 : 640,
+    h: reference.view === 'cell' ? 480 : reference.view === 'output' ? 360 : 300,
+  });
+  if (!created) throw new Error('The Notebook reference could not be saved.');
+  toast('Notebook reference added. Re-run the source cell to update it.', 'success');
+}
+
+async function openNotebookSource(reference: NotebookCellReference): Promise<void> {
+  pendingNotebookFocus = { source: reference.source, cellId: reference.cellId };
+  try {
+    if (reference.source.kind === 'page') await openDoc(reference.source.docId, reference.source.pageId);
+    else {
+      if (!fileBrowser) throw new Error('The workspace file browser is unavailable.');
+      await fileBrowser.openFile(reference.source.rootId, reference.source.path);
+    }
+  } catch (error) {
+    pendingNotebookFocus = null;
+    throw error;
+  }
 }
 
 function openAssetPreview(asset: HcAssetView): void {
