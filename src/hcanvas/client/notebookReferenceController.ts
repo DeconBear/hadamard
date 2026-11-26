@@ -2,7 +2,7 @@ import type { HcBlock, HcDocument, HcPage } from '../types.js';
 import type { KernelDescriptor, KernelRequest } from './kernelManager.js';
 import { NotebookReferenceBroker } from './notebookReferences.js';
 import { createNotebookReferenceBlockRenderer } from './notebookReferenceBlocks.js';
-import { openNotebookReferencePicker, type NotebookReferenceTarget } from './notebookReferenceActions.js';
+import { loadNotebookReferenceDocuments, openNotebookReferencePicker, type NotebookReferenceTarget } from './notebookReferenceActions.js';
 import {
   NOTEBOOK_REFERENCE_BLOCK,
   sameNotebookSource,
@@ -20,7 +20,7 @@ export interface NotebookReferenceControllerDeps {
   selectPage(pageId: string): void;
   addPage(page: HcPage): Promise<void>;
   addBlock(type: HcBlock['type'], extra: Partial<HcBlock>): Promise<boolean>;
-  openDoc(docId: string, pageId: string): Promise<void>;
+  openDoc(docId: string, pageId?: string): Promise<void>;
   openFile(rootId: string, path: string): Promise<void>;
   notifyCanvasTab(): void;
   openModal(html: string): void;
@@ -51,13 +51,15 @@ export function createNotebookReferenceController(deps: NotebookReferenceControl
     await deps.flushSources();
     await broker.resolve(reference);
     if (target.kind === 'new-infinite') {
+      if (deps.getDocument()?.id !== target.docId) await deps.openDoc(target.docId);
       const page: HcPage = { id: deps.newId('page'), name: 'Notebook links', mode: 'infinite', width: 4800, height: 3200, background: '#f8f6f1', blocks: [] };
       await deps.addPage(page);
       if (deps.getActivePageId() !== page.id) throw new Error('The destination canvas could not be created.');
       deps.notifyCanvasTab();
     } else {
+      if (deps.getDocument()?.id === target.docId) deps.selectPage(target.pageId);
+      else await deps.openDoc(target.docId, target.pageId);
       if (!deps.getDocument()?.pages.some(page => page.id === target.pageId && (page.mode === 'canvas' || page.mode === 'infinite'))) throw new Error('The destination canvas no longer exists.');
-      deps.selectPage(target.pageId);
     }
     const created = await deps.addBlock(NOTEBOOK_REFERENCE_BLOCK, {
       name: 'Notebook ' + reference.view,
@@ -72,9 +74,11 @@ export function createNotebookReferenceController(deps: NotebookReferenceControl
   return {
     mount(host: HTMLElement, block: HcBlock): void { renderer.mount(host, block); },
     addToCanvas(source: NotebookSource, cellId: string): void {
-      const doc = deps.getDocument();
-      if (!doc) { deps.toast('Open a document before adding a Notebook reference.', 'info'); return; }
-      openNotebookReferencePicker({ doc, source, cellId, openModal: deps.openModal, closeModal: deps.closeModal, submit, toast: deps.toast });
+      const currentDocId = deps.getDocument()?.id || '';
+      if (!currentDocId) { deps.toast('Open a document before adding a Notebook reference.', 'info'); return; }
+      void loadNotebookReferenceDocuments(deps.request).then(documents => {
+        openNotebookReferencePicker({ documents, currentDocId, source, cellId, openModal: deps.openModal, closeModal: deps.closeModal, submit, toast: deps.toast });
+      }).catch(error => deps.toast(error instanceof Error ? error.message : String(error), 'error'));
     },
     notifyCellChange(source: NotebookSource, cellId?: string): void {
       broker.publish({ source, ...(cellId ? { cellId } : {}) });

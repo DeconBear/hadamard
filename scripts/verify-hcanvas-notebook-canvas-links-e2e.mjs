@@ -74,13 +74,14 @@ async function main() {
     await firstCell.hover();
     await firstCell.locator('[data-nb-add-canvas]').click();
     await page.locator('.notebook-reference-picker').waitFor();
-    const targetPageId = await page.locator('#notebookRefTarget option').evaluateAll(options => {
+    const targetValue = await page.locator('#notebookRefTarget option').evaluateAll(options => {
       const option = options.find(item => item.textContent?.includes('Infinite'));
       return option?.value || '';
     });
+    const targetPageId = targetValue.split(':').pop() || '';
     assert('target picker lists an Infinite canvas', Boolean(targetPageId));
     await page.locator('#notebookRefView').selectOption('output');
-    await page.locator('#notebookRefTarget').selectOption(targetPageId);
+    await page.locator('#notebookRefTarget').selectOption(targetValue);
     await page.locator('#notebookRefCreate').click();
     const reference = page.locator('.notebook-reference[data-notebook-ref-cell="cell_main"]');
     await reference.waitFor();
@@ -163,7 +164,8 @@ async function main() {
     await nativeCell.hover();
     await nativeCell.locator('[data-nb-add-canvas]').click();
     await page.locator('#notebookRefView').selectOption('output');
-    await page.locator('#notebookRefTarget').selectOption('__new_infinite');
+    const newInfiniteTarget = await page.locator('#notebookRefTarget option').evaluateAll(options => options.find(option => option.textContent === 'New Infinite canvas')?.value || '');
+    await page.locator('#notebookRefTarget').selectOption(newInfiniteTarget);
     await page.locator('#notebookRefCreate').click();
     const nativeReference = page.locator('.notebook-reference[data-notebook-ref-cell="native_cell"]');
     await nativeReference.waitFor();
@@ -207,6 +209,28 @@ async function main() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('[data-notebook-ref-error="invalid-reference"]').waitFor();
     assert('malformed reference is isolated without breaking the canvas', true);
+
+    const secondDocument = await api('/api/docs', { method: 'POST', body: JSON.stringify({ title: 'Second linked document', preset: { id: 'infinite', title: 'Cross-document results', mode: 'infinite', width: 4800, height: 3200, background: '#f8f6f1', blocks: [] } }) });
+    assert('second canvas document is created', secondDocument.status === 201, JSON.stringify(secondDocument.body));
+    const secondDocId = secondDocument.body.doc.id;
+    const secondPageId = secondDocument.body.doc.pages[0].id;
+    await nativeReference.locator('[data-notebook-ref-open]').click();
+    await nativeCell.waitFor();
+    await nativeCell.locator('[data-nb-run]').click();
+    await nativeCell.locator('.nb-output').getByText('native-2').waitFor();
+    await nativeCell.hover();
+    await nativeCell.locator('[data-nb-add-canvas]').click();
+    await page.locator('#notebookRefView').selectOption('output');
+    await page.locator('#notebookRefTarget').selectOption('page:' + secondDocId + ':' + secondPageId);
+    await page.locator('#notebookRefCreate').click();
+    const crossDocumentReference = page.locator('.notebook-reference[data-notebook-ref-cell="native_cell"]');
+    await crossDocumentReference.waitFor();
+    await crossDocumentReference.getByText('native-2').waitFor();
+    const crossDocState = await api('/api/state');
+    assert('reference targets a specific page in another document', crossDocState.body.active.docId === secondDocId && crossDocState.body.active.pageId === secondPageId, JSON.stringify(crossDocState.body.active));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await crossDocumentReference.getByText('native-2').waitFor();
+    assert('cross-document reference survives a full reload', true);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
     console.log('Notebook canvas links E2E passed');
   } finally {
