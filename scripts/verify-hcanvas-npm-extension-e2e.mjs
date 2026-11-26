@@ -40,7 +40,7 @@ async function createPackage(base, version, integrityOverride) {
   await writeFile(path.join(packageDir, 'LICENSE'), 'MIT\n');
   await writeFile(path.join(packageDir, 'dist', 'index.js'), 'export const version = "' + version + '";\n');
   const tarball = path.join(dir, 'package.tgz');
-  execFileSync('tar', ['-czf', tarball, '-C', dir, 'package'], { stdio: 'pipe' });
+  execFileSync('tar', [...(process.platform === 'win32' ? ['--force-local'] : []), '-czf', tarball, '-C', dir, 'package'], { stdio: 'pipe' });
   const bytes = await (await import('node:fs/promises')).readFile(tarball);
   return { version, bytes, integrity: integrityOverride || ('sha512-' + createHash('sha512').update(bytes).digest('base64')) };
 }
