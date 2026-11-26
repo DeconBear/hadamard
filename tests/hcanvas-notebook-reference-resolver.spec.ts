@@ -78,7 +78,6 @@ describe('Notebook reference broker', () => {
   });
 
   it('invalidates an in-flight read when the cell changes', async () => {
-    let revision = 0;
     const broker = new NotebookReferenceBroker(depsFor(async () => {
       await new Promise(resolve => setTimeout(resolve, 1));
       return { doc: documentWithCell() };
@@ -88,8 +87,19 @@ describe('Notebook reference broker', () => {
     const second = broker.resolve(pageReference);
     expect(second).not.toBe(first);
     await Promise.all([first, second]);
-    revision += 1;
-    expect(revision).toBe(1);
+  });
+
+  it('resolves a restored source cell instead of retaining a missing result', async () => {
+    let doc = documentWithCell();
+    const broker = new NotebookReferenceBroker(depsFor(async () => ({ doc })));
+    await expect(broker.resolve(pageReference)).resolves.toMatchObject({ cell: { source: 'print("one")' } });
+    doc = documentWithCell();
+    doc.pages[0]!.extension!.data = { cells: [] };
+    broker.publish({ source: pageReference.source, cellId: pageReference.cellId });
+    await expect(broker.resolve(pageReference)).rejects.toMatchObject({ code: 'cell-missing' });
+    doc = documentWithCell('print("restored")');
+    broker.publish({ source: pageReference.source, cellId: pageReference.cellId });
+    await expect(broker.resolve(pageReference)).resolves.toMatchObject({ cell: { source: 'print("restored")' } });
   });
 
   it('notifies only references matching the changed source and cell', () => {

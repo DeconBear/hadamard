@@ -140,6 +140,73 @@ async function main() {
     await reference.locator('[data-notebook-ref-refresh]').click();
     await page.locator('[data-notebook-ref-error="source-missing"]').waitFor();
     assert('missing source file has a distinct recoverable state', true);
+
+    const activeState = await api('/api/state');
+    const docId = activeState.body.active.docId;
+    const nativePage = {
+      id: 'page_native_notebook', name: 'Native linked notebook', mode: 'extension', width: 1280, height: 820, background: '#fff',
+      extension: { format: 'hadamard-notebook', data: {
+        version: 1, defaultKernelId: 'python', variables: {}, initialVariables: {}, variablesInitialized: false,
+        cells: [{ id: 'native_cell', kind: 'code', source: 'print("native-1")', language: 'python', kernelId: 'python', executable: true, outputs: [] }],
+      } },
+    };
+    let sourceDoc = await api('/api/docs/' + docId);
+    const addNative = await api('/api/docs/' + docId + '/apply', { method: 'POST', body: JSON.stringify({ ops: [{ op: 'add_page', page: nativePage }], baseRevision: sourceDoc.body.doc.revision }) });
+    assert('native Notebook page is created', addNative.status === 200, JSON.stringify(addNative.body));
+    await page.locator('[data-sidebar-target="pages"]').click();
+    await page.locator('.page-open[data-page-id="page_native_notebook"]').waitFor();
+    await page.locator('.page-open[data-page-id="page_native_notebook"]').click();
+    const nativeCell = page.locator('.nb-code[data-nb-cell="native_cell"]');
+    await nativeCell.waitFor();
+    await nativeCell.locator('[data-nb-run]').click();
+    await nativeCell.locator('.nb-output').getByText('native-1').waitFor();
+    await nativeCell.hover();
+    await nativeCell.locator('[data-nb-add-canvas]').click();
+    await page.locator('#notebookRefView').selectOption('output');
+    await page.locator('#notebookRefTarget').selectOption('__new_infinite');
+    await page.locator('#notebookRefCreate').click();
+    const nativeReference = page.locator('.notebook-reference[data-notebook-ref-cell="native_cell"]');
+    await nativeReference.waitFor();
+    await nativeReference.getByText('native-1').waitFor();
+    const nativeCanvasTabId = await page.locator('.workspace-tab.canvas-tab.active').getAttribute('data-tab-id');
+    const nativeCanvasPageId = nativeCanvasTabId?.split(':').pop() || '';
+    sourceDoc = await api('/api/docs/' + docId);
+    assert('new destination is a real Infinite page', sourceDoc.body.doc.pages.some(item => item.id === nativeCanvasPageId && item.mode === 'infinite'));
+    const nativeCanvasTab = page.locator('.workspace-tab.canvas-tab[data-tab-id="' + nativeCanvasTabId + '"]');
+
+    await page.waitForTimeout(250);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await nativeReference.waitFor();
+    await nativeReference.getByText('native-1').waitFor();
+    assert('native page output reference survives a full reload', true);
+    await nativeReference.locator('[data-notebook-ref-open]').click();
+    await page.locator('.nb-code[data-nb-cell="native_cell"].nb-cell-active').waitFor();
+    assert('open source focuses a native Notebook page cell', true);
+    const nativeEditor = nativeCell.locator('.cm-content');
+    await nativeEditor.click();
+    await nativeEditor.press('Control+A');
+    await nativeEditor.type('print("native-2")');
+    await nativeCell.locator('[data-nb-run]').click();
+    await nativeCell.locator('.nb-output').getByText('native-2').waitFor();
+    await nativeCanvasTab.click();
+    await nativeReference.getByText('native-2').waitFor();
+    assert('native page re-run updates the referenced result', true);
+
+    await nativeReference.locator('[data-notebook-ref-open]').click();
+    await nativeCell.waitFor();
+    await nativeCell.locator('[data-nb-clear]').click();
+    await nativeCanvasTab.click();
+    await nativeReference.getByText('No output yet. Run the source cell to update this reference.').waitFor();
+    assert('clearing native output produces an explicit empty reference', true);
+
+    sourceDoc = await api('/api/docs/' + docId);
+    const invalidBlock = { id: 'block_invalid_ref', type: 'notebook-ref', x: 40, y: 40, w: 420, h: 220, z: 100, data: { notebookReference: { version: 1, view: 'cell' } } };
+    const addInvalid = await api('/api/docs/' + docId + '/apply', { method: 'POST', body: JSON.stringify({ ops: [{ op: 'add_block', pageId: nativeCanvasPageId, block: invalidBlock }], baseRevision: sourceDoc.body.doc.revision }) });
+    assert('invalid reference fixture is accepted as non-executable data', addInvalid.status === 200, JSON.stringify(addInvalid.body));
+    await page.waitForTimeout(300);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('[data-notebook-ref-error="invalid-reference"]').waitFor();
+    assert('malformed reference is isolated without breaking the canvas', true);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
     console.log('Notebook canvas links E2E passed');
   } finally {
