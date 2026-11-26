@@ -86,7 +86,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     '<section class="nb-variable-panel collapsed" data-nb-variable-panel aria-label="Shared variables"><div class="nb-variable-bar"><button type="button" class="nb-variable-expand" data-nb-variable-expand aria-label="Expand variables" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><span class="nb-variable-summary">Inputs &amp; current values <span data-nb-variable-count></span></span><button type="button" class="nb-variable-popout" data-nb-variable-popout title="Pop out variables" aria-label="Pop out variables">↗</button></div><div class="nb-variable-body hidden" data-nb-variable-body></div></section>' +
     '<header class="nb-toolbar"><div class="nb-title"><strong>' + esc(options.title) + '</strong><small>' + esc(options.subtitle) + '</small></div>' +
     '<div class="nb-actions"><div class="nb-run-group">' +
-    '<button type="button" class="btn tiny primary nb-run-all" data-nb-runall>' + PLAY + '<span>Run all</span></button>' +
+    '<button type="button" class="btn tiny primary nb-run-all" data-nb-runall title="Run all (Ctrl/Cmd+Shift+Enter)">' + PLAY + '<span>Run all</span></button>' +
     '<button type="button" class="btn tiny" data-nb-run-selected>Run selected</button>' +
     '<button type="button" class="btn tiny" data-nb-run-affected title="Run cells affected by source or variable changes" disabled>Run affected</button>' +
     '<select class="nb-kernel nb-run-scope" data-nb-run-scope aria-label="Run range" title="Run range"><option value="">More run…</option><option value="above">Run above</option><option value="below">Run below</option><option value="changed">Run changed</option><option value="restart">Restart &amp; Run all</option></select></div>' +
@@ -98,7 +98,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     '</div></header>' +
     '<section class="nb-task-panel hidden" data-nb-task-panel aria-label="Notebook executions"></section>' +
     '<main class="nb-cells" data-nb-cells></main>' +
-    '<footer class="nb-footer"><span>Shift+Enter run · Alt+Enter add code · Ctrl+↑↓ move cell · click a formula or image to edit</span><button type="button" data-nb-add-code>+ Code</button><button type="button" data-nb-add-md>+ Markdown</button></footer>' +
+    '<footer class="nb-footer"><span>Shift+Enter run · Ctrl/Cmd+Enter stay · Ctrl/Cmd+Shift+Enter run all · Alt+Enter add code · Ctrl+↑↓ move cell · click a formula or image to edit</span><button type="button" data-nb-add-code>+ Code</button><button type="button" data-nb-add-md>+ Markdown</button></footer>' +
     '</div>';
   const cellsHost = host.querySelector<HTMLElement>('[data-nb-cells]')!;
   const variablePanel = host.querySelector<HTMLElement>('[data-nb-variable-panel]')!;
@@ -640,8 +640,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
             markAffected([cell.id]);
             markDirty();
           },
-          onRun: mode => { void runCell(cell, mode); },
-          onEscape: () => focusCell(cell.id),
+          onRun: mode => { void runCell(cell, mode); }, onEscape: () => focusCell(cell.id), onRunAll: () => { void runAll(); },
           onFocus: () => {
             activeCellId = cell.id;
             selectedCellIds.clear();
@@ -951,12 +950,11 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   window.addEventListener('message', onWindowMessage);
   const onDocumentKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
     const target = event.target as Element | null;
-    if (target?.closest('.nb-cells, .nb-inline-popover, #modalRoot .modal')) return;
-    if (document.querySelector('#modalRoot .modal, .nb-inline-popover')) return;
-    focusCell(activeCellId);
-    event.preventDefault();
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.shiftKey && !event.defaultPrevented && host.isConnected && host.getClientRects().length && !document.querySelector('#modalRoot .modal, .nb-inline-popover')) { event.preventDefault(); void runAll(); return; }
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (target?.closest('.nb-cells, .nb-inline-popover, #modalRoot .modal') || document.querySelector('#modalRoot .modal, .nb-inline-popover')) return;
+    focusCell(activeCellId); event.preventDefault();
   };
   document.addEventListener('keydown', onDocumentKeydown);
   const onExtensionsChanged = (): void => {

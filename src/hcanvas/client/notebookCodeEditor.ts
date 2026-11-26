@@ -19,6 +19,7 @@ export interface NotebookCodeEditorOptions {
   readOnly?: boolean;
   onChange(source: string): void;
   onRun(mode: NotebookRunMode): void;
+  onRunAll?(): void;
   onEscape(): void;
   onFocus?(): void;
   onBlur?(): void;
@@ -56,6 +57,7 @@ export function mountNotebookCodeEditor(options: NotebookCodeEditorOptions): Edi
     }),
     tabCompletionKeymap(),
     Prec.highest(keymap.of([
+      { key: 'Ctrl-Shift-Enter', mac: 'Cmd-Shift-Enter', run: () => { options.onRunAll?.(); return true; } },
       { key: 'Shift-Enter', mac: 'Shift-Enter', run: () => { options.onRun('advance'); return true; } },
       { key: 'Ctrl-Enter', mac: 'Cmd-Enter', run: () => { options.onRun('stay'); return true; } },
       { key: 'Alt-Enter', mac: 'Alt-Enter', run: () => { options.onRun('insert'); return true; } },

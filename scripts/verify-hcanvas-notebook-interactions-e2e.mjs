@@ -284,6 +284,11 @@ async function main() {
     await page.waitForFunction(() => !document.querySelector('[data-nb-runall]')?.disabled, undefined, { timeout: 60000 });
     await page.locator('[data-nb-variable-expand]').click();
     assert('Run all initializes before executing cells', await currentText('distance') === '6' && await currentText('doubled') === '12');
+    const firstExecutionCount = Number((await page.locator('[data-nb-execution-count]').first().innerText()).replace(/\D/g, '') || '0');
+    await page.locator('.nb-code .cm-content').first().press('Control+Shift+Enter');
+    await page.waitForFunction(() => !document.querySelector('[data-nb-runall]')?.disabled, undefined, { timeout: 60000 });
+    const nextExecutionCount = Number((await page.locator('[data-nb-execution-count]').first().innerText()).replace(/\D/g, '') || '0');
+    assert('Ctrl+Shift+Enter runs the whole Notebook', nextExecutionCount > firstExecutionCount, firstExecutionCount + ' -> ' + nextExecutionCount);
     await page.locator('[data-nb-variable-expand]').click();
 
     await page.locator('[data-nb-add-code]').click();
