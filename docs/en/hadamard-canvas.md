@@ -321,6 +321,41 @@ return { selection, cells: tree.nodes };
 
 Successful responses contain `requestId`, the actual execution `session`, `result` and `audit`. Errors are JSON and use a non-zero exit code. With multiple windows, `--session` is required. Selection IDs cannot be used across windows; a closed window, timeout or cancellation rejects the pending CLI request with a structured error. If `--selection` is omitted, the Worker reads the window's most recent explicit handoff. If no handoff exists, it reports an error instead of sharing the whole document.
 
+#### Notebook Figures
+
+The Notebook toolbar's **◇ Insert diagram** opens three paths: draw on the real Hcanvas, insert an offline interactive example (a slider for `f(x) = x²`), or paste SVG/HTML directly. **Insert as figure** beside a code output explicitly promotes an SVG/HTML output into the document. Ordinary execution only updates outputs and never rewrites Markdown.
+
+Figures live inside continuous Markdown and **do not create executable cell boundaries**. Native Notebook pages and `.hnb.md` files persist the Figure ID, source, revision, caption, target and asset references; SVG/HTML/snapshots are stored as workspace Assets. HTML export inlines these resources, so SVG remains visible and self-contained interactive HTML keeps working offline.
+
+- **SVG**: sanitized through a static-element allowlist that removes scripts, event handlers and external resources. Download as SVG or PNG.
+- **HTML**: runs in an opaque-origin sandboxed iframe without network, parent DOM, popup or top-navigation capabilities, suitable for sliders, animations and interactive explanations.
+- **Canvas**: draw on a real Infinite page, select objects and click **Insert into Notebook**. The Notebook displays a static SVG snapshot rather than a live canvas instance. Double-click a Figure to return to its source, then select multiple objects and click **Update Notebook figure** to refresh the same Figure and revision without duplication. A missing source page preserves the saved snapshot and reports a diagnostic.
+
+Static Canvas snapshots support shapes, arrows, text, freehand strokes, simple code and Markdown. Complex HTML, image and plugin blocks use read-only placeholders and do not execute in the Notebook.
+
+Agents use the same Worker API. Results include `figureId`, asset URL, target cell and audit entries. The target Notebook must be open; when a selection context is supplied, the target cannot escape that shared selection.
+
+```js
+const selection = await hc.selection.get();
+return hc.notebook.insertFigure({
+  kind: 'svg',
+  targetCellId: selection.items[0].id,
+  caption: 'Principle diagram',
+  svg: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160"><rect x="10" y="10" width="380" height="140" fill="#6651b8"/></svg>'
+});
+```
+
+Use `kind: 'html'` with an `html` field for interactive content. Canvas input has the following shape; `notebook` identifies the destination Notebook, while `docId/pageId/blockIds` identify the drawing to snapshot:
+
+```js
+return hc.notebook.insertFigure({
+  kind: 'canvas',
+  docId: 'doc_canvas', pageId: 'page_drawing', blockIds: ['block_shape'],
+  notebook: { kind: 'page', docId: 'doc_notes', pageId: 'page_notebook' },
+  targetCellId: 'nbcell_target', caption: 'Canvas diagram'
+});
+```
+
 Agents with a session on the current page appear as colored cursors inside the canvas. Canvas/infinite cursors anchor to their block; HTML cursors are measured against the rendered page and anchored to the reported `data-hc-id` element; Click a cursor to **follow** that agent: hcanvas opens its document/page and selects the reported block or HTML element.
 
 ## Agent protocol (CLI-first)

@@ -230,6 +230,41 @@ return { selection, cells: tree.nodes };
 
 成功结果包含 `requestId`、实际执行的 `session`、`result` 和 `audit`；错误输出为 JSON 并使用非零退出码。多个窗口必须显式指定 `--session`。选择 ID 不能跨窗口使用，窗口关闭、请求超时或取消后，挂起的 CLI 会收到结构化错误。`--selection` 省略时读取该窗口最近一次显式交接的选择；没有交接记录则会报错，而不是共享整个文档。
 
+#### Notebook 插图（Figure）
+
+Notebook 工具栏的 **◇ Insert diagram** 提供三种入口：在真实 Hcanvas 中手绘、插入离线交互示例（滑块 `f(x) = x²`）、直接粘贴 SVG 或 HTML。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
+
+Figure 位于连续 Markdown 正文中，**不会形成新的可执行单元**。原生 Notebook 页面和 `.hnb.md` 文件都会保存 Figure ID、来源、revision、caption、目标位置及资源引用，实际 SVG/HTML/快照保存在工作区 Assets 中。HTML 导出会内联资源，离线打开仍可查看 SVG 并使用自包含的交互 HTML。
+
+- **SVG**：经过静态元素白名单清理，移除脚本、事件和外部资源；可下载 SVG 或 PNG。
+- **HTML**：在 opaque-origin 沙箱 iframe 中运行，禁止网络、父 DOM、弹窗和顶层导航，适合滑块、动画和原理演示。
+- **Canvas**：跳转到真实 Infinite 画布绘图，选择对象后点击 **Insert into Notebook**。Notebook 只显示静态 SVG 快照，不常驻完整画布。双击 Figure 可返回源对象，修改并多选后点击 **Update Notebook figure**，同一 Figure 会获得新 revision 和快照，不会重复插入。源页面缺失时保留旧快照并显示诊断。
+
+静态 Canvas 快照适用于形状、箭头、文本、自由绘制、简单代码和 Markdown 内容；复杂 HTML、图片和插件对象使用只读占位表示，不会在 Notebook 中执行。
+
+Agent 可通过同一 Worker 接口插入插图，返回值包含 `figureId`、资源 URL、目标单元和审计记录。目标 Notebook 必须处于打开状态；传入选择上下文时，目标不能超出共享范围。
+
+```js
+const selection = await hc.selection.get();
+return hc.notebook.insertFigure({
+  kind: 'svg',
+  targetCellId: selection.items[0].id,
+  caption: 'Principle diagram',
+  svg: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160"><rect x="10" y="10" width="380" height="140" fill="#6651b8"/></svg>'
+});
+```
+
+交互插图使用 `kind: 'html'` 和 `html` 字段。Canvas 插图使用以下结构；`notebook` 是目标 Notebook 的来源，`docId/pageId/blockIds` 则指向被快照的画布对象：
+
+```js
+return hc.notebook.insertFigure({
+  kind: 'canvas',
+  docId: 'doc_canvas', pageId: 'page_drawing', blockIds: ['block_shape'],
+  notebook: { kind: 'page', docId: 'doc_notes', pageId: 'page_notebook' },
+  targetCellId: 'nbcell_target', caption: 'Canvas diagram'
+});
+```
+
 当前页有 session 的 agent 会显示为画布内的彩色光标。Canvas/Infinite 页锚定到 block；HTML 页会测量真实渲染布局，锚定到上报的 `data-hc-id` 元素。点击光标即可 **follow** 该 agent：hcanvas 会切换到它的文档/页面并选中它上报的 block 或 HTML 元素。
 
 ## Agent 协议（CLI-first）
