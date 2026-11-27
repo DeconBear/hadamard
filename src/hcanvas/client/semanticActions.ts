@@ -8,7 +8,7 @@ export type HcAgentAction =
   | { type: 'waitFor'; ref?: string; role?: string; text?: string; output?: string; state?: Record<string, string | number | boolean | null>; timeoutMs?: number; snapshotId?: string };
 
 export interface HcAgentAuditEntry {
-  action: HcAgentAction['type'];
+  action: HcAgentAction['type'] | 'selection.get';
   ref?: string;
   ok: boolean;
   at: number;
@@ -78,10 +78,17 @@ export class HcSemanticActions {
   }
 
   private click(ref: string, snapshotId?: string): void {
-    const element = this.clickable(this.tree.resolve(ref, snapshotId));
+    const target = this.tree.resolve(ref, snapshotId);
+    const element = this.clickable(target);
     if (!element.getClientRects().length) throw new Error('Semantic target is not visible: ' + ref);
     if ((element as HTMLButtonElement).disabled) throw new Error('Semantic target is disabled: ' + ref);
     element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (target.node.role === 'canvasBlock' || target.node.role === 'notebookReference') {
+      const rect = element.getBoundingClientRect();
+      const init: PointerEventInit = { bubbles: true, cancelable: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2 };
+      element.dispatchEvent(new PointerEvent('pointerdown', { ...init, buttons: 1 }));
+      element.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }));
+    }
     element.click();
   }
 

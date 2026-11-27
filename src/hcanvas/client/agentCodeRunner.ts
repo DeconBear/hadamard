@@ -1,10 +1,12 @@
 import { HcSemanticTree } from './semanticTree.js';
 import { HcSemanticActions, type HcAgentAction, type HcAgentAuditEntry } from './semanticActions.js';
 import { sandboxDocument } from './agentWorkerSandbox.js';
+import type { HcSelectionContext } from '../agent/selectionTypes.js';
 
 export interface HcAgentCodeOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
+  selectionId?: string;
 }
 
 export interface HcAgentCodeResult {
@@ -28,7 +30,11 @@ export class HcAgentCodeRunner {
   private active = false;
   private cancelActive: (() => void) | null = null;
 
-  constructor(private readonly tree: HcSemanticTree, private readonly actions: HcSemanticActions) {}
+  constructor(
+    private readonly tree: HcSemanticTree,
+    private readonly actions: HcSemanticActions,
+    private readonly selection: (selectionId?: string) => HcSelectionContext,
+  ) {}
 
   async run(code: string, options: HcAgentCodeOptions = {}): Promise<HcAgentCodeResult> {
     if (this.active) throw new Error('Another Hcanvas Agent code run is already active.');
@@ -37,6 +43,8 @@ export class HcAgentCodeRunner {
     if (options.signal?.aborted) throw new Error('Agent code run cancelled.');
     this.active = true;
     const auditStart = this.actions.audit().length;
+    const readAudit: HcAgentAuditEntry[] = [];
+    const audit = (): HcAgentAuditEntry[] => [...readAudit, ...this.actions.audit().slice(auditStart)];
     const token = crypto.randomUUID();
     const iframe = document.createElement('iframe');
     iframe.setAttribute('sandbox', 'allow-scripts');
@@ -60,8 +68,10 @@ export class HcAgentCodeRunner {
         if (settled) return;
         settled = true;
         cleanup();
-        if (error) reject(error);
-        else resolve({ result, audit: this.actions.audit().slice(auditStart) });
+        if (error) {
+          (error as Error & { audit?: HcAgentAuditEntry[] }).audit = audit();
+          reject(error);
+        } else resolve({ result, audit: audit() });
       };
       const cancelled = (): void => finish(new Error('Agent code run cancelled.'));
       this.cancelActive = cancelled;
@@ -69,6 +79,17 @@ export class HcAgentCodeRunner {
       const dispatch = async (data: RpcMessage): Promise<void> => {
         const args = data.args || {};
         if (data.method === 'tree') return this.tree.snapshot(args);
+        if (data.method === 'selection.get') {
+          const started = Date.now();
+          try {
+            const selection = this.selection(options.selectionId);
+            readAudit.push({ action: 'selection.get', ref: selection.selectionId, ok: true, at: started, durationMs: Date.now() - started });
+            return selection;
+          } catch (error) {
+            readAudit.push({ action: 'selection.get', ref: options.selectionId, ok: false, at: started, durationMs: Date.now() - started, error: error instanceof Error ? error.message : String(error) });
+            throw error;
+          }
+        }
         if (!['click', 'fill', 'press', 'waitFor'].includes(data.method || '')) throw new Error('Unknown Agent RPC: ' + data.method);
         if (data.method !== 'waitFor' && (typeof args.ref !== 'string' || args.ref.length > 240)) throw new Error('Invalid semantic ref.');
         if (data.method === 'fill' && (typeof args.value !== 'string' || args.value.length > 100_000)) throw new Error('Invalid fill value.');

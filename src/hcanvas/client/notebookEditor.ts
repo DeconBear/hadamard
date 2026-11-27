@@ -37,15 +37,14 @@ import type { KernelOutputEvent } from './kernelManager.js';
 import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
+import { requestNotebookAgentHandoff } from './selectionCapture.js';
 import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js';
 import { esc, genId } from './utils.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
-export type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js';
-export type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
+export type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js'; export type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
-const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 1.8v8.4L10 6z"/></svg>';
-const STOP = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/></svg>';
+const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 1.8v8.4L10 6z"/></svg>'; const STOP = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/></svg>';
 
 export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEditorHandle {
   const { host, data } = options;
@@ -94,7 +93,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     '<select class="nb-kernel nb-run-scope" data-nb-run-scope aria-label="Run range" title="Run range"><option value="">More run…</option><option value="above">Run above</option><option value="below">Run below</option><option value="changed">Run changed</option><option value="restart">Restart &amp; Run all</option></select></div>' +
     '<div class="nb-session-group"><button type="button" class="btn tiny nb-tool-icon" data-nb-stop title="Stop all executions" aria-label="Stop all executions">' + STOP + '</button>' +
     '<button type="button" class="btn tiny" data-nb-restart title="Restart kernels; shared variables are preserved">Restart</button>' +
-    '<button type="button" class="btn tiny nb-variables-toggle" data-nb-tasks aria-expanded="false">Tasks <span data-nb-task-count></span></button></div>' +
+    '<button type="button" class="btn tiny nb-variables-toggle" data-nb-tasks aria-expanded="false">Tasks <span data-nb-task-count></span></button><button type="button" class="btn tiny nb-agent-handoff" data-nb-agent title="Send only selected cells to Agent">Agent ↗</button></div>' +
     '<span class="nb-save-status" data-nb-status data-tone="saved" title="Changes save automatically">Auto-save</span>' +
     '<button type="button" class="btn tiny nb-tool-icon nb-notebook-export" data-nb-export title="Export HTML" aria-label="Export HTML"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m-3-3 3 3 3-3M3 10v4h10v-4"/></svg></button>' +
     '</div></header>' +
@@ -810,7 +809,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     }
   });
   host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { void runAll(); });
-  host.querySelector('[data-nb-run-selected]')?.addEventListener('click', () => { void runSelected(); });
+  host.querySelector('[data-nb-run-selected]')?.addEventListener('click', () => { void runSelected(); }); host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
   host.querySelector('[data-nb-run-affected]')?.addEventListener('click', () => { void runAffected(); });
   host.querySelector<HTMLSelectElement>('[data-nb-run-scope]')?.addEventListener('change', event => {
     const select = event.target as HTMLSelectElement;

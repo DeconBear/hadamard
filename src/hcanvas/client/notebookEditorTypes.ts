@@ -7,6 +7,7 @@ export interface NotebookEditorOptions {
   subtitle: string;
   kernels: KernelDescriptor[];
   scope: KernelScope;
+  source?: import('../agent/selectionTypes.js').HcSelectionSource;
   data: NotebookEditorData;
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
   getKernelManager(): KernelManager | null;

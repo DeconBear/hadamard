@@ -27,6 +27,9 @@ function workerMain(token: string): void {
   });
   const refArgs = (ref: unknown, snapshotId?: string): Record<string, unknown> => typeof ref === 'string' ? { ref, snapshotId } : ref as Record<string, unknown>;
   const hc = {
+    selection: {
+      get: () => send('selection.get'),
+    },
     ui: {
       tree: (options: Record<string, unknown> = {}) => send('tree', options),
       click: (ref: unknown, snapshotId?: string) => send('click', refArgs(ref, snapshotId)),

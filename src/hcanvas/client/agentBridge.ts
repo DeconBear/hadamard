@@ -3,6 +3,7 @@ import type { HcSemanticTreeOptions } from '../agent/semanticTypes.js';
 import { HcSemanticTree } from './semanticTree.js';
 import { HcSemanticActions } from './semanticActions.js';
 import { HcAgentCodeRunner, type HcAgentCodeOptions, type HcAgentCodeResult } from './agentCodeRunner.js';
+import { HcSelectionStore } from './selectionStore.js';
 
 export interface HcanvasAgentBridgeDeps {
   getDocument(): HcDocument | null;
@@ -12,12 +13,14 @@ export interface HcanvasAgentBridgeDeps {
 export class HcanvasAgentBridge {
   readonly tree: HcSemanticTree;
   readonly actions: HcSemanticActions;
+  readonly selections: HcSelectionStore;
   private readonly runner: HcAgentCodeRunner;
 
   constructor(deps: HcanvasAgentBridgeDeps) {
     this.tree = new HcSemanticTree(deps);
     this.actions = new HcSemanticActions(this.tree);
-    this.runner = new HcAgentCodeRunner(this.tree, this.actions);
+    this.selections = new HcSelectionStore();
+    this.runner = new HcAgentCodeRunner(this.tree, this.actions, selectionId => this.selections.get(selectionId));
   }
 
   snapshot(options: HcSemanticTreeOptions = {}) {

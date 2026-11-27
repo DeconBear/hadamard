@@ -131,6 +131,7 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
     subtitle: 'Notebook · ' + (kernels.length ? kernels.length + ' kernel' + (kernels.length === 1 ? '' : 's') : 'install a kernel extension to run code'),
     kernels,
     scope: { kind: 'page', key: pageId },
+    source,
     data,
     request: deps.request,
     getKernelManager: deps.getKernelManager,

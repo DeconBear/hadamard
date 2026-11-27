@@ -44,7 +44,7 @@ async function main() {
     };
     await api('/api/workspace/trust', { method: 'POST', body: JSON.stringify({ trust: 'trusted' }) });
     await api('/api/extensions/trust', { method: 'POST', body: JSON.stringify({ id: 'com.hadamard.examples.python-kernel', trusted: true }) });
-    const created = await api('/api/docs', { method: 'POST', body: JSON.stringify({ title: 'Agent Bridge E2E', preset: { id: 'infinite', title: 'Agent canvas', mode: 'infinite', width: 4800, height: 3200, background: '#f8f6f1', blocks: [] } }) });
+    const created = await api('/api/docs', { method: 'POST', body: JSON.stringify({ title: 'Agent Bridge E2E', preset: { id: 'infinite', title: 'Agent canvas', mode: 'infinite', width: 4800, height: 3200, background: '#f8f6f1', blocks: [{ id: 'block_agent_selection', type: 'text', name: 'Selected canvas text', text: 'Only this block is shared', x: 200, y: 200, w: 240, h: 100, z: 1 }] } }) });
     const doc = created.body.doc;
     const added = await api('/api/docs/' + doc.id + '/apply', { method: 'POST', body: JSON.stringify({ baseRevision: 0, ops: [{ op: 'add_page', page: {
       id: 'page_agent_source', name: 'Agent source', mode: 'extension', width: 1280, height: 820, background: '#fff',
@@ -67,6 +67,47 @@ async function main() {
     assert('semantic snapshots are bounded and paginated', firstPage.nodes.length <= 5 && firstPage.total > 5 && Boolean(firstPage.nextCursor), JSON.stringify(firstPage));
     const secondPage = await page.evaluate(cursor => window.hcanvasAgent.snapshot({ limit: 5, cursor }), firstPage.nextCursor);
     assert('semantic cursor returns the next slice without duplicate snapshot ids', secondPage.id !== firstPage.id && secondPage.nodes.length > 0);
+
+    await page.waitForFunction(() => window.hcanvasAgent.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_agent_source'));
+    await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_agent_source")'));
+    await page.locator('[data-nb-cell="cell_agent"]').waitFor();
+    await page.locator('[data-nb-cell="cell_agent"]').click({ position: { x: 8, y: 8 } });
+    await page.locator('[data-nb-agent]').click();
+    await page.locator('#agentHandoffTitle').waitFor();
+    assert('Notebook handoff previews only the selected cell', await page.locator('.agent-selection-items article').count() === 1 && await page.locator('.agent-selection-items article code').textContent() === 'cell_agent');
+    const selectionId = await page.locator('[data-agent-selection-id]').textContent();
+    await page.locator('[data-agent-run]').click();
+    await page.locator('[data-agent-status][data-tone="success"]').waitFor();
+    const nativeResult = JSON.parse(await page.locator('[data-agent-result]').textContent());
+    assert('native Worker reads the bound selection with an audit entry', nativeResult.selectionId === selectionId && nativeResult.items.length === 1 && nativeResult.items[0].type === 'codeCell' && await page.locator('.agent-audit li').count() === 1, JSON.stringify(nativeResult));
+    const restored = await page.evaluate(id => window.hcanvasAgent.selections.get(id), selectionId);
+    assert('selection ID restores immutable source and revision metadata', restored.items[0].source === 'print("before-agent")' && restored.revision === 1 && restored.source.pageId === 'page_agent_source', JSON.stringify(restored));
+    await page.locator('#agentCodeInput').fill('const selection = await hc.selection.get(); return { editedCode: true, source: selection.items[0].source };');
+    await page.locator('[data-agent-run]').click();
+    await page.waitForFunction(() => document.querySelector('[data-agent-result]')?.textContent?.includes('editedCode'));
+    assert('user can edit code before explicitly running it again', true);
+    await page.locator('[data-agent-close]').click();
+
+    await page.evaluate(pageId => window.hcanvasAgent.runCode('await hc.ui.click("page:' + pageId + '"); await hc.ui.click("block:block_agent_selection")'), doc.pages[0].id);
+    await page.locator('#sendSelectionToAgent').click();
+    await page.locator('#agentHandoffTitle').waitFor();
+    const canvasSelection = await page.evaluate(() => window.hcanvasAgent.selections.get());
+    assert('canvas handoff contains the selected block, not the whole document', canvasSelection.items.length === 1 && canvasSelection.items[0].id === 'block_agent_selection' && canvasSelection.items[0].type === 'canvasBlock' && canvasSelection.items[0].view === 'canvas', JSON.stringify(canvasSelection));
+    await page.locator('#agentCodeInput').fill('await hc.ui.waitFor({ ref: "cell:never", timeoutMs: 10000 })');
+    await page.locator('[data-agent-run]').click();
+    await page.locator('[data-agent-cancel]').click();
+    await page.waitForFunction(() => document.querySelector('[data-agent-status]')?.textContent?.toLowerCase().includes('cancel'));
+    assert('native handoff cancels an active Worker run', true);
+    await page.locator('[data-agent-close]').click();
+    const missingSelection = await page.evaluate(async () => {
+      try { await window.hcanvasAgent.runCode('return hc.selection.get()', { selectionId: 'sel_missing' }); return ''; } catch (error) { return String(error.message || error); }
+    });
+    assert('Worker reports an unknown selection without exposing other snapshots', missingSelection.includes('Selection not found'), missingSelection);
+    const expiredSelection = await page.evaluate(async id => {
+      window.hcanvasAgent.selections.entries.get(id).expiresAt = new Date(0).toISOString();
+      try { await window.hcanvasAgent.runCode('return hc.selection.get()', { selectionId: id }); return ''; } catch (error) { return String(error.message || error); }
+    }, selectionId);
+    assert('Worker diagnoses expired selection snapshots', expiredSelection.includes('Selection expired'), expiredSelection);
 
     const code = `
       const initial = await hc.ui.tree({ limit: 500 });
