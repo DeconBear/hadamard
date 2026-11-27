@@ -1955,7 +1955,7 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .nb-outline-body .nb-outline-level-6 { padding-left:47px; }
 .nb-outline-body p { margin:8px; color:#a195ad; font-size:10px; }
 .nb-heading-target { scroll-margin-top:88px; border-radius:4px; box-shadow:0 0 0 3px rgba(122,92,176,.18); }
-.nb-toolbar { z-index:20; flex-wrap:wrap; gap:8px 16px; min-height:64px; margin-bottom:18px; padding:10px 0; border-bottom:1px solid #e7e0eb; background:#f7f4ec; backdrop-filter:none; box-shadow:0 5px 12px rgba(247,244,236,.9); }
+.nb-toolbar { z-index:20; flex-wrap:wrap; gap:6px 12px; min-height:64px; margin-bottom:18px; padding:10px 0; border-bottom:1px solid #e7e0eb; background:#f7f4ec; backdrop-filter:none; box-shadow:0 5px 12px rgba(247,244,236,.9); }
 .nb-toolbar .nb-title { flex:1 1 160px; min-width:140px; overflow:hidden; }
 .nb-toolbar .nb-title strong, .nb-toolbar .nb-title small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .nb-actions { flex:0 1 auto; flex-wrap:wrap; max-width:100%; overflow:visible; padding:1px; }
