@@ -199,6 +199,21 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await offlineContext.close();
 
     await page.locator('[data-nb-diagram]').click();
+    await page.locator('[data-figure-choice="interactive"]').click();
+    await page.locator('.nb-figure-html iframe').nth(1).waitFor();
+    const exampleFrameElement = await page.locator('.nb-figure-html iframe').nth(1).elementHandle();
+    const exampleFrame = await exampleFrameElement.contentFrame();
+    await exampleFrame.locator('#x').evaluate(element => { element.value = '5'; element.dispatchEvent(new Event('input', { bubbles: true })); });
+    assert('composer inserts a self-contained interactive example', await exampleFrame.locator('#y').textContent() === '25');
+    await page.locator('[data-nb-diagram]').click();
+    await page.locator('#figureCaption').fill('Pasted principle');
+    await page.locator('#figureSource').fill('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100"><circle cx="50" cy="50" r="35" fill="#6651b8"/><text x="100" y="58">Pasted SVG</text></svg>');
+    await page.locator('[data-figure-insert]').click();
+    await page.locator('.nb-figure', { hasText: 'Pasted principle' }).waitFor();
+    assert('composer accepts direct SVG source without a new cell', await page.locator('[data-nb-cell]').count() === 4);
+
+    await page.locator('[data-nb-diagram]').click();
+    await page.locator('[data-figure-choice="canvas"]').click();
     await page.locator('.canvas-figure-draft').waitFor();
     await page.locator('[data-tool="pen"]').click();
     await page.mouse.move(500, 340);
@@ -246,6 +261,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     const fileSurface = page.locator('.workspace-view-surface.notebook-host');
     await fileSurface.locator('[data-nb-cell="cell_file_code"]').waitFor();
     await fileSurface.locator('[data-nb-diagram]').click();
+    await page.locator('[data-figure-choice="canvas"]').click();
     await page.locator('.canvas-figure-draft').waitFor();
     await page.locator('[data-tool="pen"]').click();
     await page.mouse.move(480, 340);

@@ -12,6 +12,7 @@ export interface HcanvasAgentRuntimeDeps extends HcanvasAgentBridgeDeps {
   selectBlocks(ids: string[]): void;
   navigate(docId: string, pageId: string): Promise<void>;
   openFile(rootId: string, path: string): Promise<void>;
+  flushSources(): Promise<void>;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 

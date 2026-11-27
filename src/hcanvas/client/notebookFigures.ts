@@ -1,6 +1,7 @@
 import { renderStoredOutputsHtml, type HcStoredOutput } from '../execOutputs.js';
 import type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js';
 import { sameNotebookSource, type NotebookSource } from '../notebook/references.js';
+import { openNotebookFigureComposer } from './notebookFigureComposer.js';
 import {
   HC_NOTEBOOK_FIGURE_EDIT_EVENT,
   HC_NOTEBOOK_FIGURE_INSERT_EVENT,
@@ -199,6 +200,7 @@ interface InstallNotebookFiguresOptions {
   data: NotebookEditorData;
   source?: NotebookSource;
   request: NotebookFigureRequest;
+  getTargetCellId(): string;
   onInsert(detail: HcFigureInsertRequest): { targetCellId: string } | null;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
@@ -224,6 +226,12 @@ export function installNotebookFigures(options: InstallNotebookFiguresOptions): 
   };
   const onClick = (event: MouseEvent): void => {
     const target = event.target as Element | null;
+    if (target?.closest('[data-nb-diagram]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      openNotebookFigureComposer({ source: options.source, targetCellId: options.getTargetCellId(), request: options.request, onInsert: options.onInsert, createHtml: createHtmlNotebookFigure, createSvg: createSvgNotebookFigure, toast: options.toast });
+      return;
+    }
     const outputButton = target?.closest<HTMLElement>('[data-nb-insert-figure]');
     if (outputButton) {
       event.preventDefault();

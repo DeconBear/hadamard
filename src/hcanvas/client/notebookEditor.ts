@@ -810,7 +810,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     }
   });
   host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { void runAll(); });
-  host.querySelector('[data-nb-run-selected]')?.addEventListener('click', () => { void runSelected(); }); host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); }); host.querySelector('[data-nb-diagram]')?.addEventListener('click', () => { if (options.source) document.dispatchEvent(new CustomEvent('hcanvas:notebook-figure-create', { detail: { notebook: options.source, targetCellId: activeCellId } })); });
+  host.querySelector('[data-nb-run-selected]')?.addEventListener('click', () => { void runSelected(); }); host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
   host.querySelector('[data-nb-run-affected]')?.addEventListener('click', () => { void runAffected(); });
   host.querySelector<HTMLSelectElement>('[data-nb-run-scope]')?.addEventListener('change', event => {
     const select = event.target as HTMLSelectElement;
@@ -966,7 +966,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
   renderVariables(); renderCells();
-  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels); const disposeFigures = installNotebookFigures({ host, data, source: options.source, request: options.request, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source); markDirty(); renderCells(); return result; }, toast: options.toast });
+  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels); const disposeFigures = installNotebookFigures({ host, data, source: options.source, request: options.request, getTargetCellId: () => activeCellId, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source); markDirty(); renderCells(); return result; }, toast: options.toast });
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {

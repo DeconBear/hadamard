@@ -22,6 +22,7 @@ export interface NotebookCanvasFiguresDeps {
   selectBlocks(ids: string[]): void;
   navigate(docId: string, pageId: string): Promise<void>;
   openFile(rootId: string, path: string): Promise<void>;
+  flushSources(): Promise<void>;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
@@ -96,6 +97,7 @@ export function installNotebookCanvasFigures(deps: NotebookCanvasFiguresDeps): (
   };
 
   const begin = async (notebook: NotebookSource, targetCellId?: string): Promise<void> => {
+    await deps.flushSources();
     let doc = deps.getDocument();
     if (!doc) {
       const created = await deps.request<{ doc: HcDocument }>('/api/docs', { method: 'POST', body: JSON.stringify({ title: 'Notebook figures', preset: { id: 'infinite', title: 'Figure 1', mode: 'infinite', width: 4800, height: 3200, background: '#f8f6f1', blocks: [] } }) });

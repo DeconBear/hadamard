@@ -210,7 +210,7 @@ const notebookReferences = createNotebookReferenceController({
   selectPage, addPage: addPluginPage, addBlock, openDoc, openModal, closeModal, toast,
   flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, notifyCanvasTab: () => notifyCanvasTab(),
   openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')),
-}); installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), toast });
+}); installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, toast });
 const markdownPages = new MarkdownPageController({
   getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: (ops, options) => applyOps(ops, options),
