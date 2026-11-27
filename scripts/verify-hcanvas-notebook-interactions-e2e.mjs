@@ -22,7 +22,7 @@ async function main() {
     await mkdir(path.join(workspace, 'extensions'), { recursive: true });
     await cp(path.join(root, 'examples/hcanvas-extensions/python-kernel'), path.join(workspace, 'extensions/python-kernel'), { recursive: true });
     const fence = String.fromCharCode(96).repeat(3);
-    const source = ['---', 'hcanvas: notebook', 'kernel: python', '---', '', '# Interaction notebook', '', 'Energy: $E=mc^2$', '', fence + 'python exec', 'a = 1\nprint(a)', fence, '', fence + 'python exec', 'b = 2\nprint(b)', fence, '', '## Outline tail', ''].join('\n');
+    const source = ['---', 'hcanvas: notebook', 'kernel: python', '---', '', '# Interaction notebook', '', 'Energy: $E=mc^2$', '', fence + 'python exec', 'a = 1\nprint(a)', fence, '', fence + 'python exec', 'b = 2\nprint(b)', fence, '', '## Outline tail', '', 'Outline scroll paragraph.\n\n'.repeat(12)].join('\n');
     await writeFile(path.join(workspace, 'interaction.hnb.md'), source, 'utf8');
     const layoutSource = ['# Layout', '', 'First **bold** paragraph.', '', 'Second paragraph.', '', 'Third paragraph.', '', fence + 'python exec', 'print("layout")', fence, ''].join('\n');
     await writeFile(path.join(workspace, 'layout.hnb.md'), layoutSource, 'utf8');
@@ -92,8 +92,24 @@ async function main() {
       return { overflow: element.scrollWidth - element.clientWidth, shadow: getComputedStyle(element).boxShadow, bodyOverflow: (element.querySelector('.nb-outline-body').scrollWidth - element.querySelector('.nb-outline-body').clientWidth), offenders };
     });
     assert('outline has no card shadow or horizontal overflow', outlineStyle.overflow <= 1 && outlineStyle.bodyOverflow <= 1 && outlineStyle.shadow === 'none', JSON.stringify(outlineStyle));
+    const outlineBeforeScroll = await page.locator('.nb-outline').boundingBox();
+    await page.locator('.notebook-view').evaluate(element => { element.scrollTop = 200; });
+    const scrollState = await page.locator('.nb-shell').evaluate(shell => ({ host: shell.closest('.notebook-host').scrollTop, view: shell.querySelector('.notebook-view').scrollTop }));
+    const outlineAfterScroll = await page.locator('.nb-outline').boundingBox();
+    assert('Notebook body scrolls independently of its host and fixed outline', scrollState.host === 0 && scrollState.view === 200 && outlineBeforeScroll && outlineAfterScroll && Math.abs(outlineBeforeScroll.y - outlineAfterScroll.y) < 1, JSON.stringify({ scrollState, outlineBeforeScroll, outlineAfterScroll }));
+    await page.locator('.notebook-view').evaluate(element => { element.scrollTop = 0; });
     const toolbarStyle = await page.locator('.nb-toolbar').evaluate(element => ({ background: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter, height: element.getBoundingClientRect().height }));
-    assert('sticky toolbar is opaque, compact and blur-free', toolbarStyle.background === 'rgb(247, 244, 236)' && toolbarStyle.blur === 'none' && toolbarStyle.height <= 90, JSON.stringify(toolbarStyle));
+    assert('sticky toolbar is opaque, compact and blur-free', toolbarStyle.background === 'rgb(247, 244, 236)' && toolbarStyle.blur === 'none' && toolbarStyle.height <= 140, JSON.stringify(toolbarStyle));
+    const actionLayout = await page.locator('.nb-actions').evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]', '[data-nb-export]'];
+      const clipped = selectors.filter(selector => {
+        const rect = element.querySelector(selector).getBoundingClientRect();
+        return rect.width === 0 || rect.left < bounds.left - 1 || rect.right > Math.min(bounds.right, window.innerWidth) + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1;
+      });
+      return { overflow: element.scrollWidth - element.clientWidth, clipped };
+    });
+    assert('expanded outline leaves all Notebook actions visible without horizontal scrolling', actionLayout.overflow <= 1 && actionLayout.clipped.length === 0, JSON.stringify(actionLayout));
     await page.locator('[data-nb-heading="1"]').click();
     await page.waitForFunction(() => document.querySelector('.nb-markdown-body h2')?.classList.contains('nb-heading-target'));
     assert('outline click navigates to the matching heading', true);
@@ -553,6 +569,16 @@ async function main() {
     await page.setViewportSize({ width: 800, height: 900 });
     await page.waitForTimeout(120);
     assert('small window keeps Notebook actions reachable', await page.locator('.nb-toolbar').evaluate(element => getComputedStyle(element).flexDirection === 'column') && await page.locator('[data-nb-runall]').isVisible());
+    const compactActionLayout = await page.locator('.nb-actions').evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]', '[data-nb-export]'];
+      const clipped = selectors.filter(selector => {
+        const rect = element.querySelector(selector).getBoundingClientRect();
+        return rect.width === 0 || rect.left < bounds.left - 1 || rect.right > Math.min(bounds.right, window.innerWidth) + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1;
+      });
+      return { overflow: element.scrollWidth - element.clientWidth, clipped };
+    });
+    assert('small window wraps every Notebook action into the visible layout', compactActionLayout.overflow <= 1 && compactActionLayout.clipped.length === 0, JSON.stringify(compactActionLayout));
     await page.setViewportSize({ width: 1440, height: 1000 });
     assert('ipynb export control is not offered', await page.locator('[data-nb-export-ipynb]').count() === 0);
     await page.locator('.file-tree-node', { hasText: 'legacy.ipynb' }).first().click();
