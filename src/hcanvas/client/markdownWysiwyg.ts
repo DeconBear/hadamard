@@ -2,6 +2,7 @@
 
 import { renderMathHtml } from '../markdown.js';
 import { MarkdownFormulaEditor } from './formulaEditor.js';
+import { esc } from './utils.js';
 
 interface Command {
   id: string;
@@ -49,13 +50,17 @@ function injectStyle(doc: Document): void {
   const style = doc.createElement('style');
   style.id = STYLE_ID;
   style.textContent = [
-    '.hc-slash-menu{position:fixed;z-index:2147483647;width:230px;max-height:340px;overflow:auto;padding:6px;border:1px solid rgba(80,70,55,.16);border-radius:10px;background:#fffdf9;box-shadow:0 14px 40px rgba(31,36,48,.16);font:12px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:#252a34;}',
-    '.hc-slash-group{padding:7px 8px 4px;color:#8a8173;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}',
-    '.hc-slash-item{display:flex;align-items:center;gap:9px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;}',
-    '.hc-slash-item:hover,.hc-slash-item.active{background:#f0ecff;color:#5b4ac0;}',
-    '.hc-slash-icon{width:22px;height:22px;flex:0 0 22px;display:grid;place-items:center;border-radius:5px;background:#f4f0ff;color:#5b4ac0;font:700 10px/1 ui-monospace,Consolas,monospace;}',
-    '.hc-slash-item:hover .hc-slash-icon,.hc-slash-item.active .hc-slash-icon{background:#e2d9ff;}',
-    '.hc-slash-empty{padding:18px 10px;text-align:center;color:#8a8173;font-size:11px;}',
+    '.hc-slash-menu{position:fixed;z-index:2147483647;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;width:336px;max-width:calc(100vw - 20px);max-height:420px;overflow-x:hidden;overflow-y:auto;padding:8px;border:1px solid rgba(80,70,55,.14);border-radius:14px;background:#fffdf9;box-shadow:0 18px 48px rgba(31,36,48,.16);font:11px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:#252a34;scrollbar-width:thin;scrollbar-color:#d8d0e2 transparent;}',
+    '.hc-slash-menu::-webkit-scrollbar{width:5px}.hc-slash-menu::-webkit-scrollbar-thumb{background:#d8d0e2;border-radius:5px}.hc-slash-menu::-webkit-scrollbar-track{background:transparent}',
+    '.hc-slash-group{grid-column:1/-1;padding:8px 8px 4px;color:#948a9c;font-size:9px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;}',
+    '.hc-slash-item{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-width:0;min-height:34px;padding:5px 7px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;}',
+    '.hc-slash-item:hover,.hc-slash-item.active{background:#f0ebf8;color:#59459a;}',
+    '.hc-slash-icon{width:23px;height:23px;flex:0 0 23px;display:grid;place-items:center;border-radius:6px;background:#f4f1f7;color:#766888;font:600 10px/1 ui-monospace,Consolas,monospace;}',
+    '.hc-slash-item:hover .hc-slash-icon,.hc-slash-item.active .hc-slash-icon{background:#e5ddf3;color:#5d47a0;}',
+    '.hc-slash-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.hc-slash-empty,.hc-slash-hint{grid-column:1/-1;}',
+    '.hc-slash-empty{padding:18px 10px;text-align:center;color:#948a9c;font-size:11px;}',
+    '.hc-slash-hint{margin:5px -8px -8px;padding:7px 10px;border-top:1px solid #eee8f1;color:#a094aa;font-size:9px;text-align:center;}',
     '.hc-formula-editor{position:fixed;z-index:2147483647;width:360px;max-width:calc(100vw - 24px);padding:10px 12px;border:1px solid rgba(80,70,55,.16);border-radius:10px;background:#fffdf9;box-shadow:0 14px 40px rgba(31,36,48,.16);font:12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:#252a34;}',
     '.hc-formula-preview{min-height:34px;max-height:120px;padding:8px 2px 9px;font-size:19px;display:flex;align-items:center;overflow:auto;}',
     '.hc-math-inline[data-tex]{cursor:pointer;border-radius:4px;padding:1px 2px;transition:background .12s,box-shadow .12s;}',
@@ -288,8 +293,10 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
         html += '<div class="hc-slash-group">' + groupLabel(command.group, language) + '</div>';
         lastGroup = command.group;
       }
-      html += '<button type="button" class="hc-slash-item' + (index === activeIndex ? ' active' : '') + '" data-command="' + command.id + '"><span class="hc-slash-icon">' + command.icon + '</span>' + commandLabel(command, language) + '</button>';
+      const label = commandLabel(command, language);
+      html += '<button type="button" class="hc-slash-item' + (index === activeIndex ? ' active' : '') + '" data-command="' + esc(command.id) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"><span class="hc-slash-icon">' + esc(command.icon) + '</span><span class="hc-slash-label">' + esc(label) + '</span></button>';
     }
+    html += '<div class="hc-slash-hint">' + (language === 'zh' ? '方向键选择 · Enter 插入 · Esc 关闭' : 'Arrow keys to navigate · Enter to insert · Esc to close') + '</div>';
     menu.innerHTML = html;
     menu.querySelectorAll<HTMLButtonElement>('[data-command]').forEach(button => {
       button.addEventListener('mousedown', event => event.preventDefault());
@@ -305,8 +312,9 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
       menu.addEventListener('pointerdown', event => event.stopPropagation());
       doc.body.appendChild(menu);
       const rect = doc.getSelection()?.rangeCount ? doc.getSelection()!.getRangeAt(0).getBoundingClientRect() : null;
-      const height = Math.min(340, doc.documentElement.clientHeight - 20);
-      const left = Math.max(10, Math.min(rect?.left || 60, doc.documentElement.clientWidth - 250));
+      const height = Math.min(420, doc.documentElement.clientHeight - 20);
+      const menuWidth = Math.min(336, doc.documentElement.clientWidth - 20);
+      const left = Math.max(10, Math.min(rect?.left || 60, doc.documentElement.clientWidth - menuWidth - 10));
       const top = Math.max(10, Math.min((rect?.bottom || 100) + 6, doc.documentElement.clientHeight - height - 10));
       menu.style.left = left + 'px';
       menu.style.top = top + 'px';
@@ -370,8 +378,13 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
 
   const onKeydown = (event: KeyboardEvent): void => {
     if (!menu || event.isComposing || event.keyCode === 229) return;
-    if (event.key === 'ArrowDown') { event.preventDefault(); activeIndex = (activeIndex + 1) % Math.max(1, items.length); renderMenu(menuQuery); return; }
-    if (event.key === 'ArrowUp') { event.preventDefault(); activeIndex = (activeIndex - 1 + items.length) % Math.max(1, items.length); renderMenu(menuQuery); return; }
+    const move = (delta: number): void => { activeIndex = (activeIndex + delta + items.length) % Math.max(1, items.length); renderMenu(menuQuery); };
+    if (event.key === 'ArrowDown') { event.preventDefault(); move(2); return; }
+    if (event.key === 'ArrowUp') { event.preventDefault(); move(-2); return; }
+    if (event.key === 'ArrowRight') { event.preventDefault(); move(1); return; }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); move(-1); return; }
+    if (event.key === 'Home') { event.preventDefault(); activeIndex = 0; renderMenu(menuQuery); return; }
+    if (event.key === 'End') { event.preventDefault(); activeIndex = Math.max(0, items.length - 1); renderMenu(menuQuery); return; }
     if (event.key === 'Enter') { event.preventDefault(); if (items[activeIndex]) execute(items[activeIndex]!.id); return; }
     if (event.key === 'Escape') { event.preventDefault(); closeMenu(); return; }
   };

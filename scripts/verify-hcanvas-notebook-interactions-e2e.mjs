@@ -84,10 +84,20 @@ async function main() {
     assert('variable dock starts collapsed without toolbar variable or global kernel controls', await page.locator('[data-nb-variable-body]').evaluate(element => element.classList.contains('hidden')) && await page.locator('[data-nb-variables], [data-nb-default-kernel]').count() === 0);
     assert('Notebook outline starts as a compact collapsed rail', await page.locator('.nb-outline.collapsed').count() === 1);
     await page.locator('[data-nb-outline-toggle]').click();
+    await page.waitForTimeout(200);
     assert('Notebook outline expands to all headings', await page.locator('[data-nb-heading]').count() === 2 && await page.locator('[data-nb-outline-toggle]').getAttribute('aria-expanded') === 'true');
+    const outlineStyle = await page.locator('.nb-outline').evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      const offenders = [...element.querySelectorAll('*')].map(child => ({ tag: child.tagName, class: child.className, left: Math.round(child.getBoundingClientRect().left - bounds.left), right: Math.round(child.getBoundingClientRect().right - bounds.right), width: child.getBoundingClientRect().width })).filter(child => child.left < -1 || child.right > 1);
+      return { overflow: element.scrollWidth - element.clientWidth, shadow: getComputedStyle(element).boxShadow, bodyOverflow: (element.querySelector('.nb-outline-body').scrollWidth - element.querySelector('.nb-outline-body').clientWidth), offenders };
+    });
+    assert('outline has no card shadow or horizontal overflow', outlineStyle.overflow <= 1 && outlineStyle.bodyOverflow <= 1 && outlineStyle.shadow === 'none', JSON.stringify(outlineStyle));
+    const toolbarStyle = await page.locator('.nb-toolbar').evaluate(element => ({ background: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter, height: element.getBoundingClientRect().height }));
+    assert('sticky toolbar is opaque, compact and blur-free', toolbarStyle.background === 'rgb(247, 244, 236)' && toolbarStyle.blur === 'none' && toolbarStyle.height <= 90, JSON.stringify(toolbarStyle));
     await page.locator('[data-nb-heading="1"]').click();
     await page.waitForFunction(() => document.querySelector('.nb-markdown-body h2')?.classList.contains('nb-heading-target'));
     assert('outline click navigates to the matching heading', true);
+    assert('outline marks the active heading', await page.locator('[data-nb-heading="1"]').getAttribute('aria-current') === 'location');
     await page.locator('[data-nb-outline-toggle]').click();
     assert('outline collapses after navigation', await page.locator('.nb-outline.collapsed').count() === 1);
 
@@ -145,9 +155,23 @@ async function main() {
     assert('every code block exposes an always-visible collapse control', await page.locator('.nb-code [data-nb-toggle-code]').count() === await page.locator('.nb-code').count() && await page.locator('.nb-code [data-nb-toggle-code]').evaluateAll(buttons => buttons.every(button => getComputedStyle(button).display !== 'none' && getComputedStyle(button).visibility !== 'hidden')));
 
     const beforeDrag = await page.locator('.nb-code').evaluateAll(cells => cells.map(cell => cell.dataset.nbCell));
-    await page.locator('.nb-code').first().locator('[data-nb-drag]').dragTo(page.locator('.nb-code').nth(1));
+    const dragHandle = page.locator('.nb-code').first().locator('[data-nb-drag]');
+    const dragTarget = page.locator('.nb-code').nth(1);
+    await dragHandle.scrollIntoViewIfNeeded();
+    await dragTarget.scrollIntoViewIfNeeded();
+    const sourceBox = await dragHandle.boundingBox();
+    const targetBox = await dragTarget.boundingBox();
+    if (!sourceBox || !targetBox) throw new Error('drag bounds unavailable');
+    const sourceX = sourceBox.x + sourceBox.width / 2;
+    const sourceY = sourceBox.y + sourceBox.height / 2;
+    await page.mouse.move(sourceX, sourceY);
+    await page.mouse.down();
+    await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 3 });
+    await page.waitForTimeout(60);
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 });
+    await page.mouse.up();
     const afterDrag = await page.locator('.nb-code').evaluateAll(cells => cells.map(cell => cell.dataset.nbCell));
-    assert('drag reorders cells', beforeDrag[0] === afterDrag[1]);
+    assert('drag reorders cells', beforeDrag[0] === afterDrag[1], JSON.stringify({ beforeDrag, afterDrag }));
     assert('drag preserves editor instances', await page.locator('[data-nb-keep="preserved"]').count() === 1);
     await page.keyboard.press('Escape');
     await page.keyboard.press('z');
@@ -441,6 +465,14 @@ async function main() {
     });
     await page.locator('.hc-slash-menu').waitFor();
     assert('slash menu opens after composition completes', true);
+    const slashLayout = await page.locator('.hc-slash-menu').evaluate(element => ({ columns: getComputedStyle(element).gridTemplateColumns.split(' ').length, overflow: element.scrollWidth - element.clientWidth, height: element.clientHeight, hint: Boolean(element.querySelector('.hc-slash-hint')) }));
+    assert('slash menu is a compact two-column panel without horizontal overflow', slashLayout.columns === 2 && slashLayout.overflow <= 1 && slashLayout.height <= 420 && slashLayout.hint, JSON.stringify(slashLayout));
+    const initialCommand = await page.locator('.hc-slash-item.active').getAttribute('data-command');
+    await page.keyboard.press('ArrowRight');
+    const horizontalCommand = await page.locator('.hc-slash-item.active').getAttribute('data-command');
+    await page.keyboard.press('ArrowDown');
+    const verticalCommand = await page.locator('.hc-slash-item.active').getAttribute('data-command');
+    assert('slash menu supports spatial keyboard navigation', horizontalCommand !== initialCommand && verticalCommand !== horizontalCommand, initialCommand + ' -> ' + horizontalCommand + ' -> ' + verticalCommand);
     await page.keyboard.press('Escape');
     typingView = page.locator('[data-nb-markdown-view]').last();
     await typingView.evaluate(view => { const paragraph = document.createElement('p'); paragraph.appendChild(document.createElement('br')); view.appendChild(paragraph); view.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -518,6 +550,10 @@ async function main() {
     const offlineImageState = await offlineImage.evaluate(image => ({ src: image.getAttribute('src') || '', complete: image.complete, width: image.naturalWidth }));
     assert('offline HTML export renders the inlined image without Hcanvas', offlineImageState.src.startsWith('data:image/') && offlineImageState.complete && offlineImageState.width > 0, JSON.stringify(offlineImageState));
     await offlineContext.close();
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.waitForTimeout(120);
+    assert('small window keeps Notebook actions reachable', await page.locator('.nb-toolbar').evaluate(element => getComputedStyle(element).flexDirection === 'column') && await page.locator('[data-nb-runall]').isVisible());
+    await page.setViewportSize({ width: 1440, height: 1000 });
     assert('ipynb export control is not offered', await page.locator('[data-nb-export-ipynb]').count() === 0);
     await page.locator('.file-tree-node', { hasText: 'legacy.ipynb' }).first().click();
     await page.locator('.file-surface-title strong', { hasText: 'legacy.ipynb' }).waitFor();
