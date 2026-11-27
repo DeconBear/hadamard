@@ -195,7 +195,11 @@ hcanvas sessions heartbeat <id> --doc <doc> --page <page> --block <block>
 hcanvas sessions delete <id>
 ```
 
-Agent 是外部客户端：Hcanvas 没有内置的 Agent/Copilot 面板。Agent 使用下面的 JSON-first CLI/HTTP 协议；在线 session 仍以头像显示在顶栏，`hcanvas context --json` 提供当前文档/页面/revision。不硬编码任何厂商的 agent 名称；10 分钟无心跳会显示为 stale。
+Agent 可以是外部客户端，也可以是 Hadamard 自有的进程内运行时；Hcanvas 不强制提供 Agent/Copilot 聊天面板，也不硬编码任何厂商的 agent 名称。外部 Agent 使用下面的 JSON-first CLI/HTTP 协议；在线 session 仍以头像显示在顶栏，`hcanvas context --json` 提供当前文档/页面/revision，10 分钟无心跳会显示为 stale。
+
+### 原生语义 Agent Bridge
+
+`window.hcanvasAgent` 是提供给 Hadamard 自有运行时的原生自动化接口，不是 MCP server，也不是聊天 UI。`snapshot()` 返回有界、可分页的语义节点，包含文档/页面/block/cell ID、角色、状态、bounds 和 revision。`runCode()` 执行受限 JavaScript，提供 `hc.ui.tree/find/click/fill/press/waitFor` 并记录审计。模型代码在 opaque-origin iframe 拥有的隔离 Worker 中运行，不能访问 Node、文件系统、父 DOM 或任意网络；超时和取消会终止 Worker，不需要外部 Agent 运行时。
 
 当前页有 session 的 agent 会显示为画布内的彩色光标。Canvas/Infinite 页锚定到 block；HTML 页会测量真实渲染布局，锚定到上报的 `data-hc-id` 元素。点击光标即可 **follow** 该 agent：hcanvas 会切换到它的文档/页面并选中它上报的 block 或 HTML 元素。
 

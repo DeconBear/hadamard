@@ -286,7 +286,11 @@ hcanvas sessions heartbeat <id> --doc <doc> --page <page> --block <block>
 hcanvas sessions delete <id>
 ```
 
-Agents are external clients: Hcanvas has no in-app Agent or Copilot tab. Agents use the JSON-first CLI/HTTP protocol below; live sessions still appear as presence avatars in the top bar, and `hcanvas context --json` provides the active document/page/revision. No vendor-specific agent name is hard-coded.
+Agents may be external clients or Hadamard-owned in-process runtimes. Hcanvas has no required in-app Agent/Copilot chat panel and no vendor-specific agent name is hard-coded. External agents use the JSON-first CLI/HTTP protocol below; live sessions still appear as presence avatars in the top bar, and `hcanvas context --json` provides the active document/page/revision.
+
+### Native semantic Agent Bridge
+
+`window.hcanvasAgent` is the native automation surface for Hadamard-owned runtimes; it is not an MCP server or a chat UI. `snapshot()` returns bounded, cursor-paginated semantic nodes with document/page/block/cell IDs, roles, state, bounds and revision. `runCode()` executes constrained JavaScript with `hc.ui.tree/find/click/fill/press/waitFor` and records an audit trail. Model code runs in an isolated Worker owned by an opaque-origin iframe: Node, filesystem, parent DOM and arbitrary network capabilities are unavailable, and timeout/cancellation terminate the Worker. No external Agent runtime is required.
 
 Agents with a session on the current page appear as colored cursors inside the canvas. Canvas/infinite cursors anchor to their block; HTML cursors are measured against the rendered page and anchored to the reported `data-hc-id` element; Click a cursor to **follow** that agent: hcanvas opens its document/page and selects the reported block or HTML element.
 
