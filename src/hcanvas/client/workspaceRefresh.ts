@@ -20,7 +20,7 @@ export async function refreshWorkspace<Context>(options: WorkspaceRefreshOptions
     await options.flush();
     await options.loadMasters();
     const revision = await options.enqueue(async () => {
-      const context = await options.request<Context>('/api/state');
+      const context = await options.request<Context>('/api/state?global=1');
       return options.apply(context);
     });
     options.status('Refreshed' + (revision !== null ? ' · rev ' + revision : ''), 'saved');

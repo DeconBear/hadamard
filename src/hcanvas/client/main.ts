@@ -12,6 +12,7 @@ import { isHcShape, listHcShapeCategories, listHcShapes, shapeSvgMarkup } from '
 import { insertHtmlPreset, installHtmlHoverHighlight, installHtmlKeyboardShortcuts, type HtmlEditingContext } from './htmlEditing.js';
 import { renderHtmlInspectorPanel } from './htmlInspector.js';
 import { installFileBrowser, type FileBrowserController } from './fileBrowser.js';
+import { getWindowSessionId } from './windowSession.js';
 import { createHtmlSelectionEditor } from './htmlSelectionEditor.js';
 import { closeSvgTextEditor, isSvgTextElement, openSvgTextEditor } from './svgTextEditor.js';
 import { commitSvgText } from './svgTextCommit.js';
@@ -126,8 +127,8 @@ function el<T extends HTMLElement>(id: string): T {
 function qs<T extends Element>(selector: string, root: ParentNode = document): T | null {
   return root.querySelector<T>(selector);
 }
-const clientId = genId('client');
-async function api<T = Record<string, unknown>>(pathname: string, init: RequestInit = {}): Promise<T> {
+const clientId = genId('client'); const windowSessionId = getWindowSessionId(sessionStorage, boot.workspace || '', () => genId('session'));
+async function api<T = Record<string, unknown>>(pathname: string, init: RequestInit = {}): Promise<T> { if (pathname === '/api/state') pathname += '?session=' + encodeURIComponent(windowSessionId);
   const headers: Record<string, string> = { 'x-hcanvas-token': boot.token };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   const response = await fetch(pathname, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
@@ -2508,7 +2509,7 @@ async function syncActive(): Promise<void> {
   try {
     while (activeSyncQueued && state.doc) {
       activeSyncQueued = false;
-      const snapshot = { docId: state.doc.id, pageId: state.activePageId, blockId: state.selectedHtmlId || state.activeBlockId, actor: 'human' };
+      const snapshot = { docId: state.doc.id, pageId: state.activePageId, blockId: state.selectedHtmlId || state.activeBlockId, actor: 'human', sessionId: windowSessionId };
       await api('/api/context/activate', { method: 'POST', body: JSON.stringify(snapshot) });
     }
   } catch {
