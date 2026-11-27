@@ -321,6 +321,38 @@ return { selection, cells: tree.nodes };
 
 Successful responses contain `requestId`, the actual execution `session`, `result` and `audit`. Errors are JSON and use a non-zero exit code. With multiple windows, `--session` is required. Selection IDs cannot be used across windows; a closed window, timeout or cancellation rejects the pending CLI request with a structured error. If `--selection` is omitted, the Worker reads the window's most recent explicit handoff. If no handoff exists, it reports an error instead of sharing the whole document.
 
+#### Unified Agent Target
+
+The Inspector's **Agent target** prioritizes document and page names, with **Copy target** and **Copy CLI command** actions. Raw doc/page/session/selection IDs are available under **Advanced IDs**. The selection dialog provides the same actions, while temporary `sel_...` snapshots appear only in advanced details with their owning window and expiry. Copied content contains neither service tokens nor the full document.
+
+**Copy target** produces a single JSON object that identifies the document, page, cell or block, revision, execution window and optional temporary selection:
+
+```json
+{
+  "version": 1,
+  "document": { "id": "doc_notes", "title": "CV Notebook" },
+  "page": { "id": "page_intro", "title": "Introduction" },
+  "cell": { "id": "nbcell_code", "type": "codeCell" },
+  "source": { "kind": "page", "docId": "doc_notes", "pageId": "page_intro" },
+  "revision": 3,
+  "windowSessionId": "session_...",
+  "selection": { "id": "sel_...", "expiresAt": "2026-11-28T12:00:00.000Z" }
+}
+```
+
+Save it as `target.json`, use inline JSON, or prefix a file with `@`:
+
+```bash
+hcanvas agent tree --target target.json --pretty
+hcanvas agent run --file script.js --target target.json --pretty
+hcanvas agent tree --target '{"version":1,"document":{"id":"doc_notes"},"page":{"id":"page_intro"},"revision":3}' --pretty
+hcanvas agent tree --target @target.json --pretty
+```
+
+`agent tree --target` narrows the semantic tree to the target page, cell or block. `agent run --target` verifies the current document, active page and cell in the selected window, then executes. Responses include the resolved `target`. A newer revision does not reject execution: it returns `stale: true` and `baseRevision` instead of pretending the page is missing. Document, page and window mismatches include the current target, candidate page names and available sessions. File Notebooks use `source.kind: 'file'` with `rootId` and `path`.
+
+Existing `--session`, `--selection` and `--page` flags remain supported; when combined with a Target, they must identify the same destination. **Copy CLI command** produces a command where only `script.js` needs to be replaced.
+
 #### Notebook Figures
 
 The Notebook toolbar's **◇ Insert diagram** opens three paths: draw on the real Hcanvas, insert an offline interactive example (a slider for `f(x) = x²`), or paste SVG/HTML directly. **Insert as figure** beside a code output explicitly promotes an SVG/HTML output into the document. Ordinary execution only updates outputs and never rewrites Markdown.

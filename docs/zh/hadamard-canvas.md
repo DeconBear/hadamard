@@ -230,6 +230,38 @@ return { selection, cells: tree.nodes };
 
 成功结果包含 `requestId`、实际执行的 `session`、`result` 和 `audit`；错误输出为 JSON 并使用非零退出码。多个窗口必须显式指定 `--session`。选择 ID 不能跨窗口使用，窗口关闭、请求超时或取消后，挂起的 CLI 会收到结构化错误。`--selection` 省略时读取该窗口最近一次显式交接的选择；没有交接记录则会报错，而不是共享整个文档。
 
+#### 统一 Agent Target
+
+Inspector 的 **Agent target** 以文档名和页面名为主，提供 **Copy target** 和 **Copy CLI command**；裸 doc/page/session/selection ID 位于 **Advanced IDs** 中。选择对话框同样支持这两个复制操作，临时 `sel_...` 仅在高级信息中展示，并标明所属窗口和过期时间。复制内容不包含服务 token，也不包含整篇文档。
+
+**Copy target** 生成统一 JSON，明确文档、页面、单元或画布对象、revision、执行窗口以及可选的临时选择：
+
+```json
+{
+  "version": 1,
+  "document": { "id": "doc_notes", "title": "CV Notebook" },
+  "page": { "id": "page_intro", "title": "Introduction" },
+  "cell": { "id": "nbcell_code", "type": "codeCell" },
+  "source": { "kind": "page", "docId": "doc_notes", "pageId": "page_intro" },
+  "revision": 3,
+  "windowSessionId": "session_...",
+  "selection": { "id": "sel_...", "expiresAt": "2026-11-28T12:00:00.000Z" }
+}
+```
+
+可将它保存为 `target.json` 后传给 CLI，也支持内联 JSON 和 `@文件` 三种形式：
+
+```bash
+hcanvas agent tree --target target.json --pretty
+hcanvas agent run --file script.js --target target.json --pretty
+hcanvas agent tree --target '{"version":1,"document":{"id":"doc_notes"},"page":{"id":"page_intro"},"revision":3}' --pretty
+hcanvas agent tree --target @target.json --pretty
+```
+
+`agent tree --target` 会收窄到目标页面、单元或对象；`agent run --target` 在指定窗口验证当前文档、活动页面和单元后执行。结果包含解析后的 `target`。revision 不一致时仍允许执行，但会返回 `stale: true` 与 `baseRevision`，而不是误报页面不存在。文档、页面或窗口不匹配时，错误会给出当前目标、候选页面名称和可用 session。`.hnb.md` 使用 `source.kind: 'file'`、`rootId` 和 `path` 定位。
+
+原有 `--session`、`--selection`、`--page` 参数继续有效；与 Target 同时出现时，指向必须一致。`Copy CLI command` 生成可直接替换 `script.js` 后使用的命令。
+
 #### Notebook 插图（Figure）
 
 Notebook 工具栏的 **◇ Insert diagram** 提供三种入口：在真实 Hcanvas 中手绘、插入离线交互示例（滑块 `f(x) = x²`）、直接粘贴 SVG 或 HTML。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
