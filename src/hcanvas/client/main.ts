@@ -63,6 +63,7 @@ import { bindSliderWidget } from './sliderWidget.js';
 import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.js';
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
+import { installHcanvasAgentBridge } from './agentBridge.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
 import type { HcBlockPlugin } from '../blockPlugins.js';
@@ -209,7 +210,7 @@ const notebookReferences = createNotebookReferenceController({
   selectPage, addPage: addPluginPage, addBlock, openDoc, openModal, closeModal, toast,
   flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, notifyCanvasTab: () => notifyCanvasTab(),
   openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')),
-});
+}); installHcanvasAgentBridge({ getDocument: () => state.doc, getActivePageId: () => state.activePageId });
 const markdownPages = new MarkdownPageController({
   getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: (ops, options) => applyOps(ops, options),

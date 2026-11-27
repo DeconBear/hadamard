@@ -1,0 +1,106 @@
+import { HcSemanticTree } from './semanticTree.js';
+import { HcSemanticActions, type HcAgentAction, type HcAgentAuditEntry } from './semanticActions.js';
+import { sandboxDocument } from './agentWorkerSandbox.js';
+
+export interface HcAgentCodeOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface HcAgentCodeResult {
+  result: unknown;
+  audit: HcAgentAuditEntry[];
+}
+
+interface RpcMessage {
+  channel: 'hcanvas-agent';
+  type: 'ready' | 'exec' | 'rpc' | 'rpc-result' | 'result' | 'error';
+  token: string;
+  id?: number;
+  method?: string;
+  args?: Record<string, unknown>;
+  code?: string;
+  result?: unknown;
+  error?: string;
+}
+
+export class HcAgentCodeRunner {
+  private active = false;
+  private cancelActive: (() => void) | null = null;
+
+  constructor(private readonly tree: HcSemanticTree, private readonly actions: HcSemanticActions) {}
+
+  async run(code: string, options: HcAgentCodeOptions = {}): Promise<HcAgentCodeResult> {
+    if (this.active) throw new Error('Another Hcanvas Agent code run is already active.');
+    if (!code.trim() || code.length > 50_000) throw new Error('Agent code must contain 1–50000 characters.');
+    if (/(?:\bimport\s*\(|\bimportScripts\s*\(|\bWebTransport\b|\bRTCPeerConnection\b)/u.test(code)) throw new Error('Network-capable Agent code is not allowed.');
+    if (options.signal?.aborted) throw new Error('Agent code run cancelled.');
+    this.active = true;
+    const auditStart = this.actions.audit().length;
+    const token = crypto.randomUUID();
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.display = 'none';
+    iframe.srcdoc = sandboxDocument(token);
+    const timeoutMs = Math.max(100, Math.min(60_000, options.timeoutMs || 20_000));
+    return new Promise<HcAgentCodeResult>((resolve, reject) => {
+      let settled = false;
+      let rpcQueue: Promise<void> = Promise.resolve();
+      const cleanup = (): void => {
+        window.removeEventListener('message', onMessage);
+        options.signal?.removeEventListener('abort', cancelled);
+        clearTimeout(timer);
+        try { iframe.contentWindow?.postMessage({ channel: 'hcanvas-agent', type: 'cancel', token }, '*'); } catch { /* the sandbox may already be gone */ }
+        iframe.remove();
+        this.cancelActive = null;
+        this.active = false;
+      };
+      const finish = (error: Error | null, result?: unknown): void => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error);
+        else resolve({ result, audit: this.actions.audit().slice(auditStart) });
+      };
+      const cancelled = (): void => finish(new Error('Agent code run cancelled.'));
+      this.cancelActive = cancelled;
+      const timer = setTimeout(() => finish(new Error('Agent code run timed out after ' + timeoutMs + 'ms.')), timeoutMs);
+      const dispatch = async (data: RpcMessage): Promise<void> => {
+        const args = data.args || {};
+        if (data.method === 'tree') return this.tree.snapshot(args);
+        if (!['click', 'fill', 'press', 'waitFor'].includes(data.method || '')) throw new Error('Unknown Agent RPC: ' + data.method);
+        if (data.method !== 'waitFor' && (typeof args.ref !== 'string' || args.ref.length > 240)) throw new Error('Invalid semantic ref.');
+        if (data.method === 'fill' && (typeof args.value !== 'string' || args.value.length > 100_000)) throw new Error('Invalid fill value.');
+        if (data.method === 'press' && (typeof args.key !== 'string' || args.key.length > 40)) throw new Error('Invalid key.');
+        return this.actions.execute({ type: data.method, ...args } as HcAgentAction, options.signal);
+      };
+      const onMessage = (event: MessageEvent): void => {
+        if (event.source !== iframe.contentWindow) return;
+        const data = event.data as RpcMessage;
+        if (!data || data.channel !== 'hcanvas-agent' || data.token !== token) return;
+        if (data.type === 'ready') {
+          iframe.contentWindow?.postMessage({ channel: 'hcanvas-agent', type: 'exec', token, code } satisfies RpcMessage, '*');
+          return;
+        }
+        if (data.type === 'result') { finish(null, data.result); return; }
+        if (data.type === 'error') { finish(new Error(data.error || 'Agent code failed.')); return; }
+        if (data.type !== 'rpc') return;
+        rpcQueue = rpcQueue.then(async () => {
+          try {
+            const result = await dispatch(data);
+            iframe.contentWindow?.postMessage({ channel: 'hcanvas-agent', type: 'rpc-result', token, id: data.id, result } satisfies RpcMessage, '*');
+          } catch (error) {
+            iframe.contentWindow?.postMessage({ channel: 'hcanvas-agent', type: 'rpc-result', token, id: data.id, error: error instanceof Error ? error.message : String(error) } satisfies RpcMessage, '*');
+          }
+        });
+      };
+      options.signal?.addEventListener('abort', cancelled, { once: true });
+      window.addEventListener('message', onMessage);
+      document.body.appendChild(iframe);
+    });
+  }
+
+  dispose(): void { this.cancelActive?.(); }
+}
+
