@@ -199,7 +199,36 @@ Agent 可以是外部客户端，也可以是 Hadamard 自有的进程内运行�
 
 ### 原生语义 Agent Bridge
 
-`window.hcanvasAgent` 是提供给 Hadamard 自有运行时的原生自动化接口，不是 MCP server，也不是聊天 UI。`snapshot()` 返回有界、可分页的语义节点，包含文档/页面/block/cell ID、角色、状态、bounds 和 revision。`runCode()` 执行受限 JavaScript，提供 `hc.ui.tree/find/click/fill/press/waitFor` 并记录审计。模型代码在 opaque-origin iframe 拥有的隔离 Worker 中运行，不能访问 Node、文件系统、父 DOM 或任意网络；超时和取消会终止 Worker，不需要外部 Agent 运行时。
+`window.hcanvasAgent` 是提供给 Hadamard 自有运行时的原生自动化接口，不是 MCP server，也不是聊天 UI。`snapshot()` 返回有界、可分页的语义节点，包含文档/页面/block/cell ID、角色、状态、bounds 和 revision。`runCode()` 执行受限 JavaScript，提供 `hc.ui.tree/click/fill/press/waitFor`、`hc.find` 并记录审计。模型代码在 opaque-origin iframe 拥有的隔离 Worker 中运行，不能访问 Node、文件系统、父 DOM 或任意网络；超时和取消会终止 Worker，不需要外部 Agent 运行时。
+
+#### 将选中内容交给 Agent
+
+在 Notebook 中选中一个或多个单元，或在画布中选中对象，然后点击 **Agent ↗**。交接窗口会预览实际共享的条目、来源、revision、类型和展示方式。用户可以查看或修改代码，必须显式点击 **Run code** 才会执行；结果和动作审计显示在同一窗口，取消会终止当前 Worker。
+
+`hc.selection.get()` 返回本次运行绑定的不可变选择快照，而不是整个文档。快照有唯一的 `selectionId`，只保存在创建它的窗口内，最多保留 32 个、每个最多 200 项 / 2 MiB，30 分钟后过期。缺失、过期和不属于当前窗口的 ID 都会返回不同错误。默认示例只读取选择，不会自动运行代码单元或修改画布；如需执行 Notebook 单元，代码必须显式调用 `hc.ui.click('runCell:<cellId>')`，并由用户启动本次运行。
+
+#### 从 CLI 请求指定窗口
+
+外部 Agent 只要能够执行本机命令，就可以使用同一接口，不需要 MCP 或逐厂商适配层。Hcanvas 不会自动发现或启动外部 Agent，也不提供通用聊天 UI。
+
+```bash
+# 查看已连接窗口；只有一个窗口时 --session 可省略
+hcanvas agent windows --pretty
+hcanvas agent tree --session session_... --role codeCell --limit 50 --pretty
+
+# script.js 在指定窗口的隔离 Worker 中运行，服务端不会 eval 代码
+hcanvas agent run --file script.js --session session_... --selection sel_... --timeout 20000 --pretty
+```
+
+`agent run --file -` 可从 stdin 读取代码；`--timeout` 单位是毫秒。`script.js` 示例：
+
+```js
+const selection = await hc.selection.get();
+const tree = await hc.ui.tree({ role: 'codeCell', limit: 50 });
+return { selection, cells: tree.nodes };
+```
+
+成功结果包含 `requestId`、实际执行的 `session`、`result` 和 `audit`；错误输出为 JSON 并使用非零退出码。多个窗口必须显式指定 `--session`。选择 ID 不能跨窗口使用，窗口关闭、请求超时或取消后，挂起的 CLI 会收到结构化错误。`--selection` 省略时读取该窗口最近一次显式交接的选择；没有交接记录则会报错，而不是共享整个文档。
 
 当前页有 session 的 agent 会显示为画布内的彩色光标。Canvas/Infinite 页锚定到 block；HTML 页会测量真实渲染布局，锚定到上报的 `data-hc-id` 元素。点击光标即可 **follow** 该 agent：hcanvas 会切换到它的文档/页面并选中它上报的 block 或 HTML 元素。
 

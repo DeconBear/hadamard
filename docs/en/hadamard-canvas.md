@@ -290,7 +290,36 @@ Agents may be external clients or Hadamard-owned in-process runtimes. Hcanvas ha
 
 ### Native semantic Agent Bridge
 
-`window.hcanvasAgent` is the native automation surface for Hadamard-owned runtimes; it is not an MCP server or a chat UI. `snapshot()` returns bounded, cursor-paginated semantic nodes with document/page/block/cell IDs, roles, state, bounds and revision. `runCode()` executes constrained JavaScript with `hc.ui.tree/find/click/fill/press/waitFor` and records an audit trail. Model code runs in an isolated Worker owned by an opaque-origin iframe: Node, filesystem, parent DOM and arbitrary network capabilities are unavailable, and timeout/cancellation terminate the Worker. No external Agent runtime is required.
+`window.hcanvasAgent` is the native automation surface for Hadamard-owned runtimes; it is not an MCP server or a chat UI. `snapshot()` returns bounded, cursor-paginated semantic nodes with document/page/block/cell IDs, roles, state, bounds and revision. `runCode()` executes constrained JavaScript with `hc.ui.tree/click/fill/press/waitFor` and `hc.find`, and records an audit trail. Model code runs in an isolated Worker owned by an opaque-origin iframe: Node, filesystem, parent DOM and arbitrary network capabilities are unavailable, and timeout/cancellation terminate the Worker. No external Agent runtime is required.
+
+#### Send a selection to Agent
+
+Select one or more Notebook cells or canvas blocks, then click **Agent ↗**. The handoff previews exactly which items are shared, including their source, revision, type and view. Review or edit the code, then explicitly click **Run code**. Results and the action audit appear in the same dialog; Cancel terminates the active Worker.
+
+`hc.selection.get()` returns the immutable selection bound to that run, not the whole document. Each snapshot has a unique `selectionId` and remains only in the window that created it. Storage is bounded to 32 snapshots, at most 200 items / 2 MiB each, with a 30-minute expiry. Missing, expired and wrong-window IDs produce distinct diagnostics. The default example only reads the selection; it does not run Notebook cells or edit the canvas. Running a cell requires an explicit `hc.ui.click('runCell:<cellId>')` action in code that the user starts.
+
+#### Request a window from the CLI
+
+Any external agent that can run local commands can use this interface without MCP or a vendor-specific adapter. Hcanvas does not discover or launch external agents automatically and does not provide a general-purpose chat UI.
+
+```bash
+# List connected windows; --session is optional when only one is connected
+hcanvas agent windows --pretty
+hcanvas agent tree --session session_... --role codeCell --limit 50 --pretty
+
+# script.js runs in the selected window's isolated Worker, never in the server
+hcanvas agent run --file script.js --session session_... --selection sel_... --timeout 20000 --pretty
+```
+
+Use `agent run --file -` to read code from stdin. `--timeout` is in milliseconds. Example `script.js`:
+
+```js
+const selection = await hc.selection.get();
+const tree = await hc.ui.tree({ role: 'codeCell', limit: 50 });
+return { selection, cells: tree.nodes };
+```
+
+Successful responses contain `requestId`, the actual execution `session`, `result` and `audit`. Errors are JSON and use a non-zero exit code. With multiple windows, `--session` is required. Selection IDs cannot be used across windows; a closed window, timeout or cancellation rejects the pending CLI request with a structured error. If `--selection` is omitted, the Worker reads the window's most recent explicit handoff. If no handoff exists, it reports an error instead of sharing the whole document.
 
 Agents with a session on the current page appear as colored cursors inside the canvas. Canvas/infinite cursors anchor to their block; HTML cursors are measured against the rendered page and anchored to the reported `data-hc-id` element; Click a cursor to **follow** that agent: hcanvas opens its document/page and selects the reported block or HTML element.
 
