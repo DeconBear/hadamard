@@ -4,10 +4,12 @@ import { HcSemanticTree } from './semanticTree.js';
 import { HcSemanticActions } from './semanticActions.js';
 import { HcAgentCodeRunner, type HcAgentCodeOptions, type HcAgentCodeResult } from './agentCodeRunner.js';
 import { HcSelectionStore } from './selectionStore.js';
+import type { HcSelectionContext } from '../agent/selectionTypes.js';
 
 export interface HcanvasAgentBridgeDeps {
   getDocument(): HcDocument | null;
   getActivePageId(): string | null;
+  insertFigure?(input: Record<string, unknown>, selection?: HcSelectionContext): Promise<unknown>;
 }
 
 export class HcanvasAgentBridge {
@@ -20,7 +22,7 @@ export class HcanvasAgentBridge {
     this.tree = new HcSemanticTree(deps);
     this.actions = new HcSemanticActions(this.tree);
     this.selections = new HcSelectionStore();
-    this.runner = new HcAgentCodeRunner(this.tree, this.actions, selectionId => this.selections.get(selectionId));
+    this.runner = new HcAgentCodeRunner(this.tree, this.actions, selectionId => this.selections.get(selectionId), deps.insertFigure);
   }
 
   snapshot(options: HcSemanticTreeOptions = {}) {

@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const root = process.cwd();
+const port = Number(process.env.HCANVAS_FIGURE_E2E_PORT || 46994);
+let browser;
+let server;
+
+function assert(name, condition, detail = '') {
+  if (!condition) throw new Error(name + (detail ? ': ' + detail : ''));
+  console.log('PASS ' + name);
+}
+
+const sliderHtml = `<input id="range" type="range" min="0" max="10" value="4"><output id="value">4</output><div id="status">starting</div>
+<script>
+const range = document.querySelector('#range');
+const value = document.querySelector('#value');
+const status = document.querySelector('#status');
+range.addEventListener('input', () => { value.textContent = range.value; });
+const states = [];
+try { parent.document; states.push('parent-ok'); } catch { states.push('parent-denied'); }
+fetch('https://example.com/figure-network').then(() => states.push('network-ok')).catch(() => states.push('offline')).finally(() => { status.textContent = states.join(' '); });
+</script>`;
+
+const unsafeSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240" onload="alert(1)">
+<script>alert(2)</script><rect x="20" y="20" width="600" height="180" rx="18" fill="#6651b8"/>
+<image href="https://example.com/tracker.png"/><text x="50" y="125" fill="#fff" font-size="30">Principle diagram</text>
+</svg>`;
+
+async function runCli(base, token, script, session, selection) {
+  return new Promise((resolve, reject) => {
+    const args = ['bin/hcanvas.js', 'agent', 'run', '--file', script, '--session', session, '--selection', selection, '--url', base, '--token', token, '--pretty'];
+    const child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Figure CLI timed out')); }, 20000);
+    child.stdout.on('data', chunk => { stdout += String(chunk); });
+    child.stderr.on('data', chunk => { stderr += String(chunk); });
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('close', code => {
+      clearTimeout(timer);
+      let payload;
+      try { payload = JSON.parse(code === 0 ? stdout : stderr); } catch { payload = { raw: stdout || stderr }; }
+      resolve({ code, payload, stdout, stderr });
+    });
+  });
+}
+
+async function main() {
+  const workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-notebook-figures-'));
+  try {
+    await mkdir(path.join(workspace, 'extensions'), { recursive: true });
+    await cp(path.join(root, 'examples/hcanvas-extensions/python-kernel'), path.join(workspace, 'extensions/python-kernel'), { recursive: true });
+    server = spawn(process.execPath, ['bin/hcanvas.js', 'serve', '--workspace', workspace, '--port', String(port)], {
+      cwd: root, env: { ...process.env, HCANVAS_CONFIG_HOME: path.join(workspace, '.config'), HCANVAS_HOME: path.join(workspace, '.home'), HADAMARD_HOME: path.join(workspace, '.home') },
+      stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+    });
+    let output = '';
+    const info = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('server startup timed out: ' + output)), 20000);
+      server.stdout.on('data', chunk => {
+        output += String(chunk);
+        for (const line of output.split(/\r?\n/)) {
+          try { const value = JSON.parse(line); if (value.url && value.token) { clearTimeout(timer); resolve(value); return; } } catch { /* startup */ }
+        }
+      });
+      server.stderr.on('data', chunk => { output += String(chunk); });
+      server.once('error', reject);
+      server.once('exit', code => reject(new Error('server exited ' + code + ': ' + output)));
+    });
+    const base = String(info.url).replace(/\/$/, '');
+    const api = async (pathname, init = {}) => {
+      const response = await fetch(base + pathname, { ...init, headers: { 'x-hcanvas-token': info.token, ...(init.body ? { 'content-type': 'application/json' } : {}) } });
+      return { status: response.status, body: await response.json() };
+    };
+    await api('/api/workspace/trust', { method: 'POST', body: JSON.stringify({ trust: 'trusted' }) });
+    await api('/api/extensions/trust', { method: 'POST', body: JSON.stringify({ id: 'com.hadamard.examples.python-kernel', trusted: true }) });
+    const svgUrl = 'data:image/svg+xml;base64,' + Buffer.from(unsafeSvg).toString('base64');
+    const created = await api('/api/docs', { method: 'POST', body: JSON.stringify({ title: 'Notebook Figures E2E', preset: { id: 'infinite', title: 'Canvas', mode: 'infinite', width: 4800, height: 3200, background: '#f8f6f1', blocks: [] } }) });
+    const doc = created.body.doc;
+    const cells = [
+      { id: 'markdown_figure', kind: 'markdown', source: '# Figure laboratory\n\nGenerated figures stay in this Markdown segment.' },
+      { id: 'cell_svg', kind: 'code', source: 'print("svg-output")', language: 'python', kernelId: 'python', executable: true, outputs: [{ id: 'output_svg', kind: 'image', mime: 'image/svg+xml', url: svgUrl, alt: 'Unsafe source SVG' }] },
+      { id: 'cell_html', kind: 'code', source: 'print("html-output")', language: 'python', kernelId: 'python', executable: true, outputs: [{ id: 'output_html', kind: 'html', html: sliderHtml }] },
+      { id: 'cell_plain', kind: 'code', source: 'print("ordinary-run")', language: 'python', kernelId: 'python', executable: true, outputs: [] },
+    ];
+    const added = await api('/api/docs/' + doc.id + '/apply', { method: 'POST', body: JSON.stringify({ baseRevision: 0, ops: [{ op: 'add_page', page: { id: 'page_figures', name: 'Figures', mode: 'extension', width: 1280, height: 820, background: '#fff', extension: { format: 'hadamard-notebook', data: { version: 1, defaultKernelId: 'python', variables: {}, initialVariables: {}, variablesInitialized: false, cells } } } }] }) });
+    assert('Figure Notebook fixture is ready', added.status === 200, JSON.stringify(added.body));
+
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const errors = [];
+    const requests = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => requests.push(request.url()));
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.hcanvasAgent?.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_figures'));
+    await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_figures")'));
+    await page.locator('[data-nb-cell="cell_svg"]').waitFor();
+    await page.locator('[data-nb-cell="cell_svg"]').click({ position: { x: 8, y: 8 } });
+    await page.locator('[data-nb-agent]').click();
+    await page.locator('#agentHandoffTitle').waitFor();
+    const selectionId = await page.locator('[data-agent-selection-id]').textContent();
+    await page.locator('[data-agent-close]').click();
+    const session = await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find(item => item.startsWith('hcanvas:window-session:'));
+      return key ? sessionStorage.getItem(key) : '';
+    });
+    const agentScript = path.join(workspace, 'insert-svg.js');
+    await writeFile(agentScript, `const selection = await hc.selection.get();
+return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].id, caption: 'Safe principle', svg: ${JSON.stringify(unsafeSvg)} });`, 'utf8');
+    const inserted = await runCli(base, info.token, agentScript, session, selectionId);
+    assert('CLI Agent inserts SVG into the selected Notebook', inserted.code === 0 && inserted.payload.result.targetCellId === 'markdown_figure' && inserted.payload.result.kind === 'svg' && inserted.payload.audit.some(entry => entry.action === 'notebook.insertFigure' && entry.ok), inserted.stderr || inserted.stdout);
+    const figureId = inserted.payload.result.figureId;
+    await page.locator('[data-figure-id="' + figureId + '"] img').waitFor();
+    const savedSvg = await page.evaluate(async src => (await fetch(src)).text(), inserted.payload.result.src);
+    assert('SVG sanitizer removes scripts, events and external resources', !savedSvg.includes('<script') && !savedSvg.includes('onload') && !savedSvg.includes('example.com') && savedSvg.includes('Principle diagram'), savedSvg);
+    assert('Figure remains inside the existing Markdown segment', await page.locator('[data-nb-cell]').count() === 4 && await page.locator('[data-nb-cell="markdown_figure"] [data-figure-id="' + figureId + '"]').count() === 1);
+    await page.waitForTimeout(1000);
+    const firstPersistedSource = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
+    assert('first Figure is persisted before any later action', firstPersistedSource.includes(figureId), firstPersistedSource);
+
+    const outside = await page.evaluate(async ({ selectionId }) => {
+      try { await window.hcanvasAgent.runCode('return hc.notebook.insertFigure({ kind: "svg", targetCellId: "cell_html", svg: "<svg/>" })', { selectionId }); return ''; } catch (error) { return String(error.message || error); }
+    }, { selectionId });
+    assert('Agent cannot insert outside the shared selection', outside.includes('outside the shared selection'), outside);
+
+    const htmlInserted = await page.evaluate(async ({ selectionId, html }) => window.hcanvasAgent.runCode(`return hc.notebook.insertFigure({ kind: 'html', targetCellId: 'cell_svg', caption: 'Interactive principle', html: ${JSON.stringify(html)} })`, { selectionId }), { selectionId, html: sliderHtml });
+    const htmlId = htmlInserted.result.figureId;
+    await page.locator('[data-figure-id="' + htmlId + '"] iframe').waitFor();
+    const htmlFrameElement = await page.locator('[data-figure-id="' + htmlId + '"] iframe').elementHandle();
+    const htmlFrame = await htmlFrameElement.contentFrame();
+    await htmlFrame.locator('#range').evaluate(element => { element.value = '7'; element.dispatchEvent(new Event('input', { bubbles: true })); });
+    assert('interactive HTML Figure runs local controls', await htmlFrame.locator('#value').textContent() === '7');
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('[data-figure-kind="html"] iframe');
+      return frame?.getAttribute('sandbox') === 'allow-scripts';
+    });
+    await htmlFrame.locator('#status').waitFor();
+    await page.waitForTimeout(200);
+    const status = await htmlFrame.locator('#status').textContent();
+    assert('HTML Figure is offline and cannot access parent DOM', status.includes('offline') && status.includes('parent-denied'), status);
+    assert('HTML Figure emits no external network request', requests.every(url => !url.startsWith('https://example.com')), requests.join('\n'));
+    await page.waitForTimeout(1000);
+    const htmlPersistedSource = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
+    assert('consecutive SVG and HTML inserts share one Markdown history', htmlPersistedSource.includes(figureId) && htmlPersistedSource.includes(htmlId), htmlPersistedSource);
+
+    await page.locator('[data-nb-cell="cell_svg"] [data-nb-insert-figure]').click();
+    await page.waitForFunction(id => document.querySelectorAll('[data-nb-cell="markdown_figure"] .nb-figure-svg').length === 2, figureId);
+    assert('code output can be explicitly promoted without adding a cell', await page.locator('[data-nb-cell]').count() === 4 && await page.locator('[data-nb-cell="markdown_figure"] .nb-figure-svg').count() === 2);
+    await page.waitForTimeout(1000);
+    const outputFigureId = await page.locator('.nb-figure-svg').nth(1).getAttribute('data-figure-id');
+    const beforeOrdinary = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
+    assert('third consecutive Figure is persisted before running cells', beforeOrdinary.includes(figureId) && beforeOrdinary.includes(htmlId) && beforeOrdinary.includes(outputFigureId), beforeOrdinary);
+    await page.locator('[data-nb-run="cell_plain"]').click();
+    await page.locator('[data-nb-cell="cell_plain"] .nb-output').getByText('ordinary-run').waitFor({ timeout: 15000 });
+    const afterOrdinary = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
+    assert('ordinary code execution never rewrites Markdown figures', beforeOrdinary === afterOrdinary);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.hcanvasAgent?.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_figures'));
+    await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_figures")'));
+    await page.waitForTimeout(1200);
+    const reloadDebug = await page.evaluate(() => ({ figures: document.querySelectorAll('.nb-figure').length, cells: document.querySelectorAll('[data-nb-cell]').length, text: document.querySelector('.nb-cells')?.textContent?.slice(0, 500) }));
+    const debugSource = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
+    assert('reload preserves SVG DOM figures', reloadDebug.figures >= 2, JSON.stringify({ reloadDebug, source: debugSource }));
+    await page.locator('[data-figure-kind="html"] iframe').waitFor();
+    assert('SVG and HTML Figures persist after full reload', await page.locator('.nb-figure').count() === 3);
+    const persisted = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
+    assert('autosave preserves source figures without runtime iframes', persisted.includes('data-figure-id="' + figureId + '"') && persisted.includes('data-figure-id="' + htmlId + '"') && !persisted.includes('<iframe'));
+
+    await page.locator('.nb-figure-svg').first().click();
+    const pngDownload = page.waitForEvent('download');
+    await page.locator('[data-figure-action="png"]').click();
+    const png = await pngDownload;
+    assert('Figure exports a real PNG download', png.suggestedFilename().endsWith('.png'));
+    const exportDownload = page.waitForEvent('download');
+    await page.locator('[data-nb-export]').click();
+    const exported = await exportDownload;
+    const exportedPath = await exported.path();
+    const exportedHtml = await readFile(exportedPath, 'utf8');
+    assert('offline HTML embeds SVG assets and sandboxed interactive figures', exportedHtml.includes('data:image/svg+xml;base64,') && exportedHtml.includes('sandbox="allow-scripts"') && exportedHtml.includes('range'));
+    const offlineContext = await browser.newContext({ offline: true, viewport: { width: 1200, height: 900 } });
+    const offlinePage = await offlineContext.newPage();
+    const offlineRequests = [];
+    offlinePage.on('request', request => { if (/^https?:/u.test(request.url())) offlineRequests.push(request.url()); });
+    await offlinePage.goto('data:text/html;charset=utf-8,' + encodeURIComponent(exportedHtml), { waitUntil: 'load' });
+    await offlinePage.waitForTimeout(400);
+    const offlineImages = await offlinePage.locator('.nb-figure-image').evaluateAll(images => images.map(image => ({ complete: image.complete, width: image.naturalWidth })));
+    assert('offline export renders every SVG snapshot', offlineImages.length === 2 && offlineImages.every(image => image.complete && image.width > 0), JSON.stringify(offlineImages));
+    const offlineFrameElement = await offlinePage.locator('.nb-figure-html iframe').elementHandle();
+    const offlineFrame = await offlineFrameElement.contentFrame();
+    await offlineFrame.locator('#range').evaluate(element => { element.value = '9'; element.dispatchEvent(new Event('input', { bubbles: true })); });
+    assert('offline export keeps interactive controls self-contained', await offlineFrame.locator('#value').textContent() === '9' && offlineRequests.length === 0, offlineRequests.join('\n'));
+    await offlineContext.close();
+    assert('no browser page errors', errors.length === 0, errors.join('; '));
+    console.log('Notebook Figure SVG/HTML/Agent/offline E2E passed');
+  } finally {
+    if (browser) await browser.close().catch(() => undefined);
+    if (server) server.kill();
+    await rm(workspace, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

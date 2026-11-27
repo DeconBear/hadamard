@@ -8,7 +8,7 @@ export type HcAgentAction =
   | { type: 'waitFor'; ref?: string; role?: string; text?: string; output?: string; state?: Record<string, string | number | boolean | null>; timeoutMs?: number; snapshotId?: string };
 
 export interface HcAgentAuditEntry {
-  action: HcAgentAction['type'] | 'selection.get';
+  action: HcAgentAction['type'] | 'selection.get' | 'notebook.insertFigure';
   ref?: string;
   ok: boolean;
   at: number;

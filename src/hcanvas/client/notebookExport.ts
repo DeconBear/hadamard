@@ -4,6 +4,7 @@ import type { NotebookEditorData } from '../notebook/types.js';
 import type { KernelDescriptor } from './kernelManager.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { esc } from './utils.js';
+import { inlineNotebookFiguresForExport } from './notebookFigures.js';
 
 function download(url: string, filename: string): void {
   const anchor = document.createElement('a');
@@ -64,7 +65,7 @@ export async function exportNotebookHtml(title: string, data: NotebookEditorData
   const assetCache = new Map<string, string>();
   const includeOutputs = options.includeOutputs !== false;
   const body = (await Promise.all(data.cells.map(async cell => {
-    if (cell.kind === 'markdown') return '<section class="md">' + sanitizeMarkdownHtml(renderMarkdownHtml(cell.source)) + '</section>';
+    if (cell.kind === 'markdown') return '<section class="md">' + await inlineNotebookFiguresForExport(sanitizeMarkdownHtml(renderMarkdownHtml(cell.source)), url => inlineImageUrl(url, assetCache)) + '</section>';
     const kernel = kernelFor(data, kernels, cell);
     const outputs = includeOutputs ? await inlineOutputImages(cell.outputs, assetCache) : [];
     return '<section class="code"><div class="cell-kernel">' + esc(kernel?.label || cell.language || 'code') + '</div><pre>' + esc(cell.source) + '</pre><div class="out">' + (outputs?.length ? renderStoredOutputsHtml(outputs) : '') + '</div></section>';

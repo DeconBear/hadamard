@@ -16,7 +16,9 @@ const ALLOWED_TAGS = new Set([
   'th', 'thead', 'tr', 'u', 'ul',
 ]);
 const DROP_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'svg', 'math', 'canvas', 'audio', 'video', 'source', 'track']);
-const KEEP_ATTRS = new Set(['class', 'title', 'alt', 'width', 'height', 'colspan', 'rowspan', 'start', 'type', 'checked', 'disabled', 'href', 'src', 'data-tex', 'data-display']);
+const KEEP_ATTRS = new Set(['class', 'title', 'alt', 'width', 'height', 'colspan', 'rowspan', 'start', 'type', 'checked', 'disabled', 'href', 'src', 'data-tex', 'data-display', 'contenteditable',
+  'data-figure-id', 'data-figure-kind', 'data-figure-src', 'data-figure-source', 'data-figure-revision', 'data-figure-doc', 'data-figure-page', 'data-figure-cell', 'data-figure-output', 'data-figure-blocks', 'data-figure-width',
+  'data-notebook-kind', 'data-notebook-doc', 'data-notebook-page', 'data-notebook-root', 'data-notebook-path', 'data-notebook-cell']);
 
 function safeUrl(value: string, image: boolean): string | null {
   const url = value.trim();

@@ -1,0 +1,296 @@
+import { renderStoredOutputsHtml, type HcStoredOutput } from '../execOutputs.js';
+import type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js';
+import { sameNotebookSource, type NotebookSource } from '../notebook/references.js';
+import {
+  HC_NOTEBOOK_FIGURE_EDIT_EVENT,
+  HC_NOTEBOOK_FIGURE_INSERT_EVENT,
+  assertNotebookFigure,
+  upsertNotebookFigureMarkdown,
+  type HcFigureInsertRequest,
+  type HcFigureSource,
+  type HcNotebookFigure,
+} from '../notebook/figures.js';
+
+export interface NotebookFigureRequest {
+  <T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
+}
+
+const STATIC_SVG_TAGS = new Set(['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'tspan', 'textPath', 'defs', 'marker', 'linearGradient', 'radialGradient', 'stop', 'title', 'desc', 'clipPath', 'mask', 'pattern', 'use', 'symbol']);
+const MAX_FIGURE_TEXT_BYTES = 256 * 1024;
+
+function textBytes(value: string): number { return new TextEncoder().encode(value).byteLength; }
+
+function base64(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 8192) binary += String.fromCharCode(...bytes.subarray(index, index + 8192));
+  return btoa(binary);
+}
+
+function decodeDataUrl(value: string): string {
+  const match = /^data:image\/svg\+xml;(?:charset=[^;,]+;)?(?:base64,|utf8,)?([\s\S]+)$/iu.exec(value.trim());
+  if (!match) throw new Error('SVG must be markup or an SVG data URL.');
+  return value.includes(';base64,') ? new TextDecoder().decode(Uint8Array.from(atob(match[1]!), character => character.charCodeAt(0))) : decodeURIComponent(match[1]!);
+}
+
+export function sanitizeNotebookSvg(markup: string): string {
+  if (!markup.trim() || textBytes(markup) > MAX_FIGURE_TEXT_BYTES) throw new Error('SVG must contain 1–256 KiB of markup.');
+  const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
+  if (parsed.querySelector('parsererror') || parsed.documentElement.localName.toLowerCase() !== 'svg') throw new Error('Invalid SVG document.');
+  for (const element of [parsed.documentElement, ...Array.from(parsed.querySelectorAll('*'))]) {
+    if (!STATIC_SVG_TAGS.has(element.localName)) { element.remove(); continue; }
+    for (const attribute of Array.from(element.attributes)) {
+      const name = attribute.name.toLowerCase();
+      const value = attribute.value.trim();
+      if (name.startsWith('on') || name === 'srcdoc') { element.removeAttribute(attribute.name); continue; }
+      if ((name === 'href' || name === 'xlink:href' || name === 'src') && !value.startsWith('#')) { element.removeAttribute(attribute.name); continue; }
+      if (name === 'style' && /@import|expression|javascript:|url\s*\(\s*(?!#)/iu.test(value)) element.removeAttribute(attribute.name);
+      if (/url\s*\(/iu.test(value) && !/^url\s*\(\s*#[^)]+\)$/iu.test(value)) element.removeAttribute(attribute.name);
+    }
+  }
+  return new XMLSerializer().serializeToString(parsed.documentElement);
+}
+
+function assertLocalAsset(url: string): void {
+  if (!url.startsWith('/api/assets/raw/')) throw new Error('Only workspace figure assets can be loaded.');
+}
+
+async function readTextAsset(url: string): Promise<string> {
+  assertLocalAsset(url);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Figure asset is unavailable (HTTP ' + response.status + ').');
+  const text = await response.text();
+  if (textBytes(text) > MAX_FIGURE_TEXT_BYTES) throw new Error('Figure text exceeds the 256 KiB limit.');
+  return text;
+}
+
+async function saveTextAsset(request: NotebookFigureRequest, name: string, mime: string, text: string): Promise<{ id: string; url: string }> {
+  const result = await request<{ asset?: { id?: string; url?: string } }>('/api/assets', { method: 'POST', body: JSON.stringify({ name, mime, data: base64(text) }) });
+  if (!result.asset?.id || !result.asset.url) throw new Error('The workspace did not save the Figure asset.');
+  return { id: result.asset.id, url: result.asset.url };
+}
+
+export interface CreateNotebookFigureInput {
+  caption?: string;
+  alt?: string;
+  width?: number;
+  source: HcFigureSource;
+}
+
+export async function createSvgNotebookFigure(input: CreateNotebookFigureInput & { svg: string }, request: NotebookFigureRequest): Promise<HcNotebookFigure> {
+  const svg = sanitizeNotebookSvg(input.svg);
+  const asset = await saveTextAsset(request, 'notebook-figure.svg', 'image/svg+xml', svg);
+  return { id: 'fig_' + crypto.randomUUID(), kind: 'svg', src: asset.url, caption: input.caption || 'Diagram', alt: input.alt || input.caption || 'Diagram', ...(input.width ? { width: input.width } : {}), source: input.source };
+}
+
+export async function createHtmlNotebookFigure(input: CreateNotebookFigureInput & { html: string }, request: NotebookFigureRequest): Promise<HcNotebookFigure> {
+  if (!input.html.trim() || textBytes(input.html) > MAX_FIGURE_TEXT_BYTES) throw new Error('HTML Figure must contain 1–256 KiB of markup.');
+  const asset = await saveTextAsset(request, 'notebook-figure.html', 'text/html', input.html);
+  return { id: 'fig_' + crypto.randomUUID(), kind: 'html', src: asset.url, caption: input.caption || 'Interactive figure', alt: input.alt || input.caption || 'Interactive figure', ...(input.width ? { width: input.width } : {}), source: input.source };
+}
+
+export function upsertNotebookFigure(data: NotebookEditorData, figure: HcNotebookFigure, targetCellId: string | undefined, notebook: NotebookSource | undefined): { targetCellId: string } {
+  figure.notebook = notebook || figure.notebook;
+  const existing = data.cells.find(cell => cell.kind === 'markdown' && cell.source.includes('data-figure-id="' + figure.id + '"'));
+  let target = existing || (targetCellId ? data.cells.find(cell => cell.id === targetCellId && cell.kind === 'markdown') : undefined);
+  if (!target && targetCellId) {
+    const index = data.cells.findIndex(cell => cell.id === targetCellId);
+    for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+      if (data.cells[cursor]?.kind === 'markdown') { target = data.cells[cursor]; break; }
+    }
+  }
+  if (!target) target = data.cells.find(cell => cell.kind === 'markdown');
+  if (!target) {
+    target = { id: 'nbcell_' + crypto.randomUUID().replace(/-/g, '').slice(0, 12), kind: 'markdown', source: '' };
+    const index = targetCellId ? Math.max(0, data.cells.findIndex(cell => cell.id === targetCellId)) : data.cells.length;
+    data.cells.splice(index, 0, target);
+  }
+  figure.notebookCellId = target.id;
+  target.source = upsertNotebookFigureMarkdown(target.source, figure);
+  return { targetCellId: target.id };
+}
+
+function figureFrame(html: string): string {
+  return renderStoredOutputsHtml([{ id: 'figure-frame', kind: 'html', html }]).replace('class="exec-out-html"', 'class="exec-out-html nb-figure-runtime"');
+}
+
+export async function hydrateNotebookFigures(root: ParentNode): Promise<void> {
+  for (const figure of Array.from(root.querySelectorAll<HTMLElement>('[data-figure-kind="html"]'))) {
+    const mount = figure.querySelector<HTMLElement>('.nb-figure-mount');
+    const src = figure.dataset.figureSrc || '';
+    if (!mount || mount.querySelector('iframe')) continue;
+    figure.dataset.figureState = 'loading';
+    try {
+      const html = await readTextAsset(src);
+      if (!figure.isConnected) continue;
+      mount.innerHTML = figureFrame(html);
+      figure.dataset.figureState = 'ready';
+    } catch (error) {
+      mount.innerHTML = '';
+      const diagnostic = document.createElement('div');
+      diagnostic.className = 'nb-figure-error';
+      diagnostic.textContent = error instanceof Error ? error.message : String(error);
+      mount.appendChild(diagnostic);
+      figure.dataset.figureState = 'error';
+    }
+  }
+}
+
+export async function inlineNotebookFiguresForExport(html: string, inlineImage: (url: string) => Promise<string>): Promise<string> {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  for (const figure of Array.from(template.content.querySelectorAll<HTMLElement>('[data-figure-id]'))) {
+    for (const image of Array.from(figure.querySelectorAll<HTMLImageElement>('img'))) {
+      const src = image.getAttribute('src') || '';
+      const inlined = await inlineImage(src);
+      image.setAttribute('src', inlined);
+      figure.dataset.figureSrc = inlined;
+    }
+    if (figure.dataset.figureKind === 'html') {
+      const mount = figure.querySelector<HTMLElement>('.nb-figure-mount');
+      if (!mount) continue;
+      try { mount.innerHTML = figureFrame(await readTextAsset(figure.dataset.figureSrc || '')); }
+      catch (error) { mount.textContent = error instanceof Error ? error.message : String(error); }
+    }
+  }
+  return template.innerHTML;
+}
+
+export function downloadText(name: string, text: string, mime: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function downloadNotebookFigurePng(figure: HcNotebookFigure): Promise<void> {
+  const svg = await readTextAsset(figure.src);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('Could not rasterize this SVG Figure.')); image.src = url; });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.min(2400, image.naturalWidth || figure.width || 1200));
+    canvas.height = Math.max(1, Math.round(canvas.width * (image.naturalHeight || 675) / (image.naturalWidth || 1200)));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('PNG export is unavailable in this browser.');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('PNG export failed.');
+    const pngUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = pngUrl;
+    anchor.download = figure.id + '.png';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+interface InstallNotebookFiguresOptions {
+  host: HTMLElement;
+  data: NotebookEditorData;
+  source?: NotebookSource;
+  request: NotebookFigureRequest;
+  onInsert(detail: HcFigureInsertRequest): { targetCellId: string } | null;
+  toast(message: string, kind?: 'info' | 'success' | 'error'): void;
+}
+
+async function figureFromOutput(cell: NotebookEditorCell, request: NotebookFigureRequest): Promise<HcNotebookFigure> {
+  const output: HcStoredOutput | undefined = (cell.outputs || []).find(item => item.kind === 'html' || item.kind === 'image' && item.mime === 'image/svg+xml');
+  if (!output) throw new Error('This cell has no SVG or HTML output to insert.');
+  const source: HcFigureSource = { kind: 'output', revision: 0, cellId: cell.id, outputId: output.id };
+  if (output.kind === 'html') return createHtmlNotebookFigure({ html: output.html, caption: 'Interactive output · ' + cell.id, source }, request);
+  if (output.kind !== 'image' || output.mime !== 'image/svg+xml') throw new Error('This cell has no SVG or HTML output to insert.');
+  const svg = output.url.startsWith('data:') ? decodeDataUrl(output.url) : await readTextAsset(output.url);
+  return createSvgNotebookFigure({ svg, caption: output.alt || 'Figure · ' + cell.id, source }, request);
+}
+
+export function installNotebookFigures(options: InstallNotebookFiguresOptions): () => void {
+  let menu: HTMLElement | null = null;
+  const closeMenu = (): void => { menu?.remove(); menu = null; };
+  const onInsert = (event: Event): void => {
+    const detail = (event as CustomEvent<HcFigureInsertRequest>).detail;
+    if (!detail?.figure) return;
+    const result = options.onInsert(detail);
+    if (result) detail.result = result;
+  };
+  const onClick = (event: MouseEvent): void => {
+    const target = event.target as Element | null;
+    const outputButton = target?.closest<HTMLElement>('[data-nb-insert-figure]');
+    if (outputButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      const cell = options.data.cells.find(item => item.id === outputButton.dataset.nbInsertFigure);
+      if (!cell) return;
+      outputButton.setAttribute('disabled', '');
+      void figureFromOutput(cell, options.request).then(figure => {
+        const result = options.onInsert({ figure, targetCellId: cell.id });
+        if (!result) throw new Error('The active Notebook did not accept the Figure.');
+        options.toast('Figure inserted into Markdown.', 'success');
+      }).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error')).finally(() => outputButton.removeAttribute('disabled'));
+      return;
+    }
+    const element = target?.closest<HTMLElement>('.nb-figure[data-figure-id]');
+    if (!element || !options.host.contains(element)) { closeMenu(); return; }
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu();
+    const kind = element.dataset.figureKind;
+    const id = element.dataset.figureId;
+    menu = document.createElement('div');
+    menu.className = 'nb-figure-menu';
+    menu.innerHTML = '<strong>' + (kind === 'html' ? 'Interactive Figure' : kind === 'canvas' ? 'Canvas Figure' : 'SVG Figure') + '</strong>' +
+      (kind === 'canvas' ? '<button type="button" data-figure-action="edit">Edit in Hcanvas</button>' : '') +
+      '<button type="button" data-figure-action="download">Download ' + (kind === 'html' ? 'HTML' : 'SVG') + '</button>' +
+      (kind !== 'html' ? '<button type="button" data-figure-action="png">Download PNG</button>' : '');
+    document.body.appendChild(menu);
+    const rect = element.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+    menu.addEventListener('click', actionEvent => {
+      const action = (actionEvent.target as Element).closest<HTMLElement>('[data-figure-action]')?.dataset.figureAction;
+      if (!action) return;
+      const current = options.host.querySelector<HTMLElement>('[data-figure-id="' + CSS.escape(id || '') + '"]');
+      if (!current) { closeMenu(); return; }
+      if (action === 'edit') {
+        current.dispatchEvent(new CustomEvent(HC_NOTEBOOK_FIGURE_EDIT_EVENT, { bubbles: true, detail: { element: current } }));
+      } else if (action === 'download') {
+        void readTextAsset(current.dataset.figureSrc || '').then(text => downloadText((id || 'figure') + (kind === 'html' ? '.html' : '.svg'), text, kind === 'html' ? 'text/html' : 'image/svg+xml')).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error'));
+      } else if (action === 'png') {
+        const { notebookFigureFromElement } = figuresModule;
+        void downloadNotebookFigurePng(notebookFigureFromElement(current)).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error'));
+      }
+      closeMenu();
+    });
+  };
+  const onDoubleClick = (event: MouseEvent): void => {
+    const figure = (event.target as Element | null)?.closest<HTMLElement>('.nb-figure[data-figure-kind="canvas"]');
+    if (!figure || !options.host.contains(figure)) return;
+    event.preventDefault();
+    figure.dispatchEvent(new CustomEvent(HC_NOTEBOOK_FIGURE_EDIT_EVENT, { bubbles: true, detail: { element: figure } }));
+  };
+  document.addEventListener(HC_NOTEBOOK_FIGURE_INSERT_EVENT, onInsert);
+  options.host.addEventListener('click', onClick);
+  options.host.addEventListener('dblclick', onDoubleClick);
+  return () => { closeMenu(); document.removeEventListener(HC_NOTEBOOK_FIGURE_INSERT_EVENT, onInsert); options.host.removeEventListener('click', onClick); options.host.removeEventListener('dblclick', onDoubleClick); };
+}
+
+import * as figuresModule from '../notebook/figures.js';
+
+export function requestNotebookFigureInsertion(figure: HcNotebookFigure, targetCellId?: string): { targetCellId: string } {
+  assertNotebookFigure(figure);
+  const detail: HcFigureInsertRequest = { figure, ...(targetCellId ? { targetCellId } : {}) };
+  document.dispatchEvent(new CustomEvent<HcFigureInsertRequest>(HC_NOTEBOOK_FIGURE_INSERT_EVENT, { detail }));
+  if (!detail.result) throw new Error('Open the target Notebook before inserting a Figure.');
+  return detail.result;
+}
+
+export function sameFigureNotebook(left: NotebookSource | undefined, right: NotebookSource | undefined): boolean {
+  return !left || !right || sameNotebookSource(left, right);
+}

@@ -38,6 +38,7 @@ import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { requestNotebookAgentHandoff } from './selectionCapture.js';
+import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js';
 import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js';
 import { esc, genId } from './utils.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
@@ -243,7 +244,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     const output = cellElement(cell.id)?.querySelector<HTMLElement>('[data-nb-output]');
     if (!output) return;
     const outputs = cell.outputs || [];
-    output.innerHTML = outputs.length ? '<div class="nb-output-caption"><span>' + (cell.stale ? 'Output from an earlier source · run again to refresh' : 'Output') + '</span><button type="button" data-nb-clear="' + esc(cell.id) + '" title="Clear output" aria-label="Clear output">×</button></div><div class="nb-output-content">' + renderStoredOutputsHtml(outputs) + '</div>' : '';
+    output.innerHTML = outputs.length ? '<div class="nb-output-caption"><span>' + (cell.stale ? 'Output from an earlier source · run again to refresh' : 'Output') + '</span>' + (outputs.some(item => item.kind === 'html' || item.kind === 'image' && item.mime === 'image/svg+xml') ? '<button type="button" data-nb-insert-figure="' + esc(cell.id) + '" title="Insert this SVG or HTML output into Markdown">Insert as figure</button>' : '') + '<button type="button" data-nb-clear="' + esc(cell.id) + '" title="Clear output" aria-label="Clear output">×</button></div><div class="nb-output-content">' + renderStoredOutputsHtml(outputs) + '</div>' : '';
     output.classList.toggle('nb-output-stale', cell.stale === true);
   };
 
@@ -680,7 +681,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       if (existingTask && (activeTask || (existingTask.outputs && !consumedTaskIds.has(existingTask.id)))) void attachTask(cell, existingTask);
     });
     if (!selectedCellIds.size && activeCellId) selectedCellIds.add(activeCellId);
-    syncSelection();
+    syncSelection(); void hydrateNotebookFigures(cellsHost);
   }
 
   cellsHost.addEventListener('click', event => {
@@ -965,7 +966,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
   renderVariables(); renderCells();
-  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels);
+  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels); const disposeFigures = installNotebookFigures({ host, data, source: options.source, request: options.request, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source); markDirty(); renderCells(); return result; }, toast: options.toast });
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {
@@ -980,7 +981,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       cellsAbort?.abort();
       disposeRichEditing();
       disposeCellDragAndDrop();
-      disposeBlockInserter(); outline.dispose(); disposeTyping();
+      disposeBlockInserter(); outline.dispose(); disposeTyping(); disposeFigures();
       window.removeEventListener('message', onWindowMessage);
       window.removeEventListener('hcanvas:extensions-changed', onExtensionsChanged);
       document.removeEventListener('keydown', onDocumentKeydown);

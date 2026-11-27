@@ -35,6 +35,7 @@ export class HcAgentCodeRunner {
     private readonly tree: HcSemanticTree,
     private readonly actions: HcSemanticActions,
     private readonly selection: (selectionId?: string) => HcSelectionContext,
+    private readonly notebook?: (input: Record<string, unknown>, selection?: HcSelectionContext) => Promise<unknown>,
   ) {}
 
   async run(code: string, options: HcAgentCodeOptions = {}): Promise<HcAgentCodeResult> {
@@ -88,6 +89,20 @@ export class HcAgentCodeRunner {
             return selection;
           } catch (error) {
             readAudit.push({ action: 'selection.get', ref: options.selectionId, ok: false, at: started, durationMs: Date.now() - started, error: error instanceof Error ? error.message : String(error) });
+            throw error;
+          }
+        }
+        if (data.method === 'notebook.insertFigure') {
+          const started = Date.now();
+          try {
+            if (!this.notebook) throw new Error('Notebook Figure insertion is unavailable in this context.');
+            const selection = options.selectionId ? this.selection(options.selectionId) : undefined;
+            const result = await this.notebook(args, selection);
+            const figureId = (result as { figureId?: unknown } | null)?.figureId;
+            readAudit.push({ action: 'notebook.insertFigure', ...(typeof figureId === 'string' ? { ref: figureId } : {}), ok: true, at: started, durationMs: Date.now() - started });
+            return result;
+          } catch (error) {
+            readAudit.push({ action: 'notebook.insertFigure', ok: false, at: started, durationMs: Date.now() - started, error: error instanceof Error ? error.message : String(error) });
             throw error;
           }
         }

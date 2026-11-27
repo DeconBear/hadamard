@@ -31,6 +31,9 @@ function workerMain(token: string): void {
     selection: {
       get: () => send('selection.get'),
     },
+    notebook: {
+      insertFigure: (input: Record<string, unknown>) => send('notebook.insertFigure', input),
+    },
     ui: {
       tree: (options: Record<string, unknown> = {}) => send('tree', options),
       click: (ref: unknown, snapshotId?: string) => send('click', refArgs(ref, snapshotId)),

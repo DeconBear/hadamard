@@ -1,4 +1,5 @@
 /** Convert contenteditable HTML back into the Markdown source used by document pages. */
+import { serializeNotebookFigureElement } from '../notebook/figures.js';
 
 const TICK = String.fromCharCode(96);
 const FENCE = TICK + TICK + TICK;
@@ -133,6 +134,7 @@ function blockMarkdown(node: Node): string {
   if (tag === 'hr') return '---';
   if (tag === 'img') return inline(element);
   if (tag === 'figure') {
+    if (element.dataset.figureId) return serializeNotebookFigureElement(element);
     const image = element.querySelector('img');
     return image ? inline(image) : '';
   }

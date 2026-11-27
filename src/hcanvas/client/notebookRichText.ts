@@ -216,7 +216,7 @@ export function installNotebookRichEditing(options: RichEditingOptions): () => v
     const image = target?.closest<HTMLImageElement>('.exec-out-image');
     if (image) { event.preventDefault(); openImagePreview(image.currentSrc || image.src, image.alt); return; }
     const view = target?.closest<HTMLElement>('[data-nb-markdown-view]');
-    if (!view || !options.root.contains(view)) return;
+    if (!view || !options.root.contains(view) || target?.closest('.nb-figure')) return;
     const math = target?.closest<HTMLElement>('.hc-math');
     if (math) { event.preventDefault(); openFormulaPopover(math, view, options); return; }
     const markdownImage = target?.closest<HTMLImageElement>('img');
