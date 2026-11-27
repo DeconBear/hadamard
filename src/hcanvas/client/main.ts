@@ -210,7 +210,7 @@ const notebookReferences = createNotebookReferenceController({
   selectPage, addPage: addPluginPage, addBlock, openDoc, openModal, closeModal, toast,
   flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, notifyCanvasTab: () => notifyCanvasTab(),
   openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')),
-}); installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds });
+}); installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api });
 const markdownPages = new MarkdownPageController({
   getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: (ops, options) => applyOps(ops, options),

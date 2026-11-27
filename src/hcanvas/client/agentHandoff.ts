@@ -134,5 +134,7 @@ export function installAgentHandoff(deps: HcAgentHandoffDeps): () => void {
 }
 
 export function selectionErrorCode(error: unknown): string {
-  return error instanceof HcSelectionError ? error.code : 'agent_execution_failed';
+  if (error instanceof HcSelectionError) return error.code;
+  const code = (error as { errorCode?: unknown } | null)?.errorCode;
+  return typeof code === 'string' && code.startsWith('selection_') ? code : 'agent_execution_failed';
 }

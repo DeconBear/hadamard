@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -13,6 +13,43 @@ let server;
 function assert(name, condition, detail = '') {
   if (!condition) throw new Error(name + (detail ? ': ' + detail : ''));
   console.log('PASS ' + name);
+}
+
+async function runCli(base, token, args, timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['bin/hcanvas.js', 'agent', ...args, '--url', base, '--token', token], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill();
+      reject(new Error('CLI timed out: agent ' + args.join(' ')));
+    }, timeoutMs);
+    child.stdout.on('data', chunk => { stdout += String(chunk); });
+    child.stderr.on('data', chunk => { stderr += String(chunk); });
+    child.once('error', error => { clearTimeout(timer); if (!settled) { settled = true; reject(error); } });
+    child.once('close', code => {
+      clearTimeout(timer);
+      if (settled) return;
+      settled = true;
+      const raw = (code === 0 ? stdout : stderr).trim();
+      let payload = null;
+      try { payload = JSON.parse(raw); } catch { /* The assertion includes the raw process output. */ }
+      resolve({ code, stdout, stderr, payload });
+    });
+  });
+}
+
+async function waitForValue(read, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const value = await read();
+    if (value) return value;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error('Timed out waiting for asynchronous Agent state');
 }
 
 async function main() {
@@ -160,9 +197,79 @@ async function main() {
       try { await window.hcanvasAgent.runCode('await hc.ui.waitFor({ ref: "cell:missing", timeoutMs: 10000 })', { signal: controller.signal, timeoutMs: 2000 }); return ''; } catch (error) { return String(error.message || error); }
     });
     assert('Agent code and pending wait can be cancelled', cancelled.toLowerCase().includes('cancel'), cancelled);
+
+    const firstSession = await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find(item => item.startsWith('hcanvas:window-session:'));
+      return key ? sessionStorage.getItem(key) : '';
+    });
+    const second = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    second.on('pageerror', error => errors.push(error.message));
+    await second.goto(base, { waitUntil: 'domcontentloaded' });
+    await second.waitForFunction(() => Boolean(window.hcanvasAgent));
+    const secondSession = await second.evaluate(() => {
+      const key = Object.keys(sessionStorage).find(item => item.startsWith('hcanvas:window-session:'));
+      return key ? sessionStorage.getItem(key) : '';
+    });
+    await waitForValue(async () => (await api('/api/agent/windows')).body.windows?.length === 2);
+    assert('two Hcanvas windows register independent Agent sessions', Boolean(firstSession) && Boolean(secondSession) && firstSession !== secondSession, firstSession + ' / ' + secondSession);
+    const windowList = await runCli(base, info.token, ['windows', '--pretty']);
+    assert('CLI lists connected windows as JSON', windowList.code === 0 && windowList.payload.windows.length === 2, windowList.stderr);
+    const ambiguous = await runCli(base, info.token, ['tree']);
+    assert('CLI requires a window when the target is ambiguous', ambiguous.code !== 0 && ambiguous.payload.code === 'session_required' && ambiguous.payload.status === 409 && ambiguous.payload.payload.availableSessions.length === 2, ambiguous.stderr);
+    const cliTree = await runCli(base, info.token, ['tree', '--session', firstSession, '--role', 'page', '--limit', '10', '--pretty']);
+    assert('CLI tree returns the specified window semantic snapshot', cliTree.code === 0 && cliTree.payload.session === firstSession && cliTree.payload.result.nodes.some(node => node.pageId === 'page_agent_source'), cliTree.stderr || cliTree.stdout);
+
+    await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_agent_source")'));
+    await page.locator('[data-nb-cell="cell_agent"]').waitFor();
+    await page.locator('[data-nb-cell="cell_agent"]').click({ position: { x: 8, y: 8 } });
+    await page.locator('[data-nb-agent]').click();
+    await page.locator('#agentHandoffTitle').waitFor();
+    const cliSelectionId = await page.locator('[data-agent-selection-id]').textContent();
+    await page.locator('[data-agent-close]').click();
+    const selectionScript = path.join(workspace, 'read-selection.js');
+    await writeFile(selectionScript, 'const selection = await hc.selection.get(); return { selectionId: selection.selectionId, item: selection.items[0], process: typeof process, fetch: typeof fetch };', 'utf8');
+    const cliSelection = await runCli(base, info.token, ['run', '--file', selectionScript, '--session', firstSession, '--selection', cliSelectionId, '--timeout', '10000', '--pretty']);
+    assert('CLI run reads the chosen selection in the specified window Worker', cliSelection.code === 0 && cliSelection.payload.session === firstSession && cliSelection.payload.result.selectionId === cliSelectionId && cliSelection.payload.result.item.id === 'cell_agent' && cliSelection.payload.result.item.source === 'print("agent-bridge-ok")' && cliSelection.payload.audit[0].action === 'selection.get', cliSelection.stderr || cliSelection.stdout);
+    assert('CLI code never executes in the Hcanvas server or with network globals', cliSelection.payload.result.process === 'undefined' && cliSelection.payload.result.fetch === 'undefined', cliSelection.stdout);
+    const otherWindowSelection = await runCli(base, info.token, ['run', '--file', selectionScript, '--session', secondSession, '--selection', cliSelectionId]);
+    assert('selection snapshots cannot be read across windows', otherWindowSelection.code !== 0 && otherWindowSelection.payload.code === 'selection_not_found', otherWindowSelection.stderr);
+    const noSelection = await runCli(base, info.token, ['run', '--file', selectionScript, '--session', secondSession]);
+    assert('CLI diagnoses a window with no shared selection', noSelection.code !== 0 && noSelection.payload.code === 'selection_missing', noSelection.stderr);
+    const missingRemote = await runCli(base, info.token, ['run', '--file', selectionScript, '--session', firstSession, '--selection', 'sel_missing']);
+    assert('CLI returns structured missing-selection errors', missingRemote.code !== 0 && missingRemote.payload.status === 404 && missingRemote.payload.code === 'selection_not_found' && missingRemote.payload.payload.audit[0].ok === false, missingRemote.stderr);
+    await page.evaluate(id => { window.hcanvasAgent.selections.entries.get(id).expiresAt = new Date(0).toISOString(); }, cliSelectionId);
+    const expiredRemote = await runCli(base, info.token, ['run', '--file', selectionScript, '--session', firstSession, '--selection', cliSelectionId]);
+    assert('CLI returns structured expired-selection errors', expiredRemote.code !== 0 && expiredRemote.payload.status === 410 && expiredRemote.payload.code === 'selection_expired', expiredRemote.stderr);
+
+    const waitScript = path.join(workspace, 'wait.js');
+    await writeFile(waitScript, 'await hc.ui.waitFor({ ref: "cell:never", timeoutMs: 10000 })', 'utf8');
+    const cancelling = runCli(base, info.token, ['run', '--file', waitScript, '--session', firstSession, '--timeout', '10000']);
+    const pendingCancel = await waitForValue(async () => (await api('/api/agent/requests')).body.requests?.find(item => item.session === firstSession));
+    const cancelResult = await api('/api/agent/requests/' + pendingCancel.requestId, { method: 'DELETE', body: JSON.stringify({ session: firstSession }) });
+    const cancelledCli = await cancelling;
+    assert('service cancellation aborts the pending CLI and Worker request', cancelResult.status === 200 && cancelResult.body.cancelled && cancelledCli.code !== 0 && cancelledCli.payload.code === 'agent_cancelled', cancelledCli.stderr);
+    const loopScript = path.join(workspace, 'loop.js');
+    await writeFile(loopScript, 'while (true) {}', 'utf8');
+    const timedOutCli = await runCli(base, info.token, ['run', '--file', loopScript, '--session', firstSession, '--timeout', '250']);
+    assert('CLI timeout terminates runaway Worker code', timedOutCli.code !== 0 && timedOutCli.payload.code === 'agent_timeout' && timedOutCli.payload.status === 504, timedOutCli.stderr);
+    const networkScript = path.join(workspace, 'network.js');
+    await writeFile(networkScript, 'return import("https://example.com/module.js")', 'utf8');
+    const rejectedNetwork = await runCli(base, info.token, ['run', '--file', networkScript, '--session', firstSession]);
+    assert('CLI cannot bypass Worker network restrictions', rejectedNetwork.code !== 0 && rejectedNetwork.payload.code === 'agent_execution_failed' && rejectedNetwork.payload.error.includes('not allowed'), rejectedNetwork.stderr);
+
+    const disconnecting = runCli(base, info.token, ['run', '--file', waitScript, '--session', secondSession, '--timeout', '10000']);
+    await waitForValue(async () => (await api('/api/agent/requests')).body.requests?.find(item => item.session === secondSession));
+    await second.close();
+    const disconnectedCli = await disconnecting;
+    assert('closing the target window rejects its pending CLI request', disconnectedCli.code !== 0 && disconnectedCli.payload.code === 'window_disconnected' && disconnectedCli.payload.status === 503, disconnectedCli.stderr);
+    await waitForValue(async () => (await api('/api/agent/windows')).body.windows?.length === 1);
+    const remainingTree = await runCli(base, info.token, ['tree', '--limit', '5']);
+    assert('remaining window accepts new work after cancellation timeout and disconnect', remainingTree.code === 0 && remainingTree.payload.session === firstSession, remainingTree.stderr || remainingTree.stdout);
+    const unauthenticated = await fetch(base + '/api/agent/windows');
+    assert('Agent window routes require the local service token', unauthenticated.status === 401);
     assert('no MCP or external Agent runtime is used', requests.every(url => !/mcp|claude|codex/i.test(url)));
     assert('no browser page errors', errors.length === 0, errors.join('; '));
-    console.log('Hcanvas Agent Bridge E2E passed');
+    console.log('Hcanvas native and CLI Agent Bridge E2E passed');
   } finally {
     if (browser) await browser.close().catch(() => undefined);
     if (server) server.kill();

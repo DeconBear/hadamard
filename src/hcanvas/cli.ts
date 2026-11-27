@@ -45,6 +45,8 @@ function usage(): string {
     '  hcanvas projects list',
     '  hcanvas status',
     '  hcanvas context [--session <id>] [--brief]',
+    '  hcanvas agent windows | tree [--session <id>] [--role <role>] [--limit <n>]',
+    '  hcanvas agent run --file <script.js|-> [--session <id>] [--selection <id>] [--timeout <ms>]',
     '  hcanvas resolve <query>',
     '  hcanvas docs list [--query <q>] [--recent] [--limit <n>] | create --title <t> [--preset slide|a4|poster|square|canvas|infinite] | delete <doc>',
     '  hcanvas read [doc] [--format outline|layout|lint|html|json|page] [--page <id>] [--block <id>] [--limit <n>]',
@@ -538,6 +540,41 @@ async function doctorCommand(args: ParsedArgs, pretty: boolean): Promise<void> {
   print({ ok: checks.every(check => check.ok === true || check.required !== true), workspace, dataRoot: resolveDataRootSync(), checks }, pretty);
 }
 
+async function agentCommand(conn: Connection, args: ParsedArgs, pretty: boolean): Promise<void> {
+  const action = args.positionals[1];
+  if (action === 'windows') { print(await request(conn, '/api/agent/windows'), pretty); return; }
+  const session = flagString(args, 'session') || process.env.HCANVAS_SESSION;
+  const rawTimeout = flagString(args, 'timeout');
+  const timeoutMs = rawTimeout === undefined ? 20000 : Number(rawTimeout);
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('--timeout must be a positive number of milliseconds');
+  if (action === 'tree') {
+    const tree: Record<string, unknown> = {};
+    for (const key of ['role', 'name', 'cellId', 'pageId', 'blockId', 'cursor']) {
+      const value = flagString(args, key);
+      if (value !== undefined) tree[key] = value;
+    }
+    const rawLimit = flagString(args, 'limit');
+    if (rawLimit !== undefined) {
+      const limit = Number(rawLimit);
+      if (!Number.isFinite(limit) || limit <= 0) throw new Error('--limit must be a positive number');
+      tree.limit = limit;
+    }
+    const visible = flagString(args, 'visible');
+    if (visible !== undefined) tree.visible = visible === 'true' || visible === '1';
+    print(await request(conn, '/api/agent/requests', { method: 'POST', body: JSON.stringify({ kind: 'tree', ...(session ? { session } : {}), timeoutMs, tree }) }), pretty);
+    return;
+  }
+  if (action === 'run') {
+    const file = flagString(args, 'file');
+    if (!file) throw new Error('agent run requires --file <script.js|->');
+    const code = await readTextInput(file, 'Agent code');
+    const selectionId = flagString(args, 'selection');
+    print(await request(conn, '/api/agent/requests', { method: 'POST', body: JSON.stringify({ kind: 'run', ...(session ? { session } : {}), ...(selectionId ? { selectionId } : {}), timeoutMs, code }) }), pretty);
+    return;
+  }
+  throw new Error('Unknown agent command: ' + (action || '(missing)') + ' (expected tree, run, or windows)');
+}
+
 async function main(argv: string[]): Promise<void> {
   const args = parseArgs(argv);
   if (flagBool(args, 'help') || flagBool(args, 'h') || args.positionals.length === 0) {
@@ -596,6 +633,7 @@ async function main(argv: string[]): Promise<void> {
   }
   const conn = await findConnection(args);
   const actor = flagString(args, 'actor') || process.env.HCANVAS_ACTOR || 'cli';
+  if (command === 'agent') { await agentCommand(conn, args, pretty); return; }
   if (command === 'assets' || command === 'asset') { await assetCommand(conn, args, pretty); return; }
 
   if (command === 'status') {

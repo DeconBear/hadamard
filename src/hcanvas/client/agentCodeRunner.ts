@@ -1,7 +1,7 @@
 import { HcSemanticTree } from './semanticTree.js';
 import { HcSemanticActions, type HcAgentAction, type HcAgentAuditEntry } from './semanticActions.js';
 import { sandboxDocument } from './agentWorkerSandbox.js';
-import type { HcSelectionContext } from '../agent/selectionTypes.js';
+import { HcSelectionError, type HcSelectionContext } from '../agent/selectionTypes.js';
 
 export interface HcAgentCodeOptions {
   timeoutMs?: number;
@@ -24,6 +24,7 @@ interface RpcMessage {
   code?: string;
   result?: unknown;
   error?: string;
+  errorCode?: string;
 }
 
 export class HcAgentCodeRunner {
@@ -105,14 +106,20 @@ export class HcAgentCodeRunner {
           return;
         }
         if (data.type === 'result') { finish(null, data.result); return; }
-        if (data.type === 'error') { finish(new Error(data.error || 'Agent code failed.')); return; }
+        if (data.type === 'error') {
+          const error = new Error(data.error || 'Agent code failed.') as Error & { errorCode?: string };
+          if (data.errorCode) error.errorCode = data.errorCode;
+          finish(error);
+          return;
+        }
         if (data.type !== 'rpc') return;
         rpcQueue = rpcQueue.then(async () => {
           try {
             const result = await dispatch(data);
             iframe.contentWindow?.postMessage({ channel: 'hcanvas-agent', type: 'rpc-result', token, id: data.id, result } satisfies RpcMessage, '*');
           } catch (error) {
-            iframe.contentWindow?.postMessage({ channel: 'hcanvas-agent', type: 'rpc-result', token, id: data.id, error: error instanceof Error ? error.message : String(error) } satisfies RpcMessage, '*');
+            const errorCode = error instanceof HcSelectionError ? error.code : undefined;
+            iframe.contentWindow?.postMessage({ channel: 'hcanvas-agent', type: 'rpc-result', token, id: data.id, error: error instanceof Error ? error.message : String(error), ...(errorCode ? { errorCode } : {}) } satisfies RpcMessage, '*');
           }
         });
       };

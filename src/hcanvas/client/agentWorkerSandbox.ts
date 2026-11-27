@@ -6,6 +6,7 @@ type WorkerMessage = {
   code?: string;
   result?: unknown;
   error?: string;
+  errorCode?: string;
   method?: string;
   args?: Record<string, unknown>;
 };
@@ -71,7 +72,11 @@ function workerMain(token: string): void {
       const item = pending.get(data.id || 0);
       if (!item) return;
       pending.delete(data.id || 0);
-      if (data.error) item.reject(new Error(data.error)); else item.resolve(data.result);
+      if (data.error) {
+        const error = new Error(data.error) as Error & { errorCode?: string };
+        if (data.errorCode) error.errorCode = data.errorCode;
+        item.reject(error);
+      } else item.resolve(data.result);
       return;
     }
     if (data.type !== 'exec') return;
@@ -81,7 +86,8 @@ function workerMain(token: string): void {
         const result = await fn(hc);
         scope.postMessage({ channel: 'hcanvas-agent', type: 'result', token, result: sanitize(result) });
       } catch (error) {
-        scope.postMessage({ channel: 'hcanvas-agent', type: 'error', token, error: String((error as Error)?.message || error) });
+        const errorCode = (error as Error & { errorCode?: string })?.errorCode;
+        scope.postMessage({ channel: 'hcanvas-agent', type: 'error', token, error: String((error as Error)?.message || error), ...(errorCode ? { errorCode } : {}) });
       }
     })();
   };

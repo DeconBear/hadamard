@@ -31,6 +31,8 @@ import { buildLayoutRead, buildLintReport } from './agentLayout.js';
 import { compactApplyResult } from './agentApply.js';
 import { createExtensionHost } from './extensionHost.js';
 import { HCANVAS_VERSION } from './version.js';
+import { HcAgentRequestBroker, HcAgentRequestError } from './agent/requestBroker.js';
+import type { HcAgentWindowResult } from './agent/agentProtocol.js';
 
 export interface HcServerOptions {
   workspace: string;
@@ -186,6 +188,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   });
 
   const idempotency = new Map<string, { fingerprint: string; doc: HcDocument; ops: HcOp[]; dryRun: boolean; changed: boolean; summary?: string }>();
+  const agentRequests = new HcAgentRequestBroker();
   const host = options.host || '127.0.0.1';
   const token = options.token || randomBytes(18).toString('hex');
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -846,6 +849,50 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         }
         return;
       }
+      if (pathname === '/api/agent/windows' && req.method === 'GET') {
+        json(res, 200, { ok: true, windows: agentRequests.listWindows() });
+        return;
+      }
+      if (pathname === '/api/agent/events' && req.method === 'GET') {
+        const disconnect = agentRequests.connect(String(url.searchParams.get('session') || ''), (event, payload) => {
+          res.write('event: ' + event + '\ndata: ' + JSON.stringify(payload) + '\n\n');
+        });
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive' });
+        res.write('event: hello\ndata: ' + JSON.stringify({ ok: true, session: url.searchParams.get('session') }) + '\n\n');
+        const timer = setInterval(() => res.write(': ping\n\n'), 25000);
+        req.on('close', () => { clearInterval(timer); disconnect(); });
+        return;
+      }
+      if (pathname === '/api/agent/requests' && req.method === 'GET') {
+        json(res, 200, { ok: true, requests: agentRequests.listRequests() });
+        return;
+      }
+      if (pathname === '/api/agent/requests' && req.method === 'POST') {
+        const body = await readBody(req);
+        const session = typeof body.session === 'string' ? body.session : undefined;
+        const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : 20000;
+        if (body.kind === 'tree') {
+          const tree = body.tree && typeof body.tree === 'object' && !Array.isArray(body.tree) ? body.tree : {};
+          json(res, 200, await agentRequests.request({ kind: 'tree', session, timeoutMs, tree }));
+          return;
+        }
+        if (body.kind !== 'run') throw new HcAgentRequestError('invalid_request', 'Agent request kind must be tree or run.', 400);
+        json(res, 200, await agentRequests.request({ kind: 'run', session, timeoutMs, code: String(body.code || ''), selectionId: typeof body.selectionId === 'string' ? body.selectionId : undefined }));
+        return;
+      }
+      if (pathname === '/api/agent/results' && req.method === 'POST') {
+        const body = await readBody(req);
+        const accepted = agentRequests.complete(body as unknown as HcAgentWindowResult);
+        json(res, 200, { ok: true, accepted, duplicate: !accepted });
+        return;
+      }
+      const agentRequestMatch = pathname.match(/^\/api\/agent\/requests\/(agent_[A-Za-z0-9-]+)$/u);
+      if (agentRequestMatch && req.method === 'DELETE') {
+        const body = await readBody(req);
+        if (!agentRequests.cancel(agentRequestMatch[1]!, typeof body.session === 'string' ? body.session : undefined)) throw new HcAgentRequestError('request_not_found', 'Agent request is unknown or already settled: ' + agentRequestMatch[1], 404);
+        json(res, 200, { ok: true, requestId: agentRequestMatch[1], cancelled: true });
+        return;
+      }
       if (pathname === '/api/events' && req.method === 'GET') {
         res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive' });
         res.write('event: hello\ndata: ' + JSON.stringify({ ok: true }) + '\n\n');
@@ -859,6 +906,10 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (await extensionHost.handle(req, res, url, pathname, req.method || 'GET', 'http://' + (req.headers.host || (host + ':' + boundPort)))) return;
       json(res, 404, { error: 'Not found: ' + pathname });
     } catch (error) {
+      if (error instanceof HcAgentRequestError) {
+        json(res, error.status, { error: error.message, code: error.code, ...error.details });
+        return;
+      }
       if (error instanceof HcRevisionConflictError) {
         json(res, 409, { error: error.message, code: 'revision_conflict', latestRevision: error.latest.revision, latestDoc: error.latest, hint: 'Re-read the document or page, then retry the same operation with latestRevision as baseRevision.' });
         return;
@@ -914,6 +965,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     close() {
       if (closePromise) return closePromise;
       closePromise = (async () => {
+        agentRequests.close();
         await extensionHost.close();
         await rm(path.join(store.root, 'daemon.json'), { force: true }).catch(() => undefined);
         const closing = new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
