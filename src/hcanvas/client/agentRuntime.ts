@@ -3,6 +3,7 @@ import { installAgentHandoff } from './agentHandoff.js';
 import { installAgentWindowChannel } from './agentWindowChannel.js';
 import { createNotebookFigureAgent } from './notebookFigureAgent.js';
 import { installNotebookCanvasFigures } from './notebookCanvasFigures.js';
+import { activeNotebookSourceFromDom, notebookCellExistsInDom, resolveAgentTarget } from './agentTargetResolver.js';
 
 export interface HcanvasAgentRuntimeDeps extends HcanvasAgentBridgeDeps {
   getSelectedBlockIds(): string[];
@@ -20,7 +21,7 @@ export function installHcanvasAgentRuntime(deps: HcanvasAgentRuntimeDeps): Hcanv
   const insertFigure = createNotebookFigureAgent({ request: deps.request, getDocument: deps.getDocument });
   const bridge = installHcanvasAgentBridge({ ...deps, insertFigure });
   installAgentHandoff({ ...deps, bridge });
-  installAgentWindowChannel({ bridge, session: deps.session, token: () => deps.token, request: deps.request });
+  installAgentWindowChannel({ bridge, session: deps.session, token: () => deps.token, request: deps.request, resolveTarget: target => resolveAgentTarget(target, { session: deps.session, getDocument: deps.getDocument, getActivePageId: deps.getActivePageId, getActiveNotebookSource: () => activeNotebookSourceFromDom(), hasNotebookCell: notebookCellExistsInDom }) });
   installNotebookCanvasFigures(deps);
   return bridge;
 }

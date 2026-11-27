@@ -94,7 +94,7 @@ export class HcAgentRequestBroker {
     const timeoutMs = Math.max(100, Math.min(60_000, Math.floor(input.timeoutMs || 20_000)));
     if (input.kind === 'run' && (typeof input.code !== 'string' || !input.code.trim() || input.code.length > 50_000)) throw new HcAgentRequestError('invalid_code', 'Agent code must contain 1–50000 characters.', 400);
     if (input.kind === 'run' && input.selectionId !== undefined && !/^sel_[A-Za-z0-9_-]{1,100}$/u.test(input.selectionId)) throw new HcAgentRequestError('invalid_selection', 'Invalid selection ID.', 400);
-    const base = { requestId: this.createId(), session: connection.session, timeoutMs, createdAt: this.now() };
+    const base = { requestId: this.createId(), session: connection.session, timeoutMs, createdAt: this.now(), ...(input.target ? { target: input.target } : {}) };
     const request: HcAgentWindowRequest = input.kind === 'tree' ? { ...base, kind: 'tree', tree: input.tree || {} } : { ...base, kind: 'run', code: input.code, ...(input.selectionId ? { selectionId: input.selectionId } : {}) };
     return new Promise<HcAgentSuccess>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -118,10 +118,11 @@ export class HcAgentRequestBroker {
     if (this.settled.size > 128) this.settled.delete(this.settled.values().next().value!);
     if (!message.ok) {
       const error = message.error || { code: 'agent_execution_failed', message: 'The Hcanvas window rejected the request.' };
-      pending.reject(new HcAgentRequestError(error.code, error.message, error.code === 'selection_expired' ? 410 : error.code.startsWith('selection_') ? 404 : 422, { requestId: message.requestId, session: message.session, ...(error.audit ? { audit: error.audit } : {}) }));
+      const status = error.code === 'selection_expired' ? 410 : error.code === 'target_window_mismatch' || error.code === 'target_document_mismatch' || error.code === 'target_page_not_active' ? 409 : error.code.startsWith('selection_') || error.code.endsWith('_not_found') ? 404 : error.code === 'invalid_target' ? 400 : 422;
+      pending.reject(new HcAgentRequestError(error.code, error.message, status, { requestId: message.requestId, session: message.session, ...(error.details || {}), ...(error.audit ? { audit: error.audit } : {}) }));
       return true;
     }
-    pending.resolve({ ok: true, requestId: message.requestId, session: message.session, result: message.result, audit: Array.isArray(message.audit) ? message.audit : [] });
+    pending.resolve({ ok: true, requestId: message.requestId, session: message.session, result: message.result, audit: Array.isArray(message.audit) ? message.audit : [], ...(message.target ? { target: message.target } : {}) });
     return true;
   }
 

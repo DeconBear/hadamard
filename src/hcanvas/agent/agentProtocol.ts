@@ -1,4 +1,5 @@
 import type { HcSemanticTreeOptions } from './semanticTypes.js';
+import type { HcAgentTarget } from './targetTypes.js';
 
 export interface HcAgentRemoteAuditEntry {
   action: string;
@@ -14,6 +15,7 @@ interface RequestBase {
   session: string;
   timeoutMs: number;
   createdAt: number;
+  target?: HcAgentTarget;
 }
 
 export type HcAgentWindowRequest = RequestBase & (
@@ -24,6 +26,7 @@ export type HcAgentWindowRequest = RequestBase & (
 export type HcAgentDispatchInput = {
   session?: string;
   timeoutMs?: number;
+  target?: HcAgentTarget;
 } & (
   | { kind: 'tree'; tree?: HcSemanticTreeOptions }
   | { kind: 'run'; code: string; selectionId?: string }
@@ -33,8 +36,8 @@ export type HcAgentWindowResult = {
   requestId: string;
   session: string;
 } & (
-  | { ok: true; result: unknown; audit: HcAgentRemoteAuditEntry[] }
-  | { ok: false; error: { code: string; message: string; audit?: HcAgentRemoteAuditEntry[] } }
+  | { ok: true; result: unknown; audit: HcAgentRemoteAuditEntry[]; target?: HcAgentTarget }
+  | { ok: false; error: { code: string; message: string; audit?: HcAgentRemoteAuditEntry[]; details?: Record<string, unknown> } }
 );
 
 export interface HcAgentSuccess {
@@ -43,6 +46,7 @@ export interface HcAgentSuccess {
   session: string;
   result: unknown;
   audit: HcAgentRemoteAuditEntry[];
+  target?: HcAgentTarget;
 }
 
 export interface HcAgentWindowDescriptor {

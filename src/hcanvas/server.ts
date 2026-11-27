@@ -33,6 +33,7 @@ import { createExtensionHost } from './extensionHost.js';
 import { HCANVAS_VERSION } from './version.js';
 import { HcAgentRequestBroker, HcAgentRequestError } from './agent/requestBroker.js';
 import type { HcAgentWindowResult } from './agent/agentProtocol.js';
+import { parseAgentTarget } from './agent/targetTypes.js';
 
 export interface HcServerOptions {
   workspace: string;
@@ -871,13 +872,16 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         const body = await readBody(req);
         const session = typeof body.session === 'string' ? body.session : undefined;
         const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : 20000;
+        let target;
+        try { target = body.target === undefined ? undefined : parseAgentTarget(body.target); }
+        catch (error) { throw new HcAgentRequestError('invalid_target', error instanceof Error ? error.message : String(error), 400); }
         if (body.kind === 'tree') {
           const tree = body.tree && typeof body.tree === 'object' && !Array.isArray(body.tree) ? body.tree : {};
-          json(res, 200, await agentRequests.request({ kind: 'tree', session, timeoutMs, tree }));
+          json(res, 200, await agentRequests.request({ kind: 'tree', session, timeoutMs, tree, ...(target ? { target } : {}) }));
           return;
         }
         if (body.kind !== 'run') throw new HcAgentRequestError('invalid_request', 'Agent request kind must be tree or run.', 400);
-        json(res, 200, await agentRequests.request({ kind: 'run', session, timeoutMs, code: String(body.code || ''), selectionId: typeof body.selectionId === 'string' ? body.selectionId : undefined }));
+        json(res, 200, await agentRequests.request({ kind: 'run', session, timeoutMs, code: String(body.code || ''), selectionId: typeof body.selectionId === 'string' ? body.selectionId : undefined, ...(target ? { target } : {}) }));
         return;
       }
       if (pathname === '/api/agent/results' && req.method === 'POST') {

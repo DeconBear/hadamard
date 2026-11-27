@@ -38,7 +38,8 @@ export function agentTargetFromSelection(context: HcSelectionContext, doc: HcDoc
 }
 
 export function activeNotebookSourceFromDom(root: ParentNode = document): HcSelectionSource | null {
-  const host = Array.from(root.querySelectorAll<HTMLElement>('.notebook-host')).find(element => element.getClientRects().length);
+  const hosts = Array.from(root.querySelectorAll<HTMLElement>('.notebook-host'));
+  const host = hosts.find(element => element.closest('.workspace-view-surface') && element.getClientRects().length) || hosts.find(element => element.getClientRects().length);
   if (!host) return null;
   const data = host.dataset;
   if (data.notebookKind === 'page' && data.notebookDoc && data.notebookPage) return { kind: 'page', docId: data.notebookDoc, pageId: data.notebookPage };

@@ -1,12 +1,16 @@
 import type { HcAgentWindowRequest, HcAgentWindowResult } from '../agent/agentProtocol.js';
+import type { HcAgentTarget } from '../agent/targetTypes.js';
 import type { HcanvasAgentBridge } from './agentBridge.js';
 import { selectionErrorCode } from './agentHandoff.js';
+import { HcAgentTargetError } from '../agent/targetTypes.js';
+import type { ResolvedAgentTarget } from './agentTargetResolver.js';
 
 export interface HcAgentWindowChannelDeps {
   bridge: HcanvasAgentBridge;
   session: string;
   token(): string;
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
+  resolveTarget?(target?: HcAgentTarget): ResolvedAgentTarget;
 }
 
 export function installAgentWindowChannel(deps: HcAgentWindowChannelDeps): () => void {
@@ -29,19 +33,29 @@ export function installAgentWindowChannel(deps: HcAgentWindowChannelDeps): () =>
     active.set(request.requestId, controller);
     void (async () => {
       try {
+        if (request.target?.selection && request.selectionId && request.target.selection.id !== request.selectionId) throw new HcAgentTargetError('target_selection_mismatch', 'The selection flag and Target snapshot must match.');
+        const resolved = deps.resolveTarget?.(request.target);
+        const selectionId = resolved?.selectionId || request.selectionId;
         if (request.kind === 'tree') {
-          const snapshot = deps.bridge.snapshot(request.tree);
-          await reply({ requestId: request.requestId, session: deps.session, ok: true, result: snapshot, audit: [] });
+          const target = request.target && resolved ? resolved.target : undefined;
+          const tree = target ? {
+            ...request.tree,
+            ...(request.tree.pageId || target.source?.kind === 'file' ? {} : { pageId: target.page.id }),
+            ...(request.tree.cellId || !target.cell ? {} : { cellId: target.cell.id }),
+            ...(request.tree.blockId || !target.block ? {} : { blockId: target.block.id }),
+          } : request.tree;
+          const snapshot = deps.bridge.snapshot(tree);
+          await reply({ requestId: request.requestId, session: deps.session, ok: true, result: snapshot, audit: [], ...(resolved ? { target: resolved.target } : {}) });
           return;
         }
-        const execution = await deps.bridge.runCode(request.code, { selectionId: request.selectionId, timeoutMs: request.timeoutMs, signal: controller.signal });
-        await reply({ requestId: request.requestId, session: deps.session, ok: true, result: execution.result, audit: execution.audit });
+        const execution = await deps.bridge.runCode(request.code, { selectionId, timeoutMs: request.timeoutMs, signal: controller.signal });
+        await reply({ requestId: request.requestId, session: deps.session, ok: true, result: execution.result, audit: execution.audit, ...(resolved ? { target: resolved.target } : {}) });
       } catch (error) {
-        const failure = error as Error & { audit?: import('../agent/agentProtocol.js').HcAgentRemoteAuditEntry[] };
+        const failure = error as Error & { code?: string; details?: Record<string, unknown>; audit?: import('../agent/agentProtocol.js').HcAgentRemoteAuditEntry[] };
         const audit = Array.isArray(failure.audit) ? failure.audit : undefined;
         const message = failure.message || String(failure);
-        const code = message.includes('timed out') ? 'agent_timeout' : /cancel(?:led|ed)/iu.test(message) ? 'agent_cancelled' : selectionErrorCode(error);
-        await reply({ requestId: request.requestId, session: deps.session, ok: false, error: { code, message, ...(audit ? { audit } : {}) } });
+        const code = failure.code || (message.includes('timed out') ? 'agent_timeout' : /cancel(?:led|ed)/iu.test(message) ? 'agent_cancelled' : selectionErrorCode(error));
+        await reply({ requestId: request.requestId, session: deps.session, ok: false, error: { code, message, ...(audit ? { audit } : {}), ...(failure.details ? { details: failure.details } : {}) } });
       } finally { active.delete(request.requestId); }
     })();
   };

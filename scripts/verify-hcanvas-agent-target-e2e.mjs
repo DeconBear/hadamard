@@ -15,6 +15,24 @@ function assert(name, condition, detail = '') {
   console.log('PASS ' + name);
 }
 
+async function runCli(base, token, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['bin/hcanvas.js', 'agent', ...args, '--url', base, '--token', token, '--pretty'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Target CLI timed out: ' + args.join(' '))); }, 20000);
+    child.stdout.on('data', chunk => { stdout += String(chunk); });
+    child.stderr.on('data', chunk => { stderr += String(chunk); });
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('close', code => {
+      clearTimeout(timer);
+      let payload;
+      try { payload = JSON.parse(code === 0 ? stdout : stderr); } catch { payload = { raw: stdout || stderr }; }
+      resolve({ code, payload, stdout, stderr });
+    });
+  });
+}
+
 async function main() {
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-agent-target-'));
   try {
@@ -80,10 +98,63 @@ async function main() {
     await page.locator('[data-agent-copy-cli]').click();
     const selectionCli = await page.evaluate(() => window.__copiedTargets.at(-1));
     assert('selection CLI command includes run session and selection but no token', selectionCli.includes('agent run --file script.js') && selectionCli.includes('--session "' + selectionTarget.windowSessionId + '"') && selectionCli.includes('--selection "' + selectionId + '"') && !selectionCli.includes(info.token), selectionCli);
-    await writeFile(path.join(workspace, 'target.json'), JSON.stringify(selectionTarget, null, 2), 'utf8');
+    const targetFile = path.join(workspace, 'target.json');
+    await writeFile(targetFile, JSON.stringify(selectionTarget, null, 2), 'utf8');
     await page.locator('[data-agent-close]').click();
+    const script = path.join(workspace, 'read-target.js');
+    await writeFile(script, 'const selection = await hc.selection.get(); return { selectionId: selection.selectionId, cell: selection.items[0].id, process: typeof process };', 'utf8');
+    const tree = await runCli(base, info.token, ['tree', '--target', targetFile]);
+    assert('CLI tree resolves target file and filters the exact cell', tree.code === 0 && tree.payload.target.page.id === 'page_intro' && tree.payload.target.cell.id === 'nbcell_code' && tree.payload.result.nodes.every(node => node.cellId === 'nbcell_code') && !tree.payload.target.stale, tree.stderr || tree.stdout);
+    const run = await runCli(base, info.token, ['run', '--file', script, '--target', targetFile]);
+    assert('CLI run executes against the resolved target and returns it', run.code === 0 && run.payload.result.selectionId === selectionId && run.payload.result.cell === 'nbcell_code' && run.payload.result.process === 'undefined' && run.payload.target.windowSessionId === selectionTarget.windowSessionId, run.stderr || run.stdout);
+    const inline = await runCli(base, info.token, ['tree', '--target', JSON.stringify(selectionTarget)]);
+    const atFile = await runCli(base, info.token, ['tree', '--target', '@' + targetFile]);
+    assert('CLI accepts inline JSON and @target file forms', inline.code === 0 && atFile.code === 0, inline.stderr + atFile.stderr);
+    const staleTarget = { ...selectionTarget, revision: 0 };
+    const staleFile = path.join(workspace, 'stale-target.json');
+    await writeFile(staleFile, JSON.stringify(staleTarget), 'utf8');
+    const stale = await runCli(base, info.token, ['tree', '--target', staleFile]);
+    assert('revision changes are reported as stale instead of a wrong page', stale.code === 0 && stale.payload.target.stale === true && stale.payload.target.baseRevision === 0 && stale.payload.target.revision === 1, stale.stderr || stale.stdout);
+    const wrongPage = { ...selectionTarget, page: { id: 'page_missing', title: 'Missing demo' } };
+    const wrongPageResult = await runCli(base, info.token, ['tree', '--target', JSON.stringify(wrongPage)]);
+    assert('missing page returns readable candidates', wrongPageResult.code !== 0 && wrongPageResult.payload.code === 'target_page_not_found' && wrongPageResult.payload.payload.availablePages.some(page => page.title === 'Figures') && wrongPageResult.payload.payload.availablePages.some(page => page.title === 'Introduction'), wrongPageResult.stderr);
+    const inactivePage = { ...selectionTarget, page: { id: doc.pages[0].id, title: 'Figures' } };
+    const inactiveResult = await runCli(base, info.token, ['tree', '--target', JSON.stringify(inactivePage)]);
+    assert('inactive page names the page that must be opened', inactiveResult.code !== 0 && inactiveResult.payload.code === 'target_page_not_active' && inactiveResult.payload.error.includes('Figures') && inactiveResult.payload.payload.availablePages.some(page => page.title === 'Introduction'), inactiveResult.stderr);
+    const wrongWindow = await runCli(base, info.token, ['tree', '--target', JSON.stringify({ ...selectionTarget, windowSessionId: 'session_other' })]);
+    assert('unknown target window is rejected with available sessions', wrongWindow.code !== 0 && wrongWindow.payload.code === 'window_not_connected' && wrongWindow.payload.payload.availableSessions.includes(selectionTarget.windowSessionId), wrongWindow.stderr);
+    const missingSelection = await runCli(base, info.token, ['run', '--file', script, '--target', JSON.stringify({ ...selectionTarget, selection: { id: 'sel_missing', expiresAt: selectionTarget.selection.expiresAt } })]);
+    assert('target-driven missing selection keeps its structured error', missingSelection.code !== 0 && missingSelection.payload.code === 'selection_not_found', missingSelection.stderr);
+    const oldTree = await runCli(base, info.token, ['tree', '--session', selectionTarget.windowSessionId, '--page', 'page_intro']);
+    const oldRun = await runCli(base, info.token, ['run', '--file', script, '--session', selectionTarget.windowSessionId, '--selection', selectionId]);
+    assert('legacy session selection and page flags remain compatible', oldTree.code === 0 && oldTree.payload.target.page.id === 'page_intro' && oldRun.code === 0 && oldRun.payload.result.selectionId === selectionId, oldTree.stderr + oldRun.stderr);
+    await page.evaluate(id => { window.hcanvasAgent.selections.entries.get(id).expiresAt = new Date(0).toISOString(); }, selectionId);
+    const expired = await runCli(base, info.token, ['run', '--file', script, '--target', targetFile]);
+    assert('target-driven expired selection returns a structured error', expired.code !== 0 && expired.payload.code === 'selection_expired' && expired.payload.status === 410, expired.stderr);
+
+    await api('/api/files/write', { method: 'POST', body: JSON.stringify({ root: 'root_default', path: 'target-file.hnb.md', content: '# File target\n\n```python hc-cell=cell_file exec\nprint("file")\n```\n' }) });
+    await page.locator('[data-sidebar-target="files"]').click();
+    await page.locator('#refreshFilesBtn').click();
+    await page.locator('.file-tree-root-name').first().click();
+    await page.locator('.file-tree-node', { hasText: 'target-file.hnb.md' }).first().click();
+    const fileSurface = page.locator('.workspace-view-surface.notebook-host');
+    await fileSurface.locator('[data-nb-cell="cell_file"]').waitFor();
+    await fileSurface.locator('[data-nb-cell="cell_file"]').click({ position: { x: 8, y: 8 } });
+    await fileSurface.locator('[data-nb-agent]').click();
+    await page.locator('#agentHandoffTitle').waitFor();
+    const fileSelectionId = await page.locator('[data-agent-selection-id]').textContent();
+    await page.locator('[data-agent-copy-target]').click();
+    const fileTarget = await page.evaluate(() => JSON.parse(window.__copiedTargets.at(-1)));
+    await page.locator('[data-agent-close]').click();
+    assert('file Notebook target uses root and path as its source', fileTarget.source.kind === 'file' && fileTarget.source.rootId === 'root_default' && fileTarget.source.path === 'target-file.hnb.md' && fileTarget.cell.id === 'cell_file' && fileTarget.selection.id === fileSelectionId, JSON.stringify(fileTarget));
+    const fileTargetPath = path.join(workspace, 'file-target.json');
+    await writeFile(fileTargetPath, JSON.stringify(fileTarget), 'utf8');
+    const fileTree = await runCli(base, info.token, ['tree', '--target', fileTargetPath]);
+    assert('file Notebook target resolves in the topmost file view', fileTree.code === 0 && fileTree.payload.target.source.kind === 'file' && fileTree.payload.target.page.id === 'target-file.hnb.md' && fileTree.payload.result.nodes.every(node => node.cellId === 'cell_file'), fileTree.stderr || fileTree.stdout);
+    const fileRun = await runCli(base, info.token, ['run', '--file', script, '--target', fileTargetPath]);
+    assert('file Notebook target runs with its own selection snapshot', fileRun.code === 0 && fileRun.payload.result.selectionId === fileSelectionId && fileRun.payload.result.cell === 'cell_file', fileRun.stderr || fileRun.stdout);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
-    console.log('Agent Target UI E2E passed');
+    console.log('Agent Target UI and CLI E2E passed');
   } finally {
     if (browser) await browser.close().catch(() => undefined);
     if (server) server.kill();
