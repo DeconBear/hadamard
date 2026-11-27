@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { agentTargetCli, agentTargetJson, parseAgentTarget } from '../src/hcanvas/agent/targetTypes.js';
+import { agentTargetForPage, agentTargetFromSelection, resolveAgentTarget } from '../src/hcanvas/client/agentTargetResolver.js';
+import type { HcDocument } from '../src/hcanvas/types.js';
+
+const doc = { id: 'doc_one', title: 'CV Notebook', revision: 8, pages: [
+  { id: 'page_intro', name: 'Introduction', mode: 'extension', extension: { format: 'hadamard-notebook', data: { cells: [{ id: 'nbcell_one', kind: 'markdown', source: '# Intro' }] } }, blocks: [] },
+  { id: 'page_figures', name: 'Figures', mode: 'infinite', blocks: [{ id: 'block_one', type: 'shape' }] },
+] } as HcDocument;
+
+function target() {
+  return { ...agentTargetForPage(doc, doc.pages[0]!, 'session_one'), cell: { id: 'nbcell_one', type: 'markdownCell' }, selection: { id: 'sel_one', expiresAt: '2026-11-28T12:00:00.000Z' } };
+}
+
+describe('Hcanvas Agent target model', () => {
+  it('creates readable target JSON and CLI commands without credentials', () => {
+    const value = target();
+    const json = agentTargetJson(value);
+    expect(json).toContain('CV Notebook');
+    expect(json).toContain('page_intro');
+    expect(json).not.toContain('token');
+    expect(agentTargetCli(value, 'tree')).toContain('--session "session_one"');
+    expect(agentTargetCli(value, 'run')).toContain('--selection "sel_one"');
+    expect(parseAgentTarget(JSON.parse(json))).toEqual(value);
+  });
+
+  it('builds selection targets with source, cell and expiry', () => {
+    const selection = agentTargetFromSelection({ version: 1, selectionId: 'sel_one', source: { kind: 'page', docId: 'doc_one', pageId: 'page_intro' }, revision: 7, items: [{ id: 'nbcell_one', type: 'markdownCell', view: 'source', label: 'Intro' }], createdAt: '', expiresAt: '2026-11-28T12:00:00.000Z' }, doc, doc.pages[0]!, 'session_one');
+    expect(selection.document.title).toBe('CV Notebook');
+    expect(selection.cell?.id).toBe('nbcell_one');
+    expect(selection.selection?.id).toBe('sel_one');
+  });
+
+  it('resolves the active page and marks stale revisions without rejecting them', () => {
+    const resolved = resolveAgentTarget({ ...target(), revision: 3 }, { session: 'session_one', getDocument: () => doc, getActivePageId: () => 'page_intro' });
+    expect(resolved.target.stale).toBe(true);
+    expect(resolved.target.baseRevision).toBe(3);
+    expect(resolved.target.revision).toBe(8);
+    expect(resolved.selectionId).toBe('sel_one');
+  });
+
+  it('returns readable page candidates for missing and inactive pages', () => {
+    expect(() => resolveAgentTarget({ ...target(), page: { id: 'page_missing', title: 'Missing' } }, { session: 'session_one', getDocument: () => doc, getActivePageId: () => 'page_intro' })).toThrow('available pages');
+    expect(() => resolveAgentTarget({ ...target(), page: { id: 'page_figures', title: 'Figures' } }, { session: 'session_one', getDocument: () => doc, getActivePageId: () => 'page_intro' })).toThrow('Open "Figures"');
+  });
+
+  it('rejects wrong windows and missing cells with structured codes', () => {
+    expect(() => resolveAgentTarget(target(), { session: 'session_other', getDocument: () => doc, getActivePageId: () => 'page_intro' })).toThrow('different Hcanvas window');
+    expect(() => resolveAgentTarget({ ...target(), cell: { id: 'nbcell_missing', type: 'markdownCell' } }, { session: 'session_one', getDocument: () => doc, getActivePageId: () => 'page_intro' })).toThrow('Notebook cell not found');
+  });
+
+  it('resolves file Notebook targets independently from canvas documents', () => {
+    const file = { version: 1 as const, document: { id: 'root_default', title: 'notes.hnb.md' }, page: { id: 'notes.hnb.md', title: 'notes.hnb.md' }, source: { kind: 'file' as const, rootId: 'root_default', path: 'notes.hnb.md' }, revision: 0, windowSessionId: 'session_one' };
+    const resolved = resolveAgentTarget(file, { session: 'session_one', getDocument: () => null, getActivePageId: () => null, getActiveNotebookSource: () => ({ kind: 'file', rootId: 'root_default', path: 'notes.hnb.md' }), hasNotebookCell: () => true });
+    expect(resolved.target.stale).toBe(false);
+    expect(resolved.target.page.title).toBe('notes.hnb.md');
+  });
+});

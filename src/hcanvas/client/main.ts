@@ -63,7 +63,7 @@ import { bindSliderWidget } from './sliderWidget.js';
 import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.js';
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
-import { installHcanvasAgentRuntime } from './agentRuntime.js';
+import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
 import type { HcBlockPlugin } from '../blockPlugins.js';
@@ -813,7 +813,7 @@ function bindStaticActions(): void {
       if (ids.length !== 1) return [];
       const page = state.doc?.pages.find(item => item.id === ids[0]);
       if (!page) return [];
-      const actions = pageAgentIdMenuActions(page.id, state.doc?.id || '', (text, message) => { void copyText(text, message); });
+      const actions = state.doc ? pageAgentIdMenuActions(agentTargetForPage(state.doc, page, windowSessionId), (text, message) => { void copyText(text, message); }) : [];
       if (page.markdown !== undefined) actions.push({ label: translatePhrase('Edit Markdown source'), action: () => { void markdownPages.openSource(page.id); } });
       return actions;
     },
@@ -2759,7 +2759,7 @@ function renderPageInspector(): void {
   const page = activePage();
   if (!page) { root.innerHTML = '<p class="empty-state">No canvas open.</p>'; return; }
   const blocks = page.blocks || [];
-  let html = agentIdsMarkup(state.doc?.id || '', page.id);
+  let html = state.doc ? agentIdsMarkup(agentTargetForPage(state.doc, page, windowSessionId)) : '';
   html += '<section class="inspector-section"><div class="inspector-title">Page</div>';
   html += field('pageName', 'Name', '<input id="pageName" value="' + esc(page.name) + '">');
   if (page.mode === 'infinite') html += field('pageSurface', 'Surface', '<input id="pageSurface" readonly value="Infinite · no page bounds">');
@@ -2787,7 +2787,7 @@ function bindPageInspector(page: HcPage): void {
   const applyPage = async (patch: Record<string, unknown>, refresh = false): Promise<void> => {
     await applyOps([{ op: 'update_page', pageId: page.id, patch } as HcOp], { refreshArtboard: refresh });
   };
-  bindAgentIdButtons(el('inspectorPanel'), state.doc?.id || '', page.id, (text, message) => { void copyText(text, message); });
+  if (state.doc) bindAgentIdButtons(el('inspectorPanel'), agentTargetForPage(state.doc, page, windowSessionId), (text, message) => { void copyText(text, message); });
   el<HTMLInputElement>('pageName').addEventListener('change', event => { void applyPage({ name: (event.target as HTMLInputElement).value }); });
   qs<HTMLInputElement>('#pageWidth')?.addEventListener('change', event => { void applyPage({ width: Math.max(100, Number((event.target as HTMLInputElement).value) || page.width) }, true); });
   qs<HTMLInputElement>('#pageHeight')?.addEventListener('change', event => { void applyPage({ height: Math.max(100, Number((event.target as HTMLInputElement).value) || page.height) }, true); });

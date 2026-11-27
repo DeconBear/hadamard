@@ -74,7 +74,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   let saveChain: Promise<void> = Promise.resolve();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-  host.classList.add('notebook-host');
+  host.classList.add('notebook-host'); host.dataset.notebookKind = options.source?.kind || ''; host.dataset.notebookDoc = options.source?.kind === 'page' ? options.source.docId : ''; host.dataset.notebookPage = options.source?.kind === 'page' ? options.source.pageId : ''; host.dataset.notebookRoot = options.source?.kind === 'file' ? options.source.rootId : ''; host.dataset.notebookPath = options.source?.kind === 'file' ? options.source.path : '';
   normalizeNotebookVariableState(data);
   activeCellId = mergeNotebookMarkdownSegments(data, activeCellId, selectedCellIds, markdownRevisions);
   data.cells.forEach(cell => {

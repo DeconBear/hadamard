@@ -1,0 +1,111 @@
+import type { HcSelectionSource } from './selectionTypes.js';
+
+export interface HcAgentTarget {
+  version: 1;
+  document: { id: string; title: string };
+  page: { id: string; title: string };
+  cell?: { id: string; type: string };
+  block?: { id: string; type: string };
+  source?: HcSelectionSource;
+  revision: number;
+  baseRevision?: number;
+  stale?: boolean;
+  windowSessionId?: string;
+  selection?: { id: string; expiresAt: string };
+}
+
+export class HcAgentTargetError extends Error {
+  constructor(readonly code: string, message: string, readonly details: Record<string, unknown> = {}) {
+    super(message);
+    this.name = 'HcAgentTargetError';
+  }
+}
+
+function text(value: unknown, fallback = ''): string {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
+function revision(value: unknown): number {
+  if (value === undefined) return 0;
+  if (!Number.isInteger(value) || Number(value) < 0) throw new HcAgentTargetError('invalid_target', 'Target revision must be a non-negative integer.');
+  return Number(value);
+}
+
+function parseSource(value: unknown): HcSelectionSource | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const source = value as Record<string, unknown>;
+  if (source.kind === 'page') {
+    const docId = text(source.docId);
+    const pageId = text(source.pageId);
+    if (!docId || !pageId) throw new HcAgentTargetError('invalid_target', 'Target page source requires docId and pageId.');
+    return { kind: 'page', docId, pageId, ...(text(source.title) ? { title: text(source.title) } : {}) };
+  }
+  if (source.kind === 'file') {
+    const rootId = text(source.rootId);
+    const path = text(source.path);
+    if (!rootId || !path) throw new HcAgentTargetError('invalid_target', 'Target file source requires rootId and path.');
+    return { kind: 'file', rootId, path, ...(text(source.title) ? { title: text(source.title) } : {}) };
+  }
+  throw new HcAgentTargetError('invalid_target', 'Target source must be page or file.');
+}
+
+export function parseAgentTarget(value: unknown): HcAgentTarget {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HcAgentTargetError('invalid_target', 'Agent target must be a JSON object.');
+  const input = value as Record<string, unknown>;
+  if (input.version !== 1) throw new HcAgentTargetError('invalid_target', 'Agent target version must be 1.');
+  const document = input.document as Record<string, unknown> | undefined;
+  const page = input.page as Record<string, unknown> | undefined;
+  const documentId = text(document?.id);
+  const pageId = text(page?.id);
+  if (!documentId || !pageId) throw new HcAgentTargetError('invalid_target', 'Agent target requires document.id and page.id.');
+  const result: HcAgentTarget = {
+    version: 1,
+    document: { id: documentId, title: text(document?.title, documentId) },
+    page: { id: pageId, title: text(page?.title, pageId) },
+    revision: revision(input.revision),
+  };
+  const source = parseSource(input.source);
+  if (source) result.source = source;
+  if (input.cell && typeof input.cell === 'object') {
+    const cell = input.cell as Record<string, unknown>;
+    const id = text(cell.id);
+    if (id) result.cell = { id, type: text(cell.type, 'cell') };
+  }
+  if (input.block && typeof input.block === 'object') {
+    const block = input.block as Record<string, unknown>;
+    const id = text(block.id);
+    if (id) result.block = { id, type: text(block.type, 'block') };
+  }
+  const windowSessionId = text(input.windowSessionId);
+  if (windowSessionId) result.windowSessionId = windowSessionId;
+  if (input.baseRevision !== undefined) result.baseRevision = revision(input.baseRevision);
+  if (input.stale === true) result.stale = true;
+  if (input.selection && typeof input.selection === 'object') {
+    const selection = input.selection as Record<string, unknown>;
+    const id = text(selection.id);
+    const expiresAt = text(selection.expiresAt);
+    if (!id || !expiresAt) throw new HcAgentTargetError('invalid_target', 'Target selection requires id and expiresAt.');
+    result.selection = { id, expiresAt };
+  }
+  return result;
+}
+
+export function agentTargetTitle(target: HcAgentTarget): string {
+  const item = target.cell ? ' / ' + target.cell.type + ' · ' + target.cell.id : target.block ? ' / ' + target.block.type + ' · ' + target.block.id : '';
+  return target.document.title + ' / ' + target.page.title + item;
+}
+
+function quoted(value: string): string {
+  return '"' + value.replace(/"/g, '\\"') + '"';
+}
+
+export function agentTargetCli(target: HcAgentTarget, action: 'tree' | 'run'): string {
+  const session = target.windowSessionId || 'session_...';
+  if (action === 'tree') return 'hcanvas agent tree --session ' + quoted(session) + ' --page ' + quoted(target.page.id) + ' --pretty';
+  const selection = target.selection ? ' --selection ' + quoted(target.selection.id) : '';
+  return 'hcanvas agent run --file script.js --session ' + quoted(session) + selection + ' --pretty';
+}
+
+export function agentTargetJson(target: HcAgentTarget): string {
+  return JSON.stringify(target, null, 2);
+}
