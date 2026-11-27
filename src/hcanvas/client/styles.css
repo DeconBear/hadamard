@@ -2032,3 +2032,9 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .nb-figure-menu button:hover { background:#f1ecf6; color:#5e4694; }
 .nb-output-caption [data-nb-insert-figure] { margin-left:auto; margin-right:5px; padding:2px 6px; border:1px solid #ddd4e5; border-radius:5px; background:#fff; color:#6b5681; font-size:9px; }
 .nb-output-caption [data-nb-insert-figure]:hover { background:#f2edf7; }
+
+/* Canvas figure round trip */
+.canvas-figure-draft { position:fixed; left:50%; bottom:24px; z-index:1000; display:flex; align-items:center; gap:9px; transform:translateX(-50%); max-width:calc(100vw - 32px); padding:9px 11px 9px 14px; border:1px solid #d9cfdf; border-radius:12px; background:rgba(255,255,255,.97); box-shadow:0 10px 32px rgba(45,31,62,.16); color:#665874; font-size:11px; }
+.canvas-figure-draft span { white-space:nowrap; }
+.canvas-figure-draft .btn { flex:0 0 auto; }
+.nb-figure-create { color:#6c5592; }

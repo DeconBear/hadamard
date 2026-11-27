@@ -2,12 +2,17 @@ import { installHcanvasAgentBridge, type HcanvasAgentBridge, type HcanvasAgentBr
 import { installAgentHandoff } from './agentHandoff.js';
 import { installAgentWindowChannel } from './agentWindowChannel.js';
 import { createNotebookFigureAgent } from './notebookFigureAgent.js';
+import { installNotebookCanvasFigures } from './notebookCanvasFigures.js';
 
 export interface HcanvasAgentRuntimeDeps extends HcanvasAgentBridgeDeps {
   getSelectedBlockIds(): string[];
   session: string;
   token: string;
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
+  selectBlocks(ids: string[]): void;
+  navigate(docId: string, pageId: string): Promise<void>;
+  openFile(rootId: string, path: string): Promise<void>;
+  toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
 export function installHcanvasAgentRuntime(deps: HcanvasAgentRuntimeDeps): HcanvasAgentBridge {
@@ -15,5 +20,6 @@ export function installHcanvasAgentRuntime(deps: HcanvasAgentRuntimeDeps): Hcanv
   const bridge = installHcanvasAgentBridge({ ...deps, insertFigure });
   installAgentHandoff({ ...deps, bridge });
   installAgentWindowChannel({ bridge, session: deps.session, token: () => deps.token, request: deps.request });
+  installNotebookCanvasFigures(deps);
   return bridge;
 }

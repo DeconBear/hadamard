@@ -71,6 +71,8 @@ async function saveTextAsset(request: NotebookFigureRequest, name: string, mime:
 }
 
 export interface CreateNotebookFigureInput {
+  id?: string;
+  kind?: 'svg' | 'canvas';
   caption?: string;
   alt?: string;
   width?: number;
@@ -80,7 +82,7 @@ export interface CreateNotebookFigureInput {
 export async function createSvgNotebookFigure(input: CreateNotebookFigureInput & { svg: string }, request: NotebookFigureRequest): Promise<HcNotebookFigure> {
   const svg = sanitizeNotebookSvg(input.svg);
   const asset = await saveTextAsset(request, 'notebook-figure.svg', 'image/svg+xml', svg);
-  return { id: 'fig_' + crypto.randomUUID(), kind: 'svg', src: asset.url, caption: input.caption || 'Diagram', alt: input.alt || input.caption || 'Diagram', ...(input.width ? { width: input.width } : {}), source: input.source };
+  return { id: input.id || 'fig_' + crypto.randomUUID(), kind: input.kind || 'svg', src: asset.url, caption: input.caption || 'Diagram', alt: input.alt || input.caption || 'Diagram', ...(input.width ? { width: input.width } : {}), source: input.source };
 }
 
 export async function createHtmlNotebookFigure(input: CreateNotebookFigureInput & { html: string }, request: NotebookFigureRequest): Promise<HcNotebookFigure> {

@@ -32,6 +32,7 @@ export interface HcFigureInsertRequest {
 
 export const HC_NOTEBOOK_FIGURE_INSERT_EVENT = 'hcanvas:notebook-figure-insert';
 export const HC_NOTEBOOK_FIGURE_EDIT_EVENT = 'hcanvas:notebook-figure-edit';
+export const HC_NOTEBOOK_FIGURE_CREATE_EVENT = 'hcanvas:notebook-figure-create';
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

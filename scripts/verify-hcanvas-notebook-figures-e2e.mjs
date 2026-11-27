@@ -197,8 +197,77 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await offlineFrame.locator('#range').evaluate(element => { element.value = '9'; element.dispatchEvent(new Event('input', { bubbles: true })); });
     assert('offline export keeps interactive controls self-contained', await offlineFrame.locator('#value').textContent() === '9' && offlineRequests.length === 0, offlineRequests.join('\n'));
     await offlineContext.close();
+
+    await page.locator('[data-nb-diagram]').click();
+    await page.locator('.canvas-figure-draft').waitFor();
+    await page.locator('[data-tool="pen"]').click();
+    await page.mouse.move(500, 340);
+    await page.mouse.down();
+    await page.mouse.move(620, 430, { steps: 16 });
+    await page.mouse.up();
+    await page.locator('.block-wrap .block-hit').first().waitFor();
+    assert('Notebook opens the real canvas for manual drawing', await page.locator('.canvas-figure-draft').textContent().then(text => text.includes('1 block')));
+    await page.locator('[data-canvas-figure-save]').click();
+    await page.locator('.nb-figure-canvas').waitFor();
+    const canvasFigureId = await page.locator('.nb-figure-canvas').getAttribute('data-figure-id');
+    const firstCanvasSrc = await page.locator('.nb-figure-canvas').getAttribute('data-figure-src');
+    const firstRevision = Number(await page.locator('.nb-figure-canvas').getAttribute('data-figure-revision'));
+    assert('manual drawing returns as a static Canvas Figure', Boolean(canvasFigureId) && firstCanvasSrc.includes('/api/assets/raw/') && await page.locator('.nb-figure-canvas iframe').count() === 0);
+
+    await page.locator('.nb-figure-canvas').dblclick();
+    await page.locator('.canvas-figure-draft').waitFor();
+    await page.locator('[data-block="text"]').click();
+    await page.locator('#viewport').click({ position: { x: 710, y: 350 } });
+    await page.locator('.block-wrap').nth(1).waitFor();
+    await page.locator('.block-wrap').first().locator('.block-hit').click({ modifiers: ['Control'] });
+    assert('canvas edit can update multiple selected source blocks', await page.locator('.canvas-figure-draft').textContent().then(text => text.includes('2 blocks')));
+    await page.locator('[data-canvas-figure-save]').click();
+    await page.locator('.nb-figure-canvas').waitFor();
+    const updatedCanvasSrc = await page.locator('.nb-figure-canvas').getAttribute('data-figure-src');
+    const updatedRevision = Number(await page.locator('.nb-figure-canvas').getAttribute('data-figure-revision'));
+    assert('editing refreshes the same Figure and revision without duplication', await page.locator('.nb-figure-canvas').count() === 1 && await page.locator('.nb-figure-canvas').getAttribute('data-figure-id') === canvasFigureId && updatedCanvasSrc !== firstCanvasSrc && updatedRevision > firstRevision, JSON.stringify({ firstCanvasSrc, updatedCanvasSrc, firstRevision, updatedRevision }));
+    const updatedSvg = await page.evaluate(async src => (await fetch(src)).text(), updatedCanvasSrc);
+    assert('updated snapshot contains static vector and text markup', updatedSvg.includes('<path') && updatedSvg.includes('<text') && !updatedSvg.includes('<script'));
+
+    const latestDoc = (await api('/api/docs/' + doc.id)).body.doc;
+    const sourcePageId = await page.locator('.nb-figure-canvas').getAttribute('data-figure-page');
+    await api('/api/docs/' + doc.id + '/apply', { method: 'POST', body: JSON.stringify({ baseRevision: latestDoc.revision, ops: [{ op: 'delete_page', pageId: sourcePageId }] }) });
+    await page.waitForTimeout(400);
+    await page.locator('.nb-figure-canvas').dblclick();
+    await page.waitForFunction(() => document.querySelector('#toastRoot')?.textContent?.includes('source Canvas page is missing'));
+    assert('missing Canvas source preserves the saved snapshot and reports a diagnostic', await page.locator('.nb-figure-canvas img').isVisible());
+
+    const fileNotebook = '# File figure\n\n```python hc-cell=cell_file_code exec\nprint("file")\n```\n';
+    await api('/api/files/write', { method: 'POST', body: JSON.stringify({ root: 'root_default', path: 'figures.hnb.md', content: fileNotebook }) });
+    await page.locator('[data-sidebar-target="files"]').click();
+    await page.locator('#refreshFilesBtn').click();
+    await page.locator('.file-tree-root-name').first().click();
+    await page.locator('.file-tree-node', { hasText: 'figures.hnb.md' }).first().click();
+    const fileSurface = page.locator('.workspace-view-surface.notebook-host');
+    await fileSurface.locator('[data-nb-cell="cell_file_code"]').waitFor();
+    await fileSurface.locator('[data-nb-diagram]').click();
+    await page.locator('.canvas-figure-draft').waitFor();
+    await page.locator('[data-tool="pen"]').click();
+    await page.mouse.move(480, 340);
+    await page.mouse.down();
+    await page.mouse.move(570, 410, { steps: 12 });
+    await page.mouse.up();
+    await page.locator('.block-wrap .block-hit').first().waitFor();
+    await page.locator('[data-canvas-figure-save]').click();
+    await fileSurface.locator('.nb-figure-canvas').waitFor();
+    const fileFigureId = await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-id');
+    const fileContent = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
+    assert('Canvas Figure persists into the original .hnb.md file', fileContent.includes('data-figure-kind="canvas"') && fileContent.includes(fileFigureId) && fileContent.includes('data-notebook-path="figures.hnb.md"'), fileContent);
+
+    const fileFigurePage = await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-page');
+    const fileFigureBlocks = (await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-blocks')).split(',');
+    const agentCanvas = await page.evaluate(async ({ docId, fileFigurePage, fileFigureBlocks }) => window.hcanvasAgent.runCode(`return hc.notebook.insertFigure({ kind: 'canvas', docId: ${JSON.stringify(docId)}, pageId: ${JSON.stringify(fileFigurePage)}, blockIds: ${JSON.stringify(fileFigureBlocks)}, notebook: { kind: 'file', rootId: 'root_default', path: 'figures.hnb.md' }, targetCellId: 'cell_file_code', caption: 'Agent Canvas figure' })`), { docId: doc.id, fileFigurePage, fileFigureBlocks });
+    assert('Agent can insert a typed Canvas Figure through the Worker', agentCanvas.result.kind === 'canvas' && agentCanvas.audit.some(entry => entry.action === 'notebook.insertFigure' && entry.ok), JSON.stringify(agentCanvas));
+    await page.waitForTimeout(1000);
+    const agentFileContent = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
+    assert('manual and Agent Canvas figures coexist in the Markdown file', (agentFileContent.match(/data-figure-kind="canvas"/gu) || []).length === 2 && agentFileContent.includes('Agent Canvas figure'), agentFileContent);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
-    console.log('Notebook Figure SVG/HTML/Agent/offline E2E passed');
+    console.log('Notebook Figure SVG/HTML/Canvas/Agent/offline E2E passed');
   } finally {
     if (browser) await browser.close().catch(() => undefined);
     if (server) server.kill();
