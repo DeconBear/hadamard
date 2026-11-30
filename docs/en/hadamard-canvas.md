@@ -325,6 +325,10 @@ Successful responses contain `requestId`, the actual execution `session`, `resul
 
 The Inspector's **Agent target** prioritizes document and page names, with **Copy target** and **Copy CLI command** actions. Raw doc/page/session/selection IDs are available under **Advanced IDs**. The selection dialog provides the same actions, while temporary `sel_...` snapshots appear only in advanced details with their owning window and expiry. Copied content contains neither service tokens nor the full document.
 
+The fastest path is **right-click → Copy context** on a Notebook cell, canvas block or page name. It copies the complete Target and actual content in one action—no Send selection dialog and no separate ID copying. Multi-selected cells or blocks include only the current selection; right-clicking a page name explicitly copies the whole page. Content includes cell source/outputs or block data, never the service token.
+
+The copied Target works directly with `agent run --target target.json`. Its `content` becomes an inline SelectionContext in the target window, so `hc.selection.get()` returns a `sel_inline_...` snapshot and the copied content without creating a temporary `sel_...` selection first. Existing temporary `sel_...` snapshots keep their original window and expiry behavior.
+
 **Copy target** produces a single JSON object that identifies the document, page, cell or block, revision, execution window and optional temporary selection:
 
 ```json

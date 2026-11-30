@@ -7,6 +7,7 @@ export interface HcAgentCodeOptions {
   timeoutMs?: number;
   signal?: AbortSignal;
   selectionId?: string;
+  selection?: HcSelectionContext;
 }
 
 export interface HcAgentCodeResult {
@@ -84,7 +85,7 @@ export class HcAgentCodeRunner {
         if (data.method === 'selection.get') {
           const started = Date.now();
           try {
-            const selection = this.selection(options.selectionId);
+            const selection = options.selection || this.selection(options.selectionId);
             readAudit.push({ action: 'selection.get', ref: selection.selectionId, ok: true, at: started, durationMs: Date.now() - started });
             return selection;
           } catch (error) {
@@ -96,7 +97,7 @@ export class HcAgentCodeRunner {
           const started = Date.now();
           try {
             if (!this.notebook) throw new Error('Notebook Figure insertion is unavailable in this context.');
-            const selection = options.selectionId ? this.selection(options.selectionId) : undefined;
+            const selection = options.selection || (options.selectionId ? this.selection(options.selectionId) : undefined);
             const result = await this.notebook(args, selection);
             const figureId = (result as { figureId?: unknown } | null)?.figureId;
             readAudit.push({ action: 'notebook.insertFigure', ...(typeof figureId === 'string' ? { ref: figureId } : {}), ok: true, at: started, durationMs: Date.now() - started });

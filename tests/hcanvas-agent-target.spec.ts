@@ -55,4 +55,16 @@ describe('Hcanvas Agent target model', () => {
     expect(resolved.target.stale).toBe(false);
     expect(resolved.target.page.title).toBe('notes.hnb.md');
   });
+
+  it('turns copied content into an inline selection without a temporary snapshot', () => {
+    const { selection: _selection, ...withoutSnapshot } = target();
+    const rich = { ...withoutSnapshot, content: { kind: 'selection' as const, items: [{ id: 'nbcell_one', type: 'markdownCell' as const, view: 'source' as const, label: 'Intro', source: '# Actual content' }] } };
+    const parsed = parseAgentTarget(JSON.parse(agentTargetJson(rich)));
+    expect(parsed.content?.items[0]?.source).toBe('# Actual content');
+    const resolved = resolveAgentTarget(parsed, { session: 'session_one', getDocument: () => doc, getActivePageId: () => 'page_intro' });
+    expect(resolved.selectionId).toBeUndefined();
+    expect(resolved.selection?.selectionId).toMatch(/^sel_inline_/u);
+    expect(resolved.selection?.items[0]?.source).toBe('# Actual content');
+    expect(resolved.selection?.source).toEqual({ kind: 'page', docId: 'doc_one', pageId: 'page_intro' });
+  });
 });

@@ -234,6 +234,10 @@ return { selection, cells: tree.nodes };
 
 Inspector 的 **Agent target** 以文档名和页面名为主，提供 **Copy target** 和 **Copy CLI command**；裸 doc/page/session/selection ID 位于 **Advanced IDs** 中。选择对话框同样支持这两个复制操作，临时 `sel_...` 仅在高级信息中展示，并标明所属窗口和过期时间。复制内容不包含服务 token，也不包含整篇文档。
 
+最快的方式是在 Notebook 单元、画布对象或页面名称上**右键 → Copy context**。一次复制完整 Target 与实际内容，不需要先打开 Send selection，也不需要逐个复制 ID。多选单元或对象时只包含当前选择；在页面名称上右键则明确表示复制整页。内容包含单元源码/输出或画布对象数据，不包含服务 token。
+
+复制出的 Target 可直接用于 `agent run --target target.json`。其中 `content` 会在窗口内形成内联 SelectionContext，`hc.selection.get()` 返回 `sel_inline_...` 和对应内容，不需要先创建临时 `sel_...` 快照。普通 `sel_...` 快照仍按原有窗口和过期规则工作。
+
 **Copy target** 生成统一 JSON，明确文档、页面、单元或画布对象、revision、执行窗口以及可选的临时选择：
 
 ```json

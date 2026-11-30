@@ -6,6 +6,7 @@ import { HcAgentTargetError, type HcAgentTarget } from '../agent/targetTypes.js'
 export interface ResolvedAgentTarget {
   target: HcAgentTarget;
   selectionId?: string;
+  selection?: HcSelectionContext;
 }
 
 export interface AgentTargetResolverDeps {
@@ -20,17 +21,23 @@ export function agentTargetForPage(doc: HcDocument, page: HcPage, session: strin
   return { version: 1, document: { id: doc.id, title: doc.title }, page: { id: page.id, title: page.name }, source: { kind: 'page', docId: doc.id, pageId: page.id }, revision: doc.revision, windowSessionId: session };
 }
 
-export function agentTargetFromSelection(context: HcSelectionContext, doc: HcDocument | null, activePage: HcPage | null, session: string): HcAgentTarget {
-  const item = context.items[0];
-  const source = context.source;
-  const target: HcAgentTarget = {
+export function agentTargetForNotebook(source: HcSelectionSource, doc: HcDocument | null, activePage: HcPage | null, session: string, revision: number): HcAgentTarget {
+  return {
     version: 1,
     document: source.kind === 'page' ? { id: source.docId, title: doc?.title || source.title || source.docId } : { id: source.rootId, title: source.title || source.path },
     page: source.kind === 'page' ? { id: source.pageId, title: activePage?.name || source.title || source.pageId } : { id: source.path, title: source.title || source.path },
     source,
-    revision: context.revision,
+    revision,
     windowSessionId: session,
+  };
+}
+
+export function agentTargetFromSelection(context: HcSelectionContext, doc: HcDocument | null, activePage: HcPage | null, session: string): HcAgentTarget {
+  const item = context.items[0];
+  const target: HcAgentTarget = {
+    ...agentTargetForNotebook(context.source, doc, activePage, session, context.revision),
     selection: { id: context.selectionId, expiresAt: context.expiresAt },
+    content: { kind: 'selection', items: JSON.parse(JSON.stringify(context.items)) as HcSelectionContext['items'] },
   };
   if (item?.type === 'codeCell' || item?.type === 'markdownCell') target.cell = { id: item.id, type: item.type };
   else if (item) target.block = { id: item.id, type: item.type };
@@ -51,6 +58,22 @@ export function notebookCellExistsInDom(cellId: string): boolean {
   return Boolean(document.querySelector('[data-nb-cell="' + CSS.escape(cellId) + '"]'));
 }
 
+function withInlineSelection(input: HcAgentTarget | undefined, target: HcAgentTarget): ResolvedAgentTarget {
+  if (input?.selection) return { target, selectionId: input.selection.id };
+  if (!input?.content) return { target };
+  const now = Date.now();
+  const selection: HcSelectionContext = {
+    version: 1,
+    selectionId: 'sel_inline_' + crypto.randomUUID(),
+    source: input.source || { kind: 'page', docId: input.document.id, pageId: input.page.id },
+    revision: input.revision,
+    items: JSON.parse(JSON.stringify(input.content.items)) as HcSelectionContext['items'],
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+  };
+  return { target, selection };
+}
+
 export function resolveAgentTarget(input: HcAgentTarget | undefined, deps: AgentTargetResolverDeps): ResolvedAgentTarget {
   if (input?.windowSessionId && input.windowSessionId !== deps.session) throw new HcAgentTargetError('target_window_mismatch', 'This target belongs to a different Hcanvas window. Open the target window or remove windowSessionId.', { expectedSession: input.windowSessionId, actualSession: deps.session });
   if (input?.source?.kind === 'file') {
@@ -58,7 +81,7 @@ export function resolveAgentTarget(input: HcAgentTarget | undefined, deps: Agent
     if (!active || active.kind !== 'file') throw new HcAgentTargetError('target_notebook_mismatch', 'The target file Notebook is not active in this window.', { target: input.page, availableNotebooks: active ? [active] : [] });
     if (input.document.id !== active.rootId || input.page.id !== active.path) throw new HcAgentTargetError('target_page_not_active', 'The target file Notebook is not active in this window.', { target: input.page, active: { id: active.path, title: active.title || active.path } });
     if (input.cell && deps.hasNotebookCell && !deps.hasNotebookCell(input.cell.id)) throw new HcAgentTargetError('target_cell_not_found', 'Notebook cell not found in the active file: ' + input.cell.id, { cell: input.cell, page: input.page });
-    return { target: { ...input, windowSessionId: deps.session, stale: false }, ...(input.selection ? { selectionId: input.selection.id } : {}) };
+    return withInlineSelection(input, { ...input, windowSessionId: deps.session, stale: false });
   }
   const doc = deps.getDocument();
   if (!doc) throw new HcAgentTargetError('target_unavailable', 'No Hcanvas document is open in this window.');
@@ -74,5 +97,5 @@ export function resolveAgentTarget(input: HcAgentTarget | undefined, deps: Agent
   }
   if (input?.block && !(page.blocks || []).some(block => block.id === input.block!.id)) throw new HcAgentTargetError('target_block_not_found', 'Canvas block not found in "' + page.name + '".', { block: input.block, availableBlocks: (page.blocks || []).map(block => ({ id: block.id, type: block.type })) });
   const target = input ? { ...input, document: { id: doc.id, title: doc.title }, page: { id: page.id, title: page.name }, baseRevision: input.revision, revision: doc.revision, stale: input.revision !== doc.revision, windowSessionId: deps.session } : agentTargetForPage(doc, page, deps.session);
-  return { target, ...(input?.selection ? { selectionId: input.selection.id } : {}) };
+  return withInlineSelection(input, target);
 }

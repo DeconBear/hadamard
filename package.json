@@ -269,6 +269,7 @@
     "test:hcanvas:notebook:stress:e2e": "node scripts/verify-hcanvas-notebook-stress-e2e.mjs",
     "test:hcanvas:agent-bridge:e2e": "node scripts/verify-hcanvas-agent-bridge-e2e.mjs",
     "test:hcanvas:target:e2e": "node scripts/verify-hcanvas-agent-target-e2e.mjs",
+    "test:hcanvas:context:e2e": "node scripts/verify-hcanvas-context-copy-e2e.mjs",
     "test:hcanvas:notebook:execute-edit:e2e": "node scripts/verify-hcanvas-notebook-execution-edit-e2e.mjs",
     "test:hcanvas:maxwell:e2e": "node scripts/verify-hcanvas-maxwell-e2e.mjs",
     "test:hcanvas:package": "node scripts/verify-hcanvas-package.mjs",

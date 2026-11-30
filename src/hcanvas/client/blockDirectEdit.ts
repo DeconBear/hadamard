@@ -18,6 +18,7 @@ export interface BlockDirectEditOptions {
   edit(): void;
   duplicate(): void;
   remove(): void;
+  copyContext(blocks: HcBlock[]): void;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
@@ -29,6 +30,7 @@ let popover: HTMLDivElement | null = null;
 let popoverClose: (() => void) | null = null;
 let fillMode = false;
 let fillButton: HTMLButtonElement | null = null;
+let contextBlockIds: string[] = [];
 
 const SWATCHES = ['#1f2430', '#ffffff', '#f3e8ff', '#a855f7', '#8b5cf6', '#ff3d7f', '#ff8a3d', '#f5c542', '#67cf76', '#37c7b4', '#5a9ee8', '#4562b8'];
 const GRADIENTS: HcGradient[] = [
@@ -101,6 +103,7 @@ function openMenu(x: number, y: number, blocks: HcBlock[], onAction: (action: st
   node.innerHTML = '<div class="hc-context-head">' + escape(blocks.length > 1 ? blocks.length + ' blocks' : (blocks[0]?.name || blocks[0]?.type || 'Block')) + '</div>' +
     '<button type="button" data-hc-action="edit">Edit</button>' +
     '<button type="button" data-hc-action="duplicate">Duplicate</button>' +
+    '<button type="button" data-hc-action="copy-context">Copy context</button>' +
     '<div class="hc-context-sep"></div>' +
     '<button type="button" data-hc-action="forward">Bring forward</button>' +
     '<button type="button" data-hc-action="backward">Send backward</button>' +
@@ -478,11 +481,14 @@ function openColorFor(blocks: HcBlock[], target: ColorTarget): void {
 }
 
 function showBlockMenu(block: HcBlock, x: number, y: number, insertPoint?: { x: number; y: number }): void {
-  const selected = context?.getSelectedIds() || [];
+  const selected = contextBlockIds.length ? contextBlockIds : context?.getSelectedIds() || [];
+  contextBlockIds = [];
+  if (selected.length) context?.select(selected, block.id);
   const blocks = selected.includes(block.id) ? selectedBlocks() : [block];
   openMenu(x, y, blocks, action => {
     if (action === 'edit') { context?.select([block.id], block.id); context?.edit(); return; }
     if (action === 'duplicate') { context?.select([block.id], block.id); context?.duplicate(); return; }
+    if (action === 'copy-context') { context?.copyContext(blocks); return; }
     if (action === 'delete') { context?.select(blocks.map(item => item.id), block.id); context?.remove(); return; }
     if (action === 'opacity') { openOpacityPopover(document.querySelector<HTMLElement>('#selOpacityBtn'), blocks); return; }
     if (action === 'cutout') { const image = blocks.find(item => item.type === 'image'); if (image) openImageCutoutFor(image); return; }
@@ -783,6 +789,14 @@ export function installBlockDirectEdit(options: BlockDirectEditOptions): void {
     event.stopPropagation();
     context?.select([block.id], block.id);
     openFillPopover(block, event.clientX, event.clientY);
+  }, { capture: true });
+  options.viewport.addEventListener('pointerdown', event => {
+    if (event.button !== 2) return;
+    const wrap = (event.target as Element).closest<HTMLElement>('.block-wrap[data-block-id]');
+    if (!wrap) return;
+    const id = wrap.dataset.blockId || '';
+    if (!options.getSelectedIds().includes(id)) options.select([id], id);
+    contextBlockIds = options.getSelectedIds();
   }, { capture: true });
   options.viewport.addEventListener('contextmenu', event => {
     const wrap = (event.target as Element).closest<HTMLElement>('.block-wrap[data-block-id]');

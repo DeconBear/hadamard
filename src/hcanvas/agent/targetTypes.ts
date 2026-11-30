@@ -1,4 +1,9 @@
-import type { HcSelectionSource } from './selectionTypes.js';
+import type { HcSelectionItem, HcSelectionSource } from './selectionTypes.js';
+
+export interface HcAgentTargetContent {
+  kind: 'selection' | 'page';
+  items: HcSelectionItem[];
+}
 
 export interface HcAgentTarget {
   version: 1;
@@ -12,6 +17,7 @@ export interface HcAgentTarget {
   stale?: boolean;
   windowSessionId?: string;
   selection?: { id: string; expiresAt: string };
+  content?: HcAgentTargetContent;
 }
 
 export class HcAgentTargetError extends Error {
@@ -47,6 +53,29 @@ function parseSource(value: unknown): HcSelectionSource | undefined {
     return { kind: 'file', rootId, path, ...(text(source.title) ? { title: text(source.title) } : {}) };
   }
   throw new HcAgentTargetError('invalid_target', 'Target source must be page or file.');
+}
+
+function clone<T>(value: T): T { return JSON.parse(JSON.stringify(value)) as T; }
+
+function parseContent(value: unknown): HcAgentTargetContent | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HcAgentTargetError('invalid_target', 'Target content must be an object.');
+  const content = value as Record<string, unknown>;
+  if (content.kind !== 'selection' && content.kind !== 'page') throw new HcAgentTargetError('invalid_target', 'Target content kind must be selection or page.');
+  if (!Array.isArray(content.items) || content.items.length > 200) throw new HcAgentTargetError('invalid_target', 'Target content must contain at most 200 items.');
+  const items = content.items.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new HcAgentTargetError('invalid_target', 'Target content item ' + index + ' must be an object.');
+    const value = item as Record<string, unknown>;
+    if (!text(value.id) || !text(value.type) || !text(value.view) || !text(value.label)) throw new HcAgentTargetError('invalid_target', 'Target content items require id, type, view and label.');
+    return clone(value) as unknown as HcSelectionItem;
+  });
+  const result: HcAgentTargetContent = { kind: content.kind, items };
+  if (JSON.stringify(result).length > 2 * 1024 * 1024) throw new HcAgentTargetError('invalid_target', 'Target content exceeds the 2 MiB limit. Select fewer or smaller items.');
+  return result;
+}
+
+export function withAgentTargetContent(target: HcAgentTarget, kind: HcAgentTargetContent['kind'], items: HcSelectionItem[]): HcAgentTarget {
+  return { ...target, content: parseContent({ kind, items }) };
 }
 
 export function parseAgentTarget(value: unknown): HcAgentTarget {
@@ -87,6 +116,8 @@ export function parseAgentTarget(value: unknown): HcAgentTarget {
     if (!id || !expiresAt) throw new HcAgentTargetError('invalid_target', 'Target selection requires id and expiresAt.');
     result.selection = { id, expiresAt };
   }
+  const content = parseContent(input.content);
+  if (content) result.content = content;
   return result;
 }
 

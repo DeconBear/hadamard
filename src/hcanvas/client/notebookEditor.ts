@@ -38,9 +38,8 @@ import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { requestNotebookAgentHandoff } from './selectionCapture.js';
-import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js';
-import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js';
-import { esc, genId } from './utils.js';
+import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js';
+import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
 export type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js'; export type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
@@ -55,7 +54,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   const markdownRevisions = new Map<string, number>();
   const undoHistory = new NotebookUndoHistory(20);
   const consumedTaskIds = new Set<string>();
-  const selectedCellIds = new Set<string>();
+  const selectedCellIds = new Set<string>(); let contextSelectionIds = new Set<string>();
   let activeCellId = data.cells[0]?.id || '';
   let commandMode = false;
   let changeCellId = '';
@@ -742,7 +741,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     requestAnimationFrame(() => editors.get(cell.id)?.focus());
   });
   cellsHost.addEventListener('pointerdown', event => {
-    if ((event.target as Element | null)?.closest('.cm-content, .nb-markdown-body, [contenteditable="true"]')) commandMode = false;
+    if (event.button === 2) { const section = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-cell]'); if (section && !selectedCellIds.has(section.dataset.nbCell || '')) selectCell(section.dataset.nbCell || ''); contextSelectionIds = new Set(selectedCellIds); } if ((event.target as Element | null)?.closest('.cm-content, .nb-markdown-body, [contenteditable="true"]')) commandMode = false;
   });
   cellsHost.addEventListener('click', event => {
     if ((event.target as Element | null)?.closest('button, select, input, textarea, a, .cm-content, .nb-markdown-body, [contenteditable="true"]')) return;
@@ -750,6 +749,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     if (!section) return;
     selectCell(section.dataset.nbCell || '', event.ctrlKey || event.metaKey ? 'additive' : event.shiftKey ? 'range' : 'single');
   });
+  cellsHost.addEventListener('contextmenu', event => { const section = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-cell]'); if (!section || !options.source) return; event.preventDefault(); const id = section.dataset.nbCell || ''; if (!selectedCellIds.has(id)) selectCell(id); syncMarkdownSources(); try { const target = notebookContextTarget(data, options.source, options.source.document || null, options.source.activePage || null, options.source.windowSessionId || 'session_...', [...contextSelectionIds]); showContextCopyMenu(event.clientX, event.clientY, target, text => { void navigator.clipboard?.writeText(text).then(() => options.toast('Context copied', 'success')).catch(() => options.toast('Could not access the clipboard', 'error')); }); } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); } });
   const disposeCellDragAndDrop = installNotebookCellDragAndDrop(cellsHost, {
     cell: id => data.cells.find(cell => cell.id === id),
     cellIndex: id => data.cells.findIndex(cell => cell.id === id),

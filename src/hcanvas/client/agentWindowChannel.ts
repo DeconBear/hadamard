@@ -48,7 +48,7 @@ export function installAgentWindowChannel(deps: HcAgentWindowChannelDeps): () =>
           await reply({ requestId: request.requestId, session: deps.session, ok: true, result: snapshot, audit: [], ...(resolved ? { target: resolved.target } : {}) });
           return;
         }
-        const execution = await deps.bridge.runCode(request.code, { selectionId, timeoutMs: request.timeoutMs, signal: controller.signal });
+        const execution = await deps.bridge.runCode(request.code, { selectionId, selection: resolved?.selection, timeoutMs: request.timeoutMs, signal: controller.signal });
         await reply({ requestId: request.requestId, session: deps.session, ok: true, result: execution.result, audit: execution.audit, ...(resolved ? { target: resolved.target } : {}) });
       } catch (error) {
         const failure = error as Error & { code?: string; details?: Record<string, unknown>; audit?: import('../agent/agentProtocol.js').HcAgentRemoteAuditEntry[] };

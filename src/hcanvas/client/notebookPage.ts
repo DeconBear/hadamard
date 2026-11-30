@@ -1,4 +1,4 @@
-import type { HcPage } from '../types.js';
+import type { HcDocument, HcPage } from '../types.js';
 import type { HcStoredOutput } from '../execOutputs.js';
 import type { NotebookSource } from '../notebook/references.js';
 import type { KernelDescriptor } from './kernelManager.js';
@@ -12,6 +12,8 @@ export interface NotebookPageDeps {
   getKernelChoices(): KernelDescriptor[];
   manageKernels(): void;
   getDocumentId(): string;
+  getDocument?(): HcDocument | null;
+  windowSessionId?: string;
   savePageData(pageId: string, data: unknown): Promise<boolean | number>;
   addToCanvas(source: NotebookSource, cellId: string): void;
   notifyCellChange(source: NotebookSource, cellId?: string): void;
@@ -131,7 +133,7 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
     subtitle: 'Notebook · ' + (kernels.length ? kernels.length + ' kernel' + (kernels.length === 1 ? '' : 's') : 'install a kernel extension to run code'),
     kernels,
     scope: { kind: 'page', key: pageId },
-    source,
+    source: { ...source, document: deps.getDocument?.(), activePage: deps.getDocument?.()?.pages.find(page => page.id === pageId) || undefined, windowSessionId: deps.windowSessionId },
     data,
     request: deps.request,
     getKernelManager: deps.getKernelManager,
