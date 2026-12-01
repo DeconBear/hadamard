@@ -3,7 +3,7 @@ import { esc } from './utils.js';
 
 export interface NotebookBlockInserterOptions {
   kernels: KernelDescriptor[];
-  insertFigure?(kind: 'svg' | 'html' | 'canvas', targetCellId?: string): void;
+  insertFigure?(kind: 'svg' | 'html' | 'canvas', targetCellId?: string, blockIndex?: number): void;
   insertCode(markdownId: string, blockIndex: number, renderedCount: number, kernel: KernelDescriptor): void;
 }
 
@@ -128,7 +128,7 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     if (!button || !target) return;
     if (button.dataset.insertBlock) insertMarkdown(button.dataset.insertBlock);
     else if (button.dataset.insertFigure) {
-      options.insertFigure?.(button.dataset.insertFigure as 'svg' | 'html' | 'canvas', target.view.dataset.nbMarkdownView || '');
+      options.insertFigure?.(button.dataset.insertFigure as 'svg' | 'html' | 'canvas', target.view.dataset.nbMarkdownView || '', target.codeIndex);
       hide();
     } else if (button.dataset.insertKernel) {
       const kernel = options.kernels.find(item => item.id === button.dataset.insertKernel);

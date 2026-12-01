@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { notebookFigureMarkup, upsertNotebookFigureMarkdown, type HcNotebookFigure } from '../src/hcanvas/notebook/figures.js';
+import { insertNotebookFigureMarkdownAtBlock } from '../src/hcanvas/notebook/figurePlacement.js';
 import { upsertNotebookFigure } from '../src/hcanvas/client/notebookFigures.js';
 import type { NotebookEditorData } from '../src/hcanvas/notebook/types.js';
 
@@ -26,6 +27,17 @@ describe('Notebook Figure model', () => {
     expect(result).toContain('Before.');
     expect(result).toContain('After.');
     expect(result).toContain('data-figure-revision="4"');
+  });
+
+  it('inserts at the requested Markdown block without moving surrounding content', () => {
+    const source = '# Title\n\nFirst.\n\nSecond.\n\nThird.';
+    const middle = insertNotebookFigureMarkdownAtBlock(source, figure(), 2);
+    const positions = [middle.indexOf('First.'), middle.indexOf('data-figure-id="fig_one"'), middle.indexOf('Second.'), middle.indexOf('Third.')];
+    expect(positions.every((position, index) => position >= 0 && (index === 0 || position > positions[index - 1]!))).toBe(true);
+    const start = insertNotebookFigureMarkdownAtBlock(source, figure(), 0);
+    expect(start.indexOf('data-figure-id="fig_one"')).toBeLessThan(start.indexOf('# Title'));
+    const end = insertNotebookFigureMarkdownAtBlock(source, figure(), 99);
+    expect(end.indexOf('data-figure-id="fig_one"')).toBeGreaterThan(end.indexOf('Third.'));
   });
 
   it('rejects remote and executable figure sources', () => {

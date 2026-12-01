@@ -27,6 +27,7 @@ export interface HcNotebookFigure {
 export interface HcFigureInsertRequest {
   figure: HcNotebookFigure;
   targetCellId?: string;
+  blockIndex?: number;
   result?: { targetCellId: string };
 }
 

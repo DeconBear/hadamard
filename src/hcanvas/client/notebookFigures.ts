@@ -1,4 +1,5 @@
 import { renderStoredOutputsHtml, type HcStoredOutput } from '../execOutputs.js';
+import { insertNotebookFigureMarkdownAtBlock } from '../notebook/figurePlacement.js';
 import type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js';
 import { sameNotebookSource, type NotebookSource } from '../notebook/references.js';
 import {
@@ -91,7 +92,7 @@ export async function createHtmlNotebookFigure(input: CreateNotebookFigureInput 
   return { id: input.id || 'fig_' + crypto.randomUUID(), kind: 'html', src: asset.url, caption: input.caption || 'Interactive figure', alt: input.alt || input.caption || 'Interactive figure', ...(input.width ? { width: input.width } : {}), source: input.source };
 }
 
-export function upsertNotebookFigure(data: NotebookEditorData, figure: HcNotebookFigure, targetCellId: string | undefined, notebook: NotebookSource | undefined): { targetCellId: string } {
+export function upsertNotebookFigure(data: NotebookEditorData, figure: HcNotebookFigure, targetCellId: string | undefined, notebook: NotebookSource | undefined, blockIndex?: number): { targetCellId: string } {
   figure.notebook = notebook || figure.notebook;
   const existing = data.cells.find(cell => cell.kind === 'markdown' && cell.source.includes('data-figure-id="' + figure.id + '"'));
   let target = existing || (targetCellId ? data.cells.find(cell => cell.id === targetCellId && cell.kind === 'markdown') : undefined);
@@ -108,7 +109,7 @@ export function upsertNotebookFigure(data: NotebookEditorData, figure: HcNoteboo
     data.cells.splice(index, 0, target);
   }
   figure.notebookCellId = target.id;
-  target.source = upsertNotebookFigureMarkdown(target.source, figure);
+  target.source = !existing && blockIndex !== undefined ? insertNotebookFigureMarkdownAtBlock(target.source, figure, blockIndex) : upsertNotebookFigureMarkdown(target.source, figure);
   return { targetCellId: target.id };
 }
 
@@ -370,9 +371,9 @@ export function installNotebookFigures(options: InstallNotebookFiguresOptions): 
 
 import * as figuresModule from '../notebook/figures.js';
 
-export function requestNotebookFigureInsertion(figure: HcNotebookFigure, targetCellId?: string): { targetCellId: string } {
+export function requestNotebookFigureInsertion(figure: HcNotebookFigure, targetCellId?: string, blockIndex?: number): { targetCellId: string } {
   assertNotebookFigure(figure);
-  const detail: HcFigureInsertRequest = { figure, ...(targetCellId ? { targetCellId } : {}) };
+  const detail: HcFigureInsertRequest = { figure, ...(targetCellId ? { targetCellId } : {}), ...(blockIndex !== undefined ? { blockIndex } : {}) };
   document.dispatchEvent(new CustomEvent<HcFigureInsertRequest>(HC_NOTEBOOK_FIGURE_INSERT_EVENT, { detail }));
   if (!detail.result) throw new Error('Open the target Notebook before inserting a Figure.');
   return detail.result;

@@ -38,7 +38,7 @@ import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { requestNotebookAgentHandoff } from './selectionCapture.js';
-import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
+import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js'; import { installNotebookFigureCaret } from './notebookFigurePosition.js';
 import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
@@ -757,7 +757,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     moveCellTo,
     moveCodeToMarkdown,
   });
-  const insertFigure = (kind: NotebookFigureInsertKind, targetCellId = activeCellId): void => { void insertNotebookFigureBlock(kind, { source: options.source, targetCellId, request: options.request, toast: options.toast }).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error')); }; const disposeBlockInserter = installNotebookBlockInserter(cellsHost, { kernels, insertFigure, insertCode: (markdownId, blockIndex, renderedCount, kernel) => {
+  const figureCaret = installNotebookFigureCaret(cellsHost); const insertFigure = (kind: NotebookFigureInsertKind, targetCellId?: string, blockIndex?: number): void => { const caret = targetCellId === undefined ? figureCaret.getPosition() : undefined; const cellId = targetCellId ?? caret?.targetCellId ?? activeCellId; const index = blockIndex ?? caret?.blockIndex; void insertNotebookFigureBlock(kind, { source: options.source, targetCellId: cellId, blockIndex: index, request: options.request, toast: options.toast }).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error')); }; const disposeBlockInserter = installNotebookBlockInserter(cellsHost, { kernels, insertFigure, insertCode: (markdownId, blockIndex, renderedCount, kernel) => {
     syncMarkdownSources(); pushUndo();
     const inserted = insertNotebookCodeInMarkdown(data, markdownId, blockIndex, renderedCount, kernel, () => genId('nbcell'));
     if (!inserted) return;
@@ -966,7 +966,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
   renderVariables(); renderCells();
-  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels, insertFigure); const disposeFigures = installNotebookFigures({ host, data, request: options.request, insertFigure, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source); markDirty(); renderCells(); return result; }, toast: options.toast });
+  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels, insertFigure); const disposeFigures = installNotebookFigures({ host, data, request: options.request, insertFigure, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source, detail.blockIndex); markDirty(); renderCells(); return result; }, toast: options.toast });
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {
@@ -981,7 +981,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       cellsAbort?.abort();
       disposeRichEditing();
       disposeCellDragAndDrop();
-      disposeBlockInserter(); outline.dispose(); disposeTyping(); disposeFigures();
+      disposeBlockInserter(); figureCaret.dispose(); outline.dispose(); disposeTyping(); disposeFigures();
       window.removeEventListener('message', onWindowMessage);
       window.removeEventListener('hcanvas:extensions-changed', onExtensionsChanged);
       document.removeEventListener('keydown', onDocumentKeydown);

@@ -3,6 +3,7 @@
 import { renderMathHtml } from '../markdown.js';
 import { MarkdownFormulaEditor } from './formulaEditor.js';
 import { esc } from './utils.js';
+import { notebookFigurePosition } from './notebookFigurePosition.js';
 
 interface Command {
   id: string;
@@ -87,7 +88,7 @@ export interface MarkdownWysiwygOptions {
   editableSelector?: string;
   openFormula?(math: HTMLElement): void;
   runnableKernels?(): Array<{ id: string; label: string }>;
-  insertFigure?(kind: 'svg' | 'html', targetCellId?: string): void;
+  insertFigure?(kind: 'svg' | 'html', targetCellId?: string, blockIndex?: number): void;
   insertRunnable?(kernelId: string, block: HTMLElement): void;
 }
 
@@ -206,7 +207,9 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     if (!block) return;
     if (id.startsWith('figure:') && options.insertFigure) {
       removeSlashTrigger(block, menuQuery);
-      options.insertFigure(id.slice('figure:'.length) as 'svg' | 'html', block.closest<HTMLElement>('[data-nb-markdown-view]')?.dataset.nbMarkdownView);
+      const view = block.closest<HTMLElement>('[data-nb-markdown-view]');
+      const position = view ? notebookFigurePosition(view, block) : null;
+      options.insertFigure(id.slice('figure:'.length) as 'svg' | 'html', position?.targetCellId || view?.dataset.nbMarkdownView, position?.blockIndex);
       closeMenu();
       return;
     }

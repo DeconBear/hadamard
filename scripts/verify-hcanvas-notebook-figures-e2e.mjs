@@ -200,17 +200,37 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
 
     assert('legacy Figure composer is removed', await page.locator('.nb-figure-composer-backdrop').count() === 0);
     const figureMarkdown = () => page.locator('[data-nb-cell="markdown_figure"] [data-nb-markdown-view]');
-    const appendFigureParagraph = async () => {
+    const appendFigureParagraph = async (afterText = '') => {
       const view = figureMarkdown();
-      await view.evaluate(element => { const paragraph = document.createElement('p'); paragraph.appendChild(document.createElement('br')); element.appendChild(paragraph); element.dispatchEvent(new Event('input', { bubbles: true })); });
-      return view.locator('p').last();
+      const index = await view.evaluate((element, text) => {
+        const paragraph = document.createElement('p');
+        paragraph.appendChild(document.createElement('br'));
+        element.appendChild(paragraph);
+        if (text) { const after = document.createElement('p'); after.textContent = text; element.appendChild(after); }
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+        return Array.from(element.children).indexOf(paragraph);
+      }, afterText);
+      return view.locator(':scope > *').nth(index);
+    };
+    const figurePrecedesText = async (figure, text, beforeText = '') => {
+      const id = await figure.getAttribute('data-figure-id');
+      return figureMarkdown().evaluate((view, expected) => {
+        const children = Array.from(view.children);
+        const figureIndex = children.findIndex(child => child instanceof HTMLElement && child.dataset.figureId === expected.id);
+        const textIndex = children.findIndex(child => child.textContent?.includes(expected.text));
+        const beforeIndex = expected.beforeText ? children.findIndex(child => child.textContent?.includes(expected.beforeText)) : -1;
+        return figureIndex >= 0 && textIndex > figureIndex && (!expected.beforeText || beforeIndex >= 0 && beforeIndex < figureIndex);
+      }, { id, text, beforeText });
     };
 
+    const toolbarParagraph = await appendFigureParagraph('Toolbar after marker');
+    await toolbarParagraph.click();
     const toolbarSvgCount = await page.locator('.nb-figure-svg').count();
     await page.locator('[data-nb-diagram]').click();
     await page.waitForFunction(count => document.querySelectorAll('.nb-figure-svg').length === count + 1, toolbarSvgCount);
     const toolbarFigure = page.locator('.nb-figure-svg').last();
     await toolbarFigure.locator('.nb-figure-image').waitFor();
+    assert('toolbar inserts SVG at the active blank-line position', await figurePrecedesText(toolbarFigure, 'Toolbar after marker'));
     assert('new SVG Figure defaults to Preview', await toolbarFigure.locator('.nb-figure-source-editor').count() === 0 && await toolbarFigure.locator('[data-figure-tab="preview"]').getAttribute('aria-selected') === 'true');
     await toolbarFigure.locator('[data-figure-tab="source"]').click();
     await toolbarFigure.locator('.nb-figure-source-editor').waitFor();
@@ -237,9 +257,9 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.waitForFunction(() => window.hcanvasAgent?.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_figures'));
     await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_figures")'));
     await page.locator('[data-figure-id="' + toolbarFigureId + '"] .nb-figure-image').waitFor();
-    assert('edited SVG survives a full reload with the same ID and asset', await page.locator('[data-figure-id="' + toolbarFigureId + '"]').getAttribute('data-figure-src') === toolbarSavedSrc && await page.locator('[data-figure-id="' + toolbarFigureId + '"] .nb-figure-source-editor').count() === 0);
+    assert('edited SVG survives reload with the same ID, asset and exact position', await page.locator('[data-figure-id="' + toolbarFigureId + '"]').getAttribute('data-figure-src') === toolbarSavedSrc && await page.locator('[data-figure-id="' + toolbarFigureId + '"] .nb-figure-source-editor').count() === 0 && await figurePrecedesText(page.locator('[data-figure-id="' + toolbarFigureId + '"]'), 'Toolbar after marker'));
 
-    let blankParagraph = await appendFigureParagraph();
+    let blankParagraph = await appendFigureParagraph('Plus HTML after marker');
     await blankParagraph.hover();
     await page.locator('.nb-block-insert-plus:visible').click();
     const htmlFigureCount = await page.locator('.nb-figure-html').count();
@@ -247,6 +267,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.waitForFunction(count => document.querySelectorAll('.nb-figure-html').length === count + 1, htmlFigureCount);
     const plusHtml = page.locator('.nb-figure-html').last();
     await plusHtml.locator('iframe').waitFor();
+    assert('plus menu inserts HTML at the chosen blank line', await figurePrecedesText(plusHtml, 'Plus HTML after marker'));
     const plusHtmlId = await plusHtml.getAttribute('data-figure-id');
     const exampleFrame = plusHtml.locator('iframe').contentFrame();
     await exampleFrame.locator('#x').evaluate(element => { element.value = '5'; element.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -262,15 +283,15 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     const htmlSaveState = { id: await plusHtml.getAttribute('data-figure-id'), expectedId: plusHtmlId, src: await plusHtml.getAttribute('data-figure-src'), originalSrc: plusHtmlOriginalSrc, value: await exampleFrame.locator('#y').textContent(), caption: await exampleFrame.locator('small').textContent() };
     assert('HTML Source saves into the same sandboxed interactive block', htmlSaveState.id === plusHtmlId && htmlSaveState.src !== plusHtmlOriginalSrc && htmlSaveState.value === '36' && htmlSaveState.caption.includes('edited offline block'), JSON.stringify(htmlSaveState));
 
-    blankParagraph = await appendFigureParagraph();
+    blankParagraph = await appendFigureParagraph('Slash SVG after marker');
     await blankParagraph.click();
-    await page.keyboard.type('/svg');
+    await page.keyboard.type('Slash SVG host /svg');
     const slashSvgCount = await page.locator('.nb-figure-svg').count();
     await page.locator('[data-command="figure:svg"]').click();
     await page.waitForFunction(count => document.querySelectorAll('.nb-figure-svg').length === count + 1, slashSvgCount);
     const slashSvg = page.locator('.nb-figure-svg').last();
     await slashSvg.locator('.nb-figure-image').waitFor();
-    assert('slash SVG also defaults to Preview', await slashSvg.locator('.nb-figure-source-editor').count() === 0);
+    assert('slash SVG follows its non-empty host paragraph and preserves the text', await slashSvg.locator('.nb-figure-source-editor').count() === 0 && await figurePrecedesText(slashSvg, 'Slash SVG after marker', 'Slash SVG host'));
     await slashSvg.locator('[data-figure-tab="source"]').click();
     await slashSvg.locator('.nb-figure-source-editor').waitFor();
     await slashSvg.locator('.nb-figure-source-editor').fill('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="70"><text x="10" y="40">Slash SVG</text></svg>');
@@ -278,7 +299,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await slashSvg.locator('.nb-figure-image').waitFor();
     assert('slash SVG command inserts a source-ready Figure block', (await slashSvg.getAttribute('data-figure-id'))?.startsWith('fig_'));
 
-    blankParagraph = await appendFigureParagraph();
+    blankParagraph = await appendFigureParagraph('Slash HTML after marker');
     await blankParagraph.click();
     await page.keyboard.type('/html');
     await page.locator('[data-command="figure:html"]').click();
@@ -287,9 +308,9 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await slashHtml.locator('iframe').waitFor();
     const slashFrame = slashHtml.locator('iframe').contentFrame();
     await slashFrame.locator('#x').evaluate(element => { element.value = '8'; element.dispatchEvent(new Event('input', { bubbles: true })); });
-    assert('slash HTML command inserts a working interactive preview', await slashFrame.locator('#y').textContent() === '64' && await page.locator('.nb-figure-composer-backdrop').count() === 0);
+    assert('slash HTML inserts a working preview at the slash command position', await slashFrame.locator('#y').textContent() === '64' && await figurePrecedesText(slashHtml, 'Slash HTML after marker') && await page.locator('.nb-figure-composer-backdrop').count() === 0);
 
-    blankParagraph = await appendFigureParagraph();
+    blankParagraph = await appendFigureParagraph('Canvas after marker');
     await blankParagraph.hover();
     await page.locator('.nb-block-insert-plus:visible').click();
     await page.locator('[data-insert-figure="canvas"]').click();
@@ -303,6 +324,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     assert('Notebook opens the real canvas for manual drawing', await page.locator('.canvas-figure-draft').textContent().then(text => text.includes('1 block')));
     await page.locator('[data-canvas-figure-save]').click();
     await page.locator('.nb-figure-canvas').waitFor();
+    assert('Canvas drawing returns to the original blank-line position', await figurePrecedesText(page.locator('.nb-figure-canvas'), 'Canvas after marker'));
     const canvasFigureId = await page.locator('.nb-figure-canvas').getAttribute('data-figure-id');
     const firstCanvasSrc = await page.locator('.nb-figure-canvas').getAttribute('data-figure-src');
     const firstRevision = Number(await page.locator('.nb-figure-canvas').getAttribute('data-figure-revision'));
@@ -340,8 +362,13 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     const fileSurface = page.locator('.workspace-view-surface.notebook-host');
     await fileSurface.locator('[data-nb-cell="cell_file_code"]').waitFor();
     const fileView = fileSurface.locator('[data-nb-markdown-view]');
-    await fileView.evaluate(element => { const paragraph = document.createElement('p'); paragraph.appendChild(document.createElement('br')); element.appendChild(paragraph); element.dispatchEvent(new Event('input', { bubbles: true })); });
-    await fileView.locator('p').last().hover();
+    const fileBlankIndex = await fileView.evaluate(element => {
+      const paragraph = document.createElement('p'); paragraph.appendChild(document.createElement('br')); element.appendChild(paragraph);
+      const after = document.createElement('p'); after.textContent = 'File Canvas after marker'; element.appendChild(after);
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      return Array.from(element.children).indexOf(paragraph);
+    });
+    await fileView.locator(':scope > *').nth(fileBlankIndex).hover();
     await page.locator('.nb-block-insert-plus:visible').click();
     await page.locator('[data-insert-figure="canvas"]').click();
     await page.locator('.canvas-figure-draft').waitFor();
@@ -355,7 +382,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await fileSurface.locator('.nb-figure-canvas').waitFor();
     const fileFigureId = await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-id');
     const fileContent = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
-    assert('Canvas Figure persists into the original .hnb.md file', fileContent.includes('data-figure-kind="canvas"') && fileContent.includes(fileFigureId) && fileContent.includes('data-notebook-path="figures.hnb.md"'), fileContent);
+    assert('Canvas Figure persists at the same position in the original .hnb.md file', fileContent.includes('data-figure-kind="canvas"') && fileContent.includes(fileFigureId) && fileContent.includes('data-notebook-path="figures.hnb.md"') && fileContent.indexOf(fileFigureId) < fileContent.indexOf('File Canvas after marker'), fileContent);
 
     const fileFigurePage = await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-page');
     const fileFigureBlocks = (await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-blocks')).split(',');

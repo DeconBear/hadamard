@@ -9,6 +9,7 @@ interface CanvasFigureDraft {
   figureId: string;
   notebook: NotebookSource;
   targetCellId?: string;
+  blockIndex?: number;
   docId: string;
   pageId: string;
   blockIds: string[];
@@ -81,7 +82,7 @@ export function installNotebookCanvasFigures(deps: NotebookCanvasFiguresDeps): (
       const figure = await createCanvasNotebookFigure(page, selected, { id: current.figureId, caption: page.name, docId: doc.id, revision: doc.revision }, deps.request);
       figure.notebook = current.notebook;
       figure.notebookCellId = current.targetCellId;
-      await writeNotebookFigure(figure, current.targetCellId, deps.request);
+      await writeNotebookFigure(figure, current.targetCellId, deps.request, current.blockIndex);
       current.blockIds = [...selected];
       await navigateBack(current);
       if (draft === current) { draft = null; closeBanner(); }
@@ -96,7 +97,7 @@ export function installNotebookCanvasFigures(deps: NotebookCanvasFiguresDeps): (
     try { await navigateBack(); } finally { draft = null; closeBanner(); }
   };
 
-  const begin = async (notebook: NotebookSource, targetCellId?: string): Promise<void> => {
+  const begin = async (notebook: NotebookSource, targetCellId?: string, blockIndex?: number): Promise<void> => {
     await deps.flushSources();
     let doc = deps.getDocument();
     if (!doc) {
@@ -105,16 +106,16 @@ export function installNotebookCanvasFigures(deps: NotebookCanvasFiguresDeps): (
     } else doc = (await deps.request<{ doc: HcDocument }>('/api/docs/' + encodeURIComponent(doc.id))).doc;
     const page: HcPage = { id: id('page'), name: 'Figure ' + (doc.pages.length + 1), mode: 'infinite', width: 4800, height: 3200, background: '#f8f6f1', blocks: [] };
     const applied = await deps.request<{ doc: HcDocument }>('/api/docs/' + encodeURIComponent(doc.id) + '/apply', { method: 'POST', body: JSON.stringify({ baseRevision: doc.revision, actor: 'human', source: 'notebook-figure', ops: [{ op: 'add_page', page }] }) });
-    draft = { figureId: 'fig_' + crypto.randomUUID(), notebook, ...(targetCellId ? { targetCellId } : {}), docId: doc.id, pageId: page.id, blockIds: [] };
+    draft = { figureId: 'fig_' + crypto.randomUUID(), notebook, ...(targetCellId ? { targetCellId } : {}), ...(blockIndex !== undefined ? { blockIndex } : {}), docId: doc.id, pageId: page.id, blockIds: [] };
     await deps.navigate(applied.doc.id, page.id);
     renderBanner();
     deps.toast('Draw on the canvas, select objects, then insert them into the Notebook.', 'info');
   };
 
   const onCreate = (event: Event): void => {
-    const detail = (event as CustomEvent<{ notebook?: NotebookSource; targetCellId?: string }>).detail;
+    const detail = (event as CustomEvent<{ notebook?: NotebookSource; targetCellId?: string; blockIndex?: number }>).detail;
     if (!detail?.notebook) return;
-    void begin(detail.notebook, detail.targetCellId).catch(error => deps.toast(error instanceof Error ? error.message : String(error), 'error'));
+    void begin(detail.notebook, detail.targetCellId, detail.blockIndex).catch(error => deps.toast(error instanceof Error ? error.message : String(error), 'error'));
   };
   const onEdit = (event: Event): void => {
     const element = (event as CustomEvent<{ element?: HTMLElement }>).detail?.element;
