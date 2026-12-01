@@ -1,5 +1,26 @@
 # Hcanvas Changelog
 
+## v0.1.7 - 2026-12-01
+
+### Notebook Figures
+
+- Add inline SVG and interactive HTML Figure blocks with Preview / Source editing, safe persistence and offline export.
+- Insert Figures through blank-line `+` or `/svg` and `/html` at the active Markdown block; preserve position after reload and `.hnb.md` saves.
+- Keep Canvas drawing round trips on the same exact insertion position, and default new SVG Figures to Preview.
+
+### Agent targeting
+
+- Replace full-content context copying with compact, workspace-routed `hcanvas agent tree` commands that contain no cell source, outputs or block data.
+- Add `--activate` to open target documents, pages and file Notebooks before tree or run requests.
+- Rebind stale window sessions only when unambiguous, preserve strict legacy behavior without activation, and report available documents for missing targets.
+- Include the source workspace in copied commands so multi-project desktops connect to the correct Hcanvas service without copying tokens.
+
+### Notebook toolbar
+
+- Separate title/save/export from run and session controls, simplify button groups and keep narrow layouts reachable.
+- Combine Run all and Stop all into one live button across single-cell, selected, ranged and full Notebook execution.
+- Add a dedicated Tasks icon, hide empty count badges and retain active-task counts and per-task cancellation.
+
 ## v0.1.6 - 2026-11-26
 
 ### Desktop-only interaction
