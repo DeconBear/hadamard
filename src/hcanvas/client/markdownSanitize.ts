@@ -11,14 +11,15 @@ import { renderMathHtml } from '../markdown.js';
 const ALLOWED_TAGS = new Set([
   'a', 'b', 'blockquote', 'br', 'caption', 'code', 'dd', 'del', 'details', 'div',
   'dl', 'dt', 'em', 'figcaption', 'figure', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'hr', 'i', 'img', 'input', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 's', 'small',
+  'hr', 'i', 'img', 'input', 'kbd', 'li', 'mark', 'nav', 'ol', 'p', 'pre', 's', 'small',
+  'button',
   'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'tfoot',
   'th', 'thead', 'tr', 'u', 'ul',
 ]);
 const DROP_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'svg', 'math', 'canvas', 'audio', 'video', 'source', 'track']);
 const KEEP_ATTRS = new Set(['class', 'title', 'alt', 'width', 'height', 'colspan', 'rowspan', 'start', 'type', 'checked', 'disabled', 'href', 'src', 'data-tex', 'data-display', 'contenteditable',
   'data-figure-id', 'data-figure-kind', 'data-figure-src', 'data-figure-source', 'data-figure-revision', 'data-figure-doc', 'data-figure-page', 'data-figure-cell', 'data-figure-output', 'data-figure-blocks', 'data-figure-width',
-  'data-notebook-kind', 'data-notebook-doc', 'data-notebook-page', 'data-notebook-root', 'data-notebook-path', 'data-notebook-cell']);
+  'data-notebook-kind', 'data-notebook-doc', 'data-notebook-page', 'data-notebook-root', 'data-notebook-path', 'data-notebook-cell', 'data-figure-tab', 'aria-label', 'aria-selected']);
 
 function safeUrl(value: string, image: boolean): string | null {
   const url = value.trim();

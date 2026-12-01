@@ -1,7 +1,6 @@
 import { renderStoredOutputsHtml, type HcStoredOutput } from '../execOutputs.js';
 import type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js';
 import { sameNotebookSource, type NotebookSource } from '../notebook/references.js';
-import { openNotebookFigureComposer } from './notebookFigureComposer.js';
 import {
   HC_NOTEBOOK_FIGURE_EDIT_EVENT,
   HC_NOTEBOOK_FIGURE_INSERT_EVENT,
@@ -89,7 +88,7 @@ export async function createSvgNotebookFigure(input: CreateNotebookFigureInput &
 export async function createHtmlNotebookFigure(input: CreateNotebookFigureInput & { html: string }, request: NotebookFigureRequest): Promise<HcNotebookFigure> {
   if (!input.html.trim() || textBytes(input.html) > MAX_FIGURE_TEXT_BYTES) throw new Error('HTML Figure must contain 1–256 KiB of markup.');
   const asset = await saveTextAsset(request, 'notebook-figure.html', 'text/html', input.html);
-  return { id: 'fig_' + crypto.randomUUID(), kind: 'html', src: asset.url, caption: input.caption || 'Interactive figure', alt: input.alt || input.caption || 'Interactive figure', ...(input.width ? { width: input.width } : {}), source: input.source };
+  return { id: input.id || 'fig_' + crypto.randomUUID(), kind: 'html', src: asset.url, caption: input.caption || 'Interactive figure', alt: input.alt || input.caption || 'Interactive figure', ...(input.width ? { width: input.width } : {}), source: input.source };
 }
 
 export function upsertNotebookFigure(data: NotebookEditorData, figure: HcNotebookFigure, targetCellId: string | undefined, notebook: NotebookSource | undefined): { targetCellId: string } {
@@ -143,6 +142,7 @@ export async function inlineNotebookFiguresForExport(html: string, inlineImage: 
   const template = document.createElement('template');
   template.innerHTML = html;
   for (const figure of Array.from(template.content.querySelectorAll<HTMLElement>('[data-figure-id]'))) {
+    figure.querySelectorAll('.nb-figure-tabs').forEach(tabs => tabs.remove());
     for (const image of Array.from(figure.querySelectorAll<HTMLImageElement>('img'))) {
       const src = image.getAttribute('src') || '';
       const inlined = await inlineImage(src);
@@ -198,9 +198,8 @@ export async function downloadNotebookFigurePng(figure: HcNotebookFigure): Promi
 interface InstallNotebookFiguresOptions {
   host: HTMLElement;
   data: NotebookEditorData;
-  source?: NotebookSource;
   request: NotebookFigureRequest;
-  getTargetCellId(): string;
+  insertFigure?(kind: 'svg' | 'html' | 'canvas'): void;
   onInsert(detail: HcFigureInsertRequest): { targetCellId: string } | null;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
@@ -215,6 +214,65 @@ async function figureFromOutput(cell: NotebookEditorCell, request: NotebookFigur
   return createSvgNotebookFigure({ svg, caption: output.alt || 'Figure · ' + cell.id, source }, request);
 }
 
+function showFigurePreview(element: HTMLElement): void {
+  const mount = element.querySelector<HTMLElement>('.nb-figure-mount');
+  if (!mount || !element.isConnected) return;
+  const figure = figuresModule.notebookFigureFromElement(element);
+  mount.replaceChildren();
+  if (figure.kind === 'html') void hydrateNotebookFigures(element.parentElement || document.body);
+  else {
+    const image = document.createElement('img');
+    image.className = 'nb-figure-image';
+    image.src = figure.src;
+    image.alt = figure.alt || figure.caption;
+    image.loading = 'lazy';
+    mount.appendChild(image);
+  }
+  element.querySelectorAll('[data-figure-tab]').forEach(button => button.setAttribute('aria-selected', String((button as HTMLElement).dataset.figureTab === 'preview')));
+  delete element.dataset.figureState;
+}
+
+async function openFigureSource(element: HTMLElement, options: Pick<InstallNotebookFiguresOptions, 'request' | 'toast'>): Promise<void> {
+  const figure = figuresModule.notebookFigureFromElement(element);
+  if (figure.kind === 'canvas') {
+    element.dispatchEvent(new CustomEvent(HC_NOTEBOOK_FIGURE_EDIT_EVENT, { bubbles: true, detail: { element } }));
+    return;
+  }
+  const mount = element.querySelector<HTMLElement>('.nb-figure-mount');
+  if (!mount) return;
+  element.dataset.figureState = 'loading-source';
+  try {
+    const text = await readTextAsset(figure.src);
+    if (!element.isConnected || element.dataset.figureState !== 'loading-source') return;
+    const editor = document.createElement('textarea');
+    editor.className = 'nb-figure-source-editor nb-figure-runtime';
+    editor.setAttribute('aria-label', 'Figure source');
+    editor.spellcheck = false;
+    editor.value = text;
+    const actions = document.createElement('div');
+    actions.className = 'nb-figure-source-actions nb-figure-runtime';
+    actions.innerHTML = '<span>Edit ' + (figure.kind === 'html' ? 'HTML' : 'SVG') + ' source, then save to render.</span><button type="button" data-figure-cancel>Cancel</button><button type="button" class="primary" data-figure-save>Save preview</button>';
+    mount.replaceChildren(editor, actions);
+    element.querySelectorAll('[data-figure-tab]').forEach(button => button.setAttribute('aria-selected', String((button as HTMLElement).dataset.figureTab === 'source')));
+    element.dataset.figureState = 'editing';
+    editor.focus();
+  } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); }
+}
+
+async function saveFigureSource(element: HTMLElement, options: Pick<InstallNotebookFiguresOptions, 'request' | 'onInsert' | 'toast'>): Promise<void> {
+  const figure = figuresModule.notebookFigureFromElement(element);
+  const editor = element.querySelector<HTMLTextAreaElement>('.nb-figure-source-editor');
+  if (!editor || (figure.kind !== 'svg' && figure.kind !== 'html')) return;
+  const source = { ...figure.source, revision: figure.source.revision + 1 };
+  const common = { id: figure.id, caption: figure.caption, alt: figure.alt, ...(figure.width ? { width: figure.width } : {}), source };
+  const updated = figure.kind === 'svg' ? await createSvgNotebookFigure({ ...common, svg: editor.value }, options.request) : await createHtmlNotebookFigure({ ...common, html: editor.value }, options.request);
+  updated.notebook = figure.notebook;
+  updated.notebookCellId = figure.notebookCellId;
+  if (!options.onInsert({ figure: updated, ...(figure.notebookCellId ? { targetCellId: figure.notebookCellId } : {}) })) throw new Error('The active Notebook did not accept the Figure update.');
+  if (element.isConnected) showFigurePreview(element);
+  options.toast('Figure source saved.', 'success');
+}
+
 export function installNotebookFigures(options: InstallNotebookFiguresOptions): () => void {
   let menu: HTMLElement | null = null;
   const closeMenu = (): void => { menu?.remove(); menu = null; };
@@ -226,10 +284,28 @@ export function installNotebookFigures(options: InstallNotebookFiguresOptions): 
   };
   const onClick = (event: MouseEvent): void => {
     const target = event.target as Element | null;
+    const tab = target?.closest<HTMLElement>('[data-figure-tab]');
+    const figureElement = target?.closest<HTMLElement>('.nb-figure[data-figure-id]');
+    if (tab && figureElement) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (tab.dataset.figureTab === 'source') void openFigureSource(figureElement, options);
+      else showFigurePreview(figureElement);
+      return;
+    }
+    if (target?.closest('[data-figure-save]') && figureElement) {
+      event.preventDefault();
+      event.stopPropagation();
+      const button = target.closest<HTMLButtonElement>('[data-figure-save]')!;
+      button.disabled = true;
+      void saveFigureSource(figureElement, options).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error')).finally(() => { if (button.isConnected) button.disabled = false; });
+      return;
+    }
+    if (target?.closest('[data-figure-cancel]') && figureElement) { event.preventDefault(); event.stopPropagation(); showFigurePreview(figureElement); return; }
     if (target?.closest('[data-nb-diagram]')) {
       event.preventDefault();
       event.stopPropagation();
-      openNotebookFigureComposer({ source: options.source, targetCellId: options.getTargetCellId(), request: options.request, onInsert: options.onInsert, createHtml: createHtmlNotebookFigure, createSvg: createSvgNotebookFigure, toast: options.toast });
+      options.insertFigure?.('svg');
       return;
     }
     const outputButton = target?.closest<HTMLElement>('[data-nb-insert-figure]');
@@ -248,6 +324,7 @@ export function installNotebookFigures(options: InstallNotebookFiguresOptions): 
     }
     const element = target?.closest<HTMLElement>('.nb-figure[data-figure-id]');
     if (!element || !options.host.contains(element)) { closeMenu(); return; }
+    if (target?.closest('.nb-figure-runtime')) return;
     event.preventDefault();
     event.stopPropagation();
     closeMenu();

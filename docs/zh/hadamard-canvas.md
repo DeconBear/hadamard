@@ -268,7 +268,9 @@ hcanvas agent tree --target @target.json --pretty
 
 #### Notebook 插图（Figure）
 
-Notebook 工具栏的 **◇ Insert diagram** 提供三种入口：在真实 Hcanvas 中手绘、插入离线交互示例（滑块 `f(x) = x²`）、直接粘贴 SVG 或 HTML。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
+Notebook 工具栏的 **◇ Insert diagram** 会直接插入一个 SVG Figure 块并进入 **Source**，不再打开独立弹窗。空白行行首的 **+ → Figures** 可插入 **SVG diagram**、**Interactive HTML** 或 **Canvas drawing**；在连续 Markdown 正文中也可输入 `/svg` 或 `/html` 插入对应块。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
+
+Figure 块顶部提供 **Preview / Source** 标签。SVG 和 HTML 源码直接在块内编辑，**Save preview** 保存并刷新同一个 Figure，**Cancel** 放弃修改；源码 textarea 只是运行时编辑器，不会混入 Markdown 文件。
 
 Figure 位于连续 Markdown 正文中，**不会形成新的可执行单元**。原生 Notebook 页面和 `.hnb.md` 文件都会保存 Figure ID、来源、revision、caption、目标位置及资源引用，实际 SVG/HTML/快照保存在工作区 Assets 中。HTML 导出会内联资源，离线打开仍可查看 SVG 并使用自包含的交互 HTML。
 

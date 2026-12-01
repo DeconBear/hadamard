@@ -74,8 +74,9 @@ export function notebookFigureMarkup(figure: HcNotebookFigure): string {
   const caption = escapeHtml(figure.caption || 'Figure');
   const preview = figure.kind === 'html'
     ? '<div class="nb-figure-mount" aria-label="' + escapeHtml(figure.alt || figure.caption || 'Interactive figure') + '"></div>'
-    : '<img class="nb-figure-image" src="' + escapeHtml(figure.src) + '" alt="' + escapeHtml(figure.alt || figure.caption || 'Figure') + '"' + (figure.width ? ' width="' + Math.round(figure.width) + '"' : '') + ' loading="lazy" decoding="async">';
-  return '<figure class="nb-figure nb-figure-' + figure.kind + '" contenteditable="false" ' + attributes(figure) + '>' + preview + '<figcaption>' + caption + '</figcaption></figure>';
+    : '<div class="nb-figure-mount"><img class="nb-figure-image" src="' + escapeHtml(figure.src) + '" alt="' + escapeHtml(figure.alt || figure.caption || 'Figure') + '"' + (figure.width ? ' width="' + Math.round(figure.width) + '"' : '') + ' loading="lazy" decoding="async"></div>';
+  const tabs = '<nav class="nb-figure-tabs" contenteditable="false" aria-label="Figure view"><button type="button" data-figure-tab="preview" aria-selected="true">Preview</button><button type="button" data-figure-tab="source">Source</button></nav>';
+  return '<figure class="nb-figure nb-figure-' + figure.kind + '" contenteditable="false" ' + attributes(figure) + '>' + tabs + preview + '<figcaption>' + caption + '</figcaption></figure>';
 }
 
 export function upsertNotebookFigureMarkdown(source: string, figure: HcNotebookFigure): string {
@@ -108,7 +109,20 @@ export function notebookFigureFromElement(element: HTMLElement): HcNotebookFigur
 export function serializeNotebookFigureElement(element: HTMLElement): string {
   const clone = element.cloneNode(true) as HTMLElement;
   clone.querySelectorAll('.nb-figure-runtime, .nb-figure-error').forEach(node => node.remove());
-  clone.querySelectorAll('.nb-figure-mount').forEach(node => node.replaceChildren());
+  clone.querySelectorAll('.nb-figure-mount').forEach(mount => {
+    mount.replaceChildren();
+    if (clone.dataset.figureKind === 'html') return;
+    const image = element.querySelector<HTMLImageElement>('.nb-figure-image');
+    const preview = element.ownerDocument.createElement('img');
+    preview.className = 'nb-figure-image';
+    preview.src = clone.dataset.figureSrc || '';
+    preview.alt = image?.alt || clone.querySelector('figcaption')?.textContent || 'Figure';
+    preview.loading = 'lazy';
+    preview.decoding = 'async';
+    if (clone.dataset.figureWidth) preview.width = Number(clone.dataset.figureWidth);
+    mount.appendChild(preview);
+  });
+  clone.querySelectorAll('[data-figure-tab]').forEach(tab => tab.setAttribute('aria-selected', String((tab as HTMLElement).dataset.figureTab === 'preview')));
   clone.removeAttribute('data-figure-state');
   return clone.outerHTML;
 }

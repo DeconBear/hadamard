@@ -3,6 +3,7 @@ import { esc } from './utils.js';
 
 export interface NotebookBlockInserterOptions {
   kernels: KernelDescriptor[];
+  insertFigure?(kind: 'svg' | 'html' | 'canvas', targetCellId?: string): void;
   insertCode(markdownId: string, blockIndex: number, renderedCount: number, kernel: KernelDescriptor): void;
 }
 
@@ -83,7 +84,8 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     const rect = plus.getBoundingClientRect();
     menu.innerHTML = '<div class="nb-block-insert-group">Basic</div>' +
       [['text', 'Text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['ul', 'Bullet list'], ['ol', 'Numbered list'], ['task', 'Task list'], ['quote', 'Quote'], ['code', 'Code block'], ['table', 'Table']].map(([id, label]) => '<button type="button" data-insert-block="' + id + '">' + label + '</button>').join('') +
-      '<div class="nb-block-insert-group">Runnable code</div>' + options.kernels.map(kernel => '<button type="button" data-insert-kernel="' + esc(kernel.id) + '">' + esc(kernel.label || kernel.language || kernel.id) + '</button>').join('');
+      '<div class="nb-block-insert-group">Runnable code</div>' + options.kernels.map(kernel => '<button type="button" data-insert-kernel="' + esc(kernel.id) + '">' + esc(kernel.label || kernel.language || kernel.id) + '</button>').join('') +
+      '<div class="nb-block-insert-group">Figures</div>' + [['svg', 'SVG diagram'], ['html', 'Interactive HTML'], ['canvas', 'Canvas drawing']].map(([id, label]) => '<button type="button" data-insert-figure="' + id + '">' + label + '</button>').join('');
     menu.style.left = Math.min(window.innerWidth - 238, rect.left) + 'px';
     menu.style.top = Math.min(window.innerHeight - 330, rect.bottom + 5) + 'px';
     menu.classList.remove('hidden');
@@ -125,7 +127,10 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>('button');
     if (!button || !target) return;
     if (button.dataset.insertBlock) insertMarkdown(button.dataset.insertBlock);
-    else if (button.dataset.insertKernel) {
+    else if (button.dataset.insertFigure) {
+      options.insertFigure?.(button.dataset.insertFigure as 'svg' | 'html' | 'canvas', target.view.dataset.nbMarkdownView || '');
+      hide();
+    } else if (button.dataset.insertKernel) {
       const kernel = options.kernels.find(item => item.id === button.dataset.insertKernel);
       if (kernel) options.insertCode(target.view.dataset.nbMarkdownView || '', target.codeIndex, target.renderedCount, kernel);
       hide();

@@ -38,7 +38,7 @@ import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { requestNotebookAgentHandoff } from './selectionCapture.js';
-import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js';
+import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
 import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
@@ -543,7 +543,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       syncSelection();
       if (view.querySelector('[data-nb-generated-placeholder]')) view.innerHTML = '';
     }, { signal });
-    view.addEventListener('input', () => { beginCellChange(cell.id); touchMarkdown(cell.id); markDirty(); }, { signal });
+    view.addEventListener('input', event => { if ((event.target as Element | null)?.closest('.nb-figure-runtime')) return; beginCellChange(cell.id); touchMarkdown(cell.id); markDirty(); }, { signal });
     view.addEventListener('paste', event => {
       const html = event.clipboardData?.getData('text/html');
       if (!html) return;
@@ -757,7 +757,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     moveCellTo,
     moveCodeToMarkdown,
   });
-  const disposeBlockInserter = installNotebookBlockInserter(cellsHost, { kernels, insertCode: (markdownId, blockIndex, renderedCount, kernel) => {
+  const insertFigure = (kind: NotebookFigureInsertKind, targetCellId = activeCellId): void => { void insertNotebookFigureBlock(kind, { source: options.source, targetCellId, request: options.request, toast: options.toast }).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error')); }; const disposeBlockInserter = installNotebookBlockInserter(cellsHost, { kernels, insertFigure, insertCode: (markdownId, blockIndex, renderedCount, kernel) => {
     syncMarkdownSources(); pushUndo();
     const inserted = insertNotebookCodeInMarkdown(data, markdownId, blockIndex, renderedCount, kernel, () => genId('nbcell'));
     if (!inserted) return;
@@ -966,7 +966,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
   renderVariables(); renderCells();
-  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels); const disposeFigures = installNotebookFigures({ host, data, source: options.source, request: options.request, getTargetCellId: () => activeCellId, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source); markDirty(); renderCells(); return result; }, toast: options.toast });
+  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels, insertFigure); const disposeFigures = installNotebookFigures({ host, data, request: options.request, insertFigure, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source); markDirty(); renderCells(); return result; }, toast: options.toast });
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {

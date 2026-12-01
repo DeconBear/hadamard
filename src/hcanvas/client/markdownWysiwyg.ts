@@ -32,6 +32,7 @@ const COMMANDS: Command[] = [
 const COMMAND_ZH: Record<string, string> = {
   text: '文本', h1: '标题 1', h2: '标题 2', h3: '标题 3', ol: '有序列表', ul: '无序列表',
   code: '代码块', quote: '引用', divider: '分割线', link: '链接', task: '任务列表', table: '表格', highlight: '高亮', formula: '公式',
+  'figure:svg': 'SVG 示意图', 'figure:html': '交互 HTML',
 };
 
 function commandLabel(command: Command, language: 'en' | 'zh'): string {
@@ -86,6 +87,7 @@ export interface MarkdownWysiwygOptions {
   editableSelector?: string;
   openFormula?(math: HTMLElement): void;
   runnableKernels?(): Array<{ id: string; label: string }>;
+  insertFigure?(kind: 'svg' | 'html', targetCellId?: string): void;
   insertRunnable?(kernelId: string, block: HTMLElement): void;
 }
 
@@ -202,6 +204,12 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   function execute(id: string): void {
     const block = slashBlock || blockOf(doc.getSelection()?.anchorNode || null);
     if (!block) return;
+    if (id.startsWith('figure:') && options.insertFigure) {
+      removeSlashTrigger(block, menuQuery);
+      options.insertFigure(id.slice('figure:'.length) as 'svg' | 'html', block.closest<HTMLElement>('[data-nb-markdown-view]')?.dataset.nbMarkdownView);
+      closeMenu();
+      return;
+    }
     if (id.startsWith('runnable:') && options.insertRunnable) {
       removeSlashTrigger(block, menuQuery);
       options.insertRunnable(id.slice('runnable:'.length), block);
@@ -278,8 +286,14 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   function renderMenu(query: string): void {
     if (!menu) return;
     const normalized = query.trim().toLowerCase();
-    const availableCommands: Command[] = [...COMMANDS, ...(options.runnableKernels?.() || []).map(kernel => ({ id: 'runnable:' + kernel.id, label: 'Runnable ' + kernel.label, icon: '▶', group: 'Common' as const }))];
-    items = availableCommands.filter(command => !normalized || commandLabel(command, language).toLowerCase().includes(normalized) || command.id.startsWith(normalized));
+    const availableCommands: Command[] = [...COMMANDS,
+      ...(options.insertFigure ? [
+        { id: 'figure:svg', label: 'SVG diagram', icon: '◇', group: 'Common' as const },
+        { id: 'figure:html', label: 'Interactive HTML', icon: '▣', group: 'Common' as const },
+      ] : []),
+      ...(options.runnableKernels?.() || []).map(kernel => ({ id: 'runnable:' + kernel.id, label: 'Runnable ' + kernel.label, icon: '▶', group: 'Common' as const })),
+    ];
+    items = availableCommands.filter(command => !normalized || commandLabel(command, language).toLowerCase().includes(normalized) || command.label.toLowerCase().includes(normalized) || command.id.startsWith(normalized));
     if (!items.length) {
       menu.innerHTML = '<div class="hc-slash-empty">' + (language === 'zh' ? '没有匹配的命令' : 'No matching commands') + '</div>';
       return;
@@ -361,7 +375,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   const onInput = (event: Event): void => {
     if ((event as InputEvent).isComposing) return;
     const target = event.target as HTMLElement | null;
-    if (!target || !root.contains(target) || target.closest('.hc-slash-menu')) return;
+    if (!target || !root.contains(target) || target.closest('.hc-slash-menu, .nb-figure-runtime')) return;
     const editable = options.editableSelector ? target.closest<HTMLElement>(options.editableSelector) : root;
     if (!editable) return;
     activeEditable = editable;
