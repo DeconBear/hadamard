@@ -14,6 +14,7 @@ export interface NotebookPageDeps {
   getDocumentId(): string;
   getDocument?(): HcDocument | null;
   windowSessionId?: string;
+  workspace?: string;
   savePageData(pageId: string, data: unknown): Promise<boolean | number>;
   addToCanvas(source: NotebookSource, cellId: string): void;
   notifyCellChange(source: NotebookSource, cellId?: string): void;
@@ -133,7 +134,7 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
     subtitle: 'Notebook · ' + (kernels.length ? kernels.length + ' kernel' + (kernels.length === 1 ? '' : 's') : 'install a kernel extension to run code'),
     kernels,
     scope: { kind: 'page', key: pageId },
-    source: { ...source, document: deps.getDocument?.(), activePage: deps.getDocument?.()?.pages.find(page => page.id === pageId) || undefined, windowSessionId: deps.windowSessionId },
+    source: { ...source, document: deps.getDocument?.(), activePage: deps.getDocument?.()?.pages.find(page => page.id === pageId) || undefined, windowSessionId: deps.windowSessionId, workspace: deps.workspace },
     data,
     request: deps.request,
     getKernelManager: deps.getKernelManager,

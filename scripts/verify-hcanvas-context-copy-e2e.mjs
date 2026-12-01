@@ -34,16 +34,17 @@ async function runCli(base, token, args) {
 }
 
 function copiedTarget(command) {
-  const prefix = 'hcanvas agent tree --target ';
+  const marker = ' --target ';
+  const targetStart = command.indexOf(marker);
   const suffix = ' --activate --pretty';
-  if (!command.startsWith(prefix) || !command.endsWith(suffix)) throw new Error('Unexpected copied command: ' + command);
-  return JSON.parse(JSON.parse(command.slice(prefix.length, -suffix.length)));
+  if (!command.startsWith('hcanvas agent tree --workspace ') || targetStart < 0 || !command.endsWith(suffix)) throw new Error('Unexpected copied command: ' + command);
+  return JSON.parse(JSON.parse(command.slice(targetStart + marker.length, -suffix.length)));
 }
 
-async function runCopiedCli(base, token, command) {
+async function runCopiedCli(_base, _token, command) {
   return new Promise((resolve, reject) => {
     const launcher = '"' + process.execPath + '" "' + path.join(root, 'bin/hcanvas.js') + '" ';
-    const fullCommand = command.replace(/^hcanvas\s+/u, launcher) + ' --url "' + base + '" --token "' + token + '"';
+    const fullCommand = command.replace(/^hcanvas\s+/u, launcher);
     const child = spawn(fullCommand, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: true });
     let stdout = '';
     let stderr = '';

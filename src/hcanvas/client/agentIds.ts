@@ -8,10 +8,10 @@ import type { HcDocument, HcPage } from '../types.js';
 
 export type CopyAgentId = (text: string, message: string) => void;
 
-export function pageAgentIdMenuActions(doc: HcDocument, page: HcPage, session: string, copy: CopyAgentId): ListMenuAction[] {
+export function pageAgentIdMenuActions(doc: HcDocument, page: HcPage, session: string, copy: CopyAgentId, workspace?: string): ListMenuAction[] {
   const target = agentTargetForPage(doc, page, session);
   return [
-    { label: translatePhrase('Copy context'), action: () => copy(agentTargetLocationCli(pageContextTarget(doc, page, session)), 'Copied Agent CLI target') },
+    { label: translatePhrase('Copy context'), action: () => copy(agentTargetLocationCli(pageContextTarget(doc, page, session), { workspace }), 'Copied Agent CLI target') },
     { label: translatePhrase('Copy Agent target'), action: () => copy(agentTargetJson(target), 'Copied Agent target') },
     { label: translatePhrase('Copy page ID'), action: () => copy(target.page.id, 'Copied page ID') },
     { label: translatePhrase('Copy canvas ID'), action: () => copy(target.document.id, 'Copied canvas ID') },

@@ -26,7 +26,7 @@ export function pageContextTarget(doc: HcDocument, page: HcPage, session: string
   return agentTargetForPage(doc, page, session);
 }
 
-export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget, copy: (text: string) => void): void {
+export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget, copy: (text: string) => void, workspace?: string): void {
   document.querySelectorAll('.context-copy-menu').forEach(node => node.remove());
   const menu = document.createElement('div');
   menu.className = 'hc-context-menu context-copy-menu';
@@ -39,7 +39,7 @@ export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget,
   const close = (): void => { menu.remove(); document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', keydown, true); };
   const outside = (event: PointerEvent): void => { if (!menu.contains(event.target as Node)) close(); };
   const keydown = (event: KeyboardEvent): void => { if (event.key === 'Escape') close(); };
-  menu.querySelector('[data-context-copy]')!.addEventListener('click', () => { copy(agentTargetLocationCli(target)); close(); });
+  menu.querySelector('[data-context-copy]')!.addEventListener('click', () => { copy(agentTargetLocationCli(target, { workspace })); close(); });
   document.addEventListener('pointerdown', outside, true);
   document.addEventListener('keydown', keydown, true);
 }

@@ -813,7 +813,7 @@ function bindStaticActions(): void {
       if (ids.length !== 1) return [];
       const page = state.doc?.pages.find(item => item.id === ids[0]);
       if (!page) return [];
-      const actions = state.doc ? pageAgentIdMenuActions(state.doc, page, windowSessionId, (text, message) => { void copyText(text, message); }) : [];
+      const actions = state.doc ? pageAgentIdMenuActions(state.doc, page, windowSessionId, (text, message) => { void copyText(text, message); }, boot.workspace) : [];
       if (page.markdown !== undefined) actions.push({ label: translatePhrase('Edit Markdown source'), action: () => { void markdownPages.openSource(page.id); } });
       return actions;
     },
@@ -877,7 +877,7 @@ function bindStaticActions(): void {
   installExtensionPage({ viewport: () => el('viewport'), runtime: () => extensionRuntime });
   registerBuiltinViewer('hcanvas.notebook', createNotebookViewer({
     request: api, getKernelManager: () => kernelManager, getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution), getKernelChoices: listNotebookKernelChoices,
-    manageKernels: () => { void openExtensionManager({ request: api, openModal, closeModal, confirm: confirmDialog, toast }); }, getDocumentId: () => state.doc?.id || '', getDocument: () => state.doc, windowSessionId, addToCanvas: notebookReferences.addToCanvas, notifyCellChange: notebookReferences.notifyCellChange, consumeFocusCell: notebookReferences.consumeFocusCell,
+    manageKernels: () => { void openExtensionManager({ request: api, openModal, closeModal, confirm: confirmDialog, toast }); }, getDocumentId: () => state.doc?.id || '', getDocument: () => state.doc, windowSessionId, workspace: boot.workspace, addToCanvas: notebookReferences.addToCanvas, notifyCellChange: notebookReferences.notifyCellChange, consumeFocusCell: notebookReferences.consumeFocusCell,
     savePageData: saveExtensionPageData, toast,
   }));
   commandRegistry.register({ id: 'page.addExtension', title: 'Page: Add extension page', category: 'Page', handler: () => openAddExtensionPageModal() });
@@ -928,7 +928,7 @@ function bindStaticActions(): void {
     selectBlocks: (ids, primaryId) => setBlockSelection(ids, primaryId),
     toast,
   });
-  installBlockDirectEdit({ viewport: el('viewport'), getPage: activePage, getBlocks: () => activePage()?.blocks || [], getSelectedIds: () => state.selectedBlockIds, getWorldPoint: viewportToWorldPoint, getZoom: () => state.zoom, isLocked: id => { const pg = activePage(); const item = pg?.blocks?.find(block => block.id === id); return Boolean(pg && item && isBlockLocked(pg, item)); }, select: (ids, primary) => setBlockSelection(ids, primary), applyOps: ops => applyOps(ops, { refreshArtboard: true }).then(Boolean), edit: editActiveBlock, duplicate: () => { void duplicateActiveBlock(); }, remove: () => { void deleteSelectedBlocks(); }, copyContext: blocks => { const page = activePage(); if (state.doc && page) copyText(agentTargetLocationCli(canvasContextTarget(state.doc, page, blocks.map(block => block.id), windowSessionId)), 'Copied Agent CLI target'); }, toast });
+  installBlockDirectEdit({ viewport: el('viewport'), getPage: activePage, getBlocks: () => activePage()?.blocks || [], getSelectedIds: () => state.selectedBlockIds, getWorldPoint: viewportToWorldPoint, getZoom: () => state.zoom, isLocked: id => { const pg = activePage(); const item = pg?.blocks?.find(block => block.id === id); return Boolean(pg && item && isBlockLocked(pg, item)); }, select: (ids, primary) => setBlockSelection(ids, primary), applyOps: ops => applyOps(ops, { refreshArtboard: true }).then(Boolean), edit: editActiveBlock, duplicate: () => { void duplicateActiveBlock(); }, remove: () => { void deleteSelectedBlocks(); }, copyContext: blocks => { const page = activePage(); if (state.doc && page) copyText(agentTargetLocationCli(canvasContextTarget(state.doc, page, blocks.map(block => block.id), windowSessionId), { workspace: boot.workspace }), 'Copied Agent CLI target'); }, toast });
   configureLayersPanel({
     panel: el('layersPanel'), getPage: activePage, getSelectedIds: () => state.selectedBlockIds,
     select: (ids, primary) => setBlockSelection(ids, primary),

@@ -42,6 +42,10 @@ describe('Hcanvas Agent target model', () => {
     expect(agentTargetLocation(rich)).not.toHaveProperty('content');
     expect(agentTargetLocation(rich)).not.toHaveProperty('selection');
     expect(command.length).toBeLessThan(agentTargetJson(rich).length);
+    const routed = agentTargetLocationCli(rich, { workspace: 'C:\\work space\\literature\\.hcanvas' });
+    expect(routed.startsWith('hcanvas agent tree --workspace ')).toBe(true);
+    expect(routed).toContain('work space');
+    expect(routed).toContain(' --target ');
   });
 
   it('builds selection targets with source, cell and expiry', () => {

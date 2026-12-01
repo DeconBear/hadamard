@@ -154,8 +154,9 @@ function locationJson(target: HcAgentTarget): string {
   return JSON.stringify(agentTargetLocation(target)).replace(/[$`%!]/gu, character => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
 }
 
-export function agentTargetLocationCli(target: HcAgentTarget): string {
-  return 'hcanvas agent tree --target ' + quoted(locationJson(target)) + ' --activate --pretty';
+export function agentTargetLocationCli(target: HcAgentTarget, options: { workspace?: string } = {}): string {
+  const route = options.workspace ? ' --workspace ' + quoted(options.workspace) : '';
+  return 'hcanvas agent tree' + route + ' --target ' + quoted(locationJson(target)) + ' --activate --pretty';
 }
 
 export function agentTargetCli(target: HcAgentTarget, action: 'tree' | 'run'): string {

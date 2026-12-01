@@ -262,7 +262,7 @@ function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: No
         subtitle: file.path + ' · Markdown saved in the workspace',
         kernels,
         scope: { kind: 'file', key: file.rootId + ':' + file.path },
-        source: { ...source, document: deps.getDocument?.(), windowSessionId: deps.windowSessionId },
+        source: { ...source, document: deps.getDocument?.(), windowSessionId: deps.windowSessionId, workspace: deps.workspace },
         data,
         request: deps.request,
         getKernelManager: deps.getKernelManager,
