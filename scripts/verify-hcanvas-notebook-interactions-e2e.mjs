@@ -82,6 +82,7 @@ async function main() {
     assert('bottom Add a cell control is removed', await page.locator('[data-nb-end-add], .nb-end-add').count() === 0);
     assert('Notebook toolbar groups run and session controls', await page.locator('.nb-run-group [data-nb-runall], .nb-run-group [data-nb-run-scope], .nb-session-group [data-nb-restart], .nb-session-group [data-nb-tasks]').count() === 4);
     assert('Notebook toolbar omits the SVG insertion button', await page.locator('[data-nb-diagram]').count() === 0);
+    assert('Run all and Stop all share one idle main button', await page.locator('[data-nb-runall][data-running="false"]').getAttribute('aria-label') !== 'Stop all executions' && await page.locator('[data-nb-stop]').count() === 0 && (await page.locator('[data-nb-runall]').textContent()).includes('Run all'));
     const toolbarRows = await page.locator('.nb-toolbar').evaluate(element => {
       const title = element.querySelector('.nb-toolbar-heading').getBoundingClientRect();
       const actions = element.querySelector('.nb-actions').getBoundingClientRect();
@@ -338,12 +339,12 @@ async function main() {
     assert('Run all has not initialized before it is clicked', await currentText('distance') === '4');
     await page.locator('[data-nb-variable-expand]').click();
     await page.locator('[data-nb-runall]').click();
-    await page.waitForFunction(() => !document.querySelector('[data-nb-runall]')?.disabled, undefined, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelector('[data-nb-runall]')?.dataset.running === 'false', undefined, { timeout: 60000 });
     await page.locator('[data-nb-variable-expand]').click();
     assert('Run all initializes before executing cells', await currentText('distance') === '6' && await currentText('doubled') === '12');
     const firstExecutionCount = Number((await page.locator('[data-nb-execution-count]').first().innerText()).replace(/\D/g, '') || '0');
     await page.locator('.nb-code .cm-content').first().press('Control+Shift+Enter');
-    await page.waitForFunction(() => !document.querySelector('[data-nb-runall]')?.disabled, undefined, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelector('[data-nb-runall]')?.dataset.running === 'false', undefined, { timeout: 60000 });
     const nextExecutionCount = Number((await page.locator('[data-nb-execution-count]').first().innerText()).replace(/\D/g, '') || '0');
     assert('Ctrl+Shift+Enter runs the whole Notebook', nextExecutionCount > firstExecutionCount, firstExecutionCount + ' -> ' + nextExecutionCount);
     await page.locator('[data-nb-variable-expand]').click();
@@ -378,13 +379,23 @@ async function main() {
     await stoppedCell.locator('.cm-content').fill('import time\ntime.sleep(30)\nprint("should not finish")');
     await stoppedCell.locator('.cm-content').press('Control+Enter');
     await stoppedCell.locator('[data-nb-cell-status][data-tone="running"]').waitFor();
+    await page.waitForFunction(() => { const button = document.querySelector('[data-nb-runall]'); return button?.dataset.running === 'true' && button.textContent?.includes('Stop all'); });
+    assert('single-cell execution switches the main button to Stop all', await page.locator('[data-nb-stop]').count() === 0 && (await page.locator('[data-nb-runall]').getAttribute('aria-label')) === 'Stop all executions');
     await page.locator('[data-nb-tasks]').click();
     await page.locator('[data-nb-task-stop]').first().click();
     await stoppedCell.locator('[data-nb-cell-status]').filter({ hasText: /cancelled|aborted/iu }).waitFor();
-    assert('execution center stops a real kernel task', true);
+    await page.waitForFunction(() => { const button = document.querySelector('[data-nb-runall]'); return button?.dataset.running === 'false' && button.textContent?.includes('Run all'); });
+    assert('execution center stops a real task and restores the main button', true);
     await page.locator('[data-nb-clear-tasks]').click();
     assert('completed tasks can be cleared', await page.locator('[data-nb-task-id]').count() === 0);
     await page.locator('[data-nb-tasks]').click();
+
+    await page.locator('[data-nb-runall]').click();
+    await stoppedCell.locator('[data-nb-cell-status][data-tone="running"]').waitFor({ timeout: 15000 });
+    await page.locator('[data-nb-runall][data-running="true"]').click();
+    await stoppedCell.locator('[data-nb-cell-status]').filter({ hasText: /cancelled|aborted/iu }).waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-nb-runall]')?.dataset.running === 'false');
+    assert('the same main button stops Run all and returns to its idle state', (await page.locator('[data-nb-runall]').textContent()).includes('Run all'));
 
     await page.locator('[data-nb-add-code]').click();
     const backgroundCell = page.locator('.nb-code').last();

@@ -126,7 +126,7 @@ async function main() {
     const runStart = Date.now();
     await page.locator('[data-nb-runall]').click();
     await page.waitForTimeout(100);
-    await page.waitForFunction(() => !document.querySelector('[data-nb-runall]')?.hasAttribute('disabled'), undefined, { timeout: 120_000 });
+    await page.waitForFunction(() => document.querySelector('[data-nb-runall]')?.dataset.running === 'false', undefined, { timeout: 120_000 });
     result.metrics.runAllMs = threshold('runAll', Date.now() - runStart);
     const filledOutputs = await page.locator('.nb-output').evaluateAll(outputs => outputs.filter(output => (output.textContent || '').trim().length > 0 || output.querySelector('img, iframe, canvas')).length);
     assert('Run all produced outputs for every executable cell', filledOutputs >= codeCells);
@@ -148,7 +148,7 @@ async function main() {
     await page.waitForTimeout(200);
     await page.locator('[data-nb-runall]').click();
     await page.waitForTimeout(100);
-    await page.waitForFunction(() => !document.querySelector('[data-nb-runall]')?.hasAttribute('disabled'), undefined, { timeout: 120_000 });
+    await page.waitForFunction(() => document.querySelector('[data-nb-runall]')?.dataset.running === 'false', undefined, { timeout: 120_000 });
     result.metrics.restartRunAllMs = threshold('restartRunAll', Date.now() - restartStart);
     assert('restart and Run all complete after a kernel restart', true);
     const sessions = (await api('/api/runtime')).kernels || [];

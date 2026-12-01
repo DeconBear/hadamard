@@ -2102,3 +2102,7 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
   .nb-run-group, .nb-session-group { width:100%; }
   .nb-toolbar-heading { gap:8px; }
 }
+
+.nb-run-group .nb-run-all { min-width:88px; justify-content:center; }
+.nb-run-group .nb-run-all[data-running="true"] { background:#a44a58; color:#fff; box-shadow:0 2px 5px rgba(125,52,65,.16); }
+.nb-run-group .nb-run-all[data-running="true"]:hover { background:#8e3e4b; color:#fff; box-shadow:0 3px 8px rgba(125,52,65,.2); }

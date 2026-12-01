@@ -39,7 +39,7 @@ import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { requestNotebookAgentHandoff } from './selectionCapture.js';
 import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
-import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js';
+import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js'; import { syncNotebookRunButton } from './notebookRunButton.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
 export type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js'; export type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
@@ -89,12 +89,11 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     '<div class="nb-document-status"><span class="nb-save-status" data-nb-status data-tone="saved" title="Changes save automatically">Auto-save</span>' +
     '<button type="button" class="btn tiny nb-tool-icon nb-notebook-export" data-nb-export title="Export HTML" aria-label="Export HTML"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m-3-3 3 3 3-3M3 10v4h10v-4"/></svg></button></div></div>' +
     '<div class="nb-actions"><div class="nb-run-group">' +
-    '<button type="button" class="btn tiny primary nb-run-all" data-nb-runall title="Run all (Ctrl/Cmd+Shift+Enter)">' + PLAY + '<span>Run all</span></button>' +
+    '<button type="button" class="btn tiny primary nb-run-all" data-nb-runall data-running="false" title="Run all (Ctrl/Cmd+Shift+Enter)">' + PLAY + '<span>Run all</span></button>' +
     '<button type="button" class="btn tiny" data-nb-run-selected>Run selected</button>' +
     '<button type="button" class="btn tiny" data-nb-run-affected title="Run cells affected by source or variable changes" disabled>Run affected</button>' +
     '<select class="nb-kernel nb-run-scope" data-nb-run-scope aria-label="Run range" title="Run range"><option value="">More run…</option><option value="above">Run above</option><option value="below">Run below</option><option value="changed">Run changed</option><option value="restart">Restart &amp; Run all</option></select></div>' +
-    '<div class="nb-session-group"><button type="button" class="btn tiny nb-tool-icon" data-nb-stop title="Stop all executions" aria-label="Stop all executions">' + STOP + '</button>' +
-    '<button type="button" class="btn tiny" data-nb-restart title="Restart kernels; shared variables are preserved">Restart</button>' +
+    '<div class="nb-session-group"><button type="button" class="btn tiny" data-nb-restart title="Restart kernels; shared variables are preserved">Restart</button>' +
     '<button type="button" class="btn tiny nb-task-toggle" data-nb-tasks aria-expanded="false" title="Show execution tasks"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h1.5m2.5 0h7M2.5 8h1.5m2.5 0h7M2.5 12h1.5m2.5 0h7"/></svg><span class="nb-task-label">Tasks</span><span class="nb-task-count" data-nb-task-count></span></button><button type="button" class="btn tiny nb-agent-handoff" data-nb-agent title="Send only selected cells to Agent">Agent ↗</button></div></div></header>' +
     '<section class="nb-task-panel hidden" data-nb-task-panel aria-label="Notebook executions"></section>' +
     '<main class="nb-cells" data-nb-cells></main>' +
@@ -232,6 +231,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     renderCells(true);
     syncSelection();
   };
+  const hasActiveExecution = (): boolean => runAllActive || [...running.values()].some(task => ['queued', 'running', 'disconnected'].includes(task.status)); const syncRunAllButton = (): void => syncNotebookRunButton(host.querySelector<HTMLButtonElement>('[data-nb-runall]'), hasActiveExecution(), PLAY, STOP);
   const setCellStatus = (id: string, text: string, tone = 'idle'): void => {
     const element = cellElement(id)?.querySelector<HTMLElement>('[data-nb-cell-status]');
     if (element) { element.textContent = text; element.dataset.tone = tone; }
@@ -281,7 +281,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
 
   const renderTaskPanel = (): void => {
-    renderNotebookTaskPanel(host, taskPanel, options.scope, taskPanelOpen);
+    renderNotebookTaskPanel(host, taskPanel, options.scope, taskPanelOpen); syncRunAllButton();
   };
 
   const attachTask = (cell: NotebookEditorCell, task: NotebookExecutionTask, mode: NotebookRunMode = 'stay'): Promise<void> => {
@@ -328,7 +328,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
         if (current.status === 'error' || current.status === 'failed') options.toast(current.error || 'Cell failed. See the output below the cell.', 'error');
         subscriptions.get(cell.id)?.();
         subscriptions.delete(cell.id);
-        running.delete(cell.id);
+        running.delete(cell.id); syncRunAllButton();
         const pending = taskWaits.get(cell.id);
         taskWaits.delete(cell.id);
         pending?.resolve();
@@ -385,18 +385,16 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   const runAll = async (): Promise<void> => {
     if (runAllActive || disposed) return;
-    runAllActive = true;
+    runAllActive = true; syncRunAllButton();
     initializeVariables(true);
     const generation = executionGeneration;
-    host.querySelector<HTMLButtonElement>('[data-nb-runall]')?.setAttribute('disabled', '');
     try {
       for (const cell of data.cells) {
         if (disposed || generation !== executionGeneration) break;
         if (cell.kind === 'code' && cell.executable !== false) await runCell(cell);
       }
     } finally {
-      runAllActive = false;
-      host.querySelector<HTMLButtonElement>('[data-nb-runall]')?.removeAttribute('disabled');
+      runAllActive = false; syncRunAllButton();
     }
   };
   const restartKernels = async (): Promise<void> => {
@@ -493,7 +491,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       taskWaits.delete(id);
       pending?.resolve();
     }
-    const firstIndex = data.cells.findIndex(cell => removed.has(cell.id));
+    syncRunAllButton(); const firstIndex = data.cells.findIndex(cell => removed.has(cell.id));
     data.cells = data.cells.filter(cell => !removed.has(cell.id));
     for (const id of removed) {
       selectedCellIds.delete(id);
@@ -808,7 +806,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       }
     }
   });
-  host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { void runAll(); });
+  host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { if (hasActiveExecution()) void stopAll(); else void runAll(); });
   host.querySelector('[data-nb-run-selected]')?.addEventListener('click', () => { void runSelected(); }); host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
   host.querySelector('[data-nb-run-affected]')?.addEventListener('click', () => { void runAffected(); });
   host.querySelector<HTMLSelectElement>('[data-nb-run-scope]')?.addEventListener('change', event => {
@@ -822,7 +820,6 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     const cells = action === 'above' ? data.cells.slice(0, index + 1) : data.cells.slice(index);
     void (async () => { for (const cell of cells) if (cell.kind === 'code') await runCell(cell); })();
   });
-  host.querySelector('[data-nb-stop]')?.addEventListener('click', () => { void stopAll(); });
   host.querySelector('[data-nb-restart]')?.addEventListener('click', () => { void restartKernels(); });
   host.querySelector('[data-nb-export]')?.addEventListener('click', exportHtml);
   host.querySelector('[data-nb-add-code]')?.addEventListener('click', () => insertCell(data.cells.length, 'code'));
