@@ -270,11 +270,11 @@ hcanvas agent tree --target @target.json --pretty
 
 #### Notebook 插图（Figure）
 
-Notebook 工具栏的 **◇ Insert diagram** 会直接插入一个 SVG Figure 块并显示 **Preview**；需要修改时点击块内的 **Source**。空白行行首的 **+ → Figures** 可插入 **SVG diagram**、**Interactive HTML** 或 **Canvas drawing**；在连续 Markdown 正文中也可输入 `/svg` 或 `/html` 插入对应块。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
+空白行行首的 **+ → Figures** 可插入 **SVG diagram**、**Interactive HTML** 或 **Canvas drawing**；在连续 Markdown 正文中也可输入 `/svg` 或 `/html` 插入对应块。SVG 默认显示 **Preview**，需要修改时点击块内的 **Source**。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
 
 Figure 块顶部提供 **Preview / Source** 标签。SVG 和 HTML 源码直接在块内编辑，**Save preview** 保存并刷新同一个 Figure，**Cancel** 放弃修改；源码 textarea 只是运行时编辑器，不会混入 Markdown 文件。
 
-插入位置由当前 Markdown 块决定：**+** 替换所选空白行；斜杠命令在空块中原位插入，在非空块后插入；工具栏 **◇** 使用最近活动的 Markdown 块。Canvas 绘图返回后也恢复到原空白行。所有入口都不再默认追加到单元末尾，重载和 `.hnb.md` 保存会保持相同顺序。
+插入位置由当前 Markdown 块决定：**+** 替换所选空白行；斜杠命令在空块中原位插入，在非空块后插入。Canvas 绘图返回后也恢复到原空白行。所有入口都不会默认追加到单元末尾，重载和 `.hnb.md` 保存会保持相同顺序。
 
 Figure 位于连续 Markdown 正文中，**不会形成新的可执行单元**。原生 Notebook 页面和 `.hnb.md` 文件都会保存 Figure ID、来源、revision、caption、目标位置及资源引用，实际 SVG/HTML/快照保存在工作区 Assets 中。HTML 导出会内联资源，离线打开仍可查看 SVG 并使用自包含的交互 HTML。
 

@@ -38,7 +38,7 @@ import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { requestNotebookAgentHandoff } from './selectionCapture.js';
-import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js'; import { installNotebookFigureCaret } from './notebookFigurePosition.js';
+import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
 import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
@@ -85,7 +85,9 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
 
   host.innerHTML = '<div class="notebook-view">' +
     '<section class="nb-variable-panel collapsed" data-nb-variable-panel aria-label="Shared variables"><div class="nb-variable-bar"><button type="button" class="nb-variable-expand" data-nb-variable-expand aria-label="Expand variables" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><span class="nb-variable-summary">Inputs &amp; current values <span data-nb-variable-count></span></span><button type="button" class="nb-variable-popout" data-nb-variable-popout title="Pop out variables" aria-label="Pop out variables">↗</button></div><div class="nb-variable-body hidden" data-nb-variable-body></div></section>' +
-    '<header class="nb-toolbar"><div class="nb-title"><strong>' + esc(options.title) + '</strong><small>' + esc(options.subtitle) + '</small></div>' +
+    '<header class="nb-toolbar"><div class="nb-toolbar-heading"><div class="nb-title"><strong>' + esc(options.title) + '</strong><small>' + esc(options.subtitle) + '</small></div>' +
+    '<div class="nb-document-status"><span class="nb-save-status" data-nb-status data-tone="saved" title="Changes save automatically">Auto-save</span>' +
+    '<button type="button" class="btn tiny nb-tool-icon nb-notebook-export" data-nb-export title="Export HTML" aria-label="Export HTML"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m-3-3 3 3 3-3M3 10v4h10v-4"/></svg></button></div></div>' +
     '<div class="nb-actions"><div class="nb-run-group">' +
     '<button type="button" class="btn tiny primary nb-run-all" data-nb-runall title="Run all (Ctrl/Cmd+Shift+Enter)">' + PLAY + '<span>Run all</span></button>' +
     '<button type="button" class="btn tiny" data-nb-run-selected>Run selected</button>' +
@@ -93,10 +95,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     '<select class="nb-kernel nb-run-scope" data-nb-run-scope aria-label="Run range" title="Run range"><option value="">More run…</option><option value="above">Run above</option><option value="below">Run below</option><option value="changed">Run changed</option><option value="restart">Restart &amp; Run all</option></select></div>' +
     '<div class="nb-session-group"><button type="button" class="btn tiny nb-tool-icon" data-nb-stop title="Stop all executions" aria-label="Stop all executions">' + STOP + '</button>' +
     '<button type="button" class="btn tiny" data-nb-restart title="Restart kernels; shared variables are preserved">Restart</button>' +
-    '<button type="button" class="btn tiny nb-variables-toggle" data-nb-tasks aria-expanded="false">Tasks <span data-nb-task-count></span></button><button type="button" class="btn tiny nb-agent-handoff" data-nb-agent title="Send only selected cells to Agent">Agent ↗</button><button type="button" class="btn tiny nb-tool-icon nb-figure-create" data-nb-diagram title="Insert diagram" aria-label="Insert diagram">◇</button></div>' +
-    '<span class="nb-save-status" data-nb-status data-tone="saved" title="Changes save automatically">Auto-save</span>' +
-    '<button type="button" class="btn tiny nb-tool-icon nb-notebook-export" data-nb-export title="Export HTML" aria-label="Export HTML"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m-3-3 3 3 3-3M3 10v4h10v-4"/></svg></button>' +
-    '</div></header>' +
+    '<button type="button" class="btn tiny nb-variables-toggle" data-nb-tasks aria-expanded="false">Tasks <span data-nb-task-count></span></button><button type="button" class="btn tiny nb-agent-handoff" data-nb-agent title="Send only selected cells to Agent">Agent ↗</button></div></div></header>' +
     '<section class="nb-task-panel hidden" data-nb-task-panel aria-label="Notebook executions"></section>' +
     '<main class="nb-cells" data-nb-cells></main>' +
     '<footer class="nb-footer"><span>Shift+Enter run · Ctrl/Cmd+Enter stay · Ctrl/Cmd+Shift+Enter run all · Alt+Enter add code · Ctrl+↑↓ move cell · click a formula or image to edit</span><button type="button" data-nb-add-code>+ Code</button><button type="button" data-nb-add-md>+ Markdown</button></footer>' +
@@ -757,7 +756,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     moveCellTo,
     moveCodeToMarkdown,
   });
-  const figureCaret = installNotebookFigureCaret(cellsHost); const insertFigure = (kind: NotebookFigureInsertKind, targetCellId?: string, blockIndex?: number): void => { const caret = targetCellId === undefined ? figureCaret.getPosition() : undefined; const cellId = targetCellId ?? caret?.targetCellId ?? activeCellId; const index = blockIndex ?? caret?.blockIndex; void insertNotebookFigureBlock(kind, { source: options.source, targetCellId: cellId, blockIndex: index, request: options.request, toast: options.toast }).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error')); }; const disposeBlockInserter = installNotebookBlockInserter(cellsHost, { kernels, insertFigure, insertCode: (markdownId, blockIndex, renderedCount, kernel) => {
+  const insertFigure = (kind: NotebookFigureInsertKind, targetCellId = activeCellId, blockIndex?: number): void => { void insertNotebookFigureBlock(kind, { source: options.source, targetCellId, blockIndex, request: options.request, toast: options.toast }).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error')); }; const disposeBlockInserter = installNotebookBlockInserter(cellsHost, { kernels, insertFigure, insertCode: (markdownId, blockIndex, renderedCount, kernel) => {
     syncMarkdownSources(); pushUndo();
     const inserted = insertNotebookCodeInMarkdown(data, markdownId, blockIndex, renderedCount, kernel, () => genId('nbcell'));
     if (!inserted) return;
@@ -966,7 +965,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
   renderVariables(); renderCells();
-  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels, insertFigure); const disposeFigures = installNotebookFigures({ host, data, request: options.request, insertFigure, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source, detail.blockIndex); markDirty(); renderCells(); return result; }, toast: options.toast });
+  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels, insertFigure); const disposeFigures = installNotebookFigures({ host, data, request: options.request, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source, detail.blockIndex); markDirty(); renderCells(); return result; }, toast: options.toast });
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {
@@ -981,7 +980,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       cellsAbort?.abort();
       disposeRichEditing();
       disposeCellDragAndDrop();
-      disposeBlockInserter(); figureCaret.dispose(); outline.dispose(); disposeTyping(); disposeFigures();
+      disposeBlockInserter(); outline.dispose(); disposeTyping(); disposeFigures();
       window.removeEventListener('message', onWindowMessage);
       window.removeEventListener('hcanvas:extensions-changed', onExtensionsChanged);
       document.removeEventListener('keydown', onDocumentKeydown);

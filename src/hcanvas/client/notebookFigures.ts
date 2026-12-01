@@ -200,7 +200,6 @@ interface InstallNotebookFiguresOptions {
   host: HTMLElement;
   data: NotebookEditorData;
   request: NotebookFigureRequest;
-  insertFigure?(kind: 'svg' | 'html' | 'canvas'): void;
   onInsert(detail: HcFigureInsertRequest): { targetCellId: string } | null;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
@@ -303,12 +302,6 @@ export function installNotebookFigures(options: InstallNotebookFiguresOptions): 
       return;
     }
     if (target?.closest('[data-figure-cancel]') && figureElement) { event.preventDefault(); event.stopPropagation(); showFigurePreview(figureElement); return; }
-    if (target?.closest('[data-nb-diagram]')) {
-      event.preventDefault();
-      event.stopPropagation();
-      options.insertFigure?.('svg');
-      return;
-    }
     const outputButton = target?.closest<HTMLElement>('[data-nb-insert-figure]');
     if (outputButton) {
       event.preventDefault();

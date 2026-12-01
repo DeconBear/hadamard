@@ -361,11 +361,11 @@ Existing `--session`, `--selection` and `--page` flags remain supported; when co
 
 #### Notebook Figures
 
-The Notebook toolbar's **◇ Insert diagram** directly inserts an SVG Figure block in **Preview**; click **Source** inside the block when you want to edit it. Use **+ → Figures** on a blank line to insert **SVG diagram**, **Interactive HTML** or **Canvas drawing**, or type `/svg` or `/html` in continuous Markdown. **Insert as figure** beside a code output explicitly promotes an SVG/HTML output into the document. Ordinary execution only updates outputs and never rewrites Markdown.
+Use **+ → Figures** on a blank line to insert **SVG diagram**, **Interactive HTML** or **Canvas drawing**, or type `/svg` or `/html` in continuous Markdown. SVG opens in **Preview** by default; click **Source** inside the block when you want to edit it. **Insert as figure** beside a code output explicitly promotes an SVG/HTML output into the document. Ordinary execution only updates outputs and never rewrites Markdown.
 
 Every Figure block has **Preview / Source** tabs. Edit SVG or HTML source directly inside the block, then use **Save preview** to update the same Figure or **Cancel** to discard changes. The source textarea is runtime-only and is never written into the Markdown document.
 
-Insertion follows the current Markdown block: **+** replaces the chosen blank line; a slash command inserts into an empty block or immediately after a non-empty block; the toolbar **◇** uses the most recently active Markdown block. Canvas drawings also return to their original blank line. These entry points no longer default to the end of the cell, and reloads and `.hnb.md` saves preserve the same order.
+Insertion follows the current Markdown block: **+** replaces the chosen blank line, while a slash command inserts into an empty block or immediately after a non-empty block. Canvas drawings also return to their original blank line. These entry points do not default to the end of the cell, and reloads and `.hnb.md` saves preserve the same order.
 
 Figures live inside continuous Markdown and **do not create executable cell boundaries**. Native Notebook pages and `.hnb.md` files persist the Figure ID, source, revision, caption, target and asset references; SVG/HTML/snapshots are stored as workspace Assets. HTML export inlines these resources, so SVG remains visible and self-contained interactive HTML keeps working offline.
 

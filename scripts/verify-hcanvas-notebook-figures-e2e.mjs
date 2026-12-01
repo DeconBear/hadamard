@@ -223,14 +223,16 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
       }, { id, text, beforeText });
     };
 
-    const toolbarParagraph = await appendFigureParagraph('Toolbar after marker');
-    await toolbarParagraph.click();
+    const toolbarParagraph = await appendFigureParagraph('SVG block after marker');
+    await toolbarParagraph.hover();
+    await page.locator('.nb-block-insert-plus:visible').click();
     const toolbarSvgCount = await page.locator('.nb-figure-svg').count();
-    await page.locator('[data-nb-diagram]').click();
+    await page.locator('[data-insert-figure="svg"]').click();
     await page.waitForFunction(count => document.querySelectorAll('.nb-figure-svg').length === count + 1, toolbarSvgCount);
     const toolbarFigure = page.locator('.nb-figure-svg').last();
     await toolbarFigure.locator('.nb-figure-image').waitFor();
-    assert('toolbar inserts SVG at the active blank-line position', await figurePrecedesText(toolbarFigure, 'Toolbar after marker'));
+    assert('toolbar SVG button is removed', await page.locator('[data-nb-diagram]').count() === 0);
+    assert('plus menu inserts SVG at the active blank-line position', await figurePrecedesText(toolbarFigure, 'SVG block after marker'));
     assert('new SVG Figure defaults to Preview', await toolbarFigure.locator('.nb-figure-source-editor').count() === 0 && await toolbarFigure.locator('[data-figure-tab="preview"]').getAttribute('aria-selected') === 'true');
     await toolbarFigure.locator('[data-figure-tab="source"]').click();
     await toolbarFigure.locator('.nb-figure-source-editor').waitFor();
@@ -243,7 +245,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await toolbarFigure.locator('.nb-figure-image').waitFor();
     await page.waitForFunction(({ id, src }) => document.querySelector('[data-figure-id="' + id + '"]')?.getAttribute('data-figure-src') !== src, { id: toolbarFigureId, src: toolbarOriginalSrc });
     const toolbarSavedSrc = await toolbarFigure.getAttribute('data-figure-src');
-    assert('toolbar inserts an editable SVG block and saves the same Figure', await page.locator('[data-nb-cell]').count() === 4 && await toolbarFigure.getAttribute('data-figure-id') === toolbarFigureId && Number(await toolbarFigure.getAttribute('data-figure-revision')) === toolbarOriginalRevision + 1 && toolbarSavedSrc !== toolbarOriginalSrc);
+    assert('plus menu inserts an editable SVG block and saves the same Figure', await page.locator('[data-nb-cell]').count() === 4 && await toolbarFigure.getAttribute('data-figure-id') === toolbarFigureId && Number(await toolbarFigure.getAttribute('data-figure-revision')) === toolbarOriginalRevision + 1 && toolbarSavedSrc !== toolbarOriginalSrc);
     await page.waitForTimeout(1000);
     const toolbarPersisted = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
     assert('Figure source editor stays runtime-only and the new preview persists', toolbarPersisted.includes(toolbarFigureId) && toolbarPersisted.includes(toolbarSavedSrc) && !toolbarPersisted.includes('<textarea') && !toolbarPersisted.includes('nb-figure-runtime') && !toolbarPersisted.includes('<svg'), toolbarPersisted);
@@ -257,7 +259,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.waitForFunction(() => window.hcanvasAgent?.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_figures'));
     await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_figures")'));
     await page.locator('[data-figure-id="' + toolbarFigureId + '"] .nb-figure-image').waitFor();
-    assert('edited SVG survives reload with the same ID, asset and exact position', await page.locator('[data-figure-id="' + toolbarFigureId + '"]').getAttribute('data-figure-src') === toolbarSavedSrc && await page.locator('[data-figure-id="' + toolbarFigureId + '"] .nb-figure-source-editor').count() === 0 && await figurePrecedesText(page.locator('[data-figure-id="' + toolbarFigureId + '"]'), 'Toolbar after marker'));
+    assert('edited SVG survives reload with the same ID, asset and exact position', await page.locator('[data-figure-id="' + toolbarFigureId + '"]').getAttribute('data-figure-src') === toolbarSavedSrc && await page.locator('[data-figure-id="' + toolbarFigureId + '"] .nb-figure-source-editor').count() === 0 && await figurePrecedesText(page.locator('[data-figure-id="' + toolbarFigureId + '"]'), 'SVG block after marker'));
 
     let blankParagraph = await appendFigureParagraph('Plus HTML after marker');
     await blankParagraph.hover();

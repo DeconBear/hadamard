@@ -81,6 +81,14 @@ async function main() {
     assert('two native code cells', await page.locator('.nb-code').count() === 2);
     assert('bottom Add a cell control is removed', await page.locator('[data-nb-end-add], .nb-end-add').count() === 0);
     assert('Notebook toolbar groups run and session controls', await page.locator('.nb-run-group [data-nb-runall], .nb-run-group [data-nb-run-scope], .nb-session-group [data-nb-restart], .nb-session-group [data-nb-tasks]').count() === 4);
+    assert('Notebook toolbar omits the SVG insertion button', await page.locator('[data-nb-diagram]').count() === 0);
+    const toolbarRows = await page.locator('.nb-toolbar').evaluate(element => {
+      const title = element.querySelector('.nb-toolbar-heading').getBoundingClientRect();
+      const actions = element.querySelector('.nb-actions').getBoundingClientRect();
+      const exportButton = element.querySelector('[data-nb-export]');
+      return { separateRows: actions.top >= title.bottom, exportInHeading: Boolean(exportButton.closest('.nb-toolbar-heading')) };
+    });
+    assert('Notebook toolbar separates title/status and action rows', toolbarRows.separateRows && toolbarRows.exportInHeading, JSON.stringify(toolbarRows));
     assert('variable dock starts collapsed without toolbar variable or global kernel controls', await page.locator('[data-nb-variable-body]').evaluate(element => element.classList.contains('hidden')) && await page.locator('[data-nb-variables], [data-nb-default-kernel]').count() === 0);
     assert('Notebook outline starts as a compact collapsed rail', await page.locator('.nb-outline.collapsed').count() === 1);
     await page.locator('[data-nb-outline-toggle]').click();
@@ -102,7 +110,7 @@ async function main() {
     assert('sticky toolbar is opaque, compact and blur-free', toolbarStyle.background === 'rgb(247, 244, 236)' && toolbarStyle.blur === 'none' && toolbarStyle.height <= 140, JSON.stringify(toolbarStyle));
     const actionLayout = await page.locator('.nb-actions').evaluate(element => {
       const bounds = element.getBoundingClientRect();
-      const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]', '[data-nb-export]'];
+      const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]'];
       const clipped = selectors.filter(selector => {
         const rect = element.querySelector(selector).getBoundingClientRect();
         return rect.width === 0 || rect.left < bounds.left - 1 || rect.right > Math.min(bounds.right, window.innerWidth) + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1;
@@ -571,7 +579,7 @@ async function main() {
     assert('small window keeps Notebook actions reachable', await page.locator('.nb-toolbar').evaluate(element => getComputedStyle(element).flexDirection === 'column') && await page.locator('[data-nb-runall]').isVisible());
     const compactActionLayout = await page.locator('.nb-actions').evaluate(element => {
       const bounds = element.getBoundingClientRect();
-      const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]', '[data-nb-export]'];
+      const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]'];
       const clipped = selectors.filter(selector => {
         const rect = element.querySelector(selector).getBoundingClientRect();
         return rect.width === 0 || rect.left < bounds.left - 1 || rect.right > Math.min(bounds.right, window.innerWidth) + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1;

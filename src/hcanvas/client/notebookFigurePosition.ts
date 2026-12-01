@@ -22,22 +22,3 @@ export function notebookFigurePosition(view: HTMLElement, block: HTMLElement): N
   const before = children.slice(0, index).filter(child => !emptyBlock(child)).length;
   return { targetCellId: view.dataset.nbMarkdownView || '', blockIndex: before + (emptyBlock(direct) ? 0 : 1) };
 }
-
-export function installNotebookFigureCaret(root: HTMLElement): { getPosition(): NotebookFigurePosition | undefined; dispose(): void } {
-  const controller = new AbortController();
-  let current: NotebookFigurePosition | undefined;
-  const update = (event: Event): void => {
-    const target = event.target as Element | null;
-    const view = target?.closest<HTMLElement>('[data-nb-markdown-view]');
-    if (!view || !root.contains(view)) return;
-    const selection = window.getSelection();
-    const anchor = selection?.anchorNode && view.contains(selection.anchorNode) ? selection.anchorNode : target;
-    const element = anchor instanceof Element ? anchor : anchor?.parentElement;
-    const block = directBlock(view, element || null);
-    if (block) current = notebookFigurePosition(view, block) || current;
-  };
-  root.addEventListener('focusin', update, { signal: controller.signal });
-  root.addEventListener('pointerup', update, { signal: controller.signal });
-  root.addEventListener('keyup', update, { signal: controller.signal });
-  return { getPosition: () => current ? { ...current } : undefined, dispose: () => controller.abort() };
-}
