@@ -69,7 +69,7 @@ async function main() {
     await page.waitForSelector('.nb-code');
     assert('six executable cells', await page.locator('.nb-code').count() === 6);
     await page.locator('[data-nb-runall]').click();
-    await page.waitForFunction(() => !document.querySelector('[data-nb-runall]')?.disabled, undefined, { timeout: 120000 });
+    await page.waitForFunction(() => document.querySelector('[data-nb-runall]')?.dataset.running === 'false', undefined, { timeout: 120000 });
     const statuses = await page.locator('[data-nb-cell-status]').allInnerTexts();
     assert('all kernels complete', !statuses.some(status => /error|failed|aborted/iu.test(status)), statuses.join(', '));
     assert('three figures rendered', await page.locator('.nb-output img.exec-out-image').count() === 3);

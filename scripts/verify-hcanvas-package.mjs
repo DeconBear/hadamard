@@ -42,7 +42,7 @@ async function main() {
     const tarball = path.join(temp, packed.filename);
     const extracted = path.join(temp, 'unpacked');
     await mkdir(extracted, { recursive: true });
-    run('tar', ['-xzf', tarball, '-C', extracted]);
+    run('tar', ['-xzf', path.basename(tarball), '-C', path.basename(extracted)], { cwd: temp });
     const packageRoot = path.join(extracted, 'package');
     console.log('Installing packaged runtime dependencies...');
     run('npm', ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: packageRoot });
