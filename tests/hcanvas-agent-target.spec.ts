@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { agentTargetCli, agentTargetJson, agentTargetLocation, agentTargetLocationCli, parseAgentTarget } from '../src/hcanvas/agent/targetTypes.js';
-import { agentTargetForPage, agentTargetFromSelection, resolveAgentTarget } from '../src/hcanvas/client/agentTargetResolver.js';
+import { activateAgentTarget, agentTargetForPage, agentTargetFromSelection, resolveAgentTarget } from '../src/hcanvas/client/agentTargetResolver.js';
 import type { HcDocument } from '../src/hcanvas/types.js';
 
 const doc = { id: 'doc_one', title: 'CV Notebook', revision: 8, pages: [
@@ -28,7 +28,7 @@ describe('Hcanvas Agent target model', () => {
     const rich = { ...target(), document: { id: 'doc_one', title: '$HOME `whoami` %PATH% !bang! \\ "quoted"' }, source: { kind: 'page' as const, docId: 'doc_one', pageId: 'page_intro', document: { source: 'private embedded document' } }, content: { kind: 'selection' as const, items: [{ id: 'nbcell_one', type: 'markdownCell' as const, view: 'source' as const, label: 'Intro', source: 'private full source' }] }, baseRevision: 2, stale: true };
     const command = agentTargetLocationCli(rich);
     const prefix = 'hcanvas agent tree --target ';
-    const suffix = ' --pretty';
+    const suffix = ' --activate --pretty';
     expect(command.startsWith(prefix) && command.endsWith(suffix)).toBe(true);
     expect(command).not.toContain('private full source');
     expect(command).not.toContain('private embedded document');
@@ -49,6 +49,25 @@ describe('Hcanvas Agent target model', () => {
     expect(selection.document.title).toBe('CV Notebook');
     expect(selection.cell?.id).toBe('nbcell_one');
     expect(selection.selection?.id).toBe('sel_one');
+  });
+
+  it('activates a requested page through the application navigation API', async () => {
+    const navigate = vi.fn(async () => {});
+    const flushSources = vi.fn(async () => {});
+    await activateAgentTarget(target(), {
+      session: 'session_one', getDocument: () => doc, getActivePageId: () => 'page_figures', navigate, flushSources,
+      openFile: vi.fn(async () => {}), request: async <T = Record<string, unknown>>() => ({ docs: [] }) as unknown as T,
+    });
+    expect(flushSources).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith('doc_one', 'page_intro');
+  });
+
+  it('returns available documents when activation targets a missing document', async () => {
+    await expect(activateAgentTarget({ ...target(), document: { id: 'doc_missing', title: 'Missing' } }, {
+      session: 'session_one', getDocument: () => doc, getActivePageId: () => 'page_intro',
+      navigate: vi.fn(async () => { throw new Error('Document not found'); }), openFile: vi.fn(async () => {}), flushSources: vi.fn(async () => {}),
+      request: async <T = Record<string, unknown>>() => ({ docs: [{ id: 'doc_one', title: 'CV Notebook' }] }) as unknown as T,
+    })).rejects.toMatchObject({ code: 'target_document_not_found', details: { availableDocuments: [{ id: 'doc_one', title: 'CV Notebook' }] } });
   });
 
   it('resolves the active page and marks stale revisions without rejecting them', () => {

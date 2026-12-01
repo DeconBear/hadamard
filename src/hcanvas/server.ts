@@ -875,13 +875,14 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         let target;
         try { target = body.target === undefined ? undefined : parseAgentTarget(body.target); }
         catch (error) { throw new HcAgentRequestError('invalid_target', error instanceof Error ? error.message : String(error), 400); }
+        const activate = body.activate === true;
         if (body.kind === 'tree') {
           const tree = body.tree && typeof body.tree === 'object' && !Array.isArray(body.tree) ? body.tree : {};
-          json(res, 200, await agentRequests.request({ kind: 'tree', session, timeoutMs, tree, ...(target ? { target } : {}) }));
+          json(res, 200, await agentRequests.request({ kind: 'tree', session, timeoutMs, tree, activate, ...(target ? { target } : {}) }));
           return;
         }
         if (body.kind !== 'run') throw new HcAgentRequestError('invalid_request', 'Agent request kind must be tree or run.', 400);
-        json(res, 200, await agentRequests.request({ kind: 'run', session, timeoutMs, code: String(body.code || ''), selectionId: typeof body.selectionId === 'string' ? body.selectionId : undefined, ...(target ? { target } : {}) }));
+        json(res, 200, await agentRequests.request({ kind: 'run', session, timeoutMs, code: String(body.code || ''), selectionId: typeof body.selectionId === 'string' ? body.selectionId : undefined, activate, ...(target ? { target } : {}) }));
         return;
       }
       if (pathname === '/api/agent/results' && req.method === 'POST') {

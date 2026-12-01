@@ -234,7 +234,9 @@ return { selection, cells: tree.nodes };
 
 Inspector 的 **Agent target** 以文档名和页面名为主，提供 **Copy target** 和 **Copy CLI command**；裸 doc/page/session/selection ID 位于 **Advanced IDs** 中。选择对话框同样支持这两个复制操作，临时 `sel_...` 仅在高级信息中展示，并标明所属窗口和过期时间。复制内容不包含服务 token，也不包含整篇文档。
 
-最快的方式是在 Notebook 单元、画布对象或页面名称上**右键 → Copy context**。复制内容是一条可直接执行的 `hcanvas agent tree --target … --pretty` 命令，只包含文档、页面、source、revision、窗口以及主单元/主对象的定位信息，不包含单元源码、输出、画布对象数据或服务 token。多选时以主单元/主对象为 Target；Agent 执行命令后按需读取语义树。需要共享完整选区内容时，仍使用 **Send selection to Agent**。
+最快的方式是在 Notebook 单元、画布对象或页面名称上**右键 → Copy context**。复制内容是一条可直接执行的 `hcanvas agent tree --target … --activate --pretty` 命令，只包含文档、页面、source、revision、窗口以及主单元/主对象的定位信息，不包含单元源码、输出、画布对象数据或服务 token。多选时以主单元/主对象为 Target；Agent 执行命令后按需读取语义树。需要共享完整选区内容时，仍使用 **Send selection to Agent**。
+
+`--activate` 会在读取或执行前打开目标文档和页面，或重新打开目标 `.hnb.md` 文件。原窗口 session 失效时，仅在当前只有一个连接窗口的情况下自动重绑；多窗口时返回候选 session，不会猜测。目标文档不存在时返回 `target_document_not_found` 和 `availableDocuments`，不会静默选择其他文档。未带 `--activate` 的旧命令保持原行为，只校验当前状态，不自动导航。
 
 **Copy Agent target** 继续生成统一 JSON，可用于 `agent run --target target.json`。为兼容已有自动化，Target JSON 仍支持可选 `content` 并形成 `sel_inline_...` SelectionContext，但右键 **Copy context** 不再生成或复制这些内容。普通 `sel_...` 快照仍按原有窗口和过期规则工作。
 

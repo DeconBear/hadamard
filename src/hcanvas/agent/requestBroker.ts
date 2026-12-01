@@ -76,11 +76,13 @@ export class HcAgentRequestBroker {
     };
   }
 
-  private target(session?: string): WindowConnection {
+  private target(session: string | undefined, activate: boolean): WindowConnection {
     if (session) {
       const connection = this.windows.get(session);
-      if (!connection) throw new HcAgentRequestError('window_not_connected', 'No connected Hcanvas window has session ' + session + '.', 503, { availableSessions: this.listWindows().map(item => item.session) });
-      return connection;
+      if (connection) return connection;
+      if (activate && this.windows.size === 1) return this.windows.values().next().value!;
+      if (activate && this.windows.size > 1) throw new HcAgentRequestError('session_required', 'The original Hcanvas window is unavailable and multiple windows are connected. Choose one of the available sessions.', 409, { requestedSession: session, availableSessions: this.listWindows().map(item => item.session) });
+      throw new HcAgentRequestError('window_not_connected', 'No connected Hcanvas window has session ' + session + '.', 503, { availableSessions: this.listWindows().map(item => item.session) });
     }
     if (this.windows.size !== 1) throw new HcAgentRequestError(this.windows.size ? 'session_required' : 'window_not_connected', this.windows.size ? 'Multiple Hcanvas windows are connected. Pass --session <id>.' : 'No Hcanvas window is connected. Open Hcanvas and retry.', this.windows.size ? 409 : 503, { availableSessions: this.listWindows().map(item => item.session) });
     return this.windows.values().next().value!;
@@ -89,12 +91,13 @@ export class HcAgentRequestBroker {
   async request(input: HcAgentDispatchInput): Promise<HcAgentSuccess> {
     if (this.closed) throw new HcAgentRequestError('server_closed', 'The Hcanvas Agent bridge is closed.', 503);
     if (this.pending.size >= this.maxPending) throw new HcAgentRequestError('agent_busy', 'Too many Agent requests are pending. Retry after one completes.', 429);
-    const connection = this.target(input.session);
+    const connection = this.target(input.session, input.activate === true);
     if (connection.pending.size) throw new HcAgentRequestError('window_busy', 'The target Hcanvas window is already running Agent code. Wait or cancel that request.', 409, { session: connection.session });
     const timeoutMs = Math.max(100, Math.min(60_000, Math.floor(input.timeoutMs || 20_000)));
     if (input.kind === 'run' && (typeof input.code !== 'string' || !input.code.trim() || input.code.length > 50_000)) throw new HcAgentRequestError('invalid_code', 'Agent code must contain 1–50000 characters.', 400);
     if (input.kind === 'run' && input.selectionId !== undefined && !/^sel_[A-Za-z0-9_-]{1,100}$/u.test(input.selectionId)) throw new HcAgentRequestError('invalid_selection', 'Invalid selection ID.', 400);
-    const base = { requestId: this.createId(), session: connection.session, timeoutMs, createdAt: this.now(), ...(input.target ? { target: input.target } : {}) };
+    const target = input.target && input.activate ? { ...input.target, windowSessionId: connection.session } : input.target;
+    const base = { requestId: this.createId(), session: connection.session, timeoutMs, createdAt: this.now(), ...(target ? { target } : {}), ...(input.activate ? { activate: true } : {}) };
     const request: HcAgentWindowRequest = input.kind === 'tree' ? { ...base, kind: 'tree', tree: input.tree || {} } : { ...base, kind: 'run', code: input.code, ...(input.selectionId ? { selectionId: input.selectionId } : {}) };
     return new Promise<HcAgentSuccess>((resolve, reject) => {
       const timer = setTimeout(() => {

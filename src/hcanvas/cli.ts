@@ -46,8 +46,8 @@ function usage(): string {
     '  hcanvas projects list',
     '  hcanvas status',
     '  hcanvas context [--session <id>] [--brief]',
-    '  hcanvas agent windows | tree [--session <id>] [--target <file|json>] [--role <role>] [--limit <n>]',
-    '  hcanvas agent run --file <script.js|-> [--session <id>] [--selection <id>] [--target <file|json>] [--timeout <ms>]',
+    '  hcanvas agent windows | tree [--session <id>] [--target <file|json>] [--activate] [--role <role>] [--limit <n>]',
+    '  hcanvas agent run --file <script.js|-> [--session <id>] [--selection <id>] [--target <file|json>] [--activate] [--timeout <ms>]',
     '  hcanvas resolve <query>',
     '  hcanvas docs list [--query <q>] [--recent] [--limit <n>] | create --title <t> [--preset slide|a4|poster|square|canvas|infinite] | delete <doc>',
     '  hcanvas read [doc] [--format outline|layout|lint|html|json|page] [--page <id>] [--block <id>] [--limit <n>]',
@@ -541,7 +541,7 @@ async function doctorCommand(args: ParsedArgs, pretty: boolean): Promise<void> {
   print({ ok: checks.every(check => check.ok === true || check.required !== true), workspace, dataRoot: resolveDataRootSync(), checks }, pretty);
 }
 
-async function agentTargetOptions(args: ParsedArgs): Promise<{ target?: HcAgentTarget; session?: string; selectionId?: string }> {
+async function agentTargetOptions(args: ParsedArgs): Promise<{ target?: HcAgentTarget; session?: string; selectionId?: string; activate: boolean }> {
   const rawTarget = flagString(args, 'target');
   let target: HcAgentTarget | undefined;
   if (rawTarget) {
@@ -554,7 +554,9 @@ async function agentTargetOptions(args: ParsedArgs): Promise<{ target?: HcAgentT
   if (explicitSession && target?.windowSessionId && explicitSession !== target.windowSessionId) throw new Error('--session and target.windowSessionId must match');
   const explicitSelection = flagString(args, 'selection');
   if (explicitSelection && target?.selection && explicitSelection !== target.selection.id) throw new Error('--selection and target.selection.id must match');
-  return { ...(target ? { target } : {}), ...(explicitSession || target?.windowSessionId ? { session: explicitSession || target?.windowSessionId } : {}), ...(explicitSelection || target?.selection ? { selectionId: explicitSelection || target?.selection?.id } : {}) };
+  const activate = flagBool(args, 'activate');
+  if (activate && !target) throw new Error('--activate requires --target');
+  return { ...(target ? { target } : {}), ...(explicitSession || target?.windowSessionId ? { session: explicitSession || target?.windowSessionId } : {}), ...(explicitSelection || target?.selection ? { selectionId: explicitSelection || target?.selection?.id } : {}), activate };
 }
 
 async function agentCommand(conn: Connection, args: ParsedArgs, pretty: boolean): Promise<void> {
@@ -581,14 +583,14 @@ async function agentCommand(conn: Connection, args: ParsedArgs, pretty: boolean)
     }
     const visible = flagString(args, 'visible');
     if (visible !== undefined) tree.visible = visible === 'true' || visible === '1';
-    print(await request(conn, '/api/agent/requests', { method: 'POST', body: JSON.stringify({ kind: 'tree', ...(options.session ? { session: options.session } : {}), timeoutMs, tree, ...(options.target ? { target: options.target } : {}) }) }), pretty);
+    print(await request(conn, '/api/agent/requests', { method: 'POST', body: JSON.stringify({ kind: 'tree', ...(options.session ? { session: options.session } : {}), timeoutMs, tree, ...(options.activate ? { activate: true } : {}), ...(options.target ? { target: options.target } : {}) }) }), pretty);
     return;
   }
   if (action === 'run') {
     const file = flagString(args, 'file');
     if (!file) throw new Error('agent run requires --file <script.js|->');
     const code = await readTextInput(file, 'Agent code');
-    print(await request(conn, '/api/agent/requests', { method: 'POST', body: JSON.stringify({ kind: 'run', ...(options.session ? { session: options.session } : {}), ...(options.selectionId ? { selectionId: options.selectionId } : {}), timeoutMs, code, ...(options.target ? { target: options.target } : {}) }) }), pretty);
+    print(await request(conn, '/api/agent/requests', { method: 'POST', body: JSON.stringify({ kind: 'run', ...(options.session ? { session: options.session } : {}), ...(options.selectionId ? { selectionId: options.selectionId } : {}), timeoutMs, code, ...(options.activate ? { activate: true } : {}), ...(options.target ? { target: options.target } : {}) }) }), pretty);
     return;
   }
   throw new Error('Unknown agent command: ' + (action || '(missing)') + ' (expected tree, run, or windows)');

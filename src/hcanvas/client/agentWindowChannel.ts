@@ -10,7 +10,7 @@ export interface HcAgentWindowChannelDeps {
   session: string;
   token(): string;
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
-  resolveTarget?(target?: HcAgentTarget): ResolvedAgentTarget;
+  resolveTarget?(target?: HcAgentTarget, activate?: boolean): ResolvedAgentTarget | Promise<ResolvedAgentTarget>;
 }
 
 export function installAgentWindowChannel(deps: HcAgentWindowChannelDeps): () => void {
@@ -34,7 +34,8 @@ export function installAgentWindowChannel(deps: HcAgentWindowChannelDeps): () =>
     void (async () => {
       try {
         if (request.target?.selection && request.selectionId && request.target.selection.id !== request.selectionId) throw new HcAgentTargetError('target_selection_mismatch', 'The selection flag and Target snapshot must match.');
-        const resolved = deps.resolveTarget?.(request.target);
+        const resolved = await deps.resolveTarget?.(request.target, request.activate === true);
+        if (controller.signal.aborted) throw new Error('Agent request cancelled');
         const selectionId = resolved?.selectionId || request.selectionId;
         if (request.kind === 'tree') {
           const target = request.target && resolved ? resolved.target : undefined;

@@ -33,6 +33,25 @@ describe('Hcanvas window Agent request broker', () => {
     broker.close();
   });
 
+  it('rebinds a stale activation target to the only connected window', async () => {
+    const { broker, events, send } = fixture();
+    broker.connect('session_new', send);
+    const target = { version: 1 as const, document: { id: 'doc_one', title: 'Doc' }, page: { id: 'page_one', title: 'Page' }, revision: 1, windowSessionId: 'session_old' };
+    const result = broker.request({ kind: 'tree', session: 'session_old', target, activate: true });
+    expect(events[0]?.payload).toMatchObject({ session: 'session_new', activate: true, target: { windowSessionId: 'session_new' } });
+    broker.complete({ requestId: 'agent_1', session: 'session_new', ok: true, result: { nodes: [] }, audit: [] });
+    await expect(result).resolves.toMatchObject({ ok: true, session: 'session_new' });
+    broker.close();
+  });
+
+  it('does not guess a replacement window when several are connected', async () => {
+    const { broker, send } = fixture();
+    broker.connect('session_one', send);
+    broker.connect('session_two', send);
+    await expect(broker.request({ kind: 'tree', session: 'session_old', activate: true })).rejects.toMatchObject({ code: 'session_required', status: 409, details: { requestedSession: 'session_old', availableSessions: ['session_one', 'session_two'] } });
+    broker.close();
+  });
+
   it('rejects pending work on disconnect and bounds one execution per window', async () => {
     const { broker, send } = fixture();
     const disconnect = broker.connect('session_one', send);

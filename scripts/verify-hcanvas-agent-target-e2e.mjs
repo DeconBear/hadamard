@@ -123,6 +123,26 @@ async function main() {
     assert('inactive page names the page that must be opened', inactiveResult.code !== 0 && inactiveResult.payload.code === 'target_page_not_active' && inactiveResult.payload.error.includes('Figures') && inactiveResult.payload.payload.availablePages.some(page => page.title === 'Introduction'), inactiveResult.stderr);
     const wrongWindow = await runCli(base, info.token, ['tree', '--target', JSON.stringify({ ...selectionTarget, windowSessionId: 'session_other' })]);
     assert('unknown target window is rejected with available sessions', wrongWindow.code !== 0 && wrongWindow.payload.code === 'window_not_connected' && wrongWindow.payload.payload.availableSessions.includes(selectionTarget.windowSessionId), wrongWindow.stderr);
+    const rebound = await runCli(base, info.token, ['tree', '--target', JSON.stringify({ ...selectionTarget, windowSessionId: 'session_other' }), '--activate']);
+    assert('activation rebinds a stale window when only one window is available', rebound.code === 0 && rebound.payload.session === selectionTarget.windowSessionId && rebound.payload.target.cell.id === 'nbcell_code', rebound.stderr || rebound.stdout);
+
+    await page.evaluate(pageId => window.hcanvasAgent.runCode('await hc.ui.click("page:' + pageId + '")'), doc.pages[0].id);
+    const pageActivated = await runCli(base, info.token, ['tree', '--target', targetFile, '--activate']);
+    assert('activation opens the target page before resolving the cell', pageActivated.code === 0 && pageActivated.payload.target.page.id === 'page_intro' && pageActivated.payload.result.nodes.every(node => node.cellId === 'nbcell_code'), pageActivated.stderr || pageActivated.stdout);
+    await page.evaluate(pageId => window.hcanvasAgent.runCode('await hc.ui.click("page:' + pageId + '")'), doc.pages[0].id);
+    const runActivated = await runCli(base, info.token, ['run', '--file', script, '--target', targetFile, '--activate']);
+    assert('run activation navigates before executing against the bound selection', runActivated.code === 0 && runActivated.payload.result.selectionId === selectionId && runActivated.payload.result.cell === 'nbcell_code' && runActivated.payload.target.page.id === 'page_intro', runActivated.stderr || runActivated.stdout);
+
+    const otherCreated = await api('/api/docs', { method: 'POST', body: JSON.stringify({ title: 'Other active document', preset: { id: 'infinite', title: 'Other page', mode: 'infinite', width: 800, height: 600, background: '#fff', blocks: [] } }) });
+    const otherDoc = otherCreated.body.doc;
+    await page.locator('[data-sidebar-target="canvases"]').click();
+    await page.locator('#docsList .doc-item[data-doc-id="' + otherDoc.id + '"]').click();
+    await page.waitForFunction(pageId => window.hcanvasAgent.snapshot({ limit: 100 }).nodes.some(node => node.ref === 'page:' + pageId), otherDoc.pages[0].id);
+    const documentActivated = await runCli(base, info.token, ['tree', '--target', targetFile, '--activate']);
+    assert('activation opens a different target document and page', documentActivated.code === 0 && documentActivated.payload.target.document.id === doc.id && documentActivated.payload.target.page.id === 'page_intro' && documentActivated.payload.result.nodes.every(node => node.cellId === 'nbcell_code'), documentActivated.stderr || documentActivated.stdout);
+
+    const missingDocument = await runCli(base, info.token, ['tree', '--target', JSON.stringify({ ...selectionTarget, document: { id: 'doc_missing', title: 'Missing document' } }), '--activate']);
+    assert('missing activation document returns available workspace documents', missingDocument.code !== 0 && missingDocument.payload.code === 'target_document_not_found' && missingDocument.payload.payload.availableDocuments.some(item => item.id === doc.id) && missingDocument.payload.payload.availableDocuments.some(item => item.id === otherDoc.id), missingDocument.stderr || missingDocument.stdout);
     const missingSelection = await runCli(base, info.token, ['run', '--file', script, '--target', JSON.stringify({ ...selectionTarget, selection: { id: 'sel_missing', expiresAt: selectionTarget.selection.expiresAt } })]);
     assert('target-driven missing selection keeps its structured error', missingSelection.code !== 0 && missingSelection.payload.code === 'selection_not_found', missingSelection.stderr);
     const oldTree = await runCli(base, info.token, ['tree', '--session', selectionTarget.windowSessionId, '--page', 'page_intro']);
@@ -153,6 +173,11 @@ async function main() {
     assert('file Notebook target resolves in the topmost file view', fileTree.code === 0 && fileTree.payload.target.source.kind === 'file' && fileTree.payload.target.page.id === 'target-file.hnb.md' && fileTree.payload.result.nodes.every(node => node.cellId === 'cell_file'), fileTree.stderr || fileTree.stdout);
     const fileRun = await runCli(base, info.token, ['run', '--file', script, '--target', fileTargetPath]);
     assert('file Notebook target runs with its own selection snapshot', fileRun.code === 0 && fileRun.payload.result.selectionId === fileSelectionId && fileRun.payload.result.cell === 'cell_file', fileRun.stderr || fileRun.stdout);
+    await page.locator('[data-sidebar-target="canvases"]').click();
+    await page.locator('#docsList .doc-item[data-doc-id="' + doc.id + '"]').click();
+    await page.waitForFunction(pageId => window.hcanvasAgent.snapshot({ limit: 100 }).nodes.some(node => node.ref === 'page:' + pageId), doc.pages[0].id);
+    const fileActivated = await runCli(base, info.token, ['tree', '--target', fileTargetPath, '--activate']);
+    assert('activation reopens a file Notebook after switching back to a canvas', fileActivated.code === 0 && fileActivated.payload.target.source.kind === 'file' && fileActivated.payload.target.page.id === 'target-file.hnb.md' && fileActivated.payload.result.nodes.every(node => node.cellId === 'cell_file'), fileActivated.stderr || fileActivated.stdout);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
     console.log('Agent Target UI and CLI E2E passed');
   } finally {

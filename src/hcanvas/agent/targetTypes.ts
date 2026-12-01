@@ -155,7 +155,7 @@ function locationJson(target: HcAgentTarget): string {
 }
 
 export function agentTargetLocationCli(target: HcAgentTarget): string {
-  return 'hcanvas agent tree --target ' + quoted(locationJson(target)) + ' --pretty';
+  return 'hcanvas agent tree --target ' + quoted(locationJson(target)) + ' --activate --pretty';
 }
 
 export function agentTargetCli(target: HcAgentTarget, action: 'tree' | 'run'): string {

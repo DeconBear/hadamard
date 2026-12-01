@@ -35,7 +35,7 @@ async function runCli(base, token, args) {
 
 function copiedTarget(command) {
   const prefix = 'hcanvas agent tree --target ';
-  const suffix = ' --pretty';
+  const suffix = ' --activate --pretty';
   if (!command.startsWith(prefix) || !command.endsWith(suffix)) throw new Error('Unexpected copied command: ' + command);
   return JSON.parse(JSON.parse(command.slice(prefix.length, -suffix.length)));
 }

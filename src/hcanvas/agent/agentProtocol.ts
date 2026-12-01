@@ -16,6 +16,7 @@ interface RequestBase {
   timeoutMs: number;
   createdAt: number;
   target?: HcAgentTarget;
+  activate?: boolean;
 }
 
 export type HcAgentWindowRequest = RequestBase & (
@@ -27,6 +28,7 @@ export type HcAgentDispatchInput = {
   session?: string;
   timeoutMs?: number;
   target?: HcAgentTarget;
+  activate?: boolean;
 } & (
   | { kind: 'tree'; tree?: HcSemanticTreeOptions }
   | { kind: 'run'; code: string; selectionId?: string }

@@ -99,3 +99,37 @@ export function resolveAgentTarget(input: HcAgentTarget | undefined, deps: Agent
   const target = input ? { ...input, document: { id: doc.id, title: doc.title }, page: { id: page.id, title: page.name }, baseRevision: input.revision, revision: doc.revision, stale: input.revision !== doc.revision, windowSessionId: deps.session } : agentTargetForPage(doc, page, deps.session);
   return withInlineSelection(input, target);
 }
+
+export interface AgentTargetActivationDeps extends AgentTargetResolverDeps {
+  navigate(docId: string, pageId: string): Promise<void>;
+  openFile(rootId: string, path: string): Promise<void>;
+  flushSources(): Promise<void>;
+  request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
+}
+
+export async function activateAgentTarget(input: HcAgentTarget, deps: AgentTargetActivationDeps): Promise<void> {
+  if (input.windowSessionId && input.windowSessionId !== deps.session) throw new HcAgentTargetError('target_window_mismatch', 'This target belongs to a different Hcanvas window.', { expectedSession: input.windowSessionId, actualSession: deps.session });
+  await deps.flushSources();
+  if (input.source?.kind === 'file') {
+    const active = deps.getActiveNotebookSource?.();
+    if (active?.kind === 'file' && active.rootId === input.source.rootId && active.path === input.source.path) return;
+    try { await deps.openFile(input.source.rootId, input.source.path); }
+    catch (error) {
+      throw new HcAgentTargetError('target_notebook_activation_failed', 'The target file Notebook could not be opened: ' + input.source.path, { target: input.source, cause: error instanceof Error ? error.message : String(error) });
+    }
+    return;
+  }
+  const doc = deps.getDocument();
+  const activeNotebook = deps.getActiveNotebookSource?.();
+  if (doc?.id === input.document.id && deps.getActivePageId() === input.page.id && activeNotebook?.kind !== 'file') return;
+  try { await deps.navigate(input.document.id, input.page.id); }
+  catch (error) {
+    let availableDocuments: Array<{ id: string; title: string }> | undefined;
+    try {
+      const result = await deps.request<{ docs?: Array<{ id: string; title: string }> }>('/api/docs');
+      availableDocuments = (result.docs || []).map(item => ({ id: item.id, title: item.title }));
+    } catch { /* The navigation error remains the primary diagnostic. */ }
+    const missing = availableDocuments && !availableDocuments.some(item => item.id === input.document.id);
+    throw new HcAgentTargetError(missing ? 'target_document_not_found' : 'target_activation_failed', missing ? 'Target document "' + input.document.title + '" (' + input.document.id + ') is not available in this workspace.' : 'Target document "' + input.document.title + '" could not be activated.', { target: input.document, ...(availableDocuments ? { availableDocuments } : {}), cause: error instanceof Error ? error.message : String(error) });
+  }
+}
