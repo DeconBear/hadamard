@@ -89,6 +89,7 @@ async function main() {
       return { separateRows: actions.top >= title.bottom, exportInHeading: Boolean(exportButton.closest('.nb-toolbar-heading')) };
     });
     assert('Notebook toolbar separates title/status and action rows', toolbarRows.separateRows && toolbarRows.exportInHeading, JSON.stringify(toolbarRows));
+    assert('Tasks button uses an icon and hides its empty count badge', await page.locator('[data-nb-tasks] svg').isVisible() && !(await page.locator('[data-nb-task-count]').isVisible()) && (await page.locator('[data-nb-task-count]').textContent()) === '');
     assert('variable dock starts collapsed without toolbar variable or global kernel controls', await page.locator('[data-nb-variable-body]').evaluate(element => element.classList.contains('hidden')) && await page.locator('[data-nb-variables], [data-nb-default-kernel]').count() === 0);
     assert('Notebook outline starts as a compact collapsed rail', await page.locator('.nb-outline.collapsed').count() === 1);
     await page.locator('[data-nb-outline-toggle]').click();

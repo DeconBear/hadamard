@@ -1609,8 +1609,11 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .nb-run-all svg, .nb-tool-icon svg { width:12px; height:12px; fill:currentColor; }
 .nb-tool-icon { display:inline-flex; align-items:center; justify-content:center; width:29px; padding:0; }
 .nb-tool-icon[data-nb-export] svg { fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
-.nb-variables-toggle span { display:inline-flex; min-width:16px; height:16px; align-items:center; justify-content:center; margin-left:3px; border-radius:8px; background:#eee9f9; color:#6655bb; font-size:9px; }
-.nb-variables-toggle[aria-expanded="true"] { border-color:#b7a9e6; background:#f0ecfb; color:#5645ae; }
+.nb-task-toggle { display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:0 8px; }
+.nb-task-toggle svg { width:13px; height:13px; flex:0 0 13px; fill:none; stroke:currentColor; stroke-width:1.35; stroke-linecap:round; stroke-linejoin:round; }
+.nb-task-toggle .nb-task-count { display:inline-flex; min-width:16px; height:16px; align-items:center; justify-content:center; margin:0; border-radius:8px; background:#e8e0f4; color:#6655bb; font-size:9px; line-height:1; }
+.nb-task-toggle .nb-task-count:empty { display:none; }
+.nb-task-toggle[aria-expanded="true"] { border-color:#b7a9e6; background:#f0ecfb; color:#5645ae; }
 .nb-save-status { display:flex; align-items:center; gap:4px; white-space:nowrap; }
 .nb-save-status::before { content:''; width:5px; height:5px; border-radius:50%; background:#78a68d; }
 .nb-save-status[data-tone="dirty"]::before, .nb-save-status[data-tone="saving"]::before { background:#d19a52; }
