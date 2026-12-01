@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentTargetCli, agentTargetJson, parseAgentTarget } from '../src/hcanvas/agent/targetTypes.js';
+import { agentTargetCli, agentTargetJson, agentTargetLocation, agentTargetLocationCli, parseAgentTarget } from '../src/hcanvas/agent/targetTypes.js';
 import { agentTargetForPage, agentTargetFromSelection, resolveAgentTarget } from '../src/hcanvas/client/agentTargetResolver.js';
 import type { HcDocument } from '../src/hcanvas/types.js';
 
@@ -22,6 +22,26 @@ describe('Hcanvas Agent target model', () => {
     expect(agentTargetCli(value, 'tree')).toContain('--session "session_one"');
     expect(agentTargetCli(value, 'run')).toContain('--selection "sel_one"');
     expect(parseAgentTarget(JSON.parse(json))).toEqual(value);
+  });
+
+  it('creates an executable compact CLI target without copied content or snapshots', () => {
+    const rich = { ...target(), document: { id: 'doc_one', title: '$HOME `whoami` %PATH% !bang! \\ "quoted"' }, source: { kind: 'page' as const, docId: 'doc_one', pageId: 'page_intro', document: { source: 'private embedded document' } }, content: { kind: 'selection' as const, items: [{ id: 'nbcell_one', type: 'markdownCell' as const, view: 'source' as const, label: 'Intro', source: 'private full source' }] }, baseRevision: 2, stale: true };
+    const command = agentTargetLocationCli(rich);
+    const prefix = 'hcanvas agent tree --target ';
+    const suffix = ' --pretty';
+    expect(command.startsWith(prefix) && command.endsWith(suffix)).toBe(true);
+    expect(command).not.toContain('private full source');
+    expect(command).not.toContain('private embedded document');
+    expect(command).not.toContain('$HOME');
+    expect(command).not.toContain('`whoami`');
+    expect(command).not.toContain('%PATH%');
+    expect(command).not.toContain('sel_one');
+    const location = JSON.parse(JSON.parse(command.slice(prefix.length, -suffix.length))) as unknown;
+    expect(location).toEqual(agentTargetLocation(rich));
+    expect(parseAgentTarget(location)).toEqual(agentTargetLocation(rich));
+    expect(agentTargetLocation(rich)).not.toHaveProperty('content');
+    expect(agentTargetLocation(rich)).not.toHaveProperty('selection');
+    expect(command.length).toBeLessThan(agentTargetJson(rich).length);
   });
 
   it('builds selection targets with source, cell and expiry', () => {

@@ -24,8 +24,5 @@ export async function insertNotebookFigureBlock(kind: NotebookFigureInsertKind, 
     : await createHtmlNotebookFigure({ html: NOTEBOOK_INTERACTIVE_FIGURE_HTML, caption: 'Interactive · f(x) = x²', source }, options.request);
   figure.notebook = options.source;
   requestNotebookFigureInsertion(figure, options.targetCellId);
-  options.toast(kind === 'svg' ? 'SVG block inserted. Edit its source to draw.' : 'Interactive HTML block inserted.', 'success');
-  if (kind === 'svg') requestAnimationFrame(() => {
-    document.querySelector<HTMLButtonElement>('[data-figure-id="' + CSS.escape(figure.id) + '"] [data-figure-tab="source"]')?.click();
-  });
+  options.toast(kind === 'svg' ? 'SVG block inserted.' : 'Interactive HTML block inserted.', 'success');
 }

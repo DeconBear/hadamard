@@ -127,7 +127,35 @@ export function agentTargetTitle(target: HcAgentTarget): string {
 }
 
 function quoted(value: string): string {
-  return '"' + value.replace(/"/g, '\\"') + '"';
+  return '"' + value.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+}
+
+function locationSource(source: HcSelectionSource): HcSelectionSource {
+  const title = source.title ? { title: source.title } : {};
+  return source.kind === 'page'
+    ? { kind: 'page', docId: source.docId, pageId: source.pageId, ...title }
+    : { kind: 'file', rootId: source.rootId, path: source.path, ...title };
+}
+
+export function agentTargetLocation(target: HcAgentTarget): HcAgentTarget {
+  return {
+    version: 1,
+    document: { id: target.document.id, title: target.document.title },
+    page: { id: target.page.id, title: target.page.title },
+    ...(target.cell ? { cell: { id: target.cell.id, type: target.cell.type } } : {}),
+    ...(target.block ? { block: { id: target.block.id, type: target.block.type } } : {}),
+    ...(target.source ? { source: locationSource(target.source) } : {}),
+    revision: target.revision,
+    ...(target.windowSessionId ? { windowSessionId: target.windowSessionId } : {}),
+  };
+}
+
+function locationJson(target: HcAgentTarget): string {
+  return JSON.stringify(agentTargetLocation(target)).replace(/[$`%!]/gu, character => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+export function agentTargetLocationCli(target: HcAgentTarget): string {
+  return 'hcanvas agent tree --target ' + quoted(locationJson(target)) + ' --pretty';
 }
 
 export function agentTargetCli(target: HcAgentTarget, action: 'tree' | 'run'): string {

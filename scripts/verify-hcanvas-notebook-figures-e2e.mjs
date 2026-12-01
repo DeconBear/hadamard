@@ -206,8 +206,13 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
       return view.locator('p').last();
     };
 
+    const toolbarSvgCount = await page.locator('.nb-figure-svg').count();
     await page.locator('[data-nb-diagram]').click();
+    await page.waitForFunction(count => document.querySelectorAll('.nb-figure-svg').length === count + 1, toolbarSvgCount);
     const toolbarFigure = page.locator('.nb-figure-svg').last();
+    await toolbarFigure.locator('.nb-figure-image').waitFor();
+    assert('new SVG Figure defaults to Preview', await toolbarFigure.locator('.nb-figure-source-editor').count() === 0 && await toolbarFigure.locator('[data-figure-tab="preview"]').getAttribute('aria-selected') === 'true');
+    await toolbarFigure.locator('[data-figure-tab="source"]').click();
     await toolbarFigure.locator('.nb-figure-source-editor').waitFor();
     const toolbarFigureId = await toolbarFigure.getAttribute('data-figure-id');
     const toolbarOriginalSrc = await toolbarFigure.getAttribute('data-figure-src');
@@ -260,8 +265,13 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     blankParagraph = await appendFigureParagraph();
     await blankParagraph.click();
     await page.keyboard.type('/svg');
+    const slashSvgCount = await page.locator('.nb-figure-svg').count();
     await page.locator('[data-command="figure:svg"]').click();
+    await page.waitForFunction(count => document.querySelectorAll('.nb-figure-svg').length === count + 1, slashSvgCount);
     const slashSvg = page.locator('.nb-figure-svg').last();
+    await slashSvg.locator('.nb-figure-image').waitFor();
+    assert('slash SVG also defaults to Preview', await slashSvg.locator('.nb-figure-source-editor').count() === 0);
+    await slashSvg.locator('[data-figure-tab="source"]').click();
     await slashSvg.locator('.nb-figure-source-editor').waitFor();
     await slashSvg.locator('.nb-figure-source-editor').fill('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="70"><text x="10" y="40">Slash SVG</text></svg>');
     await slashSvg.locator('[data-figure-save]').click();

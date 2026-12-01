@@ -1,7 +1,7 @@
 import type { ListMenuAction } from './listContextMenu.js';
 import { translatePhrase } from './i18n.js';
 import { esc } from './utils.js';
-import { agentTargetCli, agentTargetJson, type HcAgentTarget } from '../agent/targetTypes.js';
+import { agentTargetCli, agentTargetJson, agentTargetLocationCli, type HcAgentTarget } from '../agent/targetTypes.js';
 import { pageContextTarget } from './contextCopy.js';
 import { agentTargetForPage } from './agentTargetResolver.js';
 import type { HcDocument, HcPage } from '../types.js';
@@ -11,9 +11,8 @@ export type CopyAgentId = (text: string, message: string) => void;
 export function pageAgentIdMenuActions(doc: HcDocument, page: HcPage, session: string, copy: CopyAgentId): ListMenuAction[] {
   const target = agentTargetForPage(doc, page, session);
   return [
-    { label: translatePhrase('Copy context'), action: () => copy(agentTargetJson(pageContextTarget(doc, page, session)), 'Copied page context') },
+    { label: translatePhrase('Copy context'), action: () => copy(agentTargetLocationCli(pageContextTarget(doc, page, session)), 'Copied Agent CLI target') },
     { label: translatePhrase('Copy Agent target'), action: () => copy(agentTargetJson(target), 'Copied Agent target') },
-    { label: translatePhrase('Copy CLI command'), action: () => copy(agentTargetCli(target, 'tree'), 'Copied Agent CLI command') },
     { label: translatePhrase('Copy page ID'), action: () => copy(target.page.id, 'Copied page ID') },
     { label: translatePhrase('Copy canvas ID'), action: () => copy(target.document.id, 'Copied canvas ID') },
   ];

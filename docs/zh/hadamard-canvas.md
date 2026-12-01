@@ -234,9 +234,9 @@ return { selection, cells: tree.nodes };
 
 Inspector 的 **Agent target** 以文档名和页面名为主，提供 **Copy target** 和 **Copy CLI command**；裸 doc/page/session/selection ID 位于 **Advanced IDs** 中。选择对话框同样支持这两个复制操作，临时 `sel_...` 仅在高级信息中展示，并标明所属窗口和过期时间。复制内容不包含服务 token，也不包含整篇文档。
 
-最快的方式是在 Notebook 单元、画布对象或页面名称上**右键 → Copy context**。一次复制完整 Target 与实际内容，不需要先打开 Send selection，也不需要逐个复制 ID。多选单元或对象时只包含当前选择；在页面名称上右键则明确表示复制整页。内容包含单元源码/输出或画布对象数据，不包含服务 token。
+最快的方式是在 Notebook 单元、画布对象或页面名称上**右键 → Copy context**。复制内容是一条可直接执行的 `hcanvas agent tree --target … --pretty` 命令，只包含文档、页面、source、revision、窗口以及主单元/主对象的定位信息，不包含单元源码、输出、画布对象数据或服务 token。多选时以主单元/主对象为 Target；Agent 执行命令后按需读取语义树。需要共享完整选区内容时，仍使用 **Send selection to Agent**。
 
-复制出的 Target 可直接用于 `agent run --target target.json`。其中 `content` 会在窗口内形成内联 SelectionContext，`hc.selection.get()` 返回 `sel_inline_...` 和对应内容，不需要先创建临时 `sel_...` 快照。普通 `sel_...` 快照仍按原有窗口和过期规则工作。
+**Copy Agent target** 继续生成统一 JSON，可用于 `agent run --target target.json`。为兼容已有自动化，Target JSON 仍支持可选 `content` 并形成 `sel_inline_...` SelectionContext，但右键 **Copy context** 不再生成或复制这些内容。普通 `sel_...` 快照仍按原有窗口和过期规则工作。
 
 **Copy target** 生成统一 JSON，明确文档、页面、单元或画布对象、revision、执行窗口以及可选的临时选择：
 
@@ -268,7 +268,7 @@ hcanvas agent tree --target @target.json --pretty
 
 #### Notebook 插图（Figure）
 
-Notebook 工具栏的 **◇ Insert diagram** 会直接插入一个 SVG Figure 块并进入 **Source**，不再打开独立弹窗。空白行行首的 **+ → Figures** 可插入 **SVG diagram**、**Interactive HTML** 或 **Canvas drawing**；在连续 Markdown 正文中也可输入 `/svg` 或 `/html` 插入对应块。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
+Notebook 工具栏的 **◇ Insert diagram** 会直接插入一个 SVG Figure 块并显示 **Preview**；需要修改时点击块内的 **Source**。空白行行首的 **+ → Figures** 可插入 **SVG diagram**、**Interactive HTML** 或 **Canvas drawing**；在连续 Markdown 正文中也可输入 `/svg` 或 `/html` 插入对应块。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
 
 Figure 块顶部提供 **Preview / Source** 标签。SVG 和 HTML 源码直接在块内编辑，**Save preview** 保存并刷新同一个 Figure，**Cancel** 放弃修改；源码 textarea 只是运行时编辑器，不会混入 Markdown 文件。
 

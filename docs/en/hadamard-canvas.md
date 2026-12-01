@@ -325,9 +325,9 @@ Successful responses contain `requestId`, the actual execution `session`, `resul
 
 The Inspector's **Agent target** prioritizes document and page names, with **Copy target** and **Copy CLI command** actions. Raw doc/page/session/selection IDs are available under **Advanced IDs**. The selection dialog provides the same actions, while temporary `sel_...` snapshots appear only in advanced details with their owning window and expiry. Copied content contains neither service tokens nor the full document.
 
-The fastest path is **right-click → Copy context** on a Notebook cell, canvas block or page name. It copies the complete Target and actual content in one action—no Send selection dialog and no separate ID copying. Multi-selected cells or blocks include only the current selection; right-clicking a page name explicitly copies the whole page. Content includes cell source/outputs or block data, never the service token.
+The fastest path is **right-click → Copy context** on a Notebook cell, canvas block or page name. It copies a directly executable `hcanvas agent tree --target … --pretty` command containing only document, page, source, revision, window and primary cell/block targeting metadata. It never includes cell source, outputs, block data or the service token. A multi-selection targets its primary cell/block; the Agent runs the command and reads the semantic tree on demand. Use **Send selection to Agent** when full selected content needs to be shared.
 
-The copied Target works directly with `agent run --target target.json`. Its `content` becomes an inline SelectionContext in the target window, so `hc.selection.get()` returns a `sel_inline_...` snapshot and the copied content without creating a temporary `sel_...` selection first. Existing temporary `sel_...` snapshots keep their original window and expiry behavior.
+**Copy Agent target** still produces unified JSON for `agent run --target target.json`. For compatibility with existing automation, Target JSON still accepts optional `content` and creates a `sel_inline_...` SelectionContext, but right-click **Copy context** no longer generates or copies that content. Existing temporary `sel_...` snapshots keep their original window and expiry behavior.
 
 **Copy target** produces a single JSON object that identifies the document, page, cell or block, revision, execution window and optional temporary selection:
 
@@ -359,7 +359,7 @@ Existing `--session`, `--selection` and `--page` flags remain supported; when co
 
 #### Notebook Figures
 
-The Notebook toolbar's **◇ Insert diagram** directly inserts an SVG Figure block and opens **Source**; it no longer opens a separate composer. Use **+ → Figures** on a blank line to insert **SVG diagram**, **Interactive HTML** or **Canvas drawing**, or type `/svg` or `/html` in continuous Markdown. **Insert as figure** beside a code output explicitly promotes an SVG/HTML output into the document. Ordinary execution only updates outputs and never rewrites Markdown.
+The Notebook toolbar's **◇ Insert diagram** directly inserts an SVG Figure block in **Preview**; click **Source** inside the block when you want to edit it. Use **+ → Figures** on a blank line to insert **SVG diagram**, **Interactive HTML** or **Canvas drawing**, or type `/svg` or `/html` in continuous Markdown. **Insert as figure** beside a code output explicitly promotes an SVG/HTML output into the document. Ordinary execution only updates outputs and never rewrites Markdown.
 
 Every Figure block has **Preview / Source** tabs. Edit SVG or HTML source directly inside the block, then use **Save preview** to update the same Figure or **Cancel** to discard changes. The source textarea is runtime-only and is never written into the Markdown document.
 

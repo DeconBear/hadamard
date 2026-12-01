@@ -33,6 +33,33 @@ async function runCli(base, token, args) {
   });
 }
 
+function copiedTarget(command) {
+  const prefix = 'hcanvas agent tree --target ';
+  const suffix = ' --pretty';
+  if (!command.startsWith(prefix) || !command.endsWith(suffix)) throw new Error('Unexpected copied command: ' + command);
+  return JSON.parse(JSON.parse(command.slice(prefix.length, -suffix.length)));
+}
+
+async function runCopiedCli(base, token, command) {
+  return new Promise((resolve, reject) => {
+    const launcher = '"' + process.execPath + '" "' + path.join(root, 'bin/hcanvas.js') + '" ';
+    const fullCommand = command.replace(/^hcanvas\s+/u, launcher) + ' --url "' + base + '" --token "' + token + '"';
+    const child = spawn(fullCommand, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: true });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Copied context command timed out')); }, 20000);
+    child.stdout.on('data', chunk => { stdout += String(chunk); });
+    child.stderr.on('data', chunk => { stderr += String(chunk); });
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('close', code => {
+      clearTimeout(timer);
+      let payload;
+      try { payload = JSON.parse(code === 0 ? stdout : stderr); } catch { payload = { raw: stdout || stderr }; }
+      resolve({ code, payload, stdout, stderr });
+    });
+  });
+}
+
 async function main() {
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-context-copy-'));
   try {
@@ -85,39 +112,44 @@ async function main() {
     await page.locator('[data-nb-cell="nbcell_code"]').waitFor();
     await page.locator('[data-nb-cell="nbcell_code"]').click({ button: 'right', position: { x: 12, y: 12 } });
     await page.locator('[data-context-copy]').click();
-    const cellTarget = await page.evaluate(() => JSON.parse(window.__copiedContexts.at(-1)));
-    assert('Notebook right-click copies exact cell content and all targeting metadata', cellTarget.document.title === 'Context copy' && cellTarget.page.id === 'page_intro' && cellTarget.cell.id === 'nbcell_code' && cellTarget.content.items.length === 1 && cellTarget.content.items[0].source === 'print("actual code")' && cellTarget.windowSessionId.startsWith('session_') && !cellTarget.selection && !('token' in cellTarget), JSON.stringify(cellTarget));
+    const cellCommand = await page.evaluate(() => window.__copiedContexts.at(-1));
+    const cellTarget = copiedTarget(cellCommand);
+    assert('Notebook right-click copies a compact exact cell CLI target without content', cellTarget.document.title === 'Context copy' && cellTarget.page.id === 'page_intro' && cellTarget.cell.id === 'nbcell_code' && !cellTarget.content && cellTarget.windowSessionId.startsWith('session_') && !cellTarget.selection && !cellCommand.includes('print("actual code")') && !('token' in cellTarget) && cellCommand.length < 1200, cellCommand);
 
     await page.locator('[data-nb-cell="nbcell_intro"]').evaluate(element => { element.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })); });
     assert('Notebook range selection includes both cells before copying', await page.locator('[data-nb-cell][aria-selected="true"]').count() === 2, await page.locator('[data-nb-cell][aria-selected="true"]').evaluateAll(cells => cells.map(cell => cell.dataset.nbCell).join(',')));
     await page.locator('[data-nb-cell="nbcell_intro"]').click({ button: 'right', position: { x: 12, y: 12 } });
     await page.locator('[data-context-copy]').click();
-    const multiTarget = await page.evaluate(() => JSON.parse(window.__copiedContexts.at(-1)));
-    assert('Notebook multi-selection copies all and only selected cells', multiTarget.content.items.length === 2 && multiTarget.content.items.map(item => item.id).join(',') === 'nbcell_intro,nbcell_code', JSON.stringify(multiTarget.content));
+    const multiCommand = await page.evaluate(() => window.__copiedContexts.at(-1));
+    const multiTarget = copiedTarget(multiCommand);
+    assert('Notebook multi-selection copies only the primary cell location', multiTarget.cell.id === 'nbcell_intro' && !multiTarget.content && !multiCommand.includes('Actual explanation') && !multiCommand.includes('actual code'), multiCommand);
 
     await page.evaluate(pageId => window.hcanvasAgent.runCode('await hc.ui.click("page:' + pageId + '")'), doc.pages[0].id);
     await page.locator('.block-wrap[data-block-id="block_one"] .block-hit').click();
     await page.locator('.block-wrap[data-block-id="block_two"] .block-hit').click({ modifiers: ['Control'] });
     await page.locator('.block-wrap[data-block-id="block_two"] .block-hit').click({ button: 'right' });
     await page.locator('[data-hc-action="copy-context"]').click();
-    const canvasTarget = await page.evaluate(() => JSON.parse(window.__copiedContexts.at(-1)));
-    assert('Canvas right-click copies selected blocks with concrete data', canvasTarget.content.items.length === 2 && canvasTarget.content.items[0].block.id === 'block_one' && canvasTarget.content.items[1].block.id === 'block_two' && canvasTarget.content.items[0].block.text === 'First shape' && !canvasTarget.selection, JSON.stringify(canvasTarget.content));
+    const canvasCommand = await page.evaluate(() => window.__copiedContexts.at(-1));
+    const canvasTarget = copiedTarget(canvasCommand);
+    assert('Canvas right-click copies the primary block location without block data', canvasTarget.block.id === 'block_one' && !canvasTarget.content && !canvasTarget.selection && !canvasCommand.includes('First shape') && !canvasCommand.includes('Second shape'), canvasCommand);
+    const canvasRun = await runCopiedCli(base, info.token, canvasCommand);
+    assert('copied Canvas command executes directly and resolves the exact block', canvasRun.code === 0 && canvasRun.payload.target.block.id === 'block_one' && canvasRun.payload.result.nodes.length > 0, canvasRun.stderr || canvasRun.stdout);
 
     await page.locator('.page-item[data-page-id="page_intro"]').click({ button: 'right' });
     await page.locator('.page-context-menu').getByText('Copy context', { exact: true }).click();
-    const pageTarget = await page.evaluate(() => JSON.parse(window.__copiedContexts.at(-1)));
-    assert('page right-click copies the whole page only when explicitly chosen', pageTarget.content.kind === 'page' && pageTarget.content.items.length === 2 && pageTarget.content.items[0].source === '# Actual explanation' && pageTarget.page.id === 'page_intro', JSON.stringify(pageTarget.content));
+    const pageCommand = await page.evaluate(() => window.__copiedContexts.at(-1));
+    const pageTarget = copiedTarget(pageCommand);
+    assert('page right-click copies only page targeting metadata', !pageTarget.content && pageTarget.page.id === 'page_intro' && !pageCommand.includes('Actual explanation') && !pageCommand.includes('actual code'), pageCommand);
 
     await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_intro")'));
     const targetFile = path.join(workspace, 'context.json');
     await writeFile(targetFile, JSON.stringify(multiTarget), 'utf8');
-    const script = path.join(workspace, 'read-context.js');
-    await writeFile(script, 'const selection = await hc.selection.get(); return { selectionId: selection.selectionId, source: selection.source, items: selection.items.map(item => ({ id: item.id, source: item.source })) };', 'utf8');
-    const run = await runCli(base, info.token, ['run', '--file', script, '--target', targetFile]);
-    assert('copied context works inline without creating a temporary selection', run.code === 0 && run.payload.result.selectionId.startsWith('sel_inline_') && run.payload.result.items.length === 2 && run.payload.result.items[1].source === 'print("actual code")' && run.payload.audit.some(entry => entry.action === 'selection.get' && entry.ok), run.stderr || run.stdout);
-    assert('inline selection retains native page source and revision', run.payload.result.source.docId === doc.id && run.payload.result.source.pageId === 'page_intro' && run.payload.target.stale === false, run.stdout);
+    const tree = await runCli(base, info.token, ['tree', '--target', targetFile]);
+    assert('compact target file narrows the semantic tree to the primary cell', tree.code === 0 && tree.payload.target.cell.id === 'nbcell_intro' && tree.payload.result.nodes.every(node => node.cellId === 'nbcell_intro'), tree.stderr || tree.stdout);
+    const direct = await runCopiedCli(base, info.token, cellCommand);
+    assert('copied Notebook command executes directly in the system shell', direct.code === 0 && direct.payload.target.cell.id === 'nbcell_code' && direct.payload.result.nodes.every(node => node.cellId === 'nbcell_code'), direct.stderr || direct.stdout);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
-    console.log('Hcanvas right-click context and inline CLI E2E passed');
+    console.log('Hcanvas compact right-click CLI target E2E passed');
   } finally {
     if (browser) await browser.close().catch(() => undefined);
     if (server) server.kill();
