@@ -2287,3 +2287,20 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .hc-data-table-actions button { background:var(--surface-2); color:var(--ink-2); }
 .hc-data-table th, .hc-data-table td { border-color:var(--notebook-border); }
 .hc-data-table th { background:var(--surface-2); color:var(--notebook-text); }
+
+.tool-group { position:relative; flex:0 0 auto; }
+.tool-group > summary { list-style:none; cursor:pointer; }
+.tool-group > summary::-webkit-details-marker { display:none; }
+.tool-group[open] > summary { background:var(--accent-soft); color:var(--accent); }
+.tool-group-menu { position:fixed; z-index:90; display:none; min-width:118px; padding:5px; border:1px solid var(--border); border-radius:10px; background:var(--panel); box-shadow:var(--shadow-md); }
+.tool-group[open] .tool-group-menu { display:grid; gap:2px; }
+.tool-group-menu .tool-btn { display:grid; grid-template-columns:30px minmax(0,1fr); align-items:center; width:100%; min-height:34px; text-align:left; }
+.tool-group-menu .tool-tiny { font-size:10px; text-align:left; }
+.agent-target-disclosure > summary { display:flex; align-items:center; gap:8px; min-width:0; cursor:pointer; color:var(--ink); font-size:11px; font-weight:600; list-style:none; }
+.agent-target-disclosure > summary::-webkit-details-marker { display:none; }
+.agent-target-disclosure > summary::after { content:'›'; margin-left:auto; color:var(--muted); font-size:15px; transition:transform .12s ease; }
+.agent-target-disclosure[open] > summary::after { transform:rotate(90deg); }
+.agent-target-disclosure > summary > span { flex:0 0 auto; }
+.agent-target-disclosure > summary > small { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:9px; font-weight:400; }
+.agent-target-disclosure-body { padding-top:10px; }
+.hc-context-menu { max-height:calc(100vh - 16px); overflow-y:auto; }

@@ -17,6 +17,9 @@ export interface BlockDirectEditOptions {
   applyOps(ops: HcOp[]): Promise<boolean>;
   edit(): void;
   duplicate(): void;
+  cut(): void;
+  copy(): void;
+  paste(): void;
   remove(): void;
   copyContext(blocks: HcBlock[]): void;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
@@ -31,6 +34,7 @@ let popoverClose: (() => void) | null = null;
 let fillMode = false;
 let fillButton: HTMLButtonElement | null = null;
 let contextBlockIds: string[] = [];
+let menuReturnFocus: HTMLElement | null = null;
 
 const SWATCHES = ['#1f2430', '#ffffff', '#f3e8ff', '#a855f7', '#8b5cf6', '#ff3d7f', '#ff8a3d', '#f5c542', '#67cf76', '#37c7b4', '#5a9ee8', '#4562b8'];
 const GRADIENTS: HcGradient[] = [
@@ -81,9 +85,16 @@ function blockIcon(block: HcBlock): string {
 function closeFloating(): void {
   menu?.remove();
   menu = null;
+  menuReturnFocus = null;
   popover?.remove();
   popover = null;
   popoverClose = null;
+}
+
+function closeMenuWithFocus(): void {
+  const target = menuReturnFocus;
+  closeFloating();
+  if (target?.isConnected) target.focus({ preventScroll: true });
 }
 
 function placeFloating(element: HTMLElement, x: number, y: number): void {
@@ -93,17 +104,24 @@ function placeFloating(element: HTMLElement, x: number, y: number): void {
 }
 
 function openMenu(x: number, y: number, blocks: HcBlock[], onAction: (action: string) => void): void {
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   closeFloating();
+  menuReturnFocus = previousFocus;
   const node = document.createElement('div');
   node.className = 'hc-context-menu';
+  node.setAttribute('role', 'menu');
+  node.setAttribute('aria-label', 'Block actions');
   const hasImage = blocks.some(block => block.type === 'image');
   const hasStroke = blocks.some(block => supportsStroke(block));
   const hasArc = blocks.some(block => block.type === 'arc');
   const hasCurve = blocks.length === 1 && blocks[0]?.type === 'curve';
   node.innerHTML = '<div class="hc-context-head">' + escape(blocks.length > 1 ? blocks.length + ' blocks' : (blocks[0]?.name || blocks[0]?.type || 'Block')) + '</div>' +
     '<button type="button" data-hc-action="edit">Edit</button>' +
+    '<button type="button" data-hc-action="cut">Cut</button>' +
+    '<button type="button" data-hc-action="copy">Copy</button>' +
+    '<button type="button" data-hc-action="paste">Paste</button>' +
     '<button type="button" data-hc-action="duplicate">Duplicate</button>' +
-    '<button type="button" data-hc-action="copy-context">Copy context</button>' +
+    '<div class="hc-context-sep"></div><div class="hc-context-label">Agent</div><button type="button" data-hc-action="copy-context">Copy context</button>' +
     '<div class="hc-context-sep"></div>' +
     '<button type="button" data-hc-action="forward">Bring forward</button>' +
     '<button type="button" data-hc-action="backward">Send backward</button>' +
@@ -122,17 +140,31 @@ function openMenu(x: number, y: number, blocks: HcBlock[], onAction: (action: st
     '<div class="hc-context-sep"></div>' +
     (hasImage ? '<div class="hc-context-sep"></div><button type="button" data-hc-action="cutout">Remove image background…</button>' : '') +
     '<div class="hc-context-sep"></div><button type="button" data-hc-action="delete" class="danger">Delete</button>';
+  node.querySelectorAll<HTMLButtonElement>('button').forEach(button => button.setAttribute('role', 'menuitem'));
   node.addEventListener('click', event => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hc-action]');
     if (!button) return;
     const action = button.dataset.hcAction || '';
-    node.remove();
-    if (menu === node) menu = null;
+    closeMenuWithFocus();
     onAction(action);
+  });
+  node.addEventListener('keydown', event => {
+    const items = Array.from(node.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    let next = -1;
+    if (event.key === 'ArrowDown') next = (current + 1 + items.length) % items.length;
+    else if (event.key === 'ArrowUp') next = (current - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    if (next < 0 || !items[next]) return;
+    event.preventDefault();
+    event.stopPropagation();
+    items[next].focus();
   });
   document.body.appendChild(node);
   placeFloating(node, x, y);
   menu = node;
+  node.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
 }
 
 function bindOutsideClose(): void {
@@ -143,7 +175,11 @@ function bindOutsideClose(): void {
   };
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
-    closeFloating();
+    if (menu) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenuWithFocus();
+    } else closeFloating();
   };
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('keydown', onKeyDown, true);
@@ -488,6 +524,8 @@ function showBlockMenu(block: HcBlock, x: number, y: number, insertPoint?: { x: 
   openMenu(x, y, blocks, action => {
     if (action === 'edit') { context?.select([block.id], block.id); context?.edit(); return; }
     if (action === 'duplicate') { context?.select([block.id], block.id); context?.duplicate(); return; }
+    if (action === 'cut' || action === 'copy') { context?.select(blocks.map(item => item.id), block.id); if (action === 'cut') context?.cut(); else context?.copy(); return; }
+    if (action === 'paste') { context?.paste(); return; }
     if (action === 'copy-context') { context?.copyContext(blocks); return; }
     if (action === 'delete') { context?.select(blocks.map(item => item.id), block.id); context?.remove(); return; }
     if (action === 'opacity') { openOpacityPopover(document.querySelector<HTMLElement>('#selOpacityBtn'), blocks); return; }
@@ -768,7 +806,8 @@ export function installBlockDirectEdit(options: BlockDirectEditOptions): void {
     fillButton.innerHTML = '<span class="tool-glyph">▣</span><span class="tool-tiny">Fill</span>';
     fillButton.addEventListener('click', event => { event.stopPropagation(); fillMode = !fillMode; updateFillButton(); });
     const curveTool = rail.querySelector('[data-tool="curve"]');
-    rail.insertBefore(fillButton, curveTool?.nextSibling || rail.querySelector('[data-block="html"]'));
+    if (curveTool?.parentElement) curveTool.parentElement.insertBefore(fillButton, curveTool.nextSibling);
+    else rail.appendChild(fillButton);
     rail.addEventListener('click', event => {
       if (fillMode && (event.target as Element).closest('[data-tool]')) { fillMode = false; updateFillButton(); }
     });

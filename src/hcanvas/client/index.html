@@ -47,7 +47,7 @@
   <aside id="leftbar">
     <div id="sidebarSections" class="sidebar-sections">
     <section class="side-section docs-section" data-sidebar-section="canvases">
-      <div class="side-head"><span class="section-title">Canvases</span><span class="side-head-actions"><button id="newDocMini" class="icon-btn" title="New canvas">+</button></span></div>
+      <div class="side-head"><span class="section-title">Documents</span><span class="side-head-actions"><button id="newDocMini" class="icon-btn" title="New document">+</button></span></div>
       <div id="docsList" class="docs-list"></div>
     </section>
     <section class="side-section pages-section" data-sidebar-section="pages">
@@ -91,24 +91,17 @@
       <div id="toolRail" class="tool-rail" aria-label="Canvas tools">
         <button type="button" class="tool-btn active" data-tool="select" title="Select (V)"><span class="tool-glyph">↖</span><span class="tool-tiny">Select</span></button>
         <button type="button" class="tool-btn" data-tool="hand" title="Hand / pan (H, or hold Space)"><span class="tool-glyph">✋</span><span class="tool-tiny">Pan</span></button>
-        <button type="button" class="tool-btn" data-tool="pen" title="Freehand pen (P)"><span class="tool-glyph">✎</span><span class="tool-tiny">Pen</span></button>
-        <button type="button" class="tool-btn" data-tool="curve" title="Curve tool (C): drag a curved stroke"><span class="tool-glyph">∿</span><span class="tool-tiny">Curve</span></button>
+        <details class="tool-group" id="drawTools"><summary class="tool-btn" tabindex="0" title="Drawing tools (P / C)"><span class="tool-glyph">✎</span><span class="tool-tiny">Draw</span></summary><div class="tool-group-menu" aria-label="Drawing tools"><button type="button" class="tool-btn" data-tool="pen" title="Freehand pen (P)"><span class="tool-glyph">✎</span><span class="tool-tiny">Pen</span></button><button type="button" class="tool-btn" data-tool="curve" title="Curve tool (C): drag a curved stroke"><span class="tool-glyph">∿</span><span class="tool-tiny">Curve</span></button></div></details>
         <button type="button" class="tool-btn" data-tool="arrow" title="Arrow (A)"><span class="tool-glyph">→</span><span class="tool-tiny">Arrow</span></button>
         <button type="button" class="tool-btn" data-tool="eraser" title="Eraser (E)"><span class="tool-glyph">⌫</span><span class="tool-tiny">Erase</span></button>
         <div class="rail-sep"></div>
-        <button type="button" class="tool-btn" data-block="html" title="Insert HTML block (1)"><span class="tool-glyph">HTML</span><span class="tool-tiny">HTML</span></button>
         <button type="button" class="tool-btn" data-block="text" title="Insert text block (2)"><span class="tool-glyph">T</span><span class="tool-tiny">Text</span></button>
-        <button type="button" class="tool-btn" data-block="markdown" title="Insert Markdown block (3)"><span class="tool-glyph">MD</span><span class="tool-tiny">Markdown</span></button>
-        <button type="button" class="tool-btn" data-block="code" title="Insert code block (4)"><span class="tool-glyph">&lt;/&gt;</span><span class="tool-tiny">Code</span></button>
-        <button type="button" class="tool-btn" data-block="math" title="Insert LaTeX formula (7)"><span class="tool-glyph">∑</span><span class="tool-tiny">Formula</span></button>
         <button type="button" class="tool-btn" data-block="shape" title="Insert shape (6)"><span class="tool-glyph">◇</span><span class="tool-tiny">Shape</span></button>
+        <details class="tool-group" id="insertTools"><summary class="tool-btn" tabindex="0" title="Insert HTML, Markdown, code or formula"><span class="tool-glyph">+</span><span class="tool-tiny">Insert</span></summary><div class="tool-group-menu" aria-label="Insert block"><button type="button" class="tool-btn" data-block="html" title="Insert HTML block (1)"><span class="tool-glyph">HTML</span><span class="tool-tiny">HTML</span></button><button type="button" class="tool-btn" data-block="markdown" title="Insert Markdown block (3)"><span class="tool-glyph">MD</span><span class="tool-tiny">Markdown</span></button><button type="button" class="tool-btn" data-block="code" title="Insert code block (4)"><span class="tool-glyph">&lt;/&gt;</span><span class="tool-tiny">Code</span></button><button type="button" class="tool-btn" data-block="math" title="Insert LaTeX formula (7)"><span class="tool-glyph">∑</span><span class="tool-tiny">Formula</span></button></div></details>
         <div class="rail-sep"></div>
         <button type="button" id="undoBtn" class="tool-btn" title="Undo (Ctrl/Cmd + Z)" disabled><span class="tool-glyph">↶</span><span class="tool-tiny">Undo</span></button>
         <button type="button" id="redoBtn" class="tool-btn" title="Redo (Ctrl/Cmd + Shift + Z)" disabled><span class="tool-glyph">↷</span><span class="tool-tiny">Redo</span></button>
-        <div class="rail-sep"></div>
-        <button type="button" id="toggleGrid" class="tool-btn rail-toggle active" title="Toggle dot grid"><span class="tool-glyph">▦</span><span class="tool-tiny">Grid</span></button>
-        <button type="button" id="toggleSnap" class="tool-btn rail-toggle active" title="Snap to 8px"><span class="tool-glyph">⌗</span><span class="tool-tiny">Snap</span></button>
-        <button type="button" id="shortcutsBtn" class="tool-btn" title="Keyboard shortcuts & help"><span class="tool-glyph">?</span><span class="tool-tiny">Help</span></button>
+        <details class="tool-group" id="viewTools"><summary class="tool-btn" tabindex="0" title="Canvas view and help"><span class="tool-glyph">⋯</span><span class="tool-tiny">View</span></summary><div class="tool-group-menu" aria-label="Canvas view"><button type="button" id="toggleGrid" class="tool-btn rail-toggle active" title="Toggle dot grid"><span class="tool-glyph">▦</span><span class="tool-tiny">Grid</span></button><button type="button" id="toggleSnap" class="tool-btn rail-toggle active" title="Snap to 8px"><span class="tool-glyph">⌗</span><span class="tool-tiny">Snap</span></button><button type="button" id="shortcutsBtn" class="tool-btn" title="Keyboard shortcuts & help"><span class="tool-glyph">?</span><span class="tool-tiny">Help</span></button></div></details>
       </div>
       <div id="selectionToolbar" class="selection-toolbar hidden" aria-label="Selection actions">
         <button type="button" id="sendSelectionToAgent" class="sel-btn agent-selection-button" title="Send only the selected blocks to Agent">Agent ↗</button>
@@ -128,8 +121,8 @@
           <option value="middle">Middle</option>
           <option value="bottom">Bottom</option>
         </select>
-        <select id="autoLayoutSelect" class="sel-select" title="Canvas layout, themes and components">
-          <option value="">Auto layout…</option>
+        <select id="autoLayoutSelect" class="sel-select canvas-action-select" title="Arrange selected blocks">
+          <option value="">Layout…</option>
           <option value="stack">Stack</option>
           <option value="row">Row</option>
           <option value="grid2">Grid · 2</option>
@@ -138,6 +131,9 @@
           <option value="distribute-v">Distribute V</option>
           <option value="frame-stack">Frame · Stack</option>
           <option value="frame-grid2">Frame · Grid 2</option>
+        </select>
+        <select id="canvasAdvancedSelect" class="sel-select canvas-action-select" title="Canvas themes, components and diagnostics">
+          <option value="">More…</option>
           <option value="theme-neon">Theme · Neon</option>
           <option value="theme-paper">Theme · Paper</option>
           <option value="theme-mono">Theme · Mono</option>

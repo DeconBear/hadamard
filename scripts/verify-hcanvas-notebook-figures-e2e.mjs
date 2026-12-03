@@ -317,6 +317,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.locator('.nb-block-insert-plus:visible').click();
     await page.locator('[data-insert-figure="canvas"]').click();
     await page.locator('.canvas-figure-draft').waitFor();
+    await page.locator('#drawTools > summary').click();
     await page.locator('[data-tool="pen"]').click();
     await page.mouse.move(500, 340);
     await page.mouse.down();
@@ -374,6 +375,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.locator('.nb-block-insert-plus:visible').click();
     await page.locator('[data-insert-figure="canvas"]').click();
     await page.locator('.canvas-figure-draft').waitFor();
+    await page.locator('#drawTools > summary').click();
     await page.locator('[data-tool="pen"]').click();
     await page.mouse.move(480, 340);
     await page.mouse.down();

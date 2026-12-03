@@ -931,7 +931,7 @@ function bindStaticActions(): void {
     selectBlocks: (ids, primaryId) => setBlockSelection(ids, primaryId),
     toast,
   });
-  installBlockDirectEdit({ viewport: el('viewport'), getPage: activePage, getBlocks: () => activePage()?.blocks || [], getSelectedIds: () => state.selectedBlockIds, getWorldPoint: viewportToWorldPoint, getZoom: () => state.zoom, isLocked: id => { const pg = activePage(); const item = pg?.blocks?.find(block => block.id === id); return Boolean(pg && item && isBlockLocked(pg, item)); }, select: (ids, primary) => setBlockSelection(ids, primary), applyOps: ops => applyOps(ops, { refreshArtboard: true }).then(Boolean), edit: editActiveBlock, duplicate: () => { void duplicateActiveBlock(); }, remove: () => { void deleteSelectedBlocks(); }, copyContext: blocks => { const page = activePage(); if (state.doc && page) copyText(agentTargetLocationCli(canvasContextTarget(state.doc, page, blocks.map(block => block.id), windowSessionId), { workspace: boot.workspace }), 'Copied Agent CLI target'); }, toast });
+  installBlockDirectEdit({ viewport: el('viewport'), getPage: activePage, getBlocks: () => activePage()?.blocks || [], getSelectedIds: () => state.selectedBlockIds, getWorldPoint: viewportToWorldPoint, getZoom: () => state.zoom, isLocked: id => { const pg = activePage(); const item = pg?.blocks?.find(block => block.id === id); return Boolean(pg && item && isBlockLocked(pg, item)); }, select: (ids, primary) => setBlockSelection(ids, primary), applyOps: ops => applyOps(ops, { refreshArtboard: true }).then(Boolean), edit: editActiveBlock, duplicate: () => { void duplicateActiveBlock(); }, cut: () => { void copySelectedBlocks(true); }, copy: () => { void copySelectedBlocks(); }, paste: () => { void pasteBlock(); }, remove: () => { void deleteSelectedBlocks(); }, copyContext: blocks => { const page = activePage(); if (state.doc && page) copyText(agentTargetLocationCli(canvasContextTarget(state.doc, page, blocks.map(block => block.id), windowSessionId), { workspace: boot.workspace }), 'Copied Agent CLI target'); }, toast });
   configureLayersPanel({
     panel: el('layersPanel'), getPage: activePage, getSelectedIds: () => state.selectedBlockIds,
     select: (ids, primary) => setBlockSelection(ids, primary),
@@ -978,12 +978,16 @@ function bindStaticActions(): void {
       cancelInsert();
       const next = tool.dataset.tool;
       state.tool = next === 'hand' || next === 'pen' || next === 'arrow' || next === 'curve' || next === 'eraser' ? next : 'select';
+      const group = tool.closest<HTMLDetailsElement>('details.tool-group');
+      if (group) group.open = false;
       renderToolbarState();
       return;
     }
     const blockButton = (event.target as HTMLElement).closest('[data-block]') as HTMLElement | null;
     if (blockButton) {
       const blockType = blockButton.dataset.block as HcBlock['type'];
+      const group = blockButton.closest<HTMLDetailsElement>('details.tool-group');
+      if (group) group.open = false;
       if (blockType === 'shape') openShapePicker();
       else requestInsert(blockType);
       return;
@@ -991,7 +995,50 @@ function bindStaticActions(): void {
     const target = event.target as HTMLElement;
     if (target.closest('#toggleGrid')) { state.showGrid = !state.showGrid; renderArtboard(); renderToolbarState(); return; }
     if (target.closest('#toggleSnap')) { state.snap = !state.snap; renderToolbarState(); toast(state.snap ? 'Snap: 8px' : 'Snap off', 'info'); return; }
-    if (target.closest('#shortcutsBtn')) { openShortcutsModal(); }
+    if (target.closest('#shortcutsBtn')) { const group = target.closest<HTMLDetailsElement>('details.tool-group'); if (group) group.open = false; openShortcutsModal(); }
+  });
+  const toolGroups = Array.from(document.querySelectorAll<HTMLDetailsElement>('#toolRail details.tool-group'));
+  for (const group of toolGroups) {
+    group.addEventListener('toggle', () => {
+      if (!group.open) return;
+      for (const other of toolGroups) if (other !== group) other.open = false;
+      const summary = group.querySelector('summary')!.getBoundingClientRect();
+      const menu = group.querySelector<HTMLElement>('.tool-group-menu')!;
+      menu.style.left = Math.max(8, Math.min(summary.right + 8, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+      menu.style.top = Math.max(8, Math.min(summary.top, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+    });
+  }
+  document.addEventListener('pointerdown', event => {
+    if ((event.target as Element | null)?.closest('#toolRail')) return;
+    for (const group of toolGroups) group.open = false;
+  });
+  el('toolRail').addEventListener('keydown', event => {
+    const target = event.target as HTMLElement;
+    if (event.key === 'Escape') {
+      const group = target.closest<HTMLDetailsElement>('details.tool-group[open]');
+      if (!group) return;
+      group.open = false;
+      group.querySelector('summary')?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (target.matches('summary') && event.key === 'ArrowDown') {
+      const group = target.closest<HTMLDetailsElement>('details.tool-group')!;
+      group.open = true;
+      group.querySelector<HTMLButtonElement>('.tool-group-menu .tool-btn')?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    const button = target.closest<HTMLButtonElement>('.tool-group-menu .tool-btn');
+    if (!button) return;
+    const buttons = Array.from(button.closest('.tool-group-menu')!.querySelectorAll<HTMLButtonElement>('.tool-btn'));
+    const next = nextSidebarSection(buttons.indexOf(button), event.key, buttons.length);
+    if (next < 0 || !buttons[next]) return;
+    event.preventDefault();
+    event.stopPropagation();
+    buttons[next].focus();
   });
   qs<HTMLButtonElement>('#undoBtn')?.addEventListener('click', () => { void undo(); });
   qs<HTMLButtonElement>('#redoBtn')?.addEventListener('click', () => { void redo(); });
@@ -1013,11 +1060,11 @@ function bindStaticActions(): void {
     if (value) void alignActiveBlock(value);
     (event.target as HTMLSelectElement).value = '';
   });
-  el('autoLayoutSelect').addEventListener('change', event => {
+  document.querySelectorAll<HTMLSelectElement>('.canvas-action-select').forEach(select => select.addEventListener('change', event => {
     const value = (event.target as HTMLSelectElement).value;
     if (value) void runCanvasAction(value, canvasActionContext);
     (event.target as HTMLSelectElement).value = '';
-  });
+  }));
   qs<HTMLDivElement>('.tabs')?.addEventListener('click', event => {
     const target = (event.target as HTMLElement).closest('[data-tab]') as HTMLElement | null;
     if (!target) return;

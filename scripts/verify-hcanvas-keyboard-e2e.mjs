@@ -40,7 +40,7 @@ try {
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], executablePath: candidates.find(candidate => existsSync(candidate)) });
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => { errors.push(error.message); console.error('BROWSER ERROR', error.stack || error.message); });
   await page.goto(info.url, { waitUntil: 'domcontentloaded' });
   await page.locator('.page-open').first().waitFor();
 
@@ -57,6 +57,21 @@ try {
   assert('End activates History', await page.locator('#historyTab').getAttribute('aria-selected') === 'true' && await page.locator('#historyPanel').isVisible());
   await page.keyboard.press('Home');
   assert('Home returns to Inspector', await page.locator('#inspectorTab').getAttribute('aria-selected') === 'true');
+
+  await page.locator('.page-open', { hasText: 'Canvas playground' }).click();
+  await page.locator('.artboard.mode-canvas').waitFor();
+  assert('Canvas tools are grouped without removing their actions', await page.locator('#toolRail > .tool-btn, #toolRail > .tool-group').count() === 11);
+  await page.locator('#drawTools > summary').focus();
+  await page.keyboard.press('ArrowDown');
+  const drawKeyboard = await page.evaluate(() => ({ active: document.activeElement?.outerHTML.slice(0, 200), open: document.querySelector('#drawTools')?.hasAttribute('open') }));
+  assert('Draw group opens and focuses Pen from the keyboard', await page.evaluate(() => document.activeElement?.getAttribute('data-tool') === 'pen'), JSON.stringify(drawKeyboard));
+  await page.keyboard.press('Enter');
+  assert('Choosing Pen closes the tool group', await page.locator('#drawTools').getAttribute('open') === null && await page.locator('[data-tool="pen"]').evaluate(button => button.classList.contains('active')));
+  await page.locator('#insertTools > summary').click();
+  await page.locator('[data-block="markdown"]').click();
+  assert('Insert group activates Markdown placement and closes', await page.locator('#insertTools').getAttribute('open') === null && await page.locator('[data-block="markdown"]').evaluate(button => button.classList.contains('placing')));
+  await page.keyboard.press('Escape');
+  assert('Layout and advanced canvas actions are separated', await page.locator('#autoLayoutSelect option[value="theme-neon"]').count() === 0 && await page.locator('#canvasAdvancedSelect option[value="theme-neon"]').count() === 1);
 
   await page.locator('#projectMenuBtn').click();
   await page.locator('#hubSettingsBtn').click();
@@ -86,6 +101,32 @@ try {
   await page.keyboard.press('Escape');
   assert('Agent close restores the selection trigger focus', await page.locator('.agent-handoff').count() === 0 && await page.evaluate(() => document.activeElement?.id === 'sendSelectionToAgent'));
   assert('Dialog close removes background inert state', await page.locator('#app').getAttribute('inert') === null);
+
+  const cutId = await page.locator('.block-wrap.selected').getAttribute('data-block-id');
+  await page.locator('.block-wrap.selected .block-hit').click({ button: 'right' });
+  assert('Block context menu focuses the first menuitem', await page.evaluate(() => document.activeElement?.getAttribute('data-hc-action') === 'edit'));
+  await page.keyboard.press('ArrowDown');
+  assert('ArrowDown reaches Cut', await page.evaluate(() => document.activeElement?.getAttribute('data-hc-action') === 'cut'));
+  await page.keyboard.press('End');
+  assert('End reaches the last block action', await page.evaluate(() => document.activeElement?.getAttribute('data-hc-action') === 'delete'));
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(id => !document.querySelector('[data-block-id="' + id + '"]'), cutId);
+  assert('Context menu Cut removes the selected block', true);
+  const beforePaste = await page.locator('.block-wrap').count();
+  await page.locator('.block-wrap .block-hit').first().click({ button: 'right' });
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  assert('Three downward moves reach Paste', await page.evaluate(() => document.activeElement?.getAttribute('data-hc-action') === 'paste'));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(count => document.querySelectorAll('.block-wrap').length === count + 1, beforePaste);
+  assert('Context menu Paste creates a block', true);
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(count => document.querySelectorAll('.block-wrap').length === count, beforePaste);
+  assert('Undo reverts context menu Paste', true);
   assert('Keyboard flow has no browser errors', errors.length === 0, errors.join('; '));
   console.log('Hcanvas keyboard E2E passed');
 } finally {

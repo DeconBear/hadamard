@@ -78,6 +78,8 @@ async function main() {
     });
     await page.goto(base, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.hcanvasAgent?.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_intro'));
+    assert('Inspector keeps Agent details collapsed until requested', await page.locator('.agent-target-disclosure').getAttribute('open') === null);
+    await page.locator('.agent-target-disclosure > summary').click();
     await page.locator('#copyAgentTargetBtn').click();
     const inspectorTarget = await page.evaluate(() => JSON.parse(window.__copiedTargets.at(-1)));
     assert('Inspector copies named document, page and window target', inspectorTarget.document.title === 'CV Notebook' && inspectorTarget.page.title === 'Figures' && inspectorTarget.windowSessionId.startsWith('session_') && inspectorTarget.source.docId === doc.id && !('token' in inspectorTarget), JSON.stringify(inspectorTarget));
@@ -87,7 +89,7 @@ async function main() {
 
     await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_intro")'));
     await page.locator('[data-nb-cell="nbcell_code"]').waitFor();
-    assert('Inspector follows page navigation with readable names', (await page.locator('.agent-target-title').textContent()).includes('Introduction'));
+    assert('Inspector follows page navigation with readable names', (await page.locator('.agent-target-disclosure > summary').textContent()).includes('Introduction'));
     await page.locator('[data-nb-cell="nbcell_code"]').click({ position: { x: 8, y: 8 } });
     await page.locator('[data-nb-agent]').click();
     await page.locator('#agentHandoffTitle').waitFor();

@@ -29,15 +29,14 @@ function row(label: string, value: string, buttonId: string): string {
 
 export function agentIdsMarkup(target: HcAgentTarget): string {
   const item = target.cell || target.block;
-  return '<section class="inspector-section agent-id-section"><div class="inspector-title">' + esc(translatePhrase('Agent target')) + '</div>' +
-    '<div class="agent-target-title"><strong>' + esc(target.document.title) + '</strong><span>' + esc(target.page.title) + '</span></div>' +
-    '<div class="agent-target-meta">' + esc((item ? item.type + ' · ' : '') + 'revision ' + target.revision + (target.stale ? ' · stale' : '')) + '</div>' +
+  return '<section class="inspector-section agent-id-section"><details class="agent-target-disclosure"><summary><span>' + esc(translatePhrase('Agent target')) + '</span><small>' + esc(target.document.title + ' / ' + target.page.title) + '</small></summary>' +
+    '<div class="agent-target-disclosure-body"><div class="agent-target-meta">' + esc((item ? item.type + ' · ' : '') + 'revision ' + target.revision + (target.stale ? ' · stale' : '')) + '</div>' +
     '<div class="agent-target-actions"><button type="button" class="btn tiny primary" id="copyAgentTargetBtn">Copy target</button><button type="button" class="btn tiny" id="copyAgentCliBtn">Copy CLI command</button></div>' +
     '<details class="agent-target-advanced"><summary>Advanced IDs</summary>' + row('Canvas ID', target.document.id, 'copyCanvasIdBtn') + row('Page ID', target.page.id, 'copyPageIdBtn') +
     (target.windowSessionId ? '<div class="agent-target-raw"><span>Window session</span><code>' + esc(target.windowSessionId) + '</code></div>' : '') +
     (item ? '<div class="agent-target-raw"><span>' + esc(item.type) + '</span><code>' + esc(item.id) + '</code></div>' : '') +
     (target.selection ? '<div class="agent-target-raw"><span>Temporary selection</span><code>' + esc(target.selection.id) + '</code><small>Expires ' + esc(target.selection.expiresAt) + '</small></div>' : '') + '</details>' +
-    '<p class="muted">Names for people, IDs for exact targeting. No service token is copied.</p></section>';
+    '<p class="muted">Names for people, IDs for exact targeting. No service token is copied.</p></div></details></section>';
 }
 
 export function bindAgentIdButtons(root: HTMLElement, target: HcAgentTarget, copy: CopyAgentId): void {
