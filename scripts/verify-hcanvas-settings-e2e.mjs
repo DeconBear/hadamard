@@ -79,6 +79,22 @@ async function main() {
   assert('Settings exposes update preferences', await page.locator('#settings-auto-check').count() === 1 && await page.locator('#settings-update-channel').count() === 1);
   assert('Settings exposes Notebook cache budget and cleanup', await page.locator('#settings-output-cache').count() === 1 && await page.locator('#settings-clear-output-cache').count() === 1);
   assert('Settings exposes HTML export output option', await page.locator('#settings-html-export-outputs').count() === 1);
+  assert('Settings offers four visual appearance styles', await page.locator('[data-appearance]').count() === 4);
+  for (const appearance of ['porcelain', 'warm', 'sage', 'midnight']) {
+    await page.locator('[data-appearance="' + appearance + '"]').click();
+    await page.waitForFunction(id => document.documentElement.dataset.hcanvasTheme === id && document.querySelector('[data-appearance="' + id + '"]')?.getAttribute('aria-pressed') === 'true' && !document.querySelector('[data-appearance="' + id + '"]')?.disabled, appearance);
+    const appearanceSettings = await (await fetch(base + '/api/settings', { headers })).json();
+    assert('Appearance ' + appearance + ' applies and persists immediately', appearanceSettings.settings?.appearance === appearance);
+    const colorScheme = await page.evaluate(() => document.documentElement.style.colorScheme);
+    assert('Appearance ' + appearance + ' exposes the correct native color scheme', colorScheme === (appearance === 'midnight' ? 'dark' : 'light'));
+  }
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1200);
+  assert('Appearance survives a full page reload through boot config', await page.evaluate(() => document.documentElement.dataset.hcanvasTheme) === 'midnight');
+  await page.locator('#projectMenuBtn').click();
+  await page.locator('#hubSettingsBtn').click();
+  await page.locator('.settings-modal').waitFor();
+  assert('Settings restores the selected appearance card', await page.locator('[data-appearance="midnight"]').getAttribute('aria-pressed') === 'true');
   const pythonInput = page.locator('#settings-runtime-python');
   await pythonInput.fill(process.execPath);
   await page.locator('[data-test-runtime="python"]').click();
@@ -90,12 +106,26 @@ async function main() {
   await page.waitForFunction(() => document.querySelector('#settings-save-status')?.textContent?.includes('Saved'), null, { timeout: 10_000 }).catch(() => undefined);
   const saved = await (await fetch(base + '/api/settings', { headers })).json();
   assert('Settings persist configured Python path', saved.settings?.runtimes?.python === process.execPath, JSON.stringify(saved.settings?.runtimes));
-  assert('Settings persist language, default kernel and cache budget', saved.settings?.language === 'zh' && saved.settings?.notebook?.defaultKernel === 'cpp' && saved.settings?.notebook?.outputCacheBytes === 4 * 1024 * 1024 && saved.settings?.notebook?.htmlExportIncludeOutputs === true);
+  assert('Settings persist language, appearance, default kernel and cache budget', saved.settings?.language === 'zh' && saved.settings?.appearance === 'midnight' && saved.settings?.notebook?.defaultKernel === 'cpp' && saved.settings?.notebook?.outputCacheBytes === 4 * 1024 * 1024 && saved.settings?.notebook?.htmlExportIncludeOutputs === true);
   await page.locator('.settings-modal [data-close]').first().click();
   await page.locator('#hubCloseBtn').click();
   await page.locator('#addPageMini').click();
   await page.locator('[data-notebook-page]').click();
   await page.waitForFunction(() => Boolean(document.querySelector('.notebook-page-host')), null, { timeout: 15_000 });
+  const notebookTheme = await page.locator('.notebook-page-host').evaluate(host => {
+    const rootStyle = getComputedStyle(document.documentElement);
+    return {
+      theme: document.documentElement.dataset.hcanvasTheme,
+      host: getComputedStyle(host).backgroundColor,
+      expectedHost: rootStyle.getPropertyValue('--notebook-bg').trim(),
+      code: getComputedStyle(host.querySelector('.nb-code-input')).backgroundColor,
+      expectedCode: rootStyle.getPropertyValue('--notebook-code-bg').trim(),
+      panel: getComputedStyle(host.querySelector('.nb-variable-panel')).backgroundColor,
+      expectedPanel: rootStyle.getPropertyValue('--notebook-panel').trim(),
+    };
+  });
+  const rgb = value => value.startsWith('#') ? 'rgb(' + [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16)).join(', ') + ')' : value;
+  assert('Dark appearance reaches Notebook background, code and variable panel', notebookTheme.theme === 'midnight' && notebookTheme.host === rgb(notebookTheme.expectedHost) && notebookTheme.code === rgb(notebookTheme.expectedCode) && notebookTheme.panel === rgb(notebookTheme.expectedPanel), JSON.stringify(notebookTheme));
   const state = await (await fetch(base + '/api/state', { headers })).json();
   const activeDoc = await (await fetch(base + '/api/docs/' + state.active.docId, { headers })).json();
   const notebookPage = activeDoc.doc.pages.find(item => item.extension?.format === 'hadamard-notebook');

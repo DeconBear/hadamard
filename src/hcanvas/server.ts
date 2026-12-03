@@ -25,7 +25,8 @@ import { validatePluginManifest } from './pluginManifest.js';
 import { listProjects } from './projectRegistry.js';
 import { HcFileConflictError, HcFileService } from './fileWorkspace.js';
 import { HcAssetService } from './assets.js';
-import { hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, updateHcanvasSettings, writeHcanvasLanguage } from './dataRoot.js';
+import { hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, readHcanvasSettingsSync, updateHcanvasSettings, writeHcanvasLanguage } from './dataRoot.js';
+import { isHcanvasAppearance, normalizeHcanvasAppearance } from './appearance.js';
 import { detectAllRuntimes, detectRuntime, probeRuntime } from './runtimes.js';
 import { buildLayoutRead, buildLintReport } from './agentLayout.js';
 import { compactApplyResult } from './agentApply.js';
@@ -232,9 +233,10 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           mode: 'standalone',
           version: HCANVAS_VERSION,
           language: readHcanvasLanguageSync(),
+          appearance: normalizeHcanvasAppearance(readHcanvasSettingsSync().appearance),
         };
         html = html.replace('__HCANVAS_BOOT_JSON__', escapeJsonForHtml(boot));
-        html = html.replace('<html lang="en">', '<html lang="' + (boot.language === 'zh' ? 'zh-CN' : 'en') + '">');
+        html = html.replace('<html lang="en">', '<html lang="' + (boot.language === 'zh' ? 'zh-CN' : 'en') + '" data-hcanvas-theme="' + boot.appearance + '">');
         text(res, 200, html, 'text/html; charset=utf-8');
         return;
       }
@@ -623,6 +625,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HcValidationError('Settings payload must be an object');
         const settings = await updateHcanvasSettings({
           ...(body.language === 'zh' || body.language === 'en' ? { language: body.language } : {}),
+          ...(isHcanvasAppearance(body.appearance) ? { appearance: body.appearance } : {}),
           ...(body.runtimes && typeof body.runtimes === 'object' && !Array.isArray(body.runtimes) ? { runtimes: body.runtimes } : {}),
           ...(body.notebook && typeof body.notebook === 'object' && !Array.isArray(body.notebook) ? { notebook: body.notebook } : {}),
           ...(body.updates && typeof body.updates === 'object' && !Array.isArray(body.updates) ? { updates: body.updates } : {}),

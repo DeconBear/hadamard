@@ -3,6 +3,8 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { isHcanvasAppearance, type HcanvasAppearance } from './appearance.js';
+
 export type HcanvasLanguage = 'en' | 'zh';
 export type HcanvasRuntimeKind = 'python' | 'octave' | 'cpp';
 export type HcanvasUpdateChannel = 'stable' | 'preview';
@@ -30,6 +32,7 @@ export interface HcanvasUpdateSettings {
 export interface HcanvasSettings {
   dataRoot?: string;
   language?: HcanvasLanguage;
+  appearance?: HcanvasAppearance;
   runtimes?: HcanvasRuntimeSettings;
   notebook?: HcanvasNotebookSettings;
   updates?: HcanvasUpdateSettings;
@@ -128,6 +131,7 @@ export async function updateHcanvasSettings(patch: Partial<HcanvasSettings>): Pr
     if (value) next.dataRoot = path.resolve(value); else delete next.dataRoot;
   }
   if (patch.language === 'zh' || patch.language === 'en') next.language = patch.language;
+  if (isHcanvasAppearance(patch.appearance)) next.appearance = patch.appearance;
   if ('runtimes' in patch) next.runtimes = normalizeRuntimeSettings(patch.runtimes, current.runtimes);
   if ('notebook' in patch) next.notebook = normalizeNotebookSettings(patch.notebook, current.notebook);
   if ('updates' in patch) next.updates = normalizeUpdateSettings(patch.updates, current.updates);

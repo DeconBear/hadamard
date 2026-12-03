@@ -92,7 +92,9 @@ import { SHORTCUTS_MODAL_HTML } from './shortcuts.js';
 import { installNotebookTableActions } from './notebookTableActions.js';
 import { refreshWorkspace } from './workspaceRefresh.js';
 import { esc, genId, toHex } from './utils.js';
-interface BootConfig { token: string; workspace: string; mode?: string; version?: string; language?: 'en' | 'zh'; }
+import { applyHcanvasAppearance } from './appearance.js';
+import type { HcanvasAppearance } from '../appearance.js';
+interface BootConfig { token: string; workspace: string; mode?: string; version?: string; language?: 'en' | 'zh'; appearance?: HcanvasAppearance; }
 interface DocSummary { id: string; title: string; revision: number; pages: number; updatedAt: string; pendingProposals: number; }
 interface PresenceEntry { id: string; actor: string; docId: string; docTitle: string; pageId?: string; pageName: string; selection?: string[]; createdAt: string; updatedAt: string; stale: boolean; }
 interface MasterSummary { id: string; name: string; mode: string; width: number; height: number; background?: string; createdAt: string; html?: string; blocks?: HcBlock[]; }
@@ -119,6 +121,7 @@ declare global {
   }
 }
 const boot = JSON.parse(document.getElementById('hc-boot')?.textContent || '{}') as BootConfig;
+applyHcanvasAppearance(boot.appearance);
 startLocalization(boot.language === 'zh' ? 'zh' : 'en');
 function el<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);

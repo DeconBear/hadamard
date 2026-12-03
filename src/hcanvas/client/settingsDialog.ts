@@ -1,5 +1,7 @@
 import { getLanguage, setLanguage } from './i18n.js';
 import { esc } from './utils.js';
+import { applyHcanvasAppearance } from './appearance.js';
+import { normalizeHcanvasAppearance, type HcanvasAppearance } from '../appearance.js';
 
 export interface RuntimeProbe {
   kind: 'python' | 'octave' | 'cpp';
@@ -20,9 +22,23 @@ export interface RuntimeSettings {
 export interface SettingsPayload {
   dataRoot?: string;
   language?: 'en' | 'zh';
+  appearance?: HcanvasAppearance;
   runtimes?: RuntimeSettings;
-  notebook?: { defaultKernel?: string; outputCacheBytes?: number };
+  notebook?: { defaultKernel?: string; outputCacheBytes?: number; htmlExportIncludeOutputs?: boolean };
   updates?: { autoCheck?: boolean; autoDownload?: boolean; channel?: 'stable' | 'preview' };
+}
+
+const APPEARANCE_OPTIONS: Array<{ id: HcanvasAppearance; name: string; hint: string; background: string; panel: string; accent: string }> = [
+  { id: 'warm', name: 'Warm paper', hint: 'Soft ivory and violet', background: '#f7f4ec', panel: '#fbfaf7', accent: '#6d5bd0' },
+  { id: 'porcelain', name: 'Porcelain', hint: 'Clean white and blue', background: '#f5f6f8', panel: '#ffffff', accent: '#4f63d7' },
+  { id: 'sage', name: 'Sage', hint: 'Muted green and stone', background: '#f1f4ec', panel: '#fcfdf9', accent: '#487a64' },
+  { id: 'midnight', name: 'Midnight', hint: 'Dark slate and lavender', background: '#151922', panel: '#202632', accent: '#a99af4' },
+];
+
+function appearanceCard(option: typeof APPEARANCE_OPTIONS[number], selected: HcanvasAppearance): string {
+  return '<button type="button" class="settings-appearance-card" data-appearance="' + option.id + '" aria-pressed="' + String(option.id === selected) + '">' +
+    '<span class="settings-appearance-preview" style="--preview-bg:' + option.background + ';--preview-panel:' + option.panel + ';--preview-accent:' + option.accent + '"><span></span><span></span><i></i></span>' +
+    '<span class="settings-appearance-copy"><strong>' + esc(option.name) + '</strong><small>' + esc(option.hint) + '</small></span><span class="settings-appearance-check" aria-hidden="true">✓</span></button>';
 }
 
 interface SettingsResponse {
@@ -104,6 +120,7 @@ export async function openSettingsDialog(deps: SettingsDialogDeps): Promise<void
   const probeFor = (kind: 'python' | 'octave' | 'cpp'): RuntimeProbe | undefined => probes.find(item => item.kind === kind);
   const language = settings.language || getLanguage();
   const defaultKernel = settings.notebook?.defaultKernel || 'python';
+  let selectedAppearance = normalizeHcanvasAppearance(settings.appearance);
   const html = '<div class="modal settings-modal">' +
     '<div class="modal-head"><div><strong>Settings</strong><small>' + esc(configPath) + '</small></div><button class="icon-btn" data-close>×</button></div>' +
     '<div class="modal-body settings-body">' +
@@ -111,6 +128,7 @@ export async function openSettingsDialog(deps: SettingsDialogDeps): Promise<void
         '<div class="settings-row"><div class="settings-label"><strong>Interface language</strong><small>Applies to the editor and project hub.</small></div><select id="settings-language"><option value="en"' + (language === 'en' ? ' selected' : '') + '>English</option><option value="zh"' + (language === 'zh' ? ' selected' : '') + '>中文</option></select></div>' +
         '<div class="settings-row"><div class="settings-label"><strong>Data location</strong><small>' + esc(dataRoot?.dataRoot || settings.dataRoot || 'Resolved from Hcanvas settings') + '</small></div><button type="button" class="btn tiny" id="settings-change-data-root">Change…</button></div>' +
       '</section>' +
+      '<section class="settings-section"><h3>Appearance</h3><p class="settings-note">Choose an interface style. Your selection is applied and saved immediately.</p><div class="settings-appearance-grid" role="group" aria-label="Interface style">' + APPEARANCE_OPTIONS.map(option => appearanceCard(option, selectedAppearance)).join('') + '</div></section>' +
       '<section class="settings-section"><h3>Language runtimes</h3><p class="settings-note">Leave empty to detect from PATH. Changes apply to new kernel sessions.</p>' +
         runtimeRow('python', 'Python', 'Interpreter used by the Python kernel.', runtimeValue('python'), probeFor('python')) +
         runtimeRow('octave', 'GNU Octave', 'Executable used by the Octave kernel.', runtimeValue('octave'), probeFor('octave')) +
@@ -138,6 +156,33 @@ export async function openSettingsDialog(deps: SettingsDialogDeps): Promise<void
     const target = document.getElementById('settings-save-status') || document.getElementById('settings-runtime-status');
     if (target) { target.textContent = message; target.className = 'settings-status ' + kind; }
   };
+  const appearanceButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-appearance]'));
+  const renderAppearanceSelection = (): void => {
+    for (const button of appearanceButtons) button.setAttribute('aria-pressed', String(button.dataset.appearance === selectedAppearance));
+  };
+  for (const button of appearanceButtons) {
+    button.addEventListener('click', async () => {
+      const next = normalizeHcanvasAppearance(button.dataset.appearance);
+      if (next === selectedAppearance) return;
+      const previous = selectedAppearance;
+      selectedAppearance = next;
+      applyHcanvasAppearance(next);
+      renderAppearanceSelection();
+      for (const item of appearanceButtons) item.disabled = true;
+      try {
+        const result = await deps.request<SettingsResponse>('/api/settings', { method: 'PUT', body: JSON.stringify({ appearance: next }) });
+        settings = result.settings;
+        status(APPEARANCE_OPTIONS.find(option => option.id === next)?.name + ' applied and saved', 'success');
+      } catch (error) {
+        selectedAppearance = previous;
+        applyHcanvasAppearance(previous);
+        renderAppearanceSelection();
+        status(error instanceof Error ? error.message : String(error), 'error');
+      } finally {
+        for (const item of appearanceButtons) item.disabled = false;
+      }
+    });
+  }
   const readRuntimeInputs = (): RuntimeSettings => {
     const result: RuntimeSettings = {};
     for (const kind of ['python', 'octave', 'cpp'] as const) {
@@ -284,6 +329,7 @@ export async function openSettingsDialog(deps: SettingsDialogDeps): Promise<void
       const languageValue = (document.getElementById('settings-language') as HTMLSelectElement).value === 'zh' ? 'zh' : 'en';
       const payload: SettingsPayload = {
         language: languageValue,
+        appearance: selectedAppearance,
         runtimes: readRuntimeInputs(),
         notebook: { defaultKernel: (document.getElementById('settings-default-kernel') as HTMLSelectElement).value, outputCacheBytes: Math.max(0, Math.min(64, Number((document.getElementById('settings-output-cache') as HTMLInputElement).value) || 0)) * 1024 * 1024, htmlExportIncludeOutputs: (document.getElementById('settings-html-export-outputs') as HTMLInputElement).checked },
         updates: {

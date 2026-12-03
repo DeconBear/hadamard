@@ -45,20 +45,24 @@ async function api<T>(server: HcServer, route: string, init: RequestInit = {}): 
 }
 
 describe('hcanvas settings API', () => {
-  it('reads and updates language, runtime and notebook settings', async () => {
+  it('reads and updates appearance, language, runtime and notebook settings', async () => {
     const server = await start();
     const initial = await api<{ settings: Record<string, unknown>; configPath: string }>(server, '/api/settings');
     expect(initial.configPath).toContain('hcanvas-settings.json');
-    const updated = await api<{ settings: { language?: string; runtimes?: Record<string, string>; notebook?: { defaultKernel?: string }; updates?: { autoCheck?: boolean } } }>(server, '/api/settings', {
+    const updated = await api<{ settings: { language?: string; appearance?: string; runtimes?: Record<string, string>; notebook?: { defaultKernel?: string }; updates?: { autoCheck?: boolean } } }>(server, '/api/settings', {
       method: 'PUT',
-      body: JSON.stringify({ language: 'zh', runtimes: { python: process.execPath, cpp: process.execPath }, notebook: { defaultKernel: 'cpp' }, updates: { autoCheck: true, channel: 'preview' } }),
+      body: JSON.stringify({ language: 'zh', appearance: 'midnight', runtimes: { python: process.execPath, cpp: process.execPath }, notebook: { defaultKernel: 'cpp' }, updates: { autoCheck: true, channel: 'preview' } }),
     });
     expect(updated.settings.language).toBe('zh');
+    expect(updated.settings.appearance).toBe('midnight');
     expect(updated.settings.runtimes?.python).toBe(process.execPath);
     expect(updated.settings.notebook?.defaultKernel).toBe('cpp');
     expect(updated.settings.updates?.autoCheck).toBe(true);
     const reread = await api<{ settings: typeof updated.settings }>(server, '/api/settings');
     expect(reread.settings).toEqual(updated.settings);
+    const invalidAppearance = await api<{ settings: typeof updated.settings }>(server, '/api/settings', { method: 'PUT', body: JSON.stringify({ appearance: 'unknown' }) });
+    expect(invalidAppearance.settings.appearance).toBe('midnight');
+    expect(invalidAppearance.settings.language).toBe('zh');
   });
 
   it('detects and tests runtime commands through the settings-aware API', async () => {
