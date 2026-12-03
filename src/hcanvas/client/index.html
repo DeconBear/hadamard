@@ -160,16 +160,16 @@
 
   <aside id="rightbar">
     <div id="rightbarResizer" class="sidebar-resizer" title="Drag to resize · double-click to collapse"></div>
-    <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="inspector" title="Inspect and edit page and block properties">Inspector</button>
-      <button class="tab" data-tab="layers" title="Layers: stacking order, select and reorder blocks">Layers</button>
-      <button class="tab" data-tab="proposals" title="Review pending agent proposals before applying them">Proposals <span id="proposalCount" class="tab-count hidden">0</span></button>
-      <button class="tab" data-tab="history" title="Browse, diff and restore saved revisions">History</button>
+    <div class="tabs" role="tablist" aria-label="Document panels">
+      <button class="tab active" id="inspectorTab" role="tab" aria-selected="true" aria-controls="inspectorPanel" data-tab="inspector" title="Inspect and edit page and block properties">Inspector</button>
+      <button class="tab" id="layersTab" role="tab" aria-selected="false" aria-controls="layersPanel" tabindex="-1" data-tab="layers" title="Layers: stacking order, select and reorder blocks">Layers</button>
+      <button class="tab" id="proposalsTab" role="tab" aria-selected="false" aria-controls="proposalsPanel" tabindex="-1" data-tab="proposals" title="Review pending agent proposals before applying them">Proposals <span id="proposalCount" class="tab-count hidden">0</span></button>
+      <button class="tab" id="historyTab" role="tab" aria-selected="false" aria-controls="historyPanel" tabindex="-1" data-tab="history" title="Browse, diff and restore saved revisions">History</button>
     </div>
-    <div id="inspectorPanel" class="panel"></div>
-    <div id="layersPanel" class="panel hidden"></div>
-    <div id="proposalsPanel" class="panel hidden"></div>
-    <div id="historyPanel" class="panel hidden"></div>
+    <div id="inspectorPanel" class="panel" role="tabpanel" aria-labelledby="inspectorTab"></div>
+    <div id="layersPanel" class="panel hidden" role="tabpanel" aria-labelledby="layersTab"></div>
+    <div id="proposalsPanel" class="panel hidden" role="tabpanel" aria-labelledby="proposalsTab"></div>
+    <div id="historyPanel" class="panel hidden" role="tabpanel" aria-labelledby="historyTab"></div>
   </aside>
 </div>
 <div id="projectHub" class="project-hub hidden" aria-label="Project manager">

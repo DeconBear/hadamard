@@ -1,0 +1,95 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const root = path.resolve(import.meta.dirname, '..');
+const port = Number(process.env.HCANVAS_KEYBOARD_E2E_PORT || 4393);
+let browser;
+let server;
+let workspace;
+const assert = (name, condition, detail = '') => {
+  console.log((condition ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
+  if (!condition) throw new Error(name + (detail ? ': ' + detail : ''));
+};
+
+try {
+  workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-keyboard-'));
+  server = spawn(process.execPath, ['bin/hcanvas.js', 'serve', '--workspace', workspace, '--port', String(port)], {
+    cwd: root,
+    env: { ...process.env, HCANVAS_CONFIG_HOME: path.join(workspace, '.config'), HCANVAS_HOME: path.join(workspace, '.home') },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  const info = await new Promise((resolve, reject) => {
+    let output = '';
+    const timer = setTimeout(() => reject(new Error('Server start timeout: ' + output)), 30000);
+    server.stdout.on('data', chunk => {
+      output += String(chunk);
+      for (const line of output.split(/\r?\n/)) {
+        if (!line.trim().startsWith('{')) continue;
+        try { const value = JSON.parse(line); if (value.url && value.token) { clearTimeout(timer); resolve(value); return; } } catch { }
+      }
+    });
+    server.once('error', reject);
+    server.once('exit', code => { clearTimeout(timer); reject(new Error('Server exited ' + code + ': ' + output)); });
+  });
+  const candidates = [process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright', 'chromium-1234', 'chrome-win64', 'chrome.exe')].filter(Boolean);
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], executablePath: candidates.find(candidate => existsSync(candidate)) });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(info.url, { waitUntil: 'domcontentloaded' });
+  await page.locator('.page-open').first().waitFor();
+
+  const unnamed = await page.locator('#inspectorPanel input, #inspectorPanel textarea, #inspectorPanel select').evaluateAll(nodes => nodes.filter(node => {
+    const id = node.getAttribute('aria-labelledby');
+    return !node.getAttribute('aria-label') && !(id && document.getElementById(id)?.textContent);
+  }).map(node => node.id || node.outerHTML.slice(0, 100)));
+  assert('Inspector fields expose accessible labels', unnamed.length === 0, JSON.stringify(unnamed));
+  assert('Document panel tabs expose tab semantics', await page.locator('.tabs [role="tab"]').count() === 4 && await page.locator('#inspectorTab').getAttribute('aria-selected') === 'true');
+  await page.locator('#inspectorTab').focus();
+  await page.keyboard.press('ArrowRight');
+  assert('ArrowRight activates Layers', await page.locator('#layersTab').getAttribute('aria-selected') === 'true' && await page.locator('#layersPanel').isVisible());
+  await page.keyboard.press('End');
+  assert('End activates History', await page.locator('#historyTab').getAttribute('aria-selected') === 'true' && await page.locator('#historyPanel').isVisible());
+  await page.keyboard.press('Home');
+  assert('Home returns to Inspector', await page.locator('#inspectorTab').getAttribute('aria-selected') === 'true');
+
+  await page.locator('#projectMenuBtn').click();
+  await page.locator('#hubSettingsBtn').click();
+  await page.locator('.settings-modal').waitFor();
+  assert('Settings has modal semantics and receives focus', await page.locator('.settings-modal').getAttribute('role') === 'dialog' && await page.locator('.settings-modal').getAttribute('aria-modal') === 'true' && await page.evaluate(() => Boolean(document.activeElement?.closest('.settings-modal'))));
+  assert('Dialog background is inert', await page.locator('#app').getAttribute('inert') !== null && await page.locator('#projectHub').getAttribute('inert') !== null);
+  await page.locator('.settings-modal [data-close]').first().focus();
+  await page.keyboard.press('Shift+Tab');
+  assert('Shift+Tab wraps to the last Settings control', await page.evaluate(() => document.activeElement?.id === 'settings-save'));
+  await page.keyboard.press('Tab');
+  assert('Tab wraps back to the first Settings control', await page.evaluate(() => document.activeElement?.matches('.settings-modal [data-close]')));
+  await page.keyboard.press('Escape');
+  assert('Escape closes only Settings above Projects', await page.locator('.settings-modal').count() === 0 && await page.locator('#projectHub').isVisible());
+  assert('Closing Settings restores its trigger focus', await page.evaluate(() => document.activeElement?.id === 'hubSettingsBtn'));
+  await page.keyboard.press('Escape');
+  assert('A second Escape closes Projects', !(await page.locator('#projectHub').isVisible()));
+
+  await page.locator('.page-open', { hasText: 'Canvas playground' }).click();
+  await page.locator('.artboard.mode-canvas').waitFor();
+  await page.locator('.block-wrap .block-hit').first().click();
+  await page.locator('#sendSelectionToAgent').click();
+  await page.locator('.agent-handoff').waitFor();
+  assert('Agent dialog receives its code editor focus', await page.evaluate(() => document.activeElement?.id === 'agentCodeInput'));
+  await page.locator('[data-agent-close]').focus();
+  await page.keyboard.press('Shift+Tab');
+  assert('Agent dialog traps backwards focus', await page.evaluate(() => Boolean(document.activeElement?.closest('.agent-handoff'))));
+  await page.keyboard.press('Escape');
+  assert('Agent close restores the selection trigger focus', await page.locator('.agent-handoff').count() === 0 && await page.evaluate(() => document.activeElement?.id === 'sendSelectionToAgent'));
+  assert('Dialog close removes background inert state', await page.locator('#app').getAttribute('inert') === null);
+  assert('Keyboard flow has no browser errors', errors.length === 0, errors.join('; '));
+  console.log('Hcanvas keyboard E2E passed');
+} finally {
+  await browser?.close().catch(() => undefined);
+  server?.kill();
+  if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => undefined);
+}

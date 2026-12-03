@@ -20,7 +20,7 @@ import { openFormulaEditing } from './formulaEditing.js';
 import { closeHtmlFormulaEditor } from './htmlFormulaEditor.js';
 import { renderLatexInElement } from './formulaText.js';
 import { bindSidebarSections } from './sidebarCollapse.js';
-import { initSidebarLayout } from './sidebarLayout.js';
+import { initSidebarLayout, nextSidebarSection } from './sidebarLayout.js';
 import { installPluginSidebar } from './pluginSidebar.js';
 import { createProjectHub, type ProjectHubDesktopBridge } from './projectHub.js';
 import { createModalHost } from './modalHost.js';
@@ -1025,6 +1025,18 @@ function bindStaticActions(): void {
     renderTabs();
     renderActivePanel();
   });
+  qs<HTMLDivElement>('.tabs')?.addEventListener('keydown', event => {
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]');
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.tabs [data-tab]'));
+    const next = nextSidebarSection(tabs.indexOf(target!), event.key, tabs.length);
+    if (!target || next < 0 || !tabs[next]) return;
+    event.preventDefault();
+    event.stopPropagation();
+    state.tab = tabs[next].dataset.tab as UiState['tab'];
+    renderTabs();
+    renderActivePanel();
+    tabs[next].focus();
+  });
   const viewport = el('viewport');
   const beginPan = (event: PointerEvent): void => {
     const start = { x: event.clientX, y: event.clientY, panX: state.panX, panY: state.panY };
@@ -1304,6 +1316,10 @@ function openShortcutsModal(): void {
   openModal(SHORTCUTS_MODAL_HTML);
 }
 function handleGlobalKeydown(event: KeyboardEvent): void {
+  if (el('modalRoot').childElementCount) {
+    if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
+    return;
+  }
   const hub = qs<HTMLElement>('#projectHub');
   if (hub && !hub.classList.contains('hidden')) {
     if (event.key === 'Escape') closeProjectHub();
@@ -1313,10 +1329,6 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') closePresent();
     else if (event.key === 'ArrowRight' || event.key === 'PageDown') nextPresent(1);
     else if (event.key === 'ArrowLeft' || event.key === 'PageUp') nextPresent(-1);
-    return;
-  }
-  if (el('modalRoot').childElementCount) {
-    if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
     return;
   }
   const target = event.target as HTMLElement;
@@ -1479,7 +1491,10 @@ function renderTop(): void {
 }
 function renderTabs(): void {
   document.querySelectorAll<HTMLElement>('[data-tab]').forEach(tab => {
-    tab.classList.toggle('active', tab.dataset.tab === state.tab);
+    const selected = tab.dataset.tab === state.tab;
+    tab.classList.toggle('active', selected);
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
   });
   el('inspectorPanel').classList.toggle('hidden', state.tab !== 'inspector');
   el('layersPanel').classList.toggle('hidden', state.tab !== 'layers');
@@ -2731,7 +2746,9 @@ function renderHtmlInspector(): void {
   });
 }
 function field(id: string, label: string, inputHtml: string): string {
-  return '<div class="field"><span>' + esc(label) + '</span>' + inputHtml + '</div>';
+  const labelId = id + 'Label';
+  const labelledInput = inputHtml.replace(/<(input|textarea|select)\b/, '<$1 aria-labelledby="' + labelId + '"');
+  return '<div class="field"><span id="' + labelId + '">' + esc(label) + '</span>' + labelledInput + '</div>';
 }
 function renderInspector(): void {
   if (state.editing) { renderHtmlInspector(); return; }
@@ -2767,9 +2784,9 @@ function renderPageInspector(): void {
   html += field('pageName', 'Name', '<input id="pageName" value="' + esc(page.name) + '">');
   if (page.mode === 'infinite') html += field('pageSurface', 'Surface', '<input id="pageSurface" readonly value="Infinite · no page bounds">');
   else html += '<div class="field-row">' + field('pageWidth', 'Width', '<input id="pageWidth" type="number" value="' + page.width + '">') + field('pageHeight', 'Height', '<input id="pageHeight" type="number" value="' + page.height + '">') + '</div>';
-  html += '<div class="field"><span>Background</span><div class="swatch-row"><input id="pageBgPicker" type="color" value="' + esc(toHex(page.background)) + '"><input id="pageBg" value="' + esc(page.background) + '"></div></div>';
-  html += '<div class="field"><span>Mode</span><input readonly value="' + esc(page.mode === 'extension' ? 'extension page · ' + extensionPageFormatLabel(page.extension?.format || '') : page.markdown !== undefined ? 'markdown document' : page.mode === 'infinite' ? 'infinite canvas' : page.mode) + '"></div>';
-  html += '<div class="field"><span>Notes for agent</span><textarea id="pageNotes" rows="2">' + esc(page.notes || '') + '</textarea></div>';
+  html += '<div class="field"><span>Background</span><div class="swatch-row"><input id="pageBgPicker" type="color" aria-label="Background color picker" value="' + esc(toHex(page.background)) + '"><input id="pageBg" aria-label="Background color value" value="' + esc(page.background) + '"></div></div>';
+  html += '<div class="field"><span>Mode</span><input aria-label="Page mode" readonly value="' + esc(page.mode === 'extension' ? 'extension page · ' + extensionPageFormatLabel(page.extension?.format || '') : page.markdown !== undefined ? 'markdown document' : page.mode === 'infinite' ? 'infinite canvas' : page.mode) + '"></div>';
+  html += field('pageNotes', 'Notes for agent', '<textarea id="pageNotes" rows="2">' + esc(page.notes || '') + '</textarea>');
   html += '<div class="actions-row">';
   if (page.mode === 'html') html += '<button id="pageSourceBtn" class="btn tiny">Edit HTML source</button>';
   else html += '<button id="pageAddHtmlBtn" class="btn tiny">Add HTML block</button><button id="pageAddTextBtn" class="btn tiny">Add text</button>';

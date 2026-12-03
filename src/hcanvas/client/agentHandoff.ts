@@ -4,6 +4,7 @@ import { canvasSelectionInput } from './selectionCapture.js';
 import type { HcanvasAgentBridge, HcanvasAgentBridgeDeps } from './agentBridge.js';
 import { agentTargetCli, agentTargetJson } from '../agent/targetTypes.js';
 import { agentTargetFromSelection } from './agentTargetResolver.js';
+import { setDialogBackgroundInert, trapDialogFocus } from './modalHost.js';
 
 const DEFAULT_CODE = `const selection = await hc.selection.get();
 return {
@@ -34,16 +35,24 @@ export interface HcAgentHandoffDeps extends HcanvasAgentBridgeDeps {
 export function installAgentHandoff(deps: HcAgentHandoffDeps): () => void {
   let dialog: HTMLElement | null = null;
   let activeAbort: AbortController | null = null;
+  let returnFocus: HTMLElement | null = null;
 
   const close = (): void => {
+    const openDialog = dialog;
     activeAbort?.abort();
     activeAbort = null;
     dialog?.remove();
     dialog = null;
+    if (openDialog) {
+      setDialogBackgroundInert(false);
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+      returnFocus = null;
+    }
   };
 
   const open = (input: HcSelectionInput): void => {
     close();
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     let context: HcSelectionContext;
     try { context = deps.bridge.selections.capture(input); }
     catch (error) { notify(error instanceof Error ? error.message : String(error)); return; }
@@ -57,6 +66,7 @@ export function installAgentHandoff(deps: HcAgentHandoffDeps): () => void {
       '<footer class="modal-foot"><span class="agent-handoff-safety">Network and filesystem access are not available to model code.</span><button type="button" class="btn" data-agent-cancel disabled>Cancel run</button><button type="button" class="btn primary" data-agent-run>Run code</button></footer></section>';
     document.body.appendChild(backdrop);
     dialog = backdrop;
+    setDialogBackgroundInert(true);
     const code = backdrop.querySelector<HTMLTextAreaElement>('#agentCodeInput')!;
     const runButton = backdrop.querySelector<HTMLButtonElement>('[data-agent-run]')!;
     const cancelButton = backdrop.querySelector<HTMLButtonElement>('[data-agent-cancel]')!;
@@ -128,6 +138,7 @@ export function installAgentHandoff(deps: HcAgentHandoffDeps): () => void {
   const onKeydown = (event: KeyboardEvent): void => {
     if (!dialog) return;
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return; }
+    if (trapDialogFocus(event, dialog)) { event.stopPropagation(); return; }
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); event.stopPropagation(); const button = dialog.querySelector<HTMLButtonElement>('[data-agent-run]'); if (!button?.disabled) button?.click(); }
   };
   document.addEventListener(HC_SELECTION_EVENT, onSelection);
