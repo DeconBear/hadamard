@@ -2106,3 +2106,11 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .nb-run-group .nb-run-all { min-width:88px; justify-content:center; }
 .nb-run-group .nb-run-all[data-running="true"] { background:#a44a58; color:#fff; box-shadow:0 2px 5px rgba(125,52,65,.16); }
 .nb-run-group .nb-run-all[data-running="true"]:hover { background:#8e3e4b; color:#fff; box-shadow:0 3px 8px rgba(125,52,65,.2); }
+
+.extension-page-surface.notebook-host, .workspace-view-surface.notebook-host { background-color:#f7f4ec; background-image:radial-gradient(rgba(96,80,52,.035) 1px,transparent 1px); background-size:20px 20px; }
+body:has(.notebook-host) .workspace-tabs { border-bottom-color:#e4dfd4; }
+body:has(.notebook-host) .workspace-tab.active { border-color:#e4dfd4; background:#f7f4ec; box-shadow:0 -1px 0 var(--accent) inset,0 1px 0 #f7f4ec; }
+.nb-shell > .notebook-view { --nb-gutter:32px; }
+.nb-toolbar { margin:0 calc(-1 * var(--nb-gutter,32px)) 20px; padding:12px var(--nb-gutter,32px) 10px; border-bottom-color:#e4dfd4; background:#f7f4ec; box-shadow:none; }
+@media (max-width:900px) { .nb-shell > .notebook-view { --nb-gutter:18px; } }
+@media (max-width:560px) { .nb-shell > .notebook-view { --nb-gutter:10px; } }

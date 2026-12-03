@@ -110,6 +110,22 @@ async function main() {
     await page.locator('.notebook-view').evaluate(element => { element.scrollTop = 0; });
     const toolbarStyle = await page.locator('.nb-toolbar').evaluate(element => ({ background: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter, height: element.getBoundingClientRect().height }));
     assert('sticky toolbar is opaque, compact and blur-free', toolbarStyle.background === 'rgb(247, 244, 236)' && toolbarStyle.blur === 'none' && toolbarStyle.height <= 140, JSON.stringify(toolbarStyle));
+    const toolbarSurface = await page.locator('.nb-toolbar').evaluate(element => {
+      const view = element.closest('.notebook-view');
+      const host = element.closest('.notebook-host');
+      const tab = document.querySelector('.workspace-tab.active');
+      const toolbarBounds = element.getBoundingClientRect();
+      const viewBounds = view.getBoundingClientRect();
+      return {
+        toolbar: getComputedStyle(element).backgroundColor,
+        host: getComputedStyle(host).backgroundColor,
+        tab: getComputedStyle(tab).backgroundColor,
+        shadow: getComputedStyle(element).boxShadow,
+        left: Math.round(toolbarBounds.left - viewBounds.left),
+        right: Math.round(toolbarBounds.right - viewBounds.right),
+      };
+    });
+    assert('Notebook tab, toolbar and canvas share a continuous surface', toolbarSurface.toolbar === toolbarSurface.host && toolbarSurface.toolbar === toolbarSurface.tab && toolbarSurface.shadow === 'none' && Math.abs(toolbarSurface.left) <= 1 && Math.abs(toolbarSurface.right) <= 1, JSON.stringify(toolbarSurface));
     const actionLayout = await page.locator('.nb-actions').evaluate(element => {
       const bounds = element.getBoundingClientRect();
       const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]'];
