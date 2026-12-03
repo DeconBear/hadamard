@@ -22,6 +22,16 @@ function assert(name, condition, detail = '') {
   if (!condition) throw new Error(name + (detail ? ': ' + detail : ''));
 }
 
+function contrastRatio(foreground, background) {
+  const luminance = color => {
+    const values = color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
+    return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
+  };
+  const a = luminance(foreground);
+  const b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
 async function startServer(ws) {
   const child = spawn(process.execPath, ['bin/hcanvas.js', 'serve', '--workspace', ws, '--port', String(port)], {
     cwd: root,
@@ -95,6 +105,17 @@ async function main() {
   await page.locator('#hubSettingsBtn').click();
   await page.locator('.settings-modal').waitFor();
   assert('Settings restores the selected appearance card', await page.locator('[data-appearance="midnight"]').getAttribute('aria-pressed') === 'true');
+  await page.locator('[data-appearance="warm"]').click();
+  await page.waitForFunction(() => document.documentElement.dataset.hcanvasTheme === 'warm' && !document.querySelector('[data-appearance="warm"]')?.disabled);
+  await page.locator('[data-appearance="midnight"]').click();
+  await page.waitForFunction(() => document.documentElement.dataset.hcanvasTheme === 'midnight' && !document.querySelector('[data-appearance="midnight"]')?.disabled);
+  const statusContrast = await page.evaluate(() => ({
+    foreground: getComputedStyle(document.querySelector('#settings-save-status')).color,
+    background: getComputedStyle(document.querySelector('.settings-modal .modal-foot')).backgroundColor,
+    text: document.querySelector('#settings-save-status').textContent,
+  }));
+  const statusRatio = contrastRatio(statusContrast.foreground, statusContrast.background);
+  assert('Dark Settings success status meets normal-text contrast', statusRatio >= 4.5, JSON.stringify({ ...statusContrast, ratio: statusRatio }));
   const pythonInput = page.locator('#settings-runtime-python');
   await pythonInput.fill(process.execPath);
   await page.locator('[data-test-runtime="python"]').click();
@@ -122,10 +143,17 @@ async function main() {
       expectedCode: rootStyle.getPropertyValue('--notebook-code-bg').trim(),
       panel: getComputedStyle(host.querySelector('.nb-variable-panel')).backgroundColor,
       expectedPanel: rootStyle.getPropertyValue('--notebook-panel').trim(),
+      strong: getComputedStyle(host.querySelector('.nb-markdown-body strong')).color,
+      leftBackground: getComputedStyle(document.querySelector('#leftbar')).backgroundImage,
+      leftColor: getComputedStyle(document.querySelector('#leftbar')).backgroundColor,
+      expectedChrome: rootStyle.getPropertyValue('--panel').trim(),
     };
   });
   const rgb = value => value.startsWith('#') ? 'rgb(' + [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16)).join(', ') + ')' : value;
   assert('Dark appearance reaches Notebook background, code and variable panel', notebookTheme.theme === 'midnight' && notebookTheme.host === rgb(notebookTheme.expectedHost) && notebookTheme.code === rgb(notebookTheme.expectedCode) && notebookTheme.panel === rgb(notebookTheme.expectedPanel), JSON.stringify(notebookTheme));
+  const strongRatio = contrastRatio(notebookTheme.strong, notebookTheme.host);
+  assert('Dark Notebook strong text meets normal-text contrast', strongRatio >= 4.5, JSON.stringify({ strong: notebookTheme.strong, host: notebookTheme.host, ratio: strongRatio }));
+  assert('Dark appearance removes the legacy light sidebar gradient', notebookTheme.leftBackground === 'none' && notebookTheme.leftColor === rgb(notebookTheme.expectedChrome), JSON.stringify({ leftBackground: notebookTheme.leftBackground, leftColor: notebookTheme.leftColor }));
   const state = await (await fetch(base + '/api/state', { headers })).json();
   const activeDoc = await (await fetch(base + '/api/docs/' + state.active.docId, { headers })).json();
   const notebookPage = activeDoc.doc.pages.find(item => item.extension?.format === 'hadamard-notebook');

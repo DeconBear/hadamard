@@ -2245,3 +2245,45 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
   #projectMenuBtn { padding:6px 8px; }
   .top-action-icon { width:29px; }
 }
+
+#leftbar { background:var(--panel); }
+.page-item.active, .doc-item.is-selected:hover, .page-item.is-selected:hover, .asset-row.is-selected:hover { border-color:var(--border); background:var(--accent-soft)!important; }
+.page-item.active .page-thumb { border-color:var(--accent); }
+.sidebar-filter:focus-within { background:var(--surface); }
+.tool-rail, .markdown-help-trigger, .markdown-help-popover, .html-reader-badge { background:var(--panel); }
+.settings-status.success { color:var(--green); }
+.settings-status.error { color:var(--red); }
+.runtime-badge.ok, .runtime-badge.missing { border-color:var(--border); background:var(--accent-soft); }
+.runtime-badge.ok { color:var(--green); }
+.runtime-badge.missing { color:var(--red); }
+.agent-run-status[data-tone="success"] { background:var(--accent-soft); color:var(--green); }
+.agent-run-status[data-tone="error"] { background:var(--accent-soft); color:var(--red); }
+.agent-audit li > small { color:var(--green); }
+.agent-audit li.failed > small { color:var(--red); }
+.nb-markdown-body strong { color:var(--notebook-text); }
+.nb-icon-btn:hover, .nb-cell-actions .nb-icon-action:hover { background:var(--surface-2); color:var(--notebook-text); }
+.nb-markdown-hover-actions { border-color:var(--notebook-border); background:var(--notebook-panel); }
+.nb-cell[aria-selected="true"] .nb-cell-rail, .nb-cell[aria-selected="true"] .nb-markdown-rail { background:var(--accent-soft); }
+.nb-footer { color:var(--notebook-muted); }
+.nb-footer button { background:var(--surface-2); color:var(--ink-2); }
+.nb-footer button:hover, .nb-end-add:hover { background:var(--accent-soft); color:var(--accent); }
+.nb-end-add { border-color:var(--notebook-border); }
+.nb-variable-intro strong, .nb-task-head strong, .nb-task-copy strong { color:var(--notebook-text); }
+.nb-variable-intro small, .nb-variable-head, .nb-variable-kind, .nb-variable-empty, .nb-variable-summary, .nb-task-head small, .nb-task-copy small { color:var(--notebook-muted); }
+.nb-variable-intro code, .nb-variable-empty code, .nb-variable-summary > span { color:var(--accent); }
+.nb-variable-summary > span { background:var(--accent-soft); }
+.nb-variable-row input, .nb-variable-add input, .nb-inline-popover textarea, .nb-inline-popover label input { border-color:var(--notebook-border); background:var(--surface); color:var(--notebook-text); }
+.nb-variable-current { background:var(--surface-2); color:var(--ink-2); }
+.nb-variable-current[data-set="false"] { background:var(--surface-2); color:var(--notebook-muted); }
+.nb-variable-panel.floating .nb-variable-bar { background:var(--notebook-panel); }
+.nb-variable-add, .nb-variable-io, .nb-task-head, .nb-task-row { border-color:var(--notebook-border); }
+.nb-inline-popover label, .nb-popover-title small { color:var(--notebook-muted); }
+.nb-formula-live { background:var(--surface-2); color:var(--notebook-text); }
+.nb-popover-actions button { border-color:var(--notebook-border); background:var(--surface); color:var(--ink-2); }
+.nb-popover-actions button:hover { background:var(--accent-soft); color:var(--accent); }
+.nb-popover-actions button.primary { border-color:var(--accent); background:var(--accent); color:var(--surface); }
+.hc-data-table { border-color:var(--notebook-border); background:var(--notebook-panel); color:var(--notebook-text); }
+.hc-data-table-actions { border-color:var(--notebook-border); color:var(--notebook-muted); }
+.hc-data-table-actions button { background:var(--surface-2); color:var(--ink-2); }
+.hc-data-table th, .hc-data-table td { border-color:var(--notebook-border); }
+.hc-data-table th { background:var(--surface-2); color:var(--notebook-text); }
