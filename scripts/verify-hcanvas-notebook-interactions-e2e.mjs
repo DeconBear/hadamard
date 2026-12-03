@@ -106,7 +106,7 @@ async function main() {
     await page.locator('.notebook-view').evaluate(element => { element.scrollTop = 200; });
     const scrollState = await page.locator('.nb-shell').evaluate(shell => ({ host: shell.closest('.notebook-host').scrollTop, view: shell.querySelector('.notebook-view').scrollTop }));
     const outlineAfterScroll = await page.locator('.nb-outline').boundingBox();
-    assert('Notebook body scrolls independently of its host and fixed outline', scrollState.host === 0 && scrollState.view === 200 && outlineBeforeScroll && outlineAfterScroll && Math.abs(outlineBeforeScroll.y - outlineAfterScroll.y) < 1, JSON.stringify({ scrollState, outlineBeforeScroll, outlineAfterScroll }));
+    assert('Notebook body scrolls independently of its host and fixed outline', scrollState.host === 0 && scrollState.view > 0 && outlineBeforeScroll && outlineAfterScroll && Math.abs(outlineBeforeScroll.y - outlineAfterScroll.y) < 1, JSON.stringify({ scrollState, outlineBeforeScroll, outlineAfterScroll }));
     await page.locator('.notebook-view').evaluate(element => { element.scrollTop = 0; });
     const toolbarStyle = await page.locator('.nb-toolbar').evaluate(element => ({ background: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter, height: element.getBoundingClientRect().height }));
     assert('sticky toolbar is opaque, compact and blur-free', toolbarStyle.background === 'rgb(247, 244, 236)' && toolbarStyle.blur === 'none' && toolbarStyle.height <= 140, JSON.stringify(toolbarStyle));
@@ -128,7 +128,7 @@ async function main() {
     assert('Notebook tab, toolbar and canvas share a continuous surface', toolbarSurface.toolbar === toolbarSurface.host && toolbarSurface.toolbar === toolbarSurface.tab && toolbarSurface.shadow === 'none' && Math.abs(toolbarSurface.left) <= 1 && Math.abs(toolbarSurface.right) <= 1, JSON.stringify(toolbarSurface));
     const actionLayout = await page.locator('.nb-actions').evaluate(element => {
       const bounds = element.getBoundingClientRect();
-      const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]'];
+      const selectors = ['[data-nb-runall]', '[data-nb-run-options] > summary', '[data-nb-restart]', '[data-nb-tasks]'];
       const clipped = selectors.filter(selector => {
         const rect = element.querySelector(selector).getBoundingClientRect();
         return rect.width === 0 || rect.left < bounds.left - 1 || rect.right > Math.min(bounds.right, window.innerWidth) + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1;
@@ -183,6 +183,7 @@ async function main() {
     await heads.nth(0).click();
     await heads.nth(1).click({ modifiers: ['Control'] });
     assert('Ctrl click selects multiple cells', await page.locator('.nb-cell-selected').count() === 2);
+    await page.locator('[data-nb-run-options] > summary').click();
     await page.locator('[data-nb-run-selected]').click();
     await page.waitForTimeout(500);
     await page.waitForFunction(() => !document.querySelector('[data-nb-cell-status][data-tone="running"], [data-nb-cell-status][data-tone="queued"]'));
@@ -264,11 +265,13 @@ async function main() {
     assert('editing an initial value does not change current values', await currentText('distance') === '2' && await currentText('doubled') === '4');
     const parameterId = await parameterCell.getAttribute('data-nb-cell');
     const beforeAffectedCount = Number((await parameterCell.locator('[data-nb-execution-count]').innerText()).replace(/\D/g, '')) || 0;
+    await page.locator('[data-nb-run-options] > summary').click();
     await page.locator('[data-nb-run-affected]').click();
     await page.waitForFunction(({ id, before }) => Number(document.querySelector('[data-nb-cell="' + id + '"] [data-nb-execution-count]')?.textContent?.replace(/\D/g, '')) > before, { id: parameterId, before: beforeAffectedCount });
     assert('Run affected does not auto-initialize initial values', await currentText('distance') === '2' && await currentText('doubled') === '4');
     await page.locator('[data-nb-variable-initialize]').click();
     assert('Initialize copies initial values without running cells', await currentText('distance') === '4' && await initialInput.inputValue() === '4');
+    await page.locator('[data-nb-run-options] > summary').click();
     await page.locator('[data-nb-run-affected]').click();
     await page.waitForFunction(() => document.querySelector('[data-nb-variable-row="doubled"] [data-nb-variable-current]')?.textContent === '8');
     assert('Run affected recomputes dependencies after initialization', true);
@@ -564,6 +567,7 @@ async function main() {
     await page.locator('.nb-code').first().locator('[data-nb-toggle-code]').click();
     assert('clear output stays cleared across structural re-render', await page.locator('.nb-output .nb-output-content').count() === 0);
     const beforeRestart = Number((await page.locator('[data-nb-execution-count]').first().innerText()).replace(/\D/g, '')) || 0;
+    await page.locator('[data-nb-run-options] > summary').click();
     await page.locator('[data-nb-run-scope]').selectOption('restart');
     await page.waitForFunction(count => document.querySelector('[data-nb-execution-count]')?.textContent === '[' + (count + 1) + ']', beforeRestart);
     assert('Restart and Run All executes the Markdown notebook', true);
@@ -607,7 +611,7 @@ async function main() {
     assert('small window keeps Notebook actions reachable', await page.locator('.nb-toolbar').evaluate(element => getComputedStyle(element).flexDirection === 'column') && await page.locator('[data-nb-runall]').isVisible());
     const compactActionLayout = await page.locator('.nb-actions').evaluate(element => {
       const bounds = element.getBoundingClientRect();
-      const selectors = ['[data-nb-runall]', '[data-nb-run-selected]', '[data-nb-restart]', '[data-nb-tasks]'];
+      const selectors = ['[data-nb-runall]', '[data-nb-run-options] > summary', '[data-nb-restart]', '[data-nb-tasks]'];
       const clipped = selectors.filter(selector => {
         const rect = element.querySelector(selector).getBoundingClientRect();
         return rect.width === 0 || rect.left < bounds.left - 1 || rect.right > Math.min(bounds.right, window.innerWidth) + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1;

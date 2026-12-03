@@ -46,6 +46,11 @@ try {
   await page.locator('#addPageMini').click();
   await page.locator('[data-notebook-page]').click();
   await page.locator('.notebook-page-host').waitFor();
+  assert('Notebook without kernels offers a setup action', await page.locator('[data-nb-runall]').innerText() === 'Set up kernels');
+  await page.locator('[data-nb-runall]').click();
+  await page.locator('.plugin-manager-modal').waitFor();
+  assert('Kernel setup opens the Extensions manager', await page.locator('.plugin-manager-modal .modal-head strong').innerText() === 'Extensions');
+  await page.keyboard.press('Escape');
 
   for (const width of [1280, 1024, 800, 600]) {
     await page.setViewportSize({ width, height: 850 });

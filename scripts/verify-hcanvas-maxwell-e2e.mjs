@@ -102,12 +102,14 @@ async function main() {
     const parameterCell = page.locator('.nb-code').first();
     const parameterId = await parameterCell.getAttribute('data-nb-cell');
     const beforeCount = Number((await parameterCell.locator('[data-nb-execution-count]').innerText()).replace(/\D/g, '')) || 0;
+    await page.locator('[data-nb-run-options] > summary').click();
     await page.locator('[data-nb-run-affected]').click();
     await page.waitForFunction(({ id, before }) => Number(document.querySelector('[data-nb-cell="' + id + '"] [data-nb-execution-count]')?.textContent?.replace(/\D/g, '')) > before, { id: parameterId, before: beforeCount });
     await page.waitForFunction(() => !document.querySelector('[data-nb-cell-status][data-tone="running"], [data-nb-cell-status][data-tone="queued"]'));
     assert('Run affected keeps existing current values until initialization', await currentValue('omega0') === '2' && Math.abs(Number(await currentValue('rabi_period')) - Math.PI) < 1e-12);
     await page.locator('[data-nb-variable-initialize]').click();
     assert('Initialize applies the edited initial value', await currentValue('omega0') === '1');
+    await page.locator('[data-nb-run-options] > summary').click();
     await page.locator('[data-nb-run-affected]').click();
     await page.waitForFunction(() => {
       const value = name => Number(document.querySelector('[data-nb-variable-row="' + name + '"] [data-nb-variable-current]')?.textContent);
@@ -120,6 +122,7 @@ async function main() {
     await omegaInput.fill('2');
     await omegaInput.press('Tab');
     await page.locator('[data-nb-variable-initialize]').click();
+    await page.locator('[data-nb-run-options] > summary').click();
     await page.locator('[data-nb-run-affected]').click();
     await page.waitForFunction(() => {
       const value = name => Number(document.querySelector('[data-nb-variable-row="' + name + '"] [data-nb-variable-current]')?.textContent);

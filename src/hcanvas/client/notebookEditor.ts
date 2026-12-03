@@ -90,14 +90,14 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     '<button type="button" class="btn tiny nb-tool-icon nb-notebook-export" data-nb-export title="Export HTML" aria-label="Export HTML"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m-3-3 3 3 3-3M3 10v4h10v-4"/></svg></button></div></div>' +
     '<div class="nb-actions"><div class="nb-run-group">' +
     '<button type="button" class="btn tiny primary nb-run-all" data-nb-runall data-running="false" title="Run all (Ctrl/Cmd+Shift+Enter)">' + PLAY + '<span>Run all</span></button>' +
-    '<button type="button" class="btn tiny" data-nb-run-selected>Run selected</button>' +
+    '<details class="nb-run-options" data-nb-run-options><summary class="btn tiny" aria-label="More run options">Run options<span aria-hidden="true">▾</span></summary><div class="nb-run-menu" aria-label="Run options"><button type="button" class="btn tiny" data-nb-run-selected>Run selected</button>' +
     '<button type="button" class="btn tiny" data-nb-run-affected title="Run cells affected by source or variable changes" disabled>Run affected</button>' +
-    '<select class="nb-kernel nb-run-scope" data-nb-run-scope aria-label="Run range" title="Run range"><option value="">More run…</option><option value="above">Run above</option><option value="below">Run below</option><option value="changed">Run changed</option><option value="restart">Restart &amp; Run all</option></select></div>' +
+    '<select class="nb-kernel nb-run-scope" data-nb-run-scope aria-label="Run range" title="Run range"><option value="">Run range…</option><option value="above">Run above</option><option value="below">Run below</option><option value="changed">Run changed</option><option value="restart">Restart &amp; Run all</option></select></div></details></div>' +
     '<div class="nb-session-group"><button type="button" class="btn tiny" data-nb-restart title="Restart kernels; shared variables are preserved">Restart</button>' +
     '<button type="button" class="btn tiny nb-task-toggle" data-nb-tasks aria-expanded="false" title="Show execution tasks"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h1.5m2.5 0h7M2.5 8h1.5m2.5 0h7M2.5 12h1.5m2.5 0h7"/></svg><span class="nb-task-label">Tasks</span><span class="nb-task-count" data-nb-task-count></span></button><button type="button" class="btn tiny nb-agent-handoff" data-nb-agent title="Send only selected cells to Agent">Agent ↗</button></div></div></header>' +
     '<section class="nb-task-panel hidden" data-nb-task-panel aria-label="Notebook executions"></section>' +
     '<main class="nb-cells" data-nb-cells></main>' +
-    '<footer class="nb-footer"><span>Shift+Enter run · Ctrl/Cmd+Enter stay · Ctrl/Cmd+Shift+Enter run all · Alt+Enter add code · Ctrl+↑↓ move cell · click a formula or image to edit</span><button type="button" data-nb-add-code>+ Code</button><button type="button" data-nb-add-md>+ Markdown</button></footer>' +
+    '<footer class="nb-footer"><span title="Ctrl/Cmd+Shift+Enter run all · Ctrl+↑↓ move cell · click a formula or image to edit">Shift+Enter run · Ctrl/Cmd+Enter stay · Alt+Enter add code</span><button type="button" data-nb-add-code>+ Code</button><button type="button" data-nb-add-md>+ Markdown</button></footer>' +
     '</div>';
   const cellsHost = host.querySelector<HTMLElement>('[data-nb-cells]')!;
   const variablePanel = host.querySelector<HTMLElement>('[data-nb-variable-panel]')!;
@@ -231,7 +231,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     renderCells(true);
     syncSelection();
   };
-  const hasActiveExecution = (): boolean => runAllActive || [...running.values()].some(task => ['queued', 'running', 'disconnected'].includes(task.status)); const syncRunAllButton = (): void => syncNotebookRunButton(host.querySelector<HTMLButtonElement>('[data-nb-runall]'), hasActiveExecution(), PLAY, STOP);
+  const hasActiveExecution = (): boolean => runAllActive || [...running.values()].some(task => ['queued', 'running', 'disconnected'].includes(task.status)); const syncRunAllButton = (): void => syncNotebookRunButton(host.querySelector<HTMLButtonElement>('[data-nb-runall]'), hasActiveExecution(), PLAY, STOP, kernels.length > 0);
   const setCellStatus = (id: string, text: string, tone = 'idle'): void => {
     const element = cellElement(id)?.querySelector<HTMLElement>('[data-nb-cell-status]');
     if (element) { element.textContent = text; element.dataset.tone = tone; }
@@ -385,6 +385,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   const runAll = async (): Promise<void> => {
     if (runAllActive || disposed) return;
+    if (!kernels.length) { options.onManageKernels?.(); return; }
     runAllActive = true; syncRunAllButton();
     initializeVariables(true);
     const generation = executionGeneration;
@@ -806,19 +807,36 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       }
     }
   });
+  const runOptions = host.querySelector<HTMLDetailsElement>('[data-nb-run-options]');
+  const closeRunOptions = (): void => { if (runOptions) runOptions.open = false; };
   host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { if (hasActiveExecution()) void stopAll(); else void runAll(); });
-  host.querySelector('[data-nb-run-selected]')?.addEventListener('click', () => { void runSelected(); }); host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
-  host.querySelector('[data-nb-run-affected]')?.addEventListener('click', () => { void runAffected(); });
+  host.querySelector('[data-nb-run-selected]')?.addEventListener('click', () => { closeRunOptions(); void runSelected(); }); host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
+  host.querySelector('[data-nb-run-affected]')?.addEventListener('click', () => { closeRunOptions(); void runAffected(); });
   host.querySelector<HTMLSelectElement>('[data-nb-run-scope]')?.addEventListener('change', event => {
     const select = event.target as HTMLSelectElement;
     const index = Math.max(0, data.cells.findIndex(cell => cell.id === activeCellId));
     const action = select.value;
     select.value = '';
+    closeRunOptions();
     if (action === 'changed') { void runAffected(); return; }
     if (action === 'restart') { void restartKernels().then(runAll); return; }
     if (action !== 'above' && action !== 'below') return;
     const cells = action === 'above' ? data.cells.slice(0, index + 1) : data.cells.slice(index);
     void (async () => { for (const cell of cells) if (cell.kind === 'code') await runCell(cell); })();
+  });
+  document.addEventListener('pointerdown', event => { if (runOptions?.open && !(event.target as Element | null)?.closest('[data-nb-run-options]')) closeRunOptions(); });
+  runOptions?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && runOptions.open) {
+      closeRunOptions();
+      runOptions.querySelector('summary')?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+    } else if (event.key === 'ArrowDown' && (event.target as HTMLElement).matches('summary')) {
+      runOptions.open = true;
+      runOptions.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+    }
   });
   host.querySelector('[data-nb-restart]')?.addEventListener('click', () => { void restartKernels(); });
   host.querySelector('[data-nb-export]')?.addEventListener('click', exportHtml);
@@ -958,10 +976,10 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   const onExtensionsChanged = (): void => {
     kernels.splice(0, kernels.length, ...(options.getKernels?.() || options.kernels));
     kernelChoices.splice(0, kernelChoices.length, ...(options.getKernelChoices?.() || kernels));
-    if (!disposed) renderCells();
+    if (!disposed) { renderCells(); syncRunAllButton(); }
   };
   window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
-  renderVariables(); renderCells();
+  renderVariables(); renderCells(); syncRunAllButton();
   const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels, insertFigure); const disposeFigures = installNotebookFigures({ host, data, request: options.request, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source, detail.blockIndex); markDirty(); renderCells(); return result; }, toast: options.toast });
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
