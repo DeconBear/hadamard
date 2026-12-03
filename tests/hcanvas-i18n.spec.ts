@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getLanguage, setLanguage, t, translatePhrase } from '../src/hcanvas/client/i18n.js';
+import { createNotebookPageDefinition } from '../src/hcanvas/client/notebookPage.js';
 
 describe('hcanvas i18n', () => {
   it('translates static labels and dynamic counts', () => {
@@ -21,5 +22,22 @@ describe('hcanvas i18n', () => {
     setLanguage('en');
     expect(getLanguage()).toBe('en');
     expect(translatePhrase('Files')).toBe('Files');
+  });
+
+  it('localizes new controls and creates Notebook instructions in the current language', () => {
+    setLanguage('zh');
+    expect(translatePhrase('Documents')).toBe('文档');
+    expect(translatePhrase('Settings')).toBe('设置');
+    expect(translatePhrase('Run options')).toBe('运行选项');
+    expect(translatePhrase('Cut')).toBe('剪切');
+    let page = createNotebookPageDefinition([]);
+    let data = page.extension?.data as { cells: Array<{ source: string }> };
+    expect(data.cells[0]?.source).toContain('在 Markdown 中点击公式或图片即可编辑');
+    setLanguage('en');
+    expect(translatePhrase('Run options')).toBe('Run options');
+    page = createNotebookPageDefinition([]);
+    data = page.extension?.data as { cells: Array<{ source: string }> };
+    expect(data.cells[0]?.source).toContain('Click a formula or image in Markdown');
+    expect(data.cells[0]?.source).not.toContain('在 Markdown 中');
   });
 });

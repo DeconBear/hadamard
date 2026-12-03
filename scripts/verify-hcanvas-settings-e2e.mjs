@@ -128,11 +128,16 @@ async function main() {
   const saved = await (await fetch(base + '/api/settings', { headers })).json();
   assert('Settings persist configured Python path', saved.settings?.runtimes?.python === process.execPath, JSON.stringify(saved.settings?.runtimes));
   assert('Settings persist language, appearance, default kernel and cache budget', saved.settings?.language === 'zh' && saved.settings?.appearance === 'midnight' && saved.settings?.notebook?.defaultKernel === 'cpp' && saved.settings?.notebook?.outputCacheBytes === 4 * 1024 * 1024 && saved.settings?.notebook?.htmlExportIncludeOutputs === true);
+  await page.waitForFunction(() => document.querySelector('#settings-save')?.textContent === '保存设置');
+  const settingsHeadings = await page.locator('.settings-section h3').allInnerTexts();
+  assert('Settings renders localized sections and actions', settingsHeadings.includes('常规') && settingsHeadings.includes('外观') && settingsHeadings.includes('语言运行时') && settingsHeadings.includes('更新'), JSON.stringify(settingsHeadings));
   await page.locator('.settings-modal [data-close]').first().click();
   await page.locator('#hubCloseBtn').click();
   await page.locator('#addPageMini').click();
   await page.locator('[data-notebook-page]').click();
   await page.waitForFunction(() => Boolean(document.querySelector('.notebook-page-host')), null, { timeout: 15_000 });
+  await page.waitForFunction(() => document.querySelector('[data-nb-runall]')?.textContent === '全部运行');
+  assert('Notebook run controls render in the selected language', (await page.locator('[data-nb-run-options] > summary').innerText()).includes('运行选项'));
   const notebookTheme = await page.locator('.notebook-page-host').evaluate(host => {
     const rootStyle = getComputedStyle(document.documentElement);
     return {
