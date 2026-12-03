@@ -177,21 +177,57 @@ export function initSidebarLayout(): void {
     const saved = JSON.parse(localStorage.getItem('hcanvas.sidebar.v1') || 'null') as Partial<SidebarPrefs> | null;
     if (saved) prefs = { ...defaults, ...saved };
   } catch { /* ignore */ }
+  let leftOverlay = false;
+  let rightOverlay = false;
+  let previousLeftOverlayMode = false;
+  let previousRightOverlayMode = false;
   const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, Math.round(value)));
   const apply = (): void => {
     prefs.leftWidth = clamp(prefs.leftWidth, 180, 420);
     prefs.rightWidth = clamp(prefs.rightWidth, 260, 520);
-    app.style.gridTemplateColumns = (prefs.leftCollapsed ? '0px' : prefs.leftWidth + 'px') + ' minmax(0, 1fr) ' + (prefs.rightCollapsed ? '0px' : prefs.rightWidth + 'px');
-    app.classList.toggle('left-collapsed', prefs.leftCollapsed);
-    app.classList.toggle('right-collapsed', prefs.rightCollapsed);
+    const leftOverlayMode = window.innerWidth <= 700;
+    const rightOverlayMode = window.innerWidth <= 1100;
+    if (leftOverlayMode !== previousLeftOverlayMode) leftOverlay = false;
+    if (rightOverlayMode !== previousRightOverlayMode) rightOverlay = false;
+    previousLeftOverlayMode = leftOverlayMode;
+    previousRightOverlayMode = rightOverlayMode;
+    const leftCollapsed = leftOverlayMode ? !leftOverlay : prefs.leftCollapsed;
+    const rightCollapsed = rightOverlayMode ? !rightOverlay : prefs.rightCollapsed;
+    const leftWidth = Math.min(prefs.leftWidth, window.innerWidth <= 1200 ? 210 : 420);
+    const rightWidth = Math.min(prefs.rightWidth, window.innerWidth <= 1200 ? 290 : 520);
+    app.style.gridTemplateColumns = (leftOverlayMode || prefs.leftCollapsed ? '0px' : leftWidth + 'px') + ' minmax(0, 1fr) ' + (rightOverlayMode || prefs.rightCollapsed ? '0px' : rightWidth + 'px');
+    app.classList.toggle('left-collapsed', leftCollapsed);
+    app.classList.toggle('right-collapsed', rightCollapsed);
+    app.classList.toggle('left-overlay', leftOverlayMode && leftOverlay);
+    app.classList.toggle('right-overlay', rightOverlayMode && rightOverlay);
     const leftToggle = document.querySelector<HTMLButtonElement>('#toggleLeftSidebarBtn');
     const rightToggle = document.querySelector<HTMLButtonElement>('#toggleRightSidebarBtn');
-    if (leftToggle) { leftToggle.classList.toggle('active', prefs.leftCollapsed); leftToggle.title = prefs.leftCollapsed ? 'Show left sidebar' : 'Collapse left sidebar'; }
-    if (rightToggle) { rightToggle.classList.toggle('active', prefs.rightCollapsed); rightToggle.title = prefs.rightCollapsed ? 'Show right sidebar' : 'Collapse right sidebar'; }
+    if (leftToggle) {
+      leftToggle.classList.toggle('active', leftCollapsed);
+      leftToggle.title = leftCollapsed ? 'Show left sidebar' : 'Collapse left sidebar';
+      leftToggle.setAttribute('aria-expanded', String(!leftCollapsed));
+      leftToggle.setAttribute('aria-controls', 'leftbar');
+    }
+    if (rightToggle) {
+      rightToggle.classList.toggle('active', rightCollapsed);
+      rightToggle.title = rightCollapsed ? 'Show right sidebar' : 'Collapse right sidebar';
+      rightToggle.setAttribute('aria-expanded', String(!rightCollapsed));
+      rightToggle.setAttribute('aria-controls', 'rightbar');
+    }
   };
   const save = (): void => { try { localStorage.setItem('hcanvas.sidebar.v1', JSON.stringify(prefs)); } catch { /* ignore */ } };
+  const toggle = (side: 'left' | 'right'): void => {
+    const overlayMode = side === 'left' ? window.innerWidth <= 700 : window.innerWidth <= 1100;
+    if (overlayMode) {
+      if (side === 'left') { leftOverlay = !leftOverlay; rightOverlay = false; }
+      else { rightOverlay = !rightOverlay; leftOverlay = false; }
+    } else if (side === 'left') prefs.leftCollapsed = !prefs.leftCollapsed;
+    else prefs.rightCollapsed = !prefs.rightCollapsed;
+    apply();
+    save();
+  };
   const bindResize = (resizerId: string, side: 'left' | 'right'): void => {
-    const resizer = document.querySelector<HTMLElement>('#' + resizerId);
+    const resizer = document.getElementById(resizerId);
     if (!resizer) return;
     resizer.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
@@ -215,23 +251,33 @@ export function initSidebarLayout(): void {
       resizer.addEventListener('pointermove', move);
       resizer.addEventListener('pointerup', up);
     });
-    resizer.addEventListener('dblclick', () => {
-      if (side === 'left') prefs.leftCollapsed = !prefs.leftCollapsed;
-      else prefs.rightCollapsed = !prefs.rightCollapsed;
-      apply();
-      save();
-    });
+    resizer.addEventListener('dblclick', () => toggle(side));
   };
-  document.querySelector<HTMLButtonElement>('#toggleLeftSidebarBtn')?.addEventListener('click', () => { prefs.leftCollapsed = !prefs.leftCollapsed; apply(); save(); });
-  document.querySelector<HTMLButtonElement>('#toggleRightSidebarBtn')?.addEventListener('click', () => { prefs.rightCollapsed = !prefs.rightCollapsed; apply(); save(); });
+  document.querySelector<HTMLButtonElement>('#toggleLeftSidebarBtn')?.addEventListener('click', () => toggle('left'));
+  document.querySelector<HTMLButtonElement>('#toggleRightSidebarBtn')?.addEventListener('click', () => toggle('right'));
+  document.addEventListener('pointerdown', event => {
+    const target = event.target as Element | null;
+    if (!target || document.querySelector('.modal-backdrop')) return;
+    if (leftOverlay && !target.closest('#leftbar, #toggleLeftSidebarBtn')) { leftOverlay = false; apply(); }
+    if (rightOverlay && !target.closest('#rightbar, #toggleRightSidebarBtn')) { rightOverlay = false; apply(); }
+  });
   window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !document.querySelector('.modal-backdrop')) {
+      if (leftOverlay || rightOverlay) {
+        leftOverlay = false;
+        rightOverlay = false;
+        apply();
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'b') return;
     if ((event.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"], .cm-content')) return;
     event.preventDefault();
-    prefs.leftCollapsed = !prefs.leftCollapsed;
-    apply();
-    save();
+    toggle('left');
   });
+  window.addEventListener('resize', apply);
   bindResize('leftbarResizer', 'left');
   bindResize('rightbarResizer', 'right');
   apply();

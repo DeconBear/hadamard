@@ -2214,3 +2214,34 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .nb-figure-source-editor { background:var(--notebook-code-bg); color:var(--notebook-code-text); }
 .nb-figure-source-actions button { border-color:var(--notebook-border); background:var(--surface); color:var(--ink-2); }
 .nb-figure-source-actions button.primary { border-color:var(--accent); background:var(--accent); color:var(--surface); }
+
+@media (max-width:1200px) {
+  #topbar { gap:10px; padding:0 12px; }
+  .brand { min-width:176px; }
+  .top-actions { gap:4px; }
+  .doc-title { min-width:0; width:100%; max-width:280px; }
+}
+@media (max-width:1100px) {
+  #app.right-overlay #rightbar { display:flex!important; position:fixed; z-index:70; top:58px; right:0; bottom:0; width:min(326px,88vw); border-left:1px solid var(--border); background:var(--panel); box-shadow:var(--shadow-lg); }
+  #app.right-overlay #rightbarResizer { display:none!important; }
+}
+@media (max-width:980px) {
+  #openProjectFolderBtn, .save-status, .presence-bar { display:none; }
+  #topbar { gap:8px; }
+  .brand { min-width:160px; }
+  .doc-meta { gap:6px; overflow:hidden; }
+}
+@media (max-width:700px) {
+  #app.left-overlay #leftbar { display:flex!important; position:fixed; z-index:70; top:58px; left:0; bottom:0; width:min(280px,88vw); border-right:1px solid var(--border); background:var(--panel); box-shadow:var(--shadow-lg); }
+  #app.left-overlay #leftbarResizer { display:none!important; }
+  .brand { min-width:32px; }
+  .brand-copy, .revision-pill { display:none; }
+  #topbar { padding:0 8px; gap:6px; }
+  .doc-title { max-width:none; font-size:12px; }
+}
+@media (max-width:480px) {
+  #topbar { gap:4px; }
+  .top-actions { gap:2px; }
+  #projectMenuBtn { padding:6px 8px; }
+  .top-action-icon { width:29px; }
+}
