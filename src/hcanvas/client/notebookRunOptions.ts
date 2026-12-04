@@ -11,7 +11,7 @@ interface NotebookRunOptionsDeps {
   runCell(cell: NotebookEditorCell): Promise<unknown>;
 }
 
-export function installNotebookRunOptions(deps: NotebookRunOptionsDeps): void {
+export function installNotebookRunOptions(deps: NotebookRunOptionsDeps): () => void {
   const { host } = deps;
   const runOptions = host.querySelector<HTMLDetailsElement>('[data-nb-run-options]');
   const close = (): void => { if (runOptions) runOptions.open = false; };
@@ -25,12 +25,15 @@ export function installNotebookRunOptions(deps: NotebookRunOptionsDeps): void {
     select.value = '';
     close();
     if (action === 'changed') { void deps.runAffected(); return; }
-    if (action === 'restart') { void deps.restartKernels().then(deps.runAll); return; }
+    if (action === 'restart') { void deps.restartKernels().then(deps.runAll).catch(() => undefined); return; }
     if (action !== 'above' && action !== 'below') return;
     const selectedCells = action === 'above' ? cells.slice(0, index + 1) : cells.slice(index);
     void (async () => { for (const cell of selectedCells) if (cell.kind === 'code') await deps.runCell(cell); })();
   });
-  document.addEventListener('pointerdown', event => { if (runOptions?.open && !(event.target as Element | null)?.closest('[data-nb-run-options]')) close(); });
+  const onDocumentPointerDown = (event: PointerEvent): void => {
+    if (runOptions?.open && !(event.target as Element | null)?.closest('[data-nb-run-options]')) close();
+  };
+  document.addEventListener('pointerdown', onDocumentPointerDown);
   runOptions?.addEventListener('keydown', event => {
     if (event.key === 'Escape' && runOptions.open) {
       close();
@@ -44,4 +47,5 @@ export function installNotebookRunOptions(deps: NotebookRunOptionsDeps): void {
       event.stopPropagation();
     }
   });
+  return () => document.removeEventListener('pointerdown', onDocumentPointerDown);
 }

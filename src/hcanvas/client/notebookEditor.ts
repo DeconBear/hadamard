@@ -810,7 +810,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   });
   host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { if (hasActiveExecution()) void stopAll(); else void runAll(); });
   host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
-  installNotebookRunOptions({ host, getActiveCellId: () => activeCellId, getCells: () => data.cells, runSelected, runAffected, runAll, restartKernels, runCell });
+  const disposeRunOptions = installNotebookRunOptions({ host, getActiveCellId: () => activeCellId, getCells: () => data.cells, runSelected, runAffected, runAll, restartKernels, runCell });
   host.querySelector('[data-nb-restart]')?.addEventListener('click', () => { void restartKernels(); });
   host.querySelector('[data-nb-export]')?.addEventListener('click', exportHtml);
   host.querySelector('[data-nb-add-code]')?.addEventListener('click', () => insertCell(data.cells.length, 'code'));
@@ -968,7 +968,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       cellsAbort?.abort();
       disposeRichEditing();
       disposeCellDragAndDrop();
-      disposeBlockInserter(); outline.dispose(); disposeTyping(); disposeFigures();
+      disposeBlockInserter(); outline.dispose(); disposeTyping(); disposeFigures(); disposeRunOptions();
       window.removeEventListener('message', onWindowMessage);
       window.removeEventListener('hcanvas:extensions-changed', onExtensionsChanged);
       document.removeEventListener('keydown', onDocumentKeydown);

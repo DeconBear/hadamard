@@ -772,6 +772,11 @@ const patterns: Array<[RegExp, string]> = [
   [/^(\d+) more$/, '还有 $1 个'],
   [/^(\d+) child blocks? kept$/, '保留 $1 个子块'],
   [/^(\d+) pages · rev (\d+)$/, '$1 页 · rev $2'],
+  [/^(\d+) results?$/, '$1 个结果'],
+  [/^Delete component "(.*)"\?$/, '删除组件“$1”？'],
+  [/^Delete Agent action "(.*)"\?$/, '删除 Agent 操作“$1”？'],
+  [/^Saved (.*)$/, '保存于 $1'],
+  [/^Running (.*)…$/, '正在运行 $1…'],
 ];
 
 const BLOCK_TYPE_ZH: Record<string, string> = {

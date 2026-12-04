@@ -1,5 +1,6 @@
 import type { HcContentKind, HcContentSearchResult } from '../contentIndex.js';
 import { esc } from './utils.js';
+import { translatePhrase } from './i18n.js';
 
 export interface ContentSearchDeps {
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
@@ -19,6 +20,13 @@ interface SearchResponse {
 
 const KIND_LABELS: Record<HcContentKind, string> = { document: 'Document', page: 'Page', block: 'Block', cell: 'Notebook cell', figure: 'Figure', file: 'Notebook file' };
 
+/** Escape a title/target pair into Markdown without breaking on brackets or parentheses. */
+function markdownLink(title: string, target: string): string {
+  const label = title.replace(/[\\\[\]]/gu, character => '\\' + character);
+  const destination = target.replace(/[()]/gu, character => character === '(' ? '%28' : '%29');
+  return '[' + label + '](' + destination + ')';
+}
+
 export function installContentSearch(deps: ContentSearchDeps): () => void {
   let query = '';
   let kind: HcContentKind | 'all' = 'all';
@@ -33,7 +41,7 @@ export function installContentSearch(deps: ContentSearchDeps): () => void {
     const host = document.getElementById('contentSearchResults');
     if (!host) return;
     host.innerHTML = results.length ? results.map((item, index) => '<article class="content-result" data-content-index="' + index + '">' +
-      '<button type="button" class="content-result-open" data-content-open="' + index + '"><span class="content-result-kind">' + esc(KIND_LABELS[item.kind]) + '</span><strong>' + esc(item.title) + '</strong><small>' + esc(item.subtitle) + '</small><span>' + esc(item.preview) + '</span></button>' +
+      '<button type="button" class="content-result-open" data-content-open="' + index + '"><span class="content-result-kind">' + esc(translatePhrase(KIND_LABELS[item.kind])) + '</span><strong data-no-i18n>' + esc(item.title) + '</strong><small data-no-i18n>' + esc(item.subtitle) + '</small><span data-no-i18n>' + esc(item.preview) + '</span></button>' +
       '<div class="content-result-actions"><button type="button" class="btn tiny" data-content-copy="' + index + '">Copy link</button><button type="button" class="btn tiny" data-content-backlinks="' + index + '">References</button></div></article>').join('')
       : '<div class="content-search-empty"><strong>' + (loading ? 'Searching…' : backlinks ? 'No references to this content yet.' : 'No matching content.') + '</strong><p>' + (backlinks ? 'Copy this content’s link and paste it into a page or Notebook to create a reference.' : 'Search document titles, canvas blocks, Notebook cells and Figure captions.') + '</p></div>';
     host.querySelectorAll<HTMLButtonElement>('[data-content-open]').forEach(button => button.addEventListener('click', () => {
@@ -45,7 +53,7 @@ export function installContentSearch(deps: ContentSearchDeps): () => void {
     }));
     host.querySelectorAll<HTMLButtonElement>('[data-content-copy]').forEach(button => button.addEventListener('click', () => {
       const item = currentResults()[Number(button.dataset.contentCopy)];
-      if (item) void deps.copyText('[' + item.title + '](' + item.target + ')', 'Internal link copied');
+      if (item) void deps.copyText(markdownLink(item.title, item.target), 'Internal link copied');
     }));
     host.querySelectorAll<HTMLButtonElement>('[data-content-backlinks]').forEach(button => button.addEventListener('click', () => {
       const item = currentResults()[Number(button.dataset.contentBacklinks)];
@@ -56,7 +64,7 @@ export function installContentSearch(deps: ContentSearchDeps): () => void {
   const setLoading = (value: boolean): void => {
     loading = value;
     const status = document.getElementById('contentSearchStatus');
-    if (status) status.textContent = value ? 'Searching…' : results.length + ' result' + (results.length === 1 ? '' : 's');
+    if (status) status.textContent = translatePhrase(value ? 'Searching…' : results.length + ' result' + (results.length === 1 ? '' : 's'));
   };
 
   const loadSearch = async (): Promise<void> => {
@@ -69,7 +77,12 @@ export function installContentSearch(deps: ContentSearchDeps): () => void {
       if (current !== sequence) return;
       results = response.results || [];
       backlinks = false;
-    } catch { if (current === sequence) results = []; }
+      const heading = document.getElementById('contentSearchHeading');
+      if (heading) heading.textContent = translatePhrase('Search this project');
+      document.getElementById('contentSearchBack')?.classList.add('hidden');
+    } catch (error) {
+      if (current === sequence) { results = []; deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
+    }
     if (current !== sequence) return;
     setLoading(false);
     paint();
@@ -86,11 +99,13 @@ export function installContentSearch(deps: ContentSearchDeps): () => void {
       results = response.results || [];
       backlinks = true;
       const heading = document.getElementById('contentSearchHeading');
-      if (heading) heading.textContent = 'References to ' + title;
+      if (heading) heading.innerHTML = esc(translatePhrase('References to')) + ': <span data-no-i18n>' + esc(title) + '</span>';
       const input = document.getElementById('contentSearchInput') as HTMLInputElement | null;
       if (input) input.value = '';
       document.getElementById('contentSearchBack')?.classList.remove('hidden');
-    } catch { if (current === sequence) results = []; }
+    } catch (error) {
+      if (current === sequence) { results = []; deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
+    }
     if (current !== sequence) return;
     setLoading(false);
     paint();
@@ -109,6 +124,7 @@ export function installContentSearch(deps: ContentSearchDeps): () => void {
       '<div class="content-search-controls"><input id="contentSearchInput" type="search" aria-label="Search project content" placeholder="Search this project…" autocomplete="off" spellcheck="false"><select id="contentSearchKind" aria-label="Content type"><option value="all">All content</option><option value="document">Documents</option><option value="page">Pages</option><option value="block">Canvas blocks</option><option value="cell">Notebook cells</option><option value="figure">Figures</option><option value="file">Notebook files</option></select><button type="button" class="btn tiny" id="contentSearchCurrent">Current page refs</button></div>' +
       '<div class="content-search-meta"><button type="button" class="btn tiny hidden" id="contentSearchBack">← Search</button><span id="contentSearchStatus" role="status"></span><kbd>Ctrl K</kbd></div><div id="contentSearchResults" class="content-search-results"></div></div>');
     const input = document.getElementById('contentSearchInput') as HTMLInputElement | null;
+    input?.focus();
     input?.addEventListener('input', () => {
       query = input.value;
       if (timer) clearTimeout(timer);
@@ -138,8 +154,10 @@ export function installContentSearch(deps: ContentSearchDeps): () => void {
     });
     document.getElementById('contentSearchBack')?.addEventListener('click', () => {
       backlinks = false;
+      query = '';
+      if (input) input.value = '';
       const heading = document.getElementById('contentSearchHeading');
-      if (heading) heading.textContent = 'Search this project';
+      if (heading) heading.textContent = translatePhrase('Search this project');
       document.getElementById('contentSearchBack')?.classList.add('hidden');
       void loadSearch();
     });
@@ -147,7 +165,14 @@ export function installContentSearch(deps: ContentSearchDeps): () => void {
   };
 
   window.addEventListener('keydown', event => {
-    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'k') return;
+    if (document.querySelector('.content-search-modal')) {
+      event.preventDefault();
+      document.getElementById('contentSearchInput')?.focus();
+      return;
+    }
+    // Another dialog owns the screen: never tear it down or steal its keystrokes.
+    if (document.getElementById('modalRoot')?.childElementCount) return;
     event.preventDefault();
     open();
   });

@@ -125,10 +125,10 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
       const favoriteLabel = project.favorite ? 'Remove from favorites' : 'Add to favorites';
       const opened = project.lastOpenedAt ? new Date(project.lastOpenedAt).toLocaleString() : '';
       return '<article class="hub-card' + (active ? ' current' : '') + '" role="button" tabindex="0" data-hub-project="' + esc(project.projectPath) + '">' +
-        '<div class="hub-card-top"><strong>' + esc(project.name) + '</strong><div class="hub-card-badges"><button type="button" class="hub-favorite-btn" data-hub-favorite="' + esc(project.projectPath) + '" aria-pressed="' + String(Boolean(project.favorite)) + '" aria-label="' + esc(favoriteLabel + ': ' + project.name) + '" title="' + esc(favoriteLabel) + '">' + (project.favorite ? '★' : '☆') + '</button><span class="hub-badge ' + (active ? 'current' : running ? 'running' : 'idle') + '" title="' + esc(badgeTitle) + '">' + esc(badgeLabel) + '</span></div></div>' +
-        '<small class="hub-card-path">' + esc(project.projectPath) + '</small>' +
-        '<small class="hub-card-workspace">' + esc(project.workspacePath) + '</small>' +
-        (opened ? '<small class="hub-card-last">Last opened · ' + esc(opened) + '</small>' : '') +
+        '<div class="hub-card-top"><strong data-no-i18n>' + esc(project.name) + '</strong><div class="hub-card-badges"><button type="button" class="hub-favorite-btn" data-hub-favorite="' + esc(project.projectPath) + '" aria-pressed="' + String(Boolean(project.favorite)) + '" aria-label="' + esc(favoriteLabel + ': ' + project.name) + '" title="' + esc(favoriteLabel) + '">' + (project.favorite ? '★' : '☆') + '</button><span class="hub-badge ' + (active ? 'current' : running ? 'running' : 'idle') + '" title="' + esc(badgeTitle) + '">' + esc(badgeLabel) + '</span></div></div>' +
+        '<small class="hub-card-path" data-no-i18n>' + esc(project.projectPath) + '</small>' +
+        '<small class="hub-card-workspace" data-no-i18n>' + esc(project.workspacePath) + '</small>' +
+        (opened ? '<small class="hub-card-last">' + esc(translatePhrase('Last opened') + ' · ' + opened) + '</small>' : '') +
         '<div class="hub-card-actions"><span class="hub-card-action">' + action + '</span><button type="button" class="hub-folder-btn" data-hub-folder="' + esc(project.projectPath) + '" title="Open project folder">📁 Open folder</button></div></article>';
     }).join('');
     grid.querySelectorAll<HTMLElement>('[data-hub-project]').forEach(card => {

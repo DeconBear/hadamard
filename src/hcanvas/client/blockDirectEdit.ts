@@ -805,8 +805,8 @@ export function installBlockDirectEdit(options: BlockDirectEditOptions): void {
     fillButton.title = 'Fill closed area (F)';
     fillButton.innerHTML = '<span class="tool-glyph">▣</span><span class="tool-tiny">Fill</span>';
     fillButton.addEventListener('click', event => { event.stopPropagation(); fillMode = !fillMode; updateFillButton(); });
-    const curveTool = rail.querySelector('[data-tool="curve"]');
-    if (curveTool?.parentElement) curveTool.parentElement.insertBefore(fillButton, curveTool.nextSibling);
+    const eraserTool = rail.querySelector('[data-tool="eraser"]');
+    if (eraserTool?.parentElement === rail) eraserTool.after(fillButton);
     else rail.appendChild(fillButton);
     rail.addEventListener('click', event => {
       if (fillMode && (event.target as Element).closest('[data-tool]')) { fillMode = false; updateFillButton(); }

@@ -30,6 +30,11 @@ describe('hcanvas i18n', () => {
     expect(translatePhrase('Settings')).toBe('设置');
     expect(translatePhrase('Run options')).toBe('运行选项');
     expect(translatePhrase('Cut')).toBe('剪切');
+    expect(translatePhrase('Document')).toBe('文档');
+    expect(translatePhrase('Block')).toBe('块');
+    expect(translatePhrase('3 results')).toBe('3 个结果');
+    expect(translatePhrase('Last opened')).toBe('最近打开');
+    expect(translatePhrase('Delete component "Header"?')).toBe('删除组件“Header”？');
     let page = createNotebookPageDefinition([]);
     let data = page.extension?.data as { cells: Array<{ source: string }> };
     expect(data.cells[0]?.source).toContain('在 Markdown 中点击公式或图片即可编辑');

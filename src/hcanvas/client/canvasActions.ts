@@ -68,7 +68,8 @@ export async function runCanvasAction(action: string, context: CanvasActionConte
     const name = context.prompt('Component name', selected[0]?.name || 'Component');
     if (!name) return;
     const component = saveCanvasComponent(name, selected);
-    await context.saveProjectComponent?.(component);
+    try { await context.saveProjectComponent?.(component); }
+    catch (error) { context.toast(error instanceof Error ? error.message : String(error), 'error'); return; }
     context.toast('Saved component "' + name + '"', 'success');
     return;
   }

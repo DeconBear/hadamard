@@ -21,6 +21,7 @@ import { closeHtmlFormulaEditor } from './htmlFormulaEditor.js';
 import { renderLatexInElement } from './formulaText.js';
 import { bindSidebarSections } from './sidebarCollapse.js';
 import { initSidebarLayout, nextSidebarSection } from './sidebarLayout.js';
+import { installToolRailInteractions, syncToolGroupSummaries } from './toolRailInteractions.js';
 import { installPluginSidebar } from './pluginSidebar.js';
 import { createProjectHub, type ProjectHubDesktopBridge } from './projectHub.js';
 import { createModalHost } from './modalHost.js';
@@ -999,49 +1000,7 @@ function bindStaticActions(): void {
     if (target.closest('#toggleSnap')) { state.snap = !state.snap; renderToolbarState(); toast(state.snap ? 'Snap: 8px' : 'Snap off', 'info'); return; }
     if (target.closest('#shortcutsBtn')) { const group = target.closest<HTMLDetailsElement>('details.tool-group'); if (group) group.open = false; openShortcutsModal(); }
   });
-  const toolGroups = Array.from(document.querySelectorAll<HTMLDetailsElement>('#toolRail details.tool-group'));
-  for (const group of toolGroups) {
-    group.addEventListener('toggle', () => {
-      if (!group.open) return;
-      for (const other of toolGroups) if (other !== group) other.open = false;
-      const summary = group.querySelector('summary')!.getBoundingClientRect();
-      const menu = group.querySelector<HTMLElement>('.tool-group-menu')!;
-      menu.style.left = Math.max(8, Math.min(summary.right + 8, window.innerWidth - menu.offsetWidth - 8)) + 'px';
-      menu.style.top = Math.max(8, Math.min(summary.top, window.innerHeight - menu.offsetHeight - 8)) + 'px';
-    });
-  }
-  document.addEventListener('pointerdown', event => {
-    if ((event.target as Element | null)?.closest('#toolRail')) return;
-    for (const group of toolGroups) group.open = false;
-  });
-  el('toolRail').addEventListener('keydown', event => {
-    const target = event.target as HTMLElement;
-    if (event.key === 'Escape') {
-      const group = target.closest<HTMLDetailsElement>('details.tool-group[open]');
-      if (!group) return;
-      group.open = false;
-      group.querySelector('summary')?.focus();
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    if (target.matches('summary') && event.key === 'ArrowDown') {
-      const group = target.closest<HTMLDetailsElement>('details.tool-group')!;
-      group.open = true;
-      group.querySelector<HTMLButtonElement>('.tool-group-menu .tool-btn')?.focus();
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    const button = target.closest<HTMLButtonElement>('.tool-group-menu .tool-btn');
-    if (!button) return;
-    const buttons = Array.from(button.closest('.tool-group-menu')!.querySelectorAll<HTMLButtonElement>('.tool-btn'));
-    const next = nextSidebarSection(buttons.indexOf(button), event.key, buttons.length);
-    if (next < 0 || !buttons[next]) return;
-    event.preventDefault();
-    event.stopPropagation();
-    buttons[next].focus();
-  });
+  installToolRailInteractions(el('toolRail'));
   qs<HTMLButtonElement>('#undoBtn')?.addEventListener('click', () => { void undo(); });
   qs<HTMLButtonElement>('#redoBtn')?.addEventListener('click', () => { void redo(); });
   el('selectionToolbar').addEventListener('click', event => {
@@ -1189,6 +1148,8 @@ function renderToolbarState(): void {
   const placing = Boolean(state.pendingInsert);
   el('viewport').classList.toggle('placing-block', placing);
   document.querySelectorAll<HTMLElement>('[data-block]').forEach(button => button.classList.toggle('placing', button.dataset.block === state.pendingInsert));
+  // Grouped tools live inside <details>; mirror their active state onto the summary so the rail still shows it.
+  syncToolGroupSummaries({ tool: state.tool, pendingInsert: state.pendingInsert, showGrid: state.showGrid, snap: state.snap });
   el('viewport').classList.toggle('tool-pen', state.tool === 'pen' && page?.mode === 'infinite');
   el('viewport').classList.toggle('tool-arrow', state.tool === 'arrow' && page?.mode === 'infinite');
   el('viewport').classList.toggle('tool-curve', state.tool === 'curve' && (page?.mode === 'infinite' || page?.mode === 'canvas'));

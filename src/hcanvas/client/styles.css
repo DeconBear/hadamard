@@ -102,7 +102,7 @@ button { cursor: pointer; }
 }
 .btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
 .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
-.btn.primary:hover { background: #2f3542; border-color: #2f3542; }
+.btn.primary:hover { background: var(--ink-2); border-color: var(--ink-2); }
 .btn.ghost { background: transparent; }
 .btn.ghost:hover { background: var(--surface-2); }
 .btn.tiny { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
@@ -371,8 +371,11 @@ button { cursor: pointer; }
   position: absolute; left: 14px; top: 14px; z-index: 32; display: flex; flex-direction: column;
   max-height: calc(100% - 100px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
   gap: 3px; background: rgba(251,250,247,.94); border: 1px solid var(--border); border-radius: 12px;
-  padding: 5px; box-shadow: 0 6px 24px rgba(29,35,46,.12); backdrop-filter: blur(12px);
+  padding: 5px; box-shadow: 0 6px 24px rgba(29,35,46,.12);
+  /* No backdrop-filter here: it would make this rail the containing block for the
+     position:fixed .tool-group-menu children and clip them to the 42px rail column. */
 }
+.tool-rail:has(.tool-group[open]) { z-index: 120; }
 .tool-btn {
   width: 42px; height: 40px; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); padding: 0;
@@ -2198,6 +2201,8 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .nb-actions .btn, .nb-run-group .nb-run-scope { color:var(--ink-2); }
 .nb-actions .nb-run-all, .nb-actions .nb-run-all[data-running="true"] { color:#fff; }
 :root[data-hcanvas-theme="midnight"] .nb-actions .nb-run-all:not([data-running="true"]), :root[data-hcanvas-theme="midnight"] .btn.primary { color:#17141f; }
+:root[data-hcanvas-theme="midnight"] .btn.danger,
+:root[data-hcanvas-theme="midnight"] .html-selected-section .actions-row .btn.danger { background:#3a222a; border-color:#5c333d; color:#ffb4c1; }
 .nb-session-group .nb-agent-handoff { background:var(--accent-soft); color:var(--accent); }
 .nb-document-status .nb-notebook-export, .nb-output-caption [data-nb-insert-figure] { border-color:var(--notebook-border); background:var(--surface); color:var(--muted); }
 .nb-variable-panel, .nb-task-panel, .nb-inline-popover, .nb-figure, .nb-figure-menu { border-color:var(--notebook-border); background:var(--notebook-panel); color:var(--notebook-text); }
