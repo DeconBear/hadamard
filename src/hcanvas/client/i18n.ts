@@ -840,6 +840,32 @@ Object.assign(zh, {
   'Output cache stats unavailable': '无法读取输出缓存统计',
 });
 
+Object.assign(zh, {
+  'Search this project': '搜索本项目',
+  'Search this project (Ctrl/Cmd+K)': '搜索本项目（Ctrl/Cmd+K）',
+  'Documents, pages, cells and Figures share stable internal links.': '文档、页面、单元和 Figure 共享稳定的内部链接。',
+  'Search project content': '搜索项目内容',
+  'Search this project…': '搜索本项目…',
+  'Content type': '内容类型',
+  'All content': '全部内容',
+  'Canvas blocks': '画布块',
+  'Notebook cells': 'Notebook 单元',
+  'Figures': 'Figures',
+  'Notebook files': 'Notebook 文件',
+  'Current page refs': '当前页面引用',
+  'Copy link': '复制链接',
+  'References': '引用',
+  'Internal link copied': '内部链接已复制',
+  'No matching content.': '没有匹配的内容。',
+  'No references to this content yet.': '还没有指向此内容的引用。',
+  'Copy this content’s link and paste it into a page or Notebook to create a reference.': '复制此内容的链接并粘贴到页面或 Notebook 中，即可创建引用。',
+  'Search document titles, canvas blocks, Notebook cells and Figure captions.': '搜索文档标题、画布块、Notebook 单元和 Figure 标题。',
+  'Notebook cell': 'Notebook 单元',
+  'Notebook file': 'Notebook 文件',
+  'Invalid internal content link.': '无效的内部内容链接。',
+  'The linked Figure no longer exists.': '链接的 Figure 已不存在。',
+});
+
 const patterns: Array<[RegExp, string]> = [
   [/^rev (\d+)$/, 'rev $1'],
   [/^r(\d+)$/, 'r$1'],

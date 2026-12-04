@@ -27,6 +27,8 @@ import { HcFileConflictError, HcFileService } from './fileWorkspace.js';
 import { HcAssetService } from './assets.js';
 import { hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, readHcanvasSettingsSync, updateHcanvasSettings, writeHcanvasLanguage } from './dataRoot.js';
 import { isHcanvasAppearance, normalizeHcanvasAppearance } from './appearance.js';
+import { backlinksForContent, buildDocumentEntries, buildNotebookFileEntries, searchContentEntries, type HcContentKind, type HcContentEntry } from './contentIndex.js';
+import { contentTargetLink, parseContentLink } from './contentLinks.js';
 import { detectAllRuntimes, detectRuntime, probeRuntime } from './runtimes.js';
 import { buildLayoutRead, buildLintReport } from './agentLayout.js';
 import { compactApplyResult } from './agentApply.js';
@@ -178,6 +180,19 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   await files.init();
   const assets = new HcAssetService(options.workspace);
   await assets.init();
+  const readContentEntries = async (): Promise<HcContentEntry[]> => {
+    const summaries = await store.listDocs();
+    const documents = await Promise.all(summaries.map(summary => store.readDoc(summary.id).catch(() => null)));
+    const native = documents.filter((doc): doc is HcDocument => Boolean(doc)).flatMap(buildDocumentEntries);
+    const notebookFiles = await files.listNotebookFiles();
+    const notebooks = await Promise.all(notebookFiles.map(async file => {
+      try {
+        const content = await files.read(file.rootId, file.path);
+        return buildNotebookFileEntries({ rootId: file.rootId, rootName: file.rootName, path: file.path, content: content.content, modified: content.mtime });
+      } catch { return []; }
+    }));
+    return [...native, ...notebooks.flat()];
+  };
   const extensionHost = createExtensionHost({
     workspace: options.workspace,
     version: HCANVAS_VERSION,
@@ -613,6 +628,26 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
         });
         json(res, 200, { ok: true, active });
+        return;
+      }
+      if (pathname === '/api/content/search' && req.method === 'GET') {
+        const query = (url.searchParams.get('q') || '').trim().slice(0, 500);
+        const requestedKind = url.searchParams.get('kind') || 'all';
+        const allowedKinds = new Set(['all', 'document', 'page', 'block', 'cell', 'figure', 'file']);
+        if (!allowedKinds.has(requestedKind)) throw new HcValidationError('Unknown content kind: ' + requestedKind);
+        const requestedLimit = Number(url.searchParams.get('limit') || 50);
+        const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(100, Math.floor(requestedLimit))) : 50;
+        const results = searchContentEntries(await readContentEntries(), query, requestedKind as HcContentKind | 'all', limit);
+        json(res, 200, { ok: true, query, kind: requestedKind, count: results.length, results });
+        return;
+      }
+      if (pathname === '/api/content/backlinks' && req.method === 'GET') {
+        const requestedTarget = url.searchParams.get('target') || '';
+        const parsed = parseContentLink(requestedTarget);
+        if (!parsed) throw new HcValidationError('A valid internal content target is required');
+        const target = contentTargetLink(parsed);
+        const results = backlinksForContent(await readContentEntries(), target, 100);
+        json(res, 200, { ok: true, target, count: results.length, results });
         return;
       }
       if (pathname === '/api/settings' && req.method === 'GET') {

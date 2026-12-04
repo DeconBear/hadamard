@@ -64,6 +64,8 @@ import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.j
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { canvasContextTarget } from './contextCopy.js'; import { agentTargetLocationCli } from '../agent/targetTypes.js';
+import { installContentSearch } from './contentSearch.js';
+import { pageContentLink, parseContentLink } from '../contentLinks.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
 import type { HcBlockPlugin } from '../blockPlugins.js';
@@ -3563,4 +3565,61 @@ function openProjectHub(): Promise<void> { return projectHub.openProjectHub(); }
 function renderProjectHub(): Promise<void> { return projectHub.renderProjectHub(); }
 function revealProjectFolder(projectPath?: string, kind?: 'project' | 'workspace' | 'documents'): Promise<void> { return projectHub.revealProjectFolder(projectPath, kind); }
 function openWorkspaceModal(): Promise<void> { return projectHub.openWorkspaceModal(); }
+
+async function openContentTarget(value: string): Promise<void> {
+  const target = parseContentLink(value);
+  if (!target) throw new Error('Invalid internal content link.');
+  if (target.kind === 'document') { await openDoc(target.docId); return; }
+  if (target.kind === 'page') { await openDoc(target.docId, target.pageId); return; }
+  if (target.kind === 'block') {
+    await openDoc(target.docId, target.pageId);
+    setBlockSelection([target.blockId], target.blockId);
+    return;
+  }
+  if (target.kind === 'file') {
+    if (!fileBrowser) throw new Error('The workspace file browser is unavailable.');
+    await fileBrowser.openFile(target.rootId, target.path);
+    return;
+  }
+  notebookReferences.openSource({ version: 1, source: target.source, cellId: target.cellId, view: 'cell' });
+  if (target.kind !== 'figure') return;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const figure = document.querySelector<HTMLElement>('.nb-figure[data-figure-id="' + CSS.escape(target.figureId) + '"]');
+    if (figure) {
+      figure.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      figure.classList.add('nb-heading-target');
+      setTimeout(() => figure.classList.remove('nb-heading-target'), 1400);
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error('The linked Figure no longer exists.');
+}
+
+const openContentSearch = installContentSearch({
+  request: api,
+  openModal: html => openModal(html),
+  closeModal: () => closeModal(),
+  copyText: (text, message) => copyText(text, message),
+  openTarget: openContentTarget,
+  toast,
+  currentTarget: () => state.doc && state.activePageId ? pageContentLink(state.doc.id, state.activePageId) : null,
+  currentTitle: () => state.doc ? state.doc.title + ' / ' + (activePage()?.name || '') : 'Current page',
+});
+el('globalSearchBtn').addEventListener('click', openContentSearch);
+document.addEventListener('click', event => {
+  const element = event.target as Element | null;
+  let anchor = element?.closest<HTMLAnchorElement>('a[href^="hc://"]') || null;
+  if (!anchor && (event.ctrlKey || event.metaKey)) {
+    const wrap = element?.closest('.block-wrap');
+    anchor = Array.from(wrap?.querySelectorAll<HTMLAnchorElement>('a[href^="hc://"]') || []).find(candidate => {
+      const rect = candidate.getBoundingClientRect();
+      return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+    }) || null;
+  }
+  if (!anchor) return;
+  event.preventDefault();
+  event.stopPropagation();
+  void openContentTarget(anchor.href).catch(error => toast(error instanceof Error ? error.message : String(error), 'error'));
+}, true);
 void initialize();

@@ -1,4 +1,5 @@
 import { renderMathHtml } from '../markdown.js';
+import { parseContentLink } from '../contentLinks.js';
 
 /**
  * Sanitize rendered notebook Markdown before it enters the host-page DOM.
@@ -28,6 +29,7 @@ function safeUrl(value: string, image: boolean): string | null {
   const scheme = /^([a-z][a-z0-9+.-]*):/iu.exec(url)?.[1]?.toLowerCase();
   if (scheme) {
     if (scheme === 'http' || scheme === 'https') return url;
+    if (!image && scheme === 'hc' && parseContentLink(url)) return url;
     if (!image && (scheme === 'mailto' || scheme === 'tel')) return url;
     if (image && scheme === 'blob') return url;
     if (image && scheme === 'data' && /^data:image\/(?:png|jpeg|gif|webp|svg\+xml);/iu.test(url)) return url;

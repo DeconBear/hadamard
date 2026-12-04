@@ -345,6 +345,24 @@ export class HcFileService {
     return results.sort((a, b) => (a.type === b.type ? a.path.localeCompare(b.path) : a.type === 'directory' ? -1 : 1));
   }
 
+  async listNotebookFiles(limit = 200): Promise<Array<HcFileSearchResult & { type: 'file' }>> {
+    const results: Array<HcFileSearchResult & { type: 'file' }> = [];
+    const walk = async (root: HcFileRoot, directory: string, depth: number): Promise<void> => {
+      if (results.length >= limit || depth > 8) return;
+      const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+      for (const entry of entries) {
+        if (results.length >= limit) return;
+        if (SKIP_NAMES.has(entry.name) || entry.name === '.git' || entry.name === 'build-artifacts') continue;
+        const fullPath = path.join(directory, entry.name);
+        const relative = path.relative(root.path, fullPath).split(path.sep).join('/');
+        if (entry.isFile() && entry.name.toLowerCase().endsWith('.hnb.md')) results.push({ rootId: root.id, rootName: root.name, name: entry.name, path: relative, type: 'file' });
+        if (entry.isDirectory()) await walk(root, fullPath, depth + 1);
+      }
+    };
+    for (const root of this.roots) await walk(root, root.path, 0);
+    return results.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
   async serve(rootId: string, relative: string): Promise<{ stream: ReturnType<typeof createReadStream>; type: string; size: number }> {
     const root = this.root(rootId);
     const filePath = await this.resolveExisting(root, relative);
