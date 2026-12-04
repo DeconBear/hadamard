@@ -37,7 +37,7 @@ describe('HcFileService', () => {
     await service.init();
     const roots = service.listRoots();
     expect(roots).toHaveLength(1);
-    expect(roots[0]!.path).toBe(project);
+    expect(roots[0]!.path).toBe(await realpath(project));
     const entries = await service.list(roots[0]!.id);
     expect(entries.map(entry => entry.name)).toContain('README.md');
     expect(entries.map(entry => entry.name)).toContain('src');
