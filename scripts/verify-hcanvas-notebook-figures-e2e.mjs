@@ -389,6 +389,9 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     const storedNotebookPath = /data-notebook-path="([^"]*)"/u.exec(fileContent)?.[1] || '';
     assert('Canvas Figure persists at the same position in the original .hnb.md file', fileContent.includes('data-figure-kind="canvas"') && fileContent.includes(fileFigureId) && storedNotebookPath.endsWith('figures.hnb.md') && !storedNotebookPath.includes('\\') && fileContent.indexOf(fileFigureId) < fileContent.indexOf('File Canvas after marker'), fileContent);
 
+    // Saving the canvas figure navigates back asynchronously; the Agent bridge requires the
+    // target Notebook view to be mounted again before it can insert into it.
+    await fileSurface.locator('[data-nb-cell="cell_file_code"]').waitFor({ state: 'visible' });
     const fileFigurePage = await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-page');
     const fileFigureBlocks = (await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-blocks')).split(',');
     const agentCanvas = await page.evaluate(async ({ docId, fileFigurePage, fileFigureBlocks }) => window.hcanvasAgent.runCode(`return hc.notebook.insertFigure({ kind: 'canvas', docId: ${JSON.stringify(docId)}, pageId: ${JSON.stringify(fileFigurePage)}, blockIds: ${JSON.stringify(fileFigureBlocks)}, notebook: { kind: 'file', rootId: 'root_default', path: 'figures.hnb.md' }, targetCellId: 'cell_file_code', caption: 'Agent Canvas figure' })`), { docId: doc.id, fileFigurePage, fileFigureBlocks });
