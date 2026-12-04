@@ -394,7 +394,14 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await fileSurface.locator('[data-nb-cell="cell_file_code"]').waitFor({ state: 'visible' });
     const fileFigurePage = await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-page');
     const fileFigureBlocks = (await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-blocks')).split(',');
-    const agentCanvas = await page.evaluate(async ({ docId, fileFigurePage, fileFigureBlocks }) => window.hcanvasAgent.runCode(`return hc.notebook.insertFigure({ kind: 'canvas', docId: ${JSON.stringify(docId)}, pageId: ${JSON.stringify(fileFigurePage)}, blockIds: ${JSON.stringify(fileFigureBlocks)}, notebook: { kind: 'file', rootId: 'root_default', path: 'figures.hnb.md' }, targetCellId: 'cell_file_code', caption: 'Agent Canvas figure' })`), { docId: doc.id, fileFigurePage, fileFigureBlocks });
+    const storedRoot = /data-notebook-root="([^"]*)"/u.exec(fileContent)?.[1] || 'root_default';
+    let agentCanvas;
+    try {
+      agentCanvas = await page.evaluate(async ({ docId, fileFigurePage, fileFigureBlocks, notebookRoot, notebookPath }) => window.hcanvasAgent.runCode(`return hc.notebook.insertFigure({ kind: 'canvas', docId: ${JSON.stringify(docId)}, pageId: ${JSON.stringify(fileFigurePage)}, blockIds: ${JSON.stringify(fileFigureBlocks)}, notebook: { kind: 'file', rootId: ${JSON.stringify(notebookRoot)}, path: ${JSON.stringify(notebookPath)} }, targetCellId: 'cell_file_code', caption: 'Agent Canvas figure' })`), { docId: doc.id, fileFigurePage, fileFigureBlocks, notebookRoot: storedRoot, notebookPath: storedNotebookPath });
+    } catch (error) {
+      console.error('AGENT FIGURE DEBUG', JSON.stringify({ storedRoot, storedNotebookPath, fileFigureId, fileFigurePage, fileFigureBlocks }));
+      throw error;
+    }
     assert('Agent can insert a typed Canvas Figure through the Worker', agentCanvas.result.kind === 'canvas' && agentCanvas.audit.some(entry => entry.action === 'notebook.insertFigure' && entry.ok), JSON.stringify(agentCanvas));
     await page.waitForTimeout(1000);
     const agentFileContent = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
