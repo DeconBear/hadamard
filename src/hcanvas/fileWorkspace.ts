@@ -170,6 +170,11 @@ function spawnAndWait(command: string, args: string[], timeoutMs: number): Promi
   });
 }
 
+async function canonicalDirectory(value: string): Promise<string> {
+  const resolved = path.resolve(value);
+  try { return await realpath(resolved); } catch { return resolved; }
+}
+
 export class HcFileService {
   private roots: HcFileRoot[] = [];
   private readonly rootsFile: string;
@@ -183,15 +188,27 @@ export class HcFileService {
 
   async init(): Promise<void> {
     await mkdir(this.workspaceDir, { recursive: true });
+    let parsedRoots: HcFileRoot[] = [];
     try {
       const parsed = JSON.parse(await readFile(this.rootsFile, 'utf8')) as { roots?: HcFileRoot[] };
-      this.roots = (parsed.roots || []).filter(root => root && root.id && root.path);
+      parsedRoots = (parsed.roots || []).filter(root => root && root.id && root.path);
     } catch { /* no persisted roots */ }
+    // Canonicalize roots: Windows 8.3 short names (for example RUNNER~1) would otherwise
+    // desynchronize path.relative(root, fullPath) and produce unusable relative file paths.
+    this.roots = [];
+    let changed = false;
+    for (const root of parsedRoots) {
+      const canonical = await canonicalDirectory(root.path);
+      if (canonical !== path.resolve(root.path)) changed = true;
+      this.roots.push({ ...root, path: canonical });
+    }
     const defaultRoot = path.basename(this.workspaceDir) === '.hcanvas' ? path.dirname(this.workspaceDir) : this.workspaceDir;
     if (!this.roots.length) {
-      this.roots.push({ id: 'root_default', name: path.basename(defaultRoot) || 'Workspace', path: defaultRoot });
-      await this.persist();
+      const canonical = await canonicalDirectory(defaultRoot);
+      this.roots.push({ id: 'root_default', name: path.basename(canonical) || 'Workspace', path: canonical });
+      changed = true;
     }
+    if (changed) await this.persist();
   }
 
   listRoots(): HcFileRoot[] {
@@ -215,7 +232,8 @@ export class HcFileService {
     this.roots = this.roots.filter(root => root.id !== id);
     if (!this.roots.length) {
       const fallback = path.basename(this.workspaceDir) === '.hcanvas' ? path.dirname(this.workspaceDir) : this.workspaceDir;
-      this.roots.push({ id: 'root_default', name: path.basename(fallback) || 'Workspace', path: fallback });
+      const canonical = await canonicalDirectory(fallback);
+      this.roots.push({ id: 'root_default', name: path.basename(canonical) || 'Workspace', path: canonical });
     }
     await this.persist();
   }

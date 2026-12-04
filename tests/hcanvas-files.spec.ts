@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,6 +15,17 @@ afterEach(async () => {
 });
 
 describe('HcFileService', () => {
+  it('canonicalizes persisted file roots so relative paths stay stable', async () => {
+    const project = await tempDir();
+    const workspace = path.join(project, '.hcanvas');
+    await mkdir(workspace, { recursive: true });
+    await writeFile(path.join(workspace, 'file-roots.json'), JSON.stringify({ roots: [{ id: 'root_default', name: 'Project', path: path.join(project, 'nested', '..') }] }), 'utf8');
+    await mkdir(path.join(project, 'nested'), { recursive: true });
+    const service = new HcFileService(workspace);
+    await service.init();
+    expect(service.listRoots()[0]?.path).toBe(await realpath(project));
+  });
+
   it('seeds the project root and lists files without node_modules', async () => {
     const project = await tempDir();
     const workspace = path.join(project, '.hcanvas');

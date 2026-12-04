@@ -11,6 +11,7 @@
 - Use the first visible line as the title of an unnamed canvas block, and escape Markdown brackets/parentheses when copying internal links.
 - Meet normal-text contrast for Midnight primary-button hover and danger actions, and stop auto-translating user content (document titles, names, prompts) in the search, Library and project-hub surfaces; fill in missing Chinese labels.
 - Back up unreadable library/registry files instead of silently replacing them, retry atomic renames on transient Windows locks, and serialize library, registry and settings writes across windows.
+- Canonicalize file roots so project files keep stable workspace-relative paths when the workspace path uses Windows 8.3 short names (for example CI runner temp directories); this fixes file Notebook Agent targets and Figure source paths in those environments.
 - Dispose Notebook run-option listeners with their editor, report failed component saves, and keep secondary Notebook focus resolution working.
 
 ### Verification and docs
