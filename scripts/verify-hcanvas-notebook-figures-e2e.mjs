@@ -386,7 +386,8 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await fileSurface.locator('.nb-figure-canvas').waitFor();
     const fileFigureId = await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-id');
     const fileContent = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
-    assert('Canvas Figure persists at the same position in the original .hnb.md file', fileContent.includes('data-figure-kind="canvas"') && fileContent.includes(fileFigureId) && fileContent.includes('data-notebook-path="figures.hnb.md"') && fileContent.indexOf(fileFigureId) < fileContent.indexOf('File Canvas after marker'), fileContent);
+    const storedNotebookPath = /data-notebook-path="([^"]*)"/u.exec(fileContent)?.[1] || '';
+    assert('Canvas Figure persists at the same position in the original .hnb.md file', fileContent.includes('data-figure-kind="canvas"') && fileContent.includes(fileFigureId) && storedNotebookPath.endsWith('figures.hnb.md') && !storedNotebookPath.includes('\\') && fileContent.indexOf(fileFigureId) < fileContent.indexOf('File Canvas after marker'), fileContent);
 
     const fileFigurePage = await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-page');
     const fileFigureBlocks = (await fileSurface.locator('.nb-figure-canvas').getAttribute('data-figure-blocks')).split(',');
