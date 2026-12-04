@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { blockContentLink, cellContentLink, contentTargetLink, documentContentLink, extractContentLinks, figureContentLink, fileContentLink, pageContentLink, parseContentLink } from '../src/hcanvas/contentLinks.js';
 import { backlinksForContent, buildDocumentEntries, buildNotebookFileEntries, searchContentEntries, type HcContentEntry } from '../src/hcanvas/contentIndex.js';
 import type { HcDocument } from '../src/hcanvas/types.js';
+import { resolveNotebookCellId } from '../src/hcanvas/notebook/references.js';
 
 const now = '2026-12-04T00:00:00.000Z';
 const main: HcDocument = {
@@ -67,5 +68,32 @@ describe('hcanvas content index', () => {
     expect(linked.map(item => item.id)).toEqual(['block:block_result']);
     expect(backlinksForContent(entries, 'hc://figure/doc_main/page_lab/fig_visibility?cell=nbcell_intro').map(item => item.id)).toEqual(['block:block_figure']);
     expect(backlinksForContent(entries, 'not-a-link')).toEqual([]);
+  });
+
+  it('uses the first content line as the title of an unnamed block', () => {
+    const doc: HcDocument = {
+      schema: 'hadamard-canvas/1', id: 'doc_titles', title: 'Titles', revision: 1, createdAt: now, updatedAt: now, proposals: [], history: [],
+      pages: [{ id: 'page_titles', name: 'Page', mode: 'canvas', width: 1280, height: 720, background: '#fff', blocks: [
+        { id: 'block_title', type: 'markdown', x: 0, y: 0, w: 100, h: 50, z: 0, markdown: 'First line here\nSecond line body text' },
+      ] }],
+    };
+    const block = buildDocumentEntries(doc).find(item => item.kind === 'block');
+    expect(block?.title).toBe('First line here');
+  });
+
+  it('addresses .hnb.md Markdown cells with a resolvable content anchor', () => {
+    const source = ['# Markdown only cell', '', 'unique-markdown-term-xyz'].join('\n');
+    const fileEntries = buildNotebookFileEntries({
+      rootId: 'root_default', rootName: 'Research', path: 'research/trial.hnb.md', modified: Date.parse(now),
+      content: ['---', 'hcanvas: notebook', 'title: Trial notebook', '---', '', source, '', '\u0060\u0060\u0060python hc-cell=nbcell_code', 'print(1)', '\u0060\u0060\u0060', ''].join('\n'),
+    });
+    const markdownCell = fileEntries.find(item => item.kind === 'cell' && item.title === 'Markdown only cell');
+    expect(markdownCell).toBeTruthy();
+    const parsed = parseContentLink(markdownCell?.target);
+    expect(parsed?.kind).toBe('cell');
+    if (parsed?.kind !== 'cell') throw new Error('expected a cell target');
+    expect(parsed.source.kind).toBe('file');
+    expect(parsed.cellId).toMatch(/^nbcell_a[0-9a-z]+$/u);
+    expect(resolveNotebookCellId([{ id: 'nbcell_random', source }], parsed.cellId)).toBe('nbcell_random');
   });
 });

@@ -4,8 +4,10 @@ import {
   createNotebookCellReference,
   notebookReferenceFromData,
   notebookReferenceKey,
+  notebookCellAnchor,
   notebookSourceKey,
   parseNotebookCellReference,
+  resolveNotebookCellId,
   sameNotebookSource,
 } from '../src/hcanvas/notebook/references.js';
 
@@ -42,6 +44,23 @@ describe('Notebook cell references', () => {
     const right = { kind: 'file', rootId: 'root', path: 'a.hnb.md' } as const;
     expect(sameNotebookSource(left, right)).toBe(true);
     expect(notebookSourceKey(left)).not.toBe(notebookSourceKey({ kind: 'file', rootId: 'root', path: 'b.hnb.md' }));
+  });
+
+  it('resolves content anchors for cells without persisted ids', () => {
+    const markdown = '# Intro\n\nAnchor fallback';
+    const anchor = notebookCellAnchor(markdown);
+    expect(anchor).toMatch(/^nbcell_a[0-9a-z]+$/u);
+    expect(notebookCellAnchor(markdown)).toBe(anchor);
+    const cells = [
+      { id: 'nbcell_code', source: 'print(1)' },
+      { id: 'nbcell_random', source: markdown },
+    ];
+    expect(resolveNotebookCellId(cells, anchor)).toBe('nbcell_random');
+    expect(resolveNotebookCellId(cells, 'nbcell_code')).toBe('nbcell_code');
+    expect(resolveNotebookCellId(cells, 'nbcell_missing')).toBeNull();
+    expect(resolveNotebookCellId([{ source: 'no id yet' }], notebookCellAnchor('no id yet'))).toBeNull();
+    expect(resolveNotebookCellId(cells, 'nbcell_file_1')).toBe('nbcell_random');
+    expect(resolveNotebookCellId(cells, 'nbcell_file_9')).toBeNull();
   });
 });
 

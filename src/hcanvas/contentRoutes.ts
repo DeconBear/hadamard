@@ -1,11 +1,21 @@
+import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import path from 'node:path';
 
 import { backlinksForContent, buildDocumentEntries, buildNotebookFileEntries, searchContentEntries, type HcContentKind, type HcContentEntry } from './contentIndex.js';
 import { contentTargetLink, parseContentLink } from './contentLinks.js';
 import type { HcFileService } from './fileWorkspace.js';
 import { HcLibraryStore } from './libraryStore.js';
 import { HcValidationError, type HcStore } from './store.js';
-import type { HcDocument } from './types.js';
+
+const CONTENT_INDEX_TTL_MS = 1500;
+
+async function readWorkspaceProject(root: string): Promise<string | null> {
+  try {
+    const workspace = JSON.parse(await readFile(path.join(root, 'workspace.json'), 'utf8')) as { project?: unknown };
+    return typeof workspace.project === 'string' && workspace.project ? workspace.project : null;
+  } catch { return null; }
+}
 
 interface ContentRouteDeps {
   store: HcStore;
@@ -17,10 +27,20 @@ interface ContentRouteDeps {
 export async function createContentRoutes(deps: ContentRouteDeps): Promise<(pathname: string, req: IncomingMessage, url: URL, res: ServerResponse) => Promise<boolean>> {
   const library = new HcLibraryStore(deps.store.root);
   await library.init();
-  const readContentEntries = async (): Promise<HcContentEntry[]> => {
+  const project = await readWorkspaceProject(deps.store.root);
+  // The launcher/default workspace is ~/.hcanvas without a project; its default file root is the
+  // user's home directory, so scanning it for .hnb.md files on every search is prohibitively broad.
+  const scanFileRoots = Boolean(project) || path.basename(deps.store.root) !== '.hcanvas';
+  let cache: { at: number; entries: Promise<HcContentEntry[]> } | null = null;
+  const invalidate = (): void => { cache = null; };
+  for (const event of ['doc.changed', 'doc.created', 'doc.deleted', 'master.changed'] as const) deps.store.events.on(event, invalidate);
+  const computeEntries = async (): Promise<HcContentEntry[]> => {
     const summaries = await deps.store.listDocs();
-    const documents = await Promise.all(summaries.map(summary => deps.store.readDoc(summary.id).catch(() => null)));
-    const native = documents.filter((doc): doc is HcDocument => Boolean(doc)).flatMap(buildDocumentEntries);
+    const documents = await Promise.all(summaries.map(async summary => {
+      try { return buildDocumentEntries(await deps.store.readDoc(summary.id)); } catch { return []; }
+    }));
+    const native = documents.flat();
+    if (!scanFileRoots) return native;
     const notebookFiles = await deps.files.listNotebookFiles();
     const notebooks = await Promise.all(notebookFiles.map(async file => {
       try {
@@ -29,6 +49,15 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
       } catch { return []; }
     }));
     return [...native, ...notebooks.flat()];
+  };
+  const readContentEntries = async (): Promise<HcContentEntry[]> => {
+    const now = Date.now();
+    if (!cache || now - cache.at > CONTENT_INDEX_TTL_MS) {
+      const entries = computeEntries();
+      cache = { at: now, entries };
+      entries.catch(() => { if (cache?.entries === entries) cache = null; });
+    }
+    return cache.entries;
   };
   return async (pathname, req, url, res) => {
     if (pathname === '/api/content/search' && req.method === 'GET') {

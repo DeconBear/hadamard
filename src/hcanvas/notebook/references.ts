@@ -52,6 +52,27 @@ export function notebookReferenceFromData(data: unknown): NotebookCellReference 
   return parseNotebookCellReference(record(data)?.notebookReference);
 }
 
+/** Stable fallback id for cells that do not persist an hc-cell id (notably .hnb.md Markdown cells). */
+export function notebookCellAnchor(source: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < source.length; index += 1) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return 'nbcell_a' + (hash >>> 0).toString(36);
+}
+
+/** Resolve a requested cell id, falling back to content anchors used by the content index. */
+export function resolveNotebookCellId(cells: Array<{ id?: string; source: string }>, requested: string): string | null {
+  if (cells.some(cell => cell.id === requested)) return requested;
+  const anchorMatch = cells.find(cell => notebookCellAnchor(cell.source) === requested);
+  if (anchorMatch?.id) return anchorMatch.id;
+  // Compatibility with the short-lived 0.1.8 index-based ids written before content anchors.
+  const legacyIndex = /^nbcell_file_(\d+)$/u.exec(requested);
+  if (legacyIndex) return cells[Number(legacyIndex[1])]?.id || null;
+  return null;
+}
+
 export function notebookSourceKey(source: NotebookSource): string {
   return source.kind === 'page'
     ? 'page:' + source.docId + ':' + source.pageId

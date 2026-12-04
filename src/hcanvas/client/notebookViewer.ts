@@ -6,7 +6,7 @@ import type { BuiltinViewer, BuiltinViewerContext } from './builtinViewers.js';
 import { mountNotebookPage, type NotebookPageContext, type NotebookPageDeps } from './notebookPage.js';
 import { mountNotebookEditor, type NotebookEditorData, type NotebookEditorHandle } from './notebookEditor.js';
 import type { NotebookVariables } from '../notebook/variables.js';
-import type { NotebookSource } from '../notebook/references.js';
+import { resolveNotebookCellId, type NotebookSource } from '../notebook/references.js';
 
 export type NotebookViewerDeps = NotebookPageDeps;
 
@@ -254,6 +254,8 @@ function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: No
       const kernels = deps.getKernels();
       const cache = loadNotebookOutputCache(file.rootId, file.path);
       const data = notebookEditorDataFromFile(parsed, kernels, cache);
+      const requestedFocusCell = deps.consumeFocusCell(source);
+      const resolvedFocusCellId = requestedFocusCell ? resolveNotebookCellId(data.cells, requestedFocusCell) || undefined : undefined;
       const needsStableIds = parsed.cells.some(cell => cell.kind === 'code' && !cell.id);
       if (!data.defaultKernelId) data.defaultKernelId = kernels[0]?.id || '';
       editor = mountNotebookEditor({
@@ -271,7 +273,7 @@ function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: No
         onManageKernels: deps.manageKernels,
         onAddToCanvas: cellId => deps.addToCanvas(source, cellId),
         onCellChange: cellId => deps.notifyCellChange(source, cellId),
-        initialFocusCellId: deps.consumeFocusCell(source) || undefined,
+        initialFocusCellId: resolvedFocusCellId,
         exportIncludeOutputs: settings?.settings?.notebook?.htmlExportIncludeOutputs !== false,
         toast: deps.toast,
         onSaveConflict: showConflict,

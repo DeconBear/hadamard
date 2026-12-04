@@ -1,6 +1,6 @@
 import type { HcDocument, HcPage } from './types.js';
 import type { NotebookEditorCell, NotebookEditorData } from './notebook/types.js';
-import type { NotebookSource } from './notebook/references.js';
+import { notebookCellAnchor, type NotebookSource } from './notebook/references.js';
 import { parseNotebook } from './notebook/format.js';
 import { blockContentLink, cellContentLink, documentContentLink, figureContentLink, fileContentLink, pageContentLink, extractContentLinks, parseContentLink } from './contentLinks.js';
 
@@ -37,6 +37,15 @@ function firstLine(value: string, fallback: string): string {
   return value.split(/\r?\n/u).map(line => line.trim()).find(Boolean)?.replace(/^#+\s*/u, '') || fallback;
 }
 
+/** First visible text line without flattening the whole block into one line. */
+function contentLine(value: unknown): string {
+  for (const line of String(value ?? '').split(/\r?\n/u)) {
+    const plain = plainText(line);
+    if (plain) return plain.slice(0, 160);
+  }
+  return '';
+}
+
 function entry(input: Omit<HcContentEntry, 'links'>): HcContentEntry {
   return { ...input, links: extractContentLinks(input.text) };
 }
@@ -47,7 +56,7 @@ function notebookData(page: HcPage): NotebookEditorData {
   return { cells: Array.isArray(data?.cells) ? data.cells : [] };
 }
 
-function figureEntries(source: NotebookSource, cell: NotebookEditorCell, context: string, updatedAt: string): HcContentEntry[] {
+function figureEntries(source: NotebookSource, cell: NotebookEditorCell, context: string, updatedAt: string, cellId: string): HcContentEntry[] {
   const result: HcContentEntry[] = [];
   for (const match of cell.source.matchAll(/<figure\b([^>]*)>([\s\S]*?)<\/figure>/giu)) {
     const attributes = match[1] || '';
@@ -61,14 +70,15 @@ function figureEntries(source: NotebookSource, cell: NotebookEditorCell, context
     const caption = plainText(body.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/iu)?.[1] || '');
     const alt = readAttribute('alt');
     const title = caption || alt || figureId;
-    const cellId = readAttribute('data-notebook-cell') || cell.id;
+    const attributeCell = readAttribute('data-notebook-cell');
+    const figureCellId = source.kind === 'file' ? cellId : (attributeCell || cellId);
     result.push(entry({
       id: 'figure:' + figureId,
       kind: 'figure',
       title,
       subtitle: context + ' · Figure',
       text: [caption, alt, body].join('\n'),
-      target: figureContentLink(source, cellId, figureId),
+      target: figureContentLink(source, figureCellId, figureId),
       updatedAt,
     }));
   }
@@ -78,18 +88,19 @@ function figureEntries(source: NotebookSource, cell: NotebookEditorCell, context
 function notebookEntries(source: NotebookSource, context: string, updatedAt: string, data: NotebookEditorData): HcContentEntry[] {
   const result: HcContentEntry[] = [];
   for (const cell of data.cells) {
-    if (!cell.id) continue;
+    if (!cell || typeof cell !== 'object' || typeof cell.source !== 'string') continue;
+    const cellId = typeof cell.id === 'string' && cell.id ? cell.id : notebookCellAnchor(cell.source);
     const title = cell.kind === 'code' ? (cell.language || cell.kernelId || 'Code') + ' cell' : firstLine(cell.source.replace(/<figure\b[\s\S]*?<\/figure>/giu, ''), 'Markdown cell');
     result.push(entry({
-      id: 'cell:' + cell.id,
+      id: 'cell:' + cellId,
       kind: 'cell',
       title,
       subtitle: context + ' · ' + (cell.kind === 'code' ? 'Code' : 'Markdown'),
       text: cell.source,
-      target: cellContentLink(source, cell.id),
+      target: cellContentLink(source, cellId),
       updatedAt,
     }));
-    result.push(...figureEntries(source, cell, context, updatedAt));
+    result.push(...figureEntries(source, cell, context, updatedAt, cellId));
   }
   return result;
 }
@@ -102,7 +113,7 @@ export function buildDocumentEntries(doc: HcDocument): HcContentEntry[] {
     result.push(...notebookEntries({ kind: 'page', docId: doc.id, pageId: page.id }, context, doc.updatedAt, notebookData(page)));
     for (const block of page.blocks || []) {
       const text = [block.name || '', block.text || '', block.markdown || '', block.code || '', block.html || '', block.alt || ''].join('\n');
-      result.push(entry({ id: 'block:' + block.id, kind: 'block', title: block.name || firstLine(plainText(text), block.type + ' block'), subtitle: context + ' · ' + block.type, text, target: blockContentLink(doc.id, page.id, block.id), updatedAt: doc.updatedAt }));
+      result.push(entry({ id: 'block:' + block.id, kind: 'block', title: block.name || contentLine(text) || block.type + ' block', subtitle: context + ' · ' + block.type, text, target: blockContentLink(doc.id, page.id, block.id), updatedAt: doc.updatedAt }));
     }
   }
   return result;
@@ -113,7 +124,9 @@ export function buildNotebookFileEntries(file: HcNotebookFileInput): HcContentEn
   const title = parsed.frontmatter.values.title || file.path.split('/').pop() || file.path;
   const updatedAt = file.modified ? new Date(file.modified).toISOString() : new Date(0).toISOString();
   const source: NotebookSource = { kind: 'file', rootId: file.rootId, path: file.path };
-  const cells = parsed.cells.map((cell, index) => ({ ...cell, id: cell.id || 'nbcell_file_' + index })) as NotebookEditorCell[];
+  // Cells without a persisted hc-cell id get a content anchor in notebookEntries; Markdown cells
+  // in .hnb.md cannot persist ids, so an index-based id would never resolve in the editor.
+  const cells = parsed.cells.map(cell => ({ ...cell })) as NotebookEditorCell[];
   return [
     entry({ id: 'file:' + file.rootId + ':' + file.path, kind: 'file', title, subtitle: file.rootName + ' · Notebook file', text: file.content, target: fileContentLink(file.rootId, file.path), updatedAt }),
     ...notebookEntries(source, file.rootName + ' / ' + file.path, updatedAt, { cells }),
