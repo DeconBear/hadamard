@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.8</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.9</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -115,12 +115,12 @@ Use **Add to canvas** in a code cell header to reference the whole cell, source 
 
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
 
-## What's new in 0.1.8
+## What's new in 0.1.9
 
-- **Interface themes** — **Settings → Appearance** offers four styles: **Warm paper**, **Porcelain**, **Sage** and **Midnight**. A selection is applied and saved immediately, and restored the next time Hcanvas starts.
-- **Responsive sidebars** — on narrower windows the sidebars use compact widths and open as overlays so the canvas keeps the space; close an overlay with **Esc** or a click outside it.
-- **Project-wide search** — **Ctrl/Cmd+K** searches documents, pages, canvas blocks, Notebook cells, `.hnb.md` files and Figure captions. **Copy link** copies an `hc://` internal link, **References** lists backlinks, and a result opens its exact target.
-- **Library and project hub** — the top-bar **Library** button collects reusable page templates, project canvas components stored in `.hcanvas/library.json` and saved Agent actions; the **Projects** hub adds favorites, recent ordering, filters, project search and last-opened times.
+- **Toolbar and search fixes** — the Draw / Insert / View tool menus are mouse-accessible again, **Ctrl/Cmd+K** focuses the search field and accepts typing immediately, and the shortcut no longer closes another open dialog.
+- **Search and links** — project search keeps a cached index for responsiveness, `.hnb.md` Markdown cells open their exact cell, and copied `hc://` links remain valid; unnamed block results use their real first line.
+- **Reliability** — Midnight primary-hover and danger actions meet normal-text contrast, the Chinese UI no longer translates user content, and Library / project-registry / Settings writes back up corrupt files, retry transient Windows locks and serialize across windows.
+- **Also new in 0.1.8** — four appearance themes, responsive sidebars with overlays, project-wide search with backlinks, the Library for templates / components / Agent actions, and project-hub favorites, recents, filters and search.
 
 ## Keep exploring
 

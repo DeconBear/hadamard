@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.8</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.9</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -115,12 +115,12 @@ hcanvas doctor
 
 `.hnb.md` 的输出缓存在本地 Hcanvas 配置中，Notebook 页面的输出保存在原生文档中。HTML 导出会内联当前可见输出（包括图片资源），可以在 Hcanvas 之外打开。不导入或导出 Jupyter `.ipynb` 文件。
 
-## 0.1.8 新功能
+## 0.1.9 新功能
 
-- **界面主题** — **设置 → 外观** 提供 **暖纸**、**纯净**、**青瓷**、**暗夜** 四种样式；选择后立即应用并保存，下次启动 Hcanvas 时保持。
-- **响应式侧边栏** — 窗口变窄时侧边栏以紧凑宽度显示并转为浮层，把空间留给画布；按 **Esc** 或点击浮层外部即可关闭。
-- **全项目搜索** — **Ctrl/Cmd+K** 可搜索文档、页面、画布块、Notebook 单元、`.hnb.md` 文件和 Figure 说明文字；**Copy link** 复制 `hc://` 内部链接，**References** 列出反向引用，选中结果会打开精确目标。
-- **Library 与项目中心** — 顶栏 **Library** 按钮集中管理可复用页面模板、保存在 `.hcanvas/library.json` 的项目组件和已保存的 Agent 操作；**Projects** 项目中心新增收藏、最近排序、筛选、项目搜索和最近打开时间。
+- **工具栏与搜索修复** — 绘图 / 插入 / 视图工具菜单恢复鼠标可用；**Ctrl/Cmd+K** 会直接聚焦搜索框并立即接受输入，不再关闭其他已打开的对话框。
+- **搜索与链接** — 项目搜索使用缓存索引提升响应速度，`.hnb.md` 的 Markdown 单元会打开精确单元，复制的 `hc://` 链接保持有效；无名称画布块使用真正的首行作为标题。
+- **可靠性** — 暗夜主题的 primary hover / danger 操作满足正常文字对比度；中文界面不再翻译用户内容；Library、项目注册表和 Settings 的写入会备份损坏文件、重试 Windows 临时锁并在多窗口间串行化。
+- **0.1.8 已提供** — 四套外观主题、带浮层的响应式侧栏、带反向引用的项目级搜索、模板 / 组件 / Agent 操作复用库，以及项目收藏、最近、筛选和搜索。
 
 ## 继续探索
 

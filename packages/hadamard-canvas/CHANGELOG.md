@@ -1,5 +1,23 @@
 # Hcanvas Changelog
 
+## v0.1.9 - 2026-12-05
+
+### Regression fixes
+
+- Make the grouped Draw / Insert / View tool menus mouse-accessible again: the rail no longer clips its fixed popups, Fill returns to the rail, and the active tool is reflected on the group summary.
+- Focus the project-search input on first Ctrl/Cmd+K, accept typing immediately, and never tear down another dialog (Settings, source editor, Agent handoff) when the shortcut fires.
+- Keep project search responsive with a cached index and event invalidation, avoid scanning the home directory from the projectless launcher, and isolate malformed documents instead of failing the whole search.
+- Resolve `.hnb.md` cells without persisted ids by content anchor so search results and copied `hc://` links open the exact cell; keep legacy index-based links working.
+- Use the first visible line as the title of an unnamed canvas block, and escape Markdown brackets/parentheses when copying internal links.
+- Meet normal-text contrast for Midnight primary-button hover and danger actions, and stop auto-translating user content (document titles, names, prompts) in the search, Library and project-hub surfaces; fill in missing Chinese labels.
+- Back up unreadable library/registry files instead of silently replacing them, retry atomic renames on transient Windows locks, and serialize library, registry and settings writes across windows.
+- Dispose Notebook run-option listeners with their editor, report failed component saves, and keep secondary Notebook focus resolution working.
+
+### Verification and docs
+
+- Add toolbar hit-testing, Ctrl/Cmd+K typing, Midnight hover/danger contrast and real settings-value assertions to the E2E gate; run the Notebook figures and Agent target suites in CI and trigger PR E2E for package/bin/build-script changes.
+- Refresh the English and Chinese documentation for 0.1.9, including the search, Library, appearance and project-hub behavior introduced in 0.1.8.
+
 ## v0.1.8 - 2026-12-04
 
 ### Appearance and interaction reliability
