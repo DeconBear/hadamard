@@ -72,6 +72,18 @@ jobs:
         run: npm run test:hcanvas:npm-extension:e2e
       - name: Run Settings E2E
         run: npm run test:hcanvas:settings:e2e
+      - name: Run responsive layout E2E
+        run: npm run test:hcanvas:responsive:e2e
+      - name: Run keyboard and context-menu E2E
+        run: npm run test:hcanvas:keyboard:e2e
+      - name: Run content search and backlinks E2E
+        run: npm run test:hcanvas:content-search:e2e
+      - name: Run project Library E2E
+        run: npm run test:hcanvas:library:e2e
+      - name: Run project favorites and recents E2E
+        run: npm run test:hcanvas:projects:e2e
+      - name: Run desktop shell E2E
+        run: npm run test:hcanvas:desktop:e2e
       - name: Run Refresh and tab E2E
         run: npm run test:hcanvas:tabs:e2e
       - name: Build packaged Hcanvas

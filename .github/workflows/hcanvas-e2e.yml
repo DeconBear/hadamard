@@ -6,10 +6,7 @@ on:
     paths:
       - 'src/hcanvas/**'
       - 'tests/hcanvas-*'
-      - 'scripts/verify-hcanvas-e2e.mjs'
-      - 'scripts/verify-hcanvas-notebook-interactions-e2e.mjs'
-      - 'scripts/verify-hcanvas-extensions-e2e.mjs'
-      - 'scripts/verify-hcanvas-maxwell-e2e.mjs'
+      - 'scripts/verify-hcanvas-*.mjs'
       - 'scripts/build-hcanvas-installer.mjs'
       - 'scripts/build-canvas-package.mjs'
       - 'examples/hcanvas-extensions/**'
