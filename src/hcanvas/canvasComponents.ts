@@ -37,6 +37,10 @@ export function saveCanvasComponent(name: string, blocks: HcBlock[]): CanvasComp
   return component;
 }
 
+export function deleteCanvasComponent(id: string): void {
+  write(read().filter(component => component.id !== id));
+}
+
 export function insertCanvasComponent(component: CanvasComponent, createId: (prefix: string) => string, offset = 24): HcBlock[] {
   return component.blocks.map(block => ({
     ...JSON.parse(JSON.stringify(block)) as HcBlock,

@@ -288,6 +288,7 @@
     "test:hcanvas:responsive:e2e": "node scripts/verify-hcanvas-responsive-e2e.mjs",
     "test:hcanvas:keyboard:e2e": "node scripts/verify-hcanvas-keyboard-e2e.mjs",
     "test:hcanvas:content-search:e2e": "node scripts/verify-hcanvas-content-search-e2e.mjs",
+    "test:hcanvas:library:e2e": "node scripts/verify-hcanvas-library-e2e.mjs",
     "test:hcanvas:tabs:e2e": "node scripts/verify-hcanvas-tabs-refresh-e2e.mjs"
   },
   "keywords": [

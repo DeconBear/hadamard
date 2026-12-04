@@ -65,6 +65,9 @@ import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { canvasContextTarget } from './contextCopy.js'; import { agentTargetLocationCli } from '../agent/targetTypes.js';
 import { installContentSearch } from './contentSearch.js';
+import { installLibraryDialog } from './libraryDialog.js';
+import { deleteCanvasComponent, insertCanvasComponent, saveCanvasComponent } from '../canvasComponents.js';
+import type { HcAgentAction, HcLibraryComponent } from '../libraryStore.js';
 import { pageContentLink, parseContentLink } from '../contentLinks.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
@@ -243,6 +246,7 @@ const canvasActionContext: CanvasActionContext = {
   newId: genId,
   select: (ids, primary) => setBlockSelection(ids, primary ?? null),
   prompt: (message, defaultValue) => window.prompt(message, defaultValue),
+  saveProjectComponent: async component => { await api('/api/library/components', { method: 'POST', body: JSON.stringify({ id: component.id, name: component.name, blocks: component.blocks }) }); },
 };function activePage(): HcPage | null {
   if (!state.doc) return null;
   return state.doc.pages.find(page => page.id === state.activePageId) ?? state.doc.pages[0] ?? null;
@@ -3595,6 +3599,49 @@ async function openContentTarget(value: string): Promise<void> {
   }
   throw new Error('The linked Figure no longer exists.');
 }
+
+const openLibrary = installLibraryDialog({
+  request: api,
+  openModal: html => openModal(html),
+  closeModal: () => closeModal(),
+  toast,
+  confirm: message => confirmDialog(message),
+  openPageTemplates: () => { void openAddPageModal(); },
+  saveCurrentPage: () => { const page = activePage(); if (page) openSaveMasterModal(page); },
+  useMaster: async masterId => {
+    if (!state.doc) throw new Error('Open a document before using a template.');
+    const result = await api<{ doc: HcDocument; page: HcPage }>('/api/masters/' + encodeURIComponent(masterId) + '/pages', { method: 'POST', body: JSON.stringify({ docId: state.doc.id, baseRevision: state.doc.revision, actor: 'human' }) });
+    await openDoc(result.doc.id, result.page.id);
+    toast('Page created from template', 'success');
+  },
+  saveComponent: async name => {
+    const blocks = selectedBlocks();
+    if (!blocks.length) throw new Error('Select at least one canvas block first.');
+    const local = saveCanvasComponent(name, blocks);
+    const result = await api<{ component: HcLibraryComponent }>('/api/library/components', { method: 'POST', body: JSON.stringify({ id: local.id, name: local.name, blocks: local.blocks }) });
+    return result.component;
+  },
+  insertComponent: async component => {
+    const page = activePage();
+    if (!page || (page.mode !== 'canvas' && page.mode !== 'infinite')) throw new Error('Open a Canvas or Infinite page before inserting a component.');
+    const nextZ = Math.max(-1, ...(page.blocks || []).map(block => block.z)) + 1;
+    const blocks = insertCanvasComponent(component, genId).map((block, index) => ({ ...block, z: nextZ + index }));
+    const result = await applyOps(blocks.map(block => ({ op: 'add_block', pageId: page.id, block } as HcOp)), { refreshArtboard: true });
+    if (!result) throw new Error('The component could not be inserted.');
+    setBlockSelection(blocks.map(block => block.id), blocks[blocks.length - 1]?.id || null);
+    toast('Component inserted', 'success');
+  },
+  deleteComponentLocal: deleteCanvasComponent,
+  runAgentAction: async (action: HcAgentAction) => {
+    if (!state.doc) throw new Error('Open a document before running an Agent action.');
+    const docId = state.doc.id;
+    const pageId = state.activePageId || undefined;
+    const result = await api<{ reply: string; changed?: boolean; docId?: string }>('/api/agent/chat', { method: 'POST', body: JSON.stringify({ docId, pageId, messages: [{ role: 'user', content: action.prompt }] }) });
+    if (result.changed) await openDoc(result.docId || docId, pageId);
+    return result.reply;
+  },
+});
+el('libraryBtn').addEventListener('click', openLibrary);
 
 const openContentSearch = installContentSearch({
   request: api,

@@ -15,6 +15,7 @@ export interface CanvasActionContext {
   newId(prefix: string): string;
   select(ids: string[], primary?: string | null): void;
   prompt(message: string, defaultValue?: string): string | null;
+  saveProjectComponent?(component: ReturnType<typeof saveCanvasComponent>): Promise<void>;
 }
 
 export async function runCanvasAction(action: string, context: CanvasActionContext): Promise<void> {
@@ -66,7 +67,8 @@ export async function runCanvasAction(action: string, context: CanvasActionConte
     if (!selected.length) { context.toast('Select at least one block to save as a component.', 'info'); return; }
     const name = context.prompt('Component name', selected[0]?.name || 'Component');
     if (!name) return;
-    saveCanvasComponent(name, selected);
+    const component = saveCanvasComponent(name, selected);
+    await context.saveProjectComponent?.(component);
     context.toast('Saved component "' + name + '"', 'success');
     return;
   }

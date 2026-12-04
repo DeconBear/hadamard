@@ -202,6 +202,7 @@ export interface HcMaster {
   html?: string;
   markdown?: string;
   blocks?: HcBlock[];
+  extension?: HcExtensionPageContent;
   notes?: string;
   createdAt: string;
   updatedAt: string;

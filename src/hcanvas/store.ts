@@ -554,6 +554,7 @@ export class HcStore {
       html: page.html,
       markdown: page.markdown,
       blocks: page.blocks ? JSON.parse(JSON.stringify(page.blocks)) as HcBlock[] : undefined,
+      extension: page.extension ? JSON.parse(JSON.stringify(page.extension)) : undefined,
       notes: page.notes,
       createdAt: nowIso(),
       updatedAt: nowIso(),
@@ -584,6 +585,7 @@ export class HcStore {
       html: master.html,
       markdown: master.markdown,
       blocks: master.blocks ? master.blocks.map(block => ({ ...JSON.parse(JSON.stringify(block)) as HcBlock, id: hcId('block') })) : undefined,
+      extension: master.extension ? JSON.parse(JSON.stringify(master.extension)) : undefined,
       notes: master.notes,
     };
     const result = await this.applyOps(docId, {

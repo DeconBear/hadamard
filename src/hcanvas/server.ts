@@ -29,6 +29,7 @@ import { hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, read
 import { isHcanvasAppearance, normalizeHcanvasAppearance } from './appearance.js';
 import { backlinksForContent, buildDocumentEntries, buildNotebookFileEntries, searchContentEntries, type HcContentKind, type HcContentEntry } from './contentIndex.js';
 import { contentTargetLink, parseContentLink } from './contentLinks.js';
+import { HcLibraryStore } from './libraryStore.js';
 import { detectAllRuntimes, detectRuntime, probeRuntime } from './runtimes.js';
 import { buildLayoutRead, buildLintReport } from './agentLayout.js';
 import { compactApplyResult } from './agentApply.js';
@@ -180,6 +181,8 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   await files.init();
   const assets = new HcAssetService(options.workspace);
   await assets.init();
+  const library = new HcLibraryStore(options.workspace);
+  await library.init();
   const readContentEntries = async (): Promise<HcContentEntry[]> => {
     const summaries = await store.listDocs();
     const documents = await Promise.all(summaries.map(summary => store.readDoc(summary.id).catch(() => null)));
@@ -741,6 +744,34 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         } catch (error) {
           json(res, 503, { ok: false, error: error instanceof Error ? error.message : String(error) });
         }
+        return;
+      }
+      if (pathname === '/api/library' && req.method === 'GET') {
+        json(res, 200, { ok: true, ...(await library.list()) });
+        return;
+      }
+      if (pathname === '/api/library/components' && req.method === 'POST') {
+        const body = await readBody(req);
+        const component = await library.saveComponent({ id: body.id, name: body.name, blocks: body.blocks });
+        json(res, 201, { ok: true, component });
+        return;
+      }
+      const componentMatch = pathname.match(/^\/api\/library\/components\/(component_[A-Za-z0-9_-]+)$/);
+      if (componentMatch && req.method === 'DELETE') {
+        await library.deleteComponent(componentMatch[1]!);
+        json(res, 200, { ok: true });
+        return;
+      }
+      if (pathname === '/api/library/agent-actions' && req.method === 'POST') {
+        const body = await readBody(req);
+        const action = await library.saveAgentAction({ id: body.id, name: body.name, prompt: body.prompt });
+        json(res, 201, { ok: true, action });
+        return;
+      }
+      const actionMatch = pathname.match(/^\/api\/library\/agent-actions\/(action_[A-Za-z0-9_-]+)$/);
+      if (actionMatch && req.method === 'DELETE') {
+        await library.deleteAgentAction(actionMatch[1]!);
+        json(res, 200, { ok: true });
         return;
       }
       if (pathname === '/api/masters' && req.method === 'GET') {
