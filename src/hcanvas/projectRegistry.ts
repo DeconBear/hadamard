@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveDataRootSync } from './dataRoot.js';
 
@@ -11,6 +11,7 @@ export interface HcProjectRecord {
   workspacePath: string;
   createdAt: string;
   lastOpenedAt: string;
+  favorite?: boolean;
 }
 
 interface RegistryFile {
@@ -41,7 +42,10 @@ async function readRegistry(): Promise<RegistryFile> {
 
 async function writeRegistry(registry: RegistryFile): Promise<void> {
   await mkdir(registryRoot(), { recursive: true });
-  await writeFile(registryPath(), JSON.stringify(registry, null, 2), 'utf8');
+  const target = registryPath();
+  const temporary = target + '.' + process.pid + '.' + Date.now() + '.tmp';
+  await writeFile(temporary, JSON.stringify(registry, null, 2) + '\n', 'utf8');
+  try { await rename(temporary, target); } catch (error) { await rm(temporary, { force: true }).catch(() => undefined); throw error; }
 }
 
 export async function listProjects(): Promise<Array<HcProjectRecord & { workspaceExists: boolean; runningUrl: string | null }>> {
@@ -54,7 +58,7 @@ export async function listProjects(): Promise<Array<HcProjectRecord & { workspac
       runningUrl = daemon.url || null;
     } catch { /* not running */ }
     return { ...project, workspaceExists: existsSync(project.workspacePath), runningUrl };
-  }).sort((left, right) => right.lastOpenedAt.localeCompare(left.lastOpenedAt));
+  }).sort((left, right) => Number(Boolean(right.favorite)) - Number(Boolean(left.favorite)) || right.lastOpenedAt.localeCompare(left.lastOpenedAt));
 }
 
 export async function registerProject(projectPath: string, name?: string): Promise<HcProjectRecord> {
@@ -88,6 +92,16 @@ export async function touchProject(projectPath: string): Promise<void> {
   if (!project) return;
   project.lastOpenedAt = new Date().toISOString();
   await writeRegistry(registry);
+}
+
+export async function setProjectFavorite(projectPath: string, favorite: boolean): Promise<HcProjectRecord> {
+  const resolved = path.resolve(projectPath);
+  const registry = await readRegistry();
+  const project = registry.projects.find(item => item.projectPath === resolved);
+  if (!project) throw new Error('Project is not registered: ' + resolved);
+  project.favorite = favorite;
+  await writeRegistry(registry);
+  return { ...project };
 }
 
 export async function removeProject(projectPath: string): Promise<void> {

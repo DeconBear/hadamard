@@ -2372,3 +2372,20 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
   .library-action { grid-template-columns:1fr; }
   .library-toolbar input { flex:1; width:auto; }
 }
+
+.hub-project-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:24px; }
+.hub-project-filters { display:flex; gap:3px; padding:3px; border:1px solid var(--border); border-radius:9px; background:var(--surface); }
+.hub-project-filters button { padding:5px 9px; border:0; border-radius:6px; background:transparent; color:var(--muted); font:10px var(--sans); cursor:pointer; }
+.hub-project-filters button.active { background:var(--accent-soft); color:var(--accent); }
+#hubProjectSearch { box-sizing:border-box; width:min(260px,100%); height:32px; padding:5px 9px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--ink); font:11px var(--sans); outline:none; }
+#hubProjectSearch:focus { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+.hub-card-badges { display:flex; align-items:center; gap:5px; }
+.hub-favorite-btn { display:grid; place-items:center; width:25px; height:25px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--muted); font-size:17px; cursor:pointer; }
+.hub-favorite-btn:hover { background:var(--accent-soft); color:var(--accent); }
+.hub-favorite-btn[aria-pressed="true"] { color:#b7791f; }
+:root[data-hcanvas-theme="midnight"] .hub-favorite-btn[aria-pressed="true"] { color:#f6c76c; }
+.hub-card-last { color:var(--muted); font-size:9px; }
+@media (max-width:700px) {
+  .hub-project-tools { align-items:stretch; flex-direction:column; }
+  #hubProjectSearch { width:100%; }
+}

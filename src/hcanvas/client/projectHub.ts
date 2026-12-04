@@ -2,10 +2,21 @@ import { getLanguage, setLanguage, translatePhrase } from './i18n.js';
 import { openSettingsDialog, type DesktopUpdateState } from './settingsDialog.js';
 import { esc } from './utils.js';
 
+interface ProjectEntry {
+  id: string;
+  name: string;
+  projectPath: string;
+  workspacePath: string;
+  runningUrl: string | null;
+  workspaceExists: boolean;
+  lastOpenedAt: string;
+  favorite?: boolean;
+}
+
 export interface ProjectHubDesktopBridge {
   openProject?(projectPath?: string): Promise<unknown>;
   chooseProject?(): Promise<unknown>;
-  listProjects?(): Promise<Array<{ id: string; name: string; projectPath: string; workspacePath: string; runningUrl: string | null; workspaceExists: boolean }>>;
+  listProjects?(): Promise<ProjectEntry[]>;
   getDataRoot?(): Promise<{ dataRoot: string; settingsPath: string }>;
   chooseDataRoot?(): Promise<{ dataRoot: string; migrated: boolean; existingData: boolean; restartRequired: boolean } | null>;
   chooseRuntimePath?(kind: 'python' | 'octave' | 'cpp'): Promise<string | null>;
@@ -49,6 +60,10 @@ function qs<T extends Element>(selector: string): T | null {
 
 /** Project hub / workspace modal (extracted from main.ts). */
 export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
+  let filter: 'all' | 'favorites' | 'recent' = 'all';
+  let search = '';
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
   const closeProjectHub = (): void => {
     byId('projectHub').classList.add('hidden');
   };
@@ -64,20 +79,26 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
 
   const renderProjectHub = async (): Promise<void> => {
     const grid = byId<HTMLElement>('hubProjectGrid');
-    const language = getLanguage();
-    const zh = language === 'zh';
+    const zh = getLanguage() === 'zh';
     const desktop = deps.desktop();
     const footNote = document.getElementById('hubFootNote');
     if (footNote) footNote.textContent = zh
       ? '运行中：项目服务正在运行；已关闭：项目已登记但当前没有运行。语言和数据位置在 Settings 中设置。'
       : 'Running: project server is active. Closed: project is registered but not running. Language and data location are configured in Settings.';
-    const current = await deps.request<{ current: { workspace: string; project?: string | null }; projects: Array<{ id: string; name: string; projectPath: string; workspacePath: string; runningUrl: string | null; workspaceExists: boolean }> }>('/api/projects').catch(() => null);
+    document.querySelectorAll<HTMLButtonElement>('[data-hub-project-filter]').forEach(button => {
+      const selected = button.dataset.hubProjectFilter === filter;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    const searchInput = document.getElementById('hubProjectSearch') as HTMLInputElement | null;
+    if (searchInput && searchInput.value !== search) searchInput.value = search;
+    const current = await deps.request<{ current: { workspace: string; project?: string | null }; projects: ProjectEntry[] }>('/api/projects').catch(() => null);
     if (!current) { grid.innerHTML = '<p class="empty-state">Could not read the project registry.</p>'; return; }
     let projects = current.projects;
     if (desktop) {
       try {
         const nativeProjects = await desktop.listProjects?.();
-        if (nativeProjects?.length) projects = nativeProjects.map(project => ({ ...project, workspaceExists: project.workspaceExists, runningUrl: project.runningUrl }));
+        if (nativeProjects?.length) projects = nativeProjects;
       } catch { /* use server registry */ }
     }
     byId('hubCurrentWorkspace').textContent = translatePhrase('Current workspace:') + ' ' + current.current.workspace;
@@ -86,16 +107,28 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
       qs<HTMLButtonElement>('#hubEmptyNewBtn')?.addEventListener('click', () => { if (deps.desktop()) void deps.desktop()?.chooseProject?.(); else deps.toast('Hcanvas desktop is required to create projects.', 'info'); });
       return;
     }
-    grid.innerHTML = projects.map(project => {
+    let visible = projects.filter(project => filter !== 'favorites' || project.favorite);
+    if (filter === 'recent') visible = [...visible].sort((left, right) => right.lastOpenedAt.localeCompare(left.lastOpenedAt)).slice(0, 5);
+    const needle = search.trim().toLocaleLowerCase();
+    if (needle) visible = visible.filter(project => (project.name + ' ' + project.projectPath).toLocaleLowerCase().includes(needle));
+    if (!visible.length) {
+      grid.innerHTML = '<div class="hub-empty"><h2>No matching projects</h2><p>Clear the search or choose another project filter.</p><button id="hubClearProjectFilters" class="btn">Show all projects</button></div>';
+      document.getElementById('hubClearProjectFilters')?.addEventListener('click', () => { filter = 'all'; search = ''; void renderProjectHub(); });
+      return;
+    }
+    grid.innerHTML = visible.map(project => {
       const active = current.current.project === project.projectPath;
       const running = Boolean(project.runningUrl);
       const action = active ? 'Return to this canvas →' : desktop ? 'Open in new window ↗' : 'Desktop app required';
       const badgeLabel = active ? (zh ? '当前' : 'current') : running ? (zh ? '运行中' : 'running') : (zh ? '已关闭' : 'closed');
       const badgeTitle = active ? (zh ? '当前窗口正在显示此项目' : 'This project is open in the current window') : running ? (zh ? '此项目的本地服务正在运行' : 'The project server is running') : (zh ? '项目已登记，但当前没有运行' : 'Project is registered but not running');
+      const favoriteLabel = project.favorite ? 'Remove from favorites' : 'Add to favorites';
+      const opened = project.lastOpenedAt ? new Date(project.lastOpenedAt).toLocaleString() : '';
       return '<article class="hub-card' + (active ? ' current' : '') + '" role="button" tabindex="0" data-hub-project="' + esc(project.projectPath) + '">' +
-        '<div class="hub-card-top"><strong>' + esc(project.name) + '</strong><span class="hub-badge ' + (active ? 'current' : running ? 'running' : 'idle') + '" title="' + esc(badgeTitle) + '">' + esc(badgeLabel) + '</span></div>' +
+        '<div class="hub-card-top"><strong>' + esc(project.name) + '</strong><div class="hub-card-badges"><button type="button" class="hub-favorite-btn" data-hub-favorite="' + esc(project.projectPath) + '" aria-pressed="' + String(Boolean(project.favorite)) + '" aria-label="' + esc(favoriteLabel + ': ' + project.name) + '" title="' + esc(favoriteLabel) + '">' + (project.favorite ? '★' : '☆') + '</button><span class="hub-badge ' + (active ? 'current' : running ? 'running' : 'idle') + '" title="' + esc(badgeTitle) + '">' + esc(badgeLabel) + '</span></div></div>' +
         '<small class="hub-card-path">' + esc(project.projectPath) + '</small>' +
         '<small class="hub-card-workspace">' + esc(project.workspacePath) + '</small>' +
+        (opened ? '<small class="hub-card-last">Last opened · ' + esc(opened) + '</small>' : '') +
         '<div class="hub-card-actions"><span class="hub-card-action">' + action + '</span><button type="button" class="hub-folder-btn" data-hub-folder="' + esc(project.projectPath) + '" title="Open project folder">📁 Open folder</button></div></article>';
     }).join('');
     grid.querySelectorAll<HTMLElement>('[data-hub-project]').forEach(card => {
@@ -106,17 +139,34 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
         deps.toast('Open projects from Hcanvas desktop.', 'info');
       };
       card.addEventListener('click', openProject);
-      card.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openProject(); } });
+      card.addEventListener('keydown', event => { if (event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openProject(); } });
     });
     grid.querySelectorAll<HTMLButtonElement>('[data-hub-folder]').forEach(button => button.addEventListener('click', event => {
       event.stopPropagation();
       void revealProjectFolder(button.dataset.hubFolder!);
+    }));
+    grid.querySelectorAll<HTMLButtonElement>('[data-hub-favorite]').forEach(button => button.addEventListener('click', async event => {
+      event.stopPropagation();
+      const project = projects.find(item => item.projectPath === button.dataset.hubFavorite);
+      if (!project) return;
+      button.disabled = true;
+      try {
+        await deps.request('/api/projects/favorite', { method: 'POST', body: JSON.stringify({ projectPath: project.projectPath, favorite: !project.favorite }) });
+        await renderProjectHub();
+      } catch (error) { button.disabled = false; deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
     }));
   };
 
   const openProjectHub = async (): Promise<void> => {
     const settingsButton = document.getElementById('hubSettingsBtn');
     if (settingsButton) settingsButton.onclick = () => { void openSettings(); };
+    document.querySelectorAll<HTMLButtonElement>('[data-hub-project-filter]').forEach(button => { button.onclick = () => { filter = button.dataset.hubProjectFilter as typeof filter; void renderProjectHub(); }; });
+    const searchInput = document.getElementById('hubProjectSearch') as HTMLInputElement | null;
+    if (searchInput) searchInput.oninput = () => {
+      search = searchInput.value;
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { void renderProjectHub(); }, 150);
+    };
     byId('projectHub').classList.remove('hidden');
     await renderProjectHub();
   };

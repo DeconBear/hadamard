@@ -22,7 +22,7 @@ import { installPluginManifest, listGallerySamples, uninstallProjectPlugin } fro
 import { blockAgentSummary } from './builtinBlocks.js';
 import { createPluginScaffold } from './pluginScaffold.js';
 import { validatePluginManifest } from './pluginManifest.js';
-import { listProjects } from './projectRegistry.js';
+import { listProjects, setProjectFavorite } from './projectRegistry.js';
 import { HcFileConflictError, HcFileService } from './fileWorkspace.js';
 import { HcAssetService } from './assets.js';
 import { hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, readHcanvasSettingsSync, updateHcanvasSettings, writeHcanvasLanguage } from './dataRoot.js';
@@ -699,6 +699,13 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (pathname === '/api/projects' && req.method === 'GET') {
         const workspace = await workspaceInfo(store.root);
         json(res, 200, { ok: true, current: { workspace: workspace.workspace, project: workspace.project }, projects: await listProjects() });
+        return;
+      }
+      if (pathname === '/api/projects/favorite' && req.method === 'POST') {
+        const body = await readBody(req);
+        if (typeof body.projectPath !== 'string' || typeof body.favorite !== 'boolean') throw new HcValidationError('projectPath and favorite are required');
+        const project = await setProjectFavorite(body.projectPath, body.favorite);
+        json(res, 200, { ok: true, project });
         return;
       }
       if (pathname === '/api/projects/reveal' && req.method === 'POST') {

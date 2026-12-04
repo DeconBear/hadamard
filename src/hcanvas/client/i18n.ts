@@ -903,6 +903,22 @@ Object.assign(zh, {
   'Open a Canvas or Infinite page before inserting a component.': '请先打开 Canvas 或 Infinite 页面，再插入组件。',
 });
 
+Object.assign(zh, {
+  'All projects': '全部项目',
+  'Favorites': '收藏',
+  'Recent': '最近',
+  'Recent projects': '最近项目',
+  'Project filters': '项目筛选',
+  'Search projects': '搜索项目',
+  'Search projects…': '搜索项目…',
+  'Add to favorites': '添加收藏',
+  'Remove from favorites': '取消收藏',
+  'Last opened ·': '最近打开 ·',
+  'No matching projects': '没有匹配的项目',
+  'Clear the search or choose another project filter.': '清除搜索或选择其他项目筛选。',
+  'Show all projects': '显示全部项目',
+});
+
 const patterns: Array<[RegExp, string]> = [
   [/^rev (\d+)$/, 'rev $1'],
   [/^r(\d+)$/, 'r$1'],
