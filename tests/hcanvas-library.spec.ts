@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -42,6 +42,21 @@ describe('hcanvas project library', () => {
     await expect(store.saveAgentAction({ name: 'Empty', prompt: '' })).rejects.toThrow(/prompt/);
     await store.deleteComponent('component_shared');
     await expect(store.deleteComponent('component_shared')).rejects.toThrow(/not found/i);
+  });
+
+  it('backs up an unreadable library file instead of silently overwriting it', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-library-'));
+    dirs.push(dir);
+    const corrupted = '{"schema":"hadamard-canvas-library/1","components":[';
+    await writeFile(path.join(dir, 'library.json'), corrupted, 'utf8');
+    const store = new HcLibraryStore(dir);
+    expect((await store.list()).components).toEqual([]);
+    const backup = (await readdir(dir)).find(name => name.startsWith('library.json.corrupt-'));
+    expect(backup).toBeTruthy();
+    expect(await readFile(path.join(dir, backup!), 'utf8')).toBe(corrupted);
+    await store.saveComponent({ id: 'component_after', name: 'After corruption', blocks: [block] });
+    const saved = await readFile(path.join(dir, 'library.json'), 'utf8');
+    expect(saved).toContain('component_after');
   });
 
   it('preserves Notebook extension data when reusing a page master', async () => {

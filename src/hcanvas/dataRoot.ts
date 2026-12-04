@@ -122,8 +122,27 @@ export function resolveDataRootSync(): string {
   return path.join(os.homedir(), '.hcanvas');
 }
 
-/** Merge a partial settings patch and persist atomically. */
-export async function updateHcanvasSettings(patch: Partial<HcanvasSettings>): Promise<HcanvasSettings> {
+let settingsWriteQueue: Promise<unknown> = Promise.resolve();
+
+async function renameWithRetry(from: string, to: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try { await rename(from, to); return true; } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') return false;
+      await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)));
+    }
+  }
+  return false;
+}
+
+/** Merge a partial settings patch and persist atomically. Writes are serialized across windows. */
+export function updateHcanvasSettings(patch: Partial<HcanvasSettings>): Promise<HcanvasSettings> {
+  const run = settingsWriteQueue.then(() => applyHcanvasSettingsPatch(patch), () => applyHcanvasSettingsPatch(patch));
+  settingsWriteQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+async function applyHcanvasSettingsPatch(patch: Partial<HcanvasSettings>): Promise<HcanvasSettings> {
   const current = await readHcanvasSettings();
   const next: HcanvasSettings = { ...current };
   if ('dataRoot' in patch) {
@@ -137,9 +156,13 @@ export async function updateHcanvasSettings(patch: Partial<HcanvasSettings>): Pr
   if ('updates' in patch) next.updates = normalizeUpdateSettings(patch.updates, current.updates);
   await mkdir(hcanvasConfigDir(), { recursive: true });
   const target = hcanvasSettingsPath();
-  const temporary = target + '.' + process.pid + '.' + Date.now() + '.tmp';
-  await writeFile(temporary, JSON.stringify(next, null, 2) + String.fromCharCode(10), 'utf8');
-  try { await rename(temporary, target); } catch (error) { await rm(temporary, { force: true }).catch(() => undefined); throw error; }
+  const payload = JSON.stringify(next, null, 2) + String.fromCharCode(10);
+  const temporary = target + '.' + process.pid + '.' + Date.now() + '.' + Math.random().toString(36).slice(2, 8) + '.tmp';
+  await writeFile(temporary, payload, 'utf8');
+  if (!(await renameWithRetry(temporary, target))) {
+    await writeFile(target, payload, 'utf8');
+    await rm(temporary, { force: true }).catch(() => undefined);
+  }
   if (next.dataRoot) process.env.HCANVAS_HOME = next.dataRoot;
   return next;
 }

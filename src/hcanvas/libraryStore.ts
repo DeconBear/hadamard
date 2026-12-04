@@ -20,10 +20,25 @@ export interface HcAgentAction {
   updatedAt: string;
 }
 
+const LIBRARY_SCHEMA = 'hadamard-canvas-library/1';
+
 interface LibraryFile {
-  schema: 'hadamard-canvas-library/1';
+  schema: typeof LIBRARY_SCHEMA;
   components: HcLibraryComponent[];
   agentActions: HcAgentAction[];
+}
+
+const EMPTY_LIBRARY = (): LibraryFile => ({ schema: LIBRARY_SCHEMA, components: [], agentActions: [] });
+
+async function renameWithRetry(from: string, to: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try { await rename(from, to); return true; } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') return false;
+      await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)));
+    }
+  }
+  return false;
 }
 
 function clone<T>(value: T): T {
@@ -51,22 +66,37 @@ export class HcLibraryStore {
     await mkdir(this.workspace, { recursive: true });
   }
 
+  private async backupCorrupt(): Promise<void> {
+    const backup = this.filePath + '.corrupt-' + new Date().toISOString().replace(/[:.]/gu, '-');
+    try { await rename(this.filePath, backup); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+
   private async read(): Promise<LibraryFile> {
-    try {
-      const parsed = JSON.parse(await readFile(this.filePath, 'utf8')) as Partial<LibraryFile>;
-      return {
-        schema: 'hadamard-canvas-library/1',
-        components: Array.isArray(parsed.components) ? parsed.components : [],
-        agentActions: Array.isArray(parsed.agentActions) ? parsed.agentActions : [],
-      };
-    } catch { return { schema: 'hadamard-canvas-library/1', components: [], agentActions: [] }; }
+    let raw: string;
+    try { raw = await readFile(this.filePath, 'utf8'); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return EMPTY_LIBRARY();
+      throw error;
+    }
+    let parsed: Partial<LibraryFile>;
+    try { parsed = JSON.parse(raw) as Partial<LibraryFile>; } catch { await this.backupCorrupt(); return EMPTY_LIBRARY(); }
+    if (!parsed || typeof parsed !== 'object') { await this.backupCorrupt(); return EMPTY_LIBRARY(); }
+    const schema = (parsed as { schema?: unknown }).schema;
+    if (schema !== undefined && schema !== LIBRARY_SCHEMA) throw new HcValidationError('Unsupported library schema: ' + String(schema));
+    if (!Array.isArray(parsed.components) || !Array.isArray(parsed.agentActions)) { await this.backupCorrupt(); return EMPTY_LIBRARY(); }
+    return { schema: LIBRARY_SCHEMA, components: parsed.components, agentActions: parsed.agentActions };
   }
 
   private async write(value: LibraryFile): Promise<void> {
     await mkdir(this.workspace, { recursive: true });
+    const payload = JSON.stringify(value, null, 2) + '\n';
     const temporary = this.filePath + '.' + process.pid + '.' + Date.now() + '.' + Math.random().toString(36).slice(2, 8) + '.tmp';
-    await writeFile(temporary, JSON.stringify(value, null, 2) + '\n', 'utf8');
-    try { await rename(temporary, this.filePath); } catch (error) { await rm(temporary, { force: true }).catch(() => undefined); throw error; }
+    await writeFile(temporary, payload, 'utf8');
+    if (await renameWithRetry(temporary, this.filePath)) return;
+    // Windows can transiently lock the destination; keep the previous best-effort fallback.
+    await writeFile(this.filePath, payload, 'utf8');
+    await rm(temporary, { force: true }).catch(() => undefined);
   }
 
   private update<T>(task: (library: LibraryFile) => T | Promise<T>): Promise<T> {
