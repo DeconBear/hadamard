@@ -27,9 +27,7 @@ import { HcFileConflictError, HcFileService } from './fileWorkspace.js';
 import { HcAssetService } from './assets.js';
 import { hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, readHcanvasSettingsSync, updateHcanvasSettings, writeHcanvasLanguage } from './dataRoot.js';
 import { isHcanvasAppearance, normalizeHcanvasAppearance } from './appearance.js';
-import { backlinksForContent, buildDocumentEntries, buildNotebookFileEntries, searchContentEntries, type HcContentKind, type HcContentEntry } from './contentIndex.js';
-import { contentTargetLink, parseContentLink } from './contentLinks.js';
-import { HcLibraryStore } from './libraryStore.js';
+import { createContentRoutes } from './contentRoutes.js';
 import { detectAllRuntimes, detectRuntime, probeRuntime } from './runtimes.js';
 import { buildLayoutRead, buildLintReport } from './agentLayout.js';
 import { compactApplyResult } from './agentApply.js';
@@ -181,21 +179,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   await files.init();
   const assets = new HcAssetService(options.workspace);
   await assets.init();
-  const library = new HcLibraryStore(options.workspace);
-  await library.init();
-  const readContentEntries = async (): Promise<HcContentEntry[]> => {
-    const summaries = await store.listDocs();
-    const documents = await Promise.all(summaries.map(summary => store.readDoc(summary.id).catch(() => null)));
-    const native = documents.filter((doc): doc is HcDocument => Boolean(doc)).flatMap(buildDocumentEntries);
-    const notebookFiles = await files.listNotebookFiles();
-    const notebooks = await Promise.all(notebookFiles.map(async file => {
-      try {
-        const content = await files.read(file.rootId, file.path);
-        return buildNotebookFileEntries({ rootId: file.rootId, rootName: file.rootName, path: file.path, content: content.content, modified: content.mtime });
-      } catch { return []; }
-    }));
-    return [...native, ...notebooks.flat()];
-  };
+  const contentRoutes = await createContentRoutes({ store, files, json, readBody });
   const extensionHost = createExtensionHost({
     workspace: options.workspace,
     version: HCANVAS_VERSION,
@@ -633,26 +617,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         json(res, 200, { ok: true, active });
         return;
       }
-      if (pathname === '/api/content/search' && req.method === 'GET') {
-        const query = (url.searchParams.get('q') || '').trim().slice(0, 500);
-        const requestedKind = url.searchParams.get('kind') || 'all';
-        const allowedKinds = new Set(['all', 'document', 'page', 'block', 'cell', 'figure', 'file']);
-        if (!allowedKinds.has(requestedKind)) throw new HcValidationError('Unknown content kind: ' + requestedKind);
-        const requestedLimit = Number(url.searchParams.get('limit') || 50);
-        const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(100, Math.floor(requestedLimit))) : 50;
-        const results = searchContentEntries(await readContentEntries(), query, requestedKind as HcContentKind | 'all', limit);
-        json(res, 200, { ok: true, query, kind: requestedKind, count: results.length, results });
-        return;
-      }
-      if (pathname === '/api/content/backlinks' && req.method === 'GET') {
-        const requestedTarget = url.searchParams.get('target') || '';
-        const parsed = parseContentLink(requestedTarget);
-        if (!parsed) throw new HcValidationError('A valid internal content target is required');
-        const target = contentTargetLink(parsed);
-        const results = backlinksForContent(await readContentEntries(), target, 100);
-        json(res, 200, { ok: true, target, count: results.length, results });
-        return;
-      }
+      if (await contentRoutes(pathname, req, url, res)) return;
       if (pathname === '/api/settings' && req.method === 'GET') {
         const settings = await readHcanvasSettings();
         json(res, 200, { ok: true, settings, configPath: hcanvasSettingsPath() });
@@ -751,34 +716,6 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         } catch (error) {
           json(res, 503, { ok: false, error: error instanceof Error ? error.message : String(error) });
         }
-        return;
-      }
-      if (pathname === '/api/library' && req.method === 'GET') {
-        json(res, 200, { ok: true, ...(await library.list()) });
-        return;
-      }
-      if (pathname === '/api/library/components' && req.method === 'POST') {
-        const body = await readBody(req);
-        const component = await library.saveComponent({ id: body.id, name: body.name, blocks: body.blocks });
-        json(res, 201, { ok: true, component });
-        return;
-      }
-      const componentMatch = pathname.match(/^\/api\/library\/components\/(component_[A-Za-z0-9_-]+)$/);
-      if (componentMatch && req.method === 'DELETE') {
-        await library.deleteComponent(componentMatch[1]!);
-        json(res, 200, { ok: true });
-        return;
-      }
-      if (pathname === '/api/library/agent-actions' && req.method === 'POST') {
-        const body = await readBody(req);
-        const action = await library.saveAgentAction({ id: body.id, name: body.name, prompt: body.prompt });
-        json(res, 201, { ok: true, action });
-        return;
-      }
-      const actionMatch = pathname.match(/^\/api\/library\/agent-actions\/(action_[A-Za-z0-9_-]+)$/);
-      if (actionMatch && req.method === 'DELETE') {
-        await library.deleteAgentAction(actionMatch[1]!);
-        json(res, 200, { ok: true });
         return;
       }
       if (pathname === '/api/masters' && req.method === 'GET') {

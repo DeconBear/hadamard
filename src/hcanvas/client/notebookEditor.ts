@@ -13,6 +13,7 @@ import { renderNotebookCodeCell, renderNotebookMarkdownCell, renderNotebookKerne
 import { MANAGE_NOTEBOOK_KERNELS } from './notebookKernelChoices.js';
 import { installNotebookOutline } from './notebookOutline.js';
 import { installNotebookTyping } from './notebookTyping.js';
+import { installNotebookRunOptions } from './notebookRunOptions.js';
 import { exportNotebookHtml } from './notebookExport.js';
 import { focusNotebookMarkdownAtEnd, mergeNotebookMarkdownSegments } from './notebookMarkdownSegments.js';
 import { renderNotebookTaskPanel } from './notebookTaskPanel.js';
@@ -807,37 +808,9 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       }
     }
   });
-  const runOptions = host.querySelector<HTMLDetailsElement>('[data-nb-run-options]');
-  const closeRunOptions = (): void => { if (runOptions) runOptions.open = false; };
   host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { if (hasActiveExecution()) void stopAll(); else void runAll(); });
-  host.querySelector('[data-nb-run-selected]')?.addEventListener('click', () => { closeRunOptions(); void runSelected(); }); host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
-  host.querySelector('[data-nb-run-affected]')?.addEventListener('click', () => { closeRunOptions(); void runAffected(); });
-  host.querySelector<HTMLSelectElement>('[data-nb-run-scope]')?.addEventListener('change', event => {
-    const select = event.target as HTMLSelectElement;
-    const index = Math.max(0, data.cells.findIndex(cell => cell.id === activeCellId));
-    const action = select.value;
-    select.value = '';
-    closeRunOptions();
-    if (action === 'changed') { void runAffected(); return; }
-    if (action === 'restart') { void restartKernels().then(runAll); return; }
-    if (action !== 'above' && action !== 'below') return;
-    const cells = action === 'above' ? data.cells.slice(0, index + 1) : data.cells.slice(index);
-    void (async () => { for (const cell of cells) if (cell.kind === 'code') await runCell(cell); })();
-  });
-  document.addEventListener('pointerdown', event => { if (runOptions?.open && !(event.target as Element | null)?.closest('[data-nb-run-options]')) closeRunOptions(); });
-  runOptions?.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && runOptions.open) {
-      closeRunOptions();
-      runOptions.querySelector('summary')?.focus();
-      event.preventDefault();
-      event.stopPropagation();
-    } else if (event.key === 'ArrowDown' && (event.target as HTMLElement).matches('summary')) {
-      runOptions.open = true;
-      runOptions.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  });
+  host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
+  installNotebookRunOptions({ host, getActiveCellId: () => activeCellId, getCells: () => data.cells, runSelected, runAffected, runAll, restartKernels, runCell });
   host.querySelector('[data-nb-restart]')?.addEventListener('click', () => { void restartKernels(); });
   host.querySelector('[data-nb-export]')?.addEventListener('click', exportHtml);
   host.querySelector('[data-nb-add-code]')?.addEventListener('click', () => insertCell(data.cells.length, 'code'));

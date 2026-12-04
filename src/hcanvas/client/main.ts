@@ -38,7 +38,7 @@ import { extensionContributions, getExtensionCatalog } from './extensionCatalog.
 import { commandRegistry } from './commandRegistry.js';
 import { registerBuiltinViewer } from './builtinViewers.js';
 import { createNotebookViewer } from './notebookViewer.js';
-import { createNotebookPageDefinition, loadPreferredKernel, notebookPageMarkup } from './notebookPage.js';
+import { createNotebookPageDefinition } from './notebookPage.js';
 import { createNotebookReferenceController } from './notebookReferenceController.js';
 import { listNotebookKernelChoices } from './notebookKernelChoices.js';
 import { openExtensionManager } from './extensionManagerV2.js';
@@ -54,7 +54,8 @@ import { FONT_OPTIONS, fontOptionFor } from './fonts.js';
 import { getLanguage, setLanguage, startLocalization, translatePhrase } from './i18n.js';
 import { openSourceModal, type SourceModalOptions } from './sourceModal.js';
 import { createPageFromPreset } from './pageCreation.js';
-import { CANVAS_PAGE_PRESETS, type HcClientPagePreset } from './pageTemplates.js';
+import { createPageMasters } from './pageMasters.js';
+import type { HcClientPagePreset } from './pageTemplates.js';
 import { MarkdownPageController } from './markdownPageController.js';
 import { installPageListInteractions } from './pageListInteractions.js';
 import { installListSelection } from './listSelection.js';
@@ -64,11 +65,7 @@ import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.j
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { canvasContextTarget } from './contextCopy.js'; import { agentTargetLocationCli } from '../agent/targetTypes.js';
-import { installContentSearch } from './contentSearch.js';
-import { installLibraryDialog } from './libraryDialog.js';
-import { deleteCanvasComponent, insertCanvasComponent, saveCanvasComponent } from '../canvasComponents.js';
-import type { HcAgentAction, HcLibraryComponent } from '../libraryStore.js';
-import { pageContentLink, parseContentLink } from '../contentLinks.js';
+import { installContentWorkspace } from './contentWorkspace.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
 import type { HcBlockPlugin } from '../blockPlugins.js';
@@ -82,7 +79,6 @@ import { openPluginManager } from './pluginManager.js';
 import { openPluginStudio } from './pluginStudio.js';
 import { openPluginGallery } from './pluginGallery.js';
 import { installImageInsert } from './imageInsert.js';
-import { bindPluginPagePicker, pluginPagePickerMarkup } from './pluginPages.js';
 import { renderPresentCanvasHtml } from './presentCanvas.js';
 import { fitPresentView, renderPresentView } from './presentView.js';
 import { installPresentInteractions, type PresentInteractions } from './presentControls.js';
@@ -3320,114 +3316,23 @@ function openImageModal(block?: HcBlock): void {
   });
 }
 
-function openSaveMasterModal(page: HcPage): void {
-  const html = '<div class="modal small"><div class="modal-head"><div><strong>Save page as master</strong><small>Reuse this layout across documents in this workspace.</small></div><button class="icon-btn" data-close>×</button></div><div class="modal-body"><div class="field"><span>Master name</span><input id="masterNameInput" value="' + esc(page.name) + '" placeholder="e.g. Title slide"></div></div><div class="modal-foot"><button class="btn" data-close>Cancel</button><button id="saveMasterBtn" class="btn primary">Save master</button></div></div>';
-  openModal(html);
-  qs<HTMLButtonElement>('#saveMasterBtn')?.addEventListener('click', async () => {
-    if (!state.doc) return;
-    const name = qs<HTMLInputElement>('#masterNameInput')?.value || page.name;
-    try {
-      closeModal();
-      await api('/api/masters', { method: 'POST', body: JSON.stringify({ docId: state.doc.id, pageId: page.id, name }) });
-      await loadMasters();
-      toast('Page saved as master', 'success');
-    } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
-  });
-}
-
-function masterPreviewHtml(master: MasterSummary): string {
-  const ratio = Math.min(150 / master.width, 84 / master.height);
-  const width = master.width * ratio;
-  const height = master.height * ratio;
-  if (master.html) {
-    return '<div class="master-thumb"><iframe sandbox srcdoc="' + esc(master.html) + '" style="width:' + master.width + 'px;height:' + master.height + 'px;transform:scale(' + ratio + ');transform-origin:top left;border:0;pointer-events:none" tabindex="-1"></iframe><span class="master-thumb-label">' + esc(master.mode) + '</span></div>';
-  }
-  if (master.blocks?.length) {
-    const page: HcPage = { id: 'master_preview', name: master.name, mode: master.mode as HcPage['mode'], width: master.width, height: master.height, background: master.background || '#ffffff', blocks: master.blocks };
-    const source = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden}*{box-sizing:border-box}</style></head><body>' + renderPresentCanvasHtml(page) + '</body></html>';
-    return '<div class="master-thumb"><iframe sandbox srcdoc="' + esc(source) + '" style="width:' + master.width + 'px;height:' + master.height + 'px;transform:scale(' + ratio + ');transform-origin:top left;border:0;pointer-events:none" tabindex="-1"></iframe><span class="master-thumb-label">' + esc(master.mode) + '</span></div>';
-  }
-  return '<div class="master-thumb placeholder" style="width:' + width + 'px;height:' + height + 'px"><span>Page master</span></div>';
-}
-
-async function openAddPageModal(): Promise<void> {
-  if (!state.doc) return;
-  await loadMasters();
-  let html = '<div class="modal"><div class="modal-head"><div><strong>Add a page</strong><small>HTML pages are directly editable; canvas pages accept blocks.</small></div><button class="icon-btn" data-close>×</button></div><div class="modal-body"><div class="preset-grid">';
-  for (const preset of CANVAS_PAGE_PRESETS) html += '<button type="button" class="preset-btn" data-preset="' + esc(preset.id) + '"><strong>' + esc(preset.title) + '</strong><small>' + esc(preset.hint) + '</small></button>';
-  html += '</div>';
-  html += notebookPageMarkup();
-  html += pluginPagePickerMarkup(pageThumbHtml);
-  if (state.masters.length) {
-    html += '<div class="masters-head"><strong>My page masters</strong><small>Reusable layouts saved from this workspace</small></div><div class="masters-grid">';
-    for (const master of state.masters) html += '<div class="master-card">' + masterPreviewHtml(master) + '<div class="master-info"><strong>' + esc(master.name) + '</strong><small>' + esc(master.mode) + ' · ' + master.width + '×' + master.height + '</small></div><div class="master-actions"><button type="button" class="btn tiny primary" data-master="' + esc(master.id) + '">Use</button><button type="button" class="btn tiny danger" data-delete-master="' + esc(master.id) + '">Delete</button></div></div>';
-    html += '</div>';
-  } else {
-    html += '<div class="hint-card" style="margin-top:14px">Save any page as a reusable master from the Page inspector, then it appears here.</div>';
-  }
-  html += '</div><div class="modal-foot"><button class="btn" data-close>Cancel</button></div></div>';
-  openModal(html);
-  document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach(button => {
-    button.addEventListener('click', async () => {
-      const preset = CANVAS_PAGE_PRESETS.find(item => item.id === button.dataset.preset);
-      if (!preset || button.disabled) return;
-      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-preset]');
-      buttons.forEach(option => { option.disabled = true; });
-      button.setAttribute('aria-busy', 'true');
-      try {
-        await createPage(preset);
-        closeModal();
-      } catch (error) {
-        buttons.forEach(option => { option.disabled = false; });
-        button.removeAttribute('aria-busy');
-        toast(error instanceof Error ? error.message : String(error), 'error');
-      }
-    });
-  });
-  bindPluginPagePicker(document, page => { closeModal(); void addPluginPage(page); });
-  document.querySelectorAll<HTMLButtonElement>('[data-notebook-page]').forEach(button => {
-    button.addEventListener('click', async () => {
-      if (button.disabled) return;
-      button.disabled = true;
-      closeModal();
-      const kernels = extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution);
-      const count = state.doc?.pages.filter(page => page.extension?.format === 'hadamard-notebook').length || 0;
-      await addPluginPage(createNotebookPageDefinition(kernels, 'Notebook ' + (count + 1), await loadPreferredKernel(api)));
-      toast('Notebook page created', 'success');
-    });
-  });
-  document.querySelectorAll<HTMLButtonElement>('[data-master]').forEach(button => {
-    button.addEventListener('click', async () => {
-      const masterId = button.dataset.master;
-      if (!masterId || !state.doc) return;
-      try {
-        closeModal();
-        const result = await api<{ doc: HcDocument; page: HcPage }>('/api/masters/' + masterId + '/pages', {
-          method: 'POST',
-          body: JSON.stringify({ docId: state.doc.id, baseRevision: state.doc.revision, actor: 'human' }),
-        });
-        await openDoc(result.doc.id, result.page.id);
-        toast('Page created from master', 'success');
-      } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
-    });
-  });
-  document.querySelectorAll<HTMLButtonElement>('[data-delete-master]').forEach(button => {
-    button.addEventListener('click', async event => {
-      event.stopPropagation();
-      const masterId = button.dataset.deleteMaster;
-      if (!masterId) return;
-      const master = state.masters.find(item => item.id === masterId);
-      const ok = await confirmDialog('Delete master "' + (master?.name || 'this master') + '"?');
-      if (!ok) return;
-      try {
-        await api('/api/masters/' + masterId, { method: 'DELETE' });
-        await loadMasters();
-        await openAddPageModal();
-        toast('Master deleted', 'success');
-      } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
-    });
-  });
-}
+const pageMasters = createPageMasters({
+  request: api,
+  openModal: html => openModal(html),
+  closeModal: () => closeModal(),
+  toast,
+  confirm: message => confirmDialog(message),
+  getDocument: () => state.doc,
+  getMasters: () => state.masters,
+  loadMasters,
+  createPage,
+  addPluginPage,
+  getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution),
+  openDoc,
+  pageThumbHtml,
+});
+const openSaveMasterModal = pageMasters.openSaveMasterModal;
+const openAddPageModal = pageMasters.openAddPageModal;
 
 async function addPluginPage(page: HcPage): Promise<void> {
   const result = await applyOps([{ op: 'add_page', page }], { refreshArtboard: false });
@@ -3570,103 +3475,24 @@ function renderProjectHub(): Promise<void> { return projectHub.renderProjectHub(
 function revealProjectFolder(projectPath?: string, kind?: 'project' | 'workspace' | 'documents'): Promise<void> { return projectHub.revealProjectFolder(projectPath, kind); }
 function openWorkspaceModal(): Promise<void> { return projectHub.openWorkspaceModal(); }
 
-async function openContentTarget(value: string): Promise<void> {
-  const target = parseContentLink(value);
-  if (!target) throw new Error('Invalid internal content link.');
-  if (target.kind === 'document') { await openDoc(target.docId); return; }
-  if (target.kind === 'page') { await openDoc(target.docId, target.pageId); return; }
-  if (target.kind === 'block') {
-    await openDoc(target.docId, target.pageId);
-    setBlockSelection([target.blockId], target.blockId);
-    return;
-  }
-  if (target.kind === 'file') {
-    if (!fileBrowser) throw new Error('The workspace file browser is unavailable.');
-    await fileBrowser.openFile(target.rootId, target.path);
-    return;
-  }
-  notebookReferences.openSource({ version: 1, source: target.source, cellId: target.cellId, view: 'cell' });
-  if (target.kind !== 'figure') return;
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const figure = document.querySelector<HTMLElement>('.nb-figure[data-figure-id="' + CSS.escape(target.figureId) + '"]');
-    if (figure) {
-      figure.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      figure.classList.add('nb-heading-target');
-      setTimeout(() => figure.classList.remove('nb-heading-target'), 1400);
-      return;
-    }
-    await new Promise(resolve => setTimeout(resolve, 50));
-  }
-  throw new Error('The linked Figure no longer exists.');
-}
-
-const openLibrary = installLibraryDialog({
+installContentWorkspace({
   request: api,
   openModal: html => openModal(html),
   closeModal: () => closeModal(),
   toast,
   confirm: message => confirmDialog(message),
-  openPageTemplates: () => { void openAddPageModal(); },
-  saveCurrentPage: () => { const page = activePage(); if (page) openSaveMasterModal(page); },
-  useMaster: async masterId => {
-    if (!state.doc) throw new Error('Open a document before using a template.');
-    const result = await api<{ doc: HcDocument; page: HcPage }>('/api/masters/' + encodeURIComponent(masterId) + '/pages', { method: 'POST', body: JSON.stringify({ docId: state.doc.id, baseRevision: state.doc.revision, actor: 'human' }) });
-    await openDoc(result.doc.id, result.page.id);
-    toast('Page created from template', 'success');
-  },
-  saveComponent: async name => {
-    const blocks = selectedBlocks();
-    if (!blocks.length) throw new Error('Select at least one canvas block first.');
-    const local = saveCanvasComponent(name, blocks);
-    const result = await api<{ component: HcLibraryComponent }>('/api/library/components', { method: 'POST', body: JSON.stringify({ id: local.id, name: local.name, blocks: local.blocks }) });
-    return result.component;
-  },
-  insertComponent: async component => {
-    const page = activePage();
-    if (!page || (page.mode !== 'canvas' && page.mode !== 'infinite')) throw new Error('Open a Canvas or Infinite page before inserting a component.');
-    const nextZ = Math.max(-1, ...(page.blocks || []).map(block => block.z)) + 1;
-    const blocks = insertCanvasComponent(component, genId).map((block, index) => ({ ...block, z: nextZ + index }));
-    const result = await applyOps(blocks.map(block => ({ op: 'add_block', pageId: page.id, block } as HcOp)), { refreshArtboard: true });
-    if (!result) throw new Error('The component could not be inserted.');
-    setBlockSelection(blocks.map(block => block.id), blocks[blocks.length - 1]?.id || null);
-    toast('Component inserted', 'success');
-  },
-  deleteComponentLocal: deleteCanvasComponent,
-  runAgentAction: async (action: HcAgentAction) => {
-    if (!state.doc) throw new Error('Open a document before running an Agent action.');
-    const docId = state.doc.id;
-    const pageId = state.activePageId || undefined;
-    const result = await api<{ reply: string; changed?: boolean; docId?: string }>('/api/agent/chat', { method: 'POST', body: JSON.stringify({ docId, pageId, messages: [{ role: 'user', content: action.prompt }] }) });
-    if (result.changed) await openDoc(result.docId || docId, pageId);
-    return result.reply;
-  },
-});
-el('libraryBtn').addEventListener('click', openLibrary);
-
-const openContentSearch = installContentSearch({
-  request: api,
-  openModal: html => openModal(html),
-  closeModal: () => closeModal(),
   copyText: (text, message) => copyText(text, message),
-  openTarget: openContentTarget,
-  toast,
-  currentTarget: () => state.doc && state.activePageId ? pageContentLink(state.doc.id, state.activePageId) : null,
-  currentTitle: () => state.doc ? state.doc.title + ' / ' + (activePage()?.name || '') : 'Current page',
+  openDoc: async (docId, pageId) => openDoc(docId, pageId),
+  openFile: async (rootId, path) => { if (!fileBrowser) throw new Error('The workspace file browser is unavailable.'); await fileBrowser.openFile(rootId, path); },
+  openNotebookSource: reference => notebookReferences.openSource(reference),
+  getDocument: () => state.doc,
+  getActivePage: activePage,
+  getActivePageId: () => state.activePageId,
+  setBlockSelection: (ids, primary) => setBlockSelection(ids, primary),
+  selectedBlocks,
+  applyOps,
+  openPageTemplates: () => { void openAddPageModal(); },
+  saveCurrentPage: page => openSaveMasterModal(page),
+  genId,
 });
-el('globalSearchBtn').addEventListener('click', openContentSearch);
-document.addEventListener('click', event => {
-  const element = event.target as Element | null;
-  let anchor = element?.closest<HTMLAnchorElement>('a[href^="hc://"]') || null;
-  if (!anchor && (event.ctrlKey || event.metaKey)) {
-    const wrap = element?.closest('.block-wrap');
-    anchor = Array.from(wrap?.querySelectorAll<HTMLAnchorElement>('a[href^="hc://"]') || []).find(candidate => {
-      const rect = candidate.getBoundingClientRect();
-      return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-    }) || null;
-  }
-  if (!anchor) return;
-  event.preventDefault();
-  event.stopPropagation();
-  void openContentTarget(anchor.href).catch(error => toast(error instanceof Error ? error.message : String(error), 'error'));
-}, true);
 void initialize();
