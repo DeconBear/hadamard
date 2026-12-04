@@ -8,6 +8,7 @@
  */
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,6 +49,7 @@ async function assembleApp() {
 async function main() {
   workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-desktop-'));
   try {
+    if (!existsSync(electronExe)) throw new Error('Electron binary is missing: ' + electronExe + '. Run `node node_modules/electron/install.js` before the desktop E2E.');
     if (!packagedExe) await assembleApp();
     const fence = String.fromCharCode(96).repeat(3);
     await writeFile(path.join(workspace, 'desktop.hnb.md'), ['---', 'hcanvas: notebook', 'kernel: python', '---', '', '# Desktop notebook', '', fence + 'python exec', 'print("desktop-e2e")', fence, ''].join('\n'), 'utf8');
