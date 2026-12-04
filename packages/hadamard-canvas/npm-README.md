@@ -50,6 +50,12 @@ Create a **Notebook page** in the app, or open a `.hnb.md` file from **Files**. 
 
 Use **Add to canvas** on a code cell to place a live source/output reference on a Canvas or Infinite page. References retain the source Notebook and cell ID, resolve the latest output after a run, and can open and focus the source cell. They remain diagnostic placeholders if the source is missing; no output copy is stored in the canvas block. Use **▶** on a reference to run the source without leaving the canvas, or **Ctrl/Cmd+Shift+Enter** in a Notebook to run all cells. Notebook also provides a collapsible heading outline, `#` shortcuts, and `/` commands shared with Markdown pages.
 
+## Project search and reusable Library
+
+Use **Ctrl/Cmd+K** or the search icon to find documents, pages, canvas blocks, native Notebook cells, `.hnb.md` files and Figure captions across the current project. **Copy link** creates a stable Markdown `hc://` reference; **References** shows backlinks, and results open the exact target.
+
+Open **Library** to save and reuse page templates (including Notebook pages), project-persisted canvas components and reusable Agent actions. Components are stored in `.hcanvas/library.json` and legacy local components are migrated automatically. The **Projects** hub adds favorites, recent-opened ordering, filters, project search and last-opened timestamps.
+
 ## Extensions
 
 Manage extensions in the app or from the CLI. User-scope extensions live under your Hcanvas data root; project-scope extensions live in `.hcanvas/extensions/`. NPM installation verifies the tarball integrity and never runs package lifecycle scripts.

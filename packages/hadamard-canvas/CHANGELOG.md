@@ -1,5 +1,27 @@
 # Hcanvas Changelog
 
+## v0.1.8 - 2026-12-04
+
+### Appearance and interaction reliability
+
+- Add four user-selectable appearance themes with immediate persistence, including a fully tokenized Midnight theme and accessible contrast.
+- Make sidebars responsive with compact widths and overlay panels, remove narrow-window blank columns, and keep top controls and Notebook actions reachable.
+- Complete dialog semantics, focus trapping, Escape layering, focus restoration, field labels and keyboard-accessible tabs and menus.
+- Group Canvas tools by Draw / Insert / View, collapse advanced Agent IDs, separate layout from component actions, and add right-click Cut / Copy / Paste with keyboard navigation.
+- Consolidate Notebook run controls, add a missing-kernel setup path, localize the interface and starter Notebook content, and split workspace modules for maintainability.
+
+### Global search and internal links
+
+- Search documents, pages, canvas blocks, native Notebook cells, `.hnb.md` files and Figure captions from one project-wide interface (`Ctrl/Cmd+K`).
+- Add stable `hc://` links for documents, pages, blocks, cells and Figures, with Markdown link copying and exact backlink discovery.
+- Open targets directly from search results or rendered Markdown links, including exact Figure focus and Ctrl/Cmd+click on covered canvas links.
+
+### Project Library and project entry
+
+- Add reusable page templates, including full Notebook extension data, plus project-persisted components with legacy localStorage migration and independent block insertion.
+- Save, edit, run and delete reusable Agent actions against the current document and page.
+- Add project favorites, recent-opened ordering, All / Favorites / Recent filters, project search and last-opened timestamps, persisted in the user project registry.
+
 ## v0.1.7 - 2026-12-01
 
 ### Notebook Figures
