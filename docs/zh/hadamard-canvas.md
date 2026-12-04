@@ -34,20 +34,20 @@ hcanvas desktop --workspace <dir> [--port 4319]
 
 ```bash
 npm run build:hcanvas:desktop
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-portable.exe
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-portable.exe
 ```
 
 需要独立工作区时显式传路径：
 
 ```powershell
-.\Hadamard-Canvas-0.1.2-portable.exe --workspace C:\Users\me\hcanvas --port 4319
+.\Hadamard-Canvas-0.1.8-portable.exe --workspace C:\Users\me\hcanvas --port 4319
 ```
 
 改为构建 Windows 安装包：
 
 ```bash
 npm run build:hcanvas:installer
-# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.2.exe
+# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.8.exe
 ```
 
 安装包是标准 NSIS 向导：可选择安装目录、创建开始菜单与桌面快捷方式、自带卸载器，无需 system-wide 安装。
@@ -56,16 +56,16 @@ npm run build:hcanvas:installer
 
 ```bash
 npm run build:hcanvas:mac
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-<arch>.dmg
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-<arch>.zip
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-<arch>.dmg
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-<arch>.zip
 ```
 
 在 Linux 上构建 Linux 包（x64 的 AppImage 和 DEB）：
 
 ```bash
 npm run build:hcanvas:linux
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-x86_64.AppImage
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-amd64.deb
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-x86_64.AppImage
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-amd64.deb
 ```
 
 ## 发布（维护者）
@@ -458,6 +458,8 @@ hcanvas desktop --project ~/projects/my-deck
   .gitignore      # daemon.json + exports/
 ```
 
+项目中心按收藏优先、最近打开时间排序列出全局注册表中的项目。点击项目卡片上的星标可加入或取消收藏，切换 **All projects / Favorites / Recent** 过滤列表（**Recent** 显示最近打开的 5 个项目），在搜索框中按项目名称或路径过滤。收藏状态、排序与最近打开时间保存在用户级项目注册表（Hcanvas 数据目录下的 `projects.json`）中，跨窗口、项目与升级保持。
+
 ## 存储格式
 
 一个 workspace（通常是 `<project>/.hcanvas`）就是普通目录：
@@ -505,11 +507,15 @@ Canvas 页面的选中工具栏现在提供布局与连线工具。选中两个�
 
 同一时间只显示一个区块。焦点在区块 Tab 上时，**←/→/↑/↓** 切换区块，**Home/End** 跳到第一个/最后一个区块；**↑/↓** 在当前面板的条目之间浏览，**Enter** 打开焦点条目，**F2** 重命名页面。**Ctrl/Cmd+F** 聚焦面板过滤器；过滤器（占位符 **Find a canvas…** / **Find a page…**）按名称实时过滤并显示匹配数量，**Esc** 清空；**Canvases** 和 **Pages** 分别记住自己的过滤文本。Files 不会持续监听文件系统：外部新增/删除文件后，点 Files 标题栏的 **↻** 手动刷新，或等窗口重新获得焦点时自动刷新。Assets 中点击图片/视频行可先预览，再点 Insert 或拖拽插入页面。
 
+### 响应式侧边栏
+
+窗口宽度低于 1100px 时，右侧边栏不再占用布局宽度：点击顶栏 ▥ 会以紧凑浮层覆盖在画布上；低于 700px 时，左侧工作区导航也同样转为浮层。同一时间只打开一个浮层，按 **Esc** 或点击浮层外部即可关闭；**Ctrl/Cmd+B** 仍可切换左侧导航。窗口恢复较宽后回到可拖拽调整宽度、可收起的常规布局，并按 Hcanvas 配置恢复之前保存的宽度。
+
 ### 工作区标签页
 
 画布和文件都会在上方的标签栏中打开。每个标签都有 **×** 关闭按钮，也可以中键单击标签关闭；关闭画布标签只会关闭标签，不会删除页面；关闭最后一个标签会显示空工作区，再次从 **Pages** 打开该页面会重新打开标签。点击文件标签则从画布切换到文件查看器。
 
-左侧导航和右侧检查器都可以拖拽内侧分隔条调整宽度，双击分隔条可收起面板；顶栏的 ▤ / ▥ 按钮分别切换左右侧边栏，**Ctrl/Cmd+B** 切换左侧导航，宽度和收起状态保存在浏览器本地。
+左侧导航和右侧检查器都可以拖拽内侧分隔条调整宽度，双击分隔条可收起面板（窄屏下改为浮层，见「响应式侧边栏」）；顶栏的 ▤ / ▥ 按钮分别切换左右侧边栏，**Ctrl/Cmd+B** 切换左侧导航，宽度和收起状态保存在浏览器本地。
 
 右侧有四个 Tab：
 
@@ -517,6 +523,22 @@ Canvas 页面的选中工具栏现在提供布局与连线工具。选中两个�
 - **Layers**：页面的用户图层树（新建、重命名、排序、显示/锁定）。
 - **Proposals**：Agent 提交的修改提案审核队列；接受或拒绝后才会写入文档。
 - **History**：revision 列表、只读预览、diff 对比与恢复（见「修订历史」）。
+
+## 项目内搜索与内部链接
+
+在任意文档按 **Ctrl/Cmd+K**（或点击顶栏搜索按钮）即可搜索整个项目：文档标题、页面名称、画布块文本、Notebook 单元、`.hnb.md` Notebook 文件与 Figure 说明文字都在搜索范围内。结果随输入更新，可按内容类型过滤；选中结果会打开精确目标，包括对应页面、选中的画布块、Notebook 单元或 Figure。
+
+每条结果都提供 **Copy link** 与 **References**：前者复制指向稳定 `hc://` 内部目标的 Markdown 链接，后者列出引用了该内容的文档、页面、块、单元或 Figure；**Current page refs** 可直接查看当前页面的反向引用。`hc://` 链接覆盖文档、页面、块、Notebook 单元、Figure 与文件；在渲染内容中点击即可在应用内跳转，目标缺失时会显示可读提示。
+
+## 复用库（Library）
+
+顶栏的 **Library** 按钮打开项目复用库。**Pages** 列出保存在此项目中的可复用页面模板：**Save current page** 保存当前页面布局，**Add to document** 用模板创建新页面，**Built-in templates** 打开内置模板。**Components** 保存可复用的画布块组：选中画布块、输入名称并点击 **Save selection**，组件会写入项目的 `.hcanvas/library.json`，供所有文档和窗口共享，并可在任意 Canvas/Infinite 页面用 **Insert** 插入。旧版本保存在浏览器本地的组件会在首次打开复用库时自动迁移到项目中。
+
+**Agent actions** 保存可复用的提示词（例如“总结此页面”或“检查布局并提出修复建议”），用 **Run** 对当前文档和页面执行，也可以编辑或删除。复用库数据随项目目录保存。
+
+## 外观主题
+
+打开 **Project Hub → 设置 → 外观**，可在四种界面样式中选择：**暖纸**（柔和米白与紫色）、**纯净**（纯净白灰与蓝色）、**青瓷**（低饱和灰绿与石色）和 **暗夜**（深灰蓝与薰衣草紫）。选择后立即应用到编辑器与项目中心并写入应用配置，重新加载后保持，无需重启。
 
 
 

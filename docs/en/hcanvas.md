@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.7</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.8</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -102,6 +102,7 @@ Open **Project Hub → Settings** in the desktop app. The dialog stores preferen
 
 - **Runtimes**: optional absolute paths for Python, GNU Octave and the C++ compiler (`g++`/`clang++`). Empty means auto-detect from `PATH` (Windows Octave also checks the uninstall registry). Use **Test** to verify a path and **Auto-detect all** to probe the machine. Changes apply to new kernel sessions; running sessions keep their current interpreter.
 - **General**: interface language (English/中文) and the data location. Changing the data location still requires a desktop restart.
+- **Appearance**: interface style — **Warm paper**, **Porcelain**, **Sage** or **Midnight**; the choice is applied and saved immediately.
 - **Notebook**: default kernel for new Notebook pages and the local output-cache budget for `.hnb.md` files; clear cached outputs from the same panel.
 - **Updates**: check for updates now, auto-check on startup, auto-download, and the stable/preview channel. Automatic install is available in packaged desktop builds; CLI users update through their installer or npm.
 
@@ -113,6 +114,13 @@ Create a Notebook page from **Pages**, or open a `.hnb.md` file from **Files**. 
 Use **Add to canvas** in a code cell header to reference the whole cell, source only, or output only from a Canvas/Infinite page, or create a new Infinite page. The canvas stores the Notebook source and cell ID rather than a content copy; re-running the source cell lets the reference resolve the latest result. Open and focus the source cell with **↗** on the reference or **Open source cell** in the Inspector. A reference remains visible with a diagnostic if its source file, page, or cell is missing, and can be refreshed after the source is restored. Use **▶** on a reference to run the source cell and persist its result without leaving the canvas. Expand **Outline** on the Notebook left rail to navigate all headings; type `#` for quick headings or `/` for commands including tables, formulas, and runnable code. In a Notebook, press **Ctrl/Cmd+Shift+Enter** to run all cells.
 
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
+
+## What's new in 0.1.8
+
+- **Interface themes** — **Settings → Appearance** offers four styles: **Warm paper**, **Porcelain**, **Sage** and **Midnight**. A selection is applied and saved immediately, and restored the next time Hcanvas starts.
+- **Responsive sidebars** — on narrower windows the sidebars use compact widths and open as overlays so the canvas keeps the space; close an overlay with **Esc** or a click outside it.
+- **Project-wide search** — **Ctrl/Cmd+K** searches documents, pages, canvas blocks, Notebook cells, `.hnb.md` files and Figure captions. **Copy link** copies an `hc://` internal link, **References** lists backlinks, and a result opens its exact target.
+- **Library and project hub** — the top-bar **Library** button collects reusable page templates, project canvas components stored in `.hcanvas/library.json` and saved Agent actions; the **Projects** hub adds favorites, recent ordering, filters, project search and last-opened times.
 
 ## Keep exploring
 

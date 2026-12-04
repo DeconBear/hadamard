@@ -52,20 +52,20 @@ Package a Windows portable build with the Canvas icon:
 
 ```bash
 npm run build:hcanvas:desktop
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-portable.exe
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-portable.exe
 ```
 
 Run the portable exe with an explicit workspace when you want a self-contained copy:
 
 ```powershell
-.\Hadamard-Canvas-0.1.2-portable.exe --workspace C:\Users\me\hcanvas --port 4319
+.\Hadamard-Canvas-0.1.8-portable.exe --workspace C:\Users\me\hcanvas --port 4319
 ```
 
 Build the Windows installer instead of the portable exe:
 
 ```bash
 npm run build:hcanvas:installer
-# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.2.exe
+# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.8.exe
 ```
 
 The installer is a normal NSIS wizard: choose the install directory, creates Start Menu and desktop shortcuts, and includes an uninstaller. It does not require a system-wide install.
@@ -74,16 +74,16 @@ Build macOS packages on macOS (DMG and ZIP for x64 and arm64):
 
 ```bash
 npm run build:hcanvas:mac
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-<arch>.dmg
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-<arch>.zip
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-<arch>.dmg
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-<arch>.zip
 ```
 
 Build Linux packages on Linux (AppImage and DEB for x64):
 
 ```bash
 npm run build:hcanvas:linux
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-x86_64.AppImage
-# dist_electron/canvas/Hadamard-Canvas-0.1.2-amd64.deb
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-x86_64.AppImage
+# dist_electron/canvas/Hadamard-Canvas-0.1.8-amd64.deb
 ```
 
 ### Hadamard suite installer (optional Hcanvas component)
@@ -97,7 +97,7 @@ The suite installer builds the current Hcanvas `hcanvas.version.json` installer 
 
 ### Independent releases
 
-Hcanvas releases use their own tag namespace and workflow: `hcanvas-v<version>` (for example `hcanvas-v0.1.2`). The workflow checks that the tag matches `hcanvas.version.json`, builds Windows, macOS and Linux installers in parallel, and uploads them to the Hcanvas release. It never writes Hadamard `v*` releases. Browser E2E is available with `npm run test:hcanvas:e2e` or the **Hcanvas E2E** workflow.
+Hcanvas releases use their own tag namespace and workflow: `hcanvas-v<version>` (for example `hcanvas-v0.1.8`). The workflow checks that the tag matches `hcanvas.version.json`, builds Windows, macOS and Linux installers in parallel, and uploads them to the Hcanvas release. It never writes Hadamard `v*` releases. Browser E2E is available with `npm run test:hcanvas:e2e` or the **Hcanvas E2E** workflow.
 
 The npm package `hadamard-canvas` is published automatically by **Publish Hcanvas npm Package** (`publish-hcanvas-npm.yml`) after the installer workflow succeeds, using npm trusted publishing (OIDC) with no `NPM_TOKEN` secret. Configure it once on npmjs.com: **package → Settings → Trusted Publishing → GitHub Actions**, owner `DeconBear`, repository `hadamard`, workflow `publish-hcanvas-npm.yml`, environment empty. Bump `hcanvas.version.json` and push the matching `hcanvas-v<version>` tag to start both workflows. The npm workflow skips a version that is already published.
 
@@ -570,6 +570,8 @@ The **Projects** button opens a full-screen project manager page backed by the g
   .gitignore      # daemon.json + exports/
 ```
 
+The project hub lists the projects in the global registry, ordered with favorites first and then by last-opened time. Star a project card to add or remove a favorite, switch the list with **All projects / Favorites / Recent** (**Recent** shows the five most recently opened projects), and type in the search box to match a project name or path. Favorites, ordering and last-opened times are stored in the user-level project registry (`projects.json` in the Hcanvas data location), so they persist across windows, projects and upgrades.
+
 ## Storage format
 
 A workspace (usually `<project>/.hcanvas`) is a plain directory:
@@ -591,7 +593,7 @@ The **Assets** section of the workspace navigator stores workspace-scoped images
 
 ## Workspace panels
 
-The left workspace navigator and the right inspector sidebar can both be resized by dragging their inner edge; double-click the splitter to collapse a panel. The top-bar ▤ / ▥ buttons toggle the left and right sidebars, and **Ctrl/Cmd+B** toggles the left navigator. Widths and collapsed state are remembered per Hcanvas profile.
+The left workspace navigator and the right inspector sidebar can both be resized by dragging their inner edge; double-click the splitter to collapse a panel (on narrow windows the toggles open an overlay instead; see Responsive sidebars). The top-bar ▤ / ▥ buttons toggle the left and right sidebars, and **Ctrl/Cmd+B** toggles the left navigator. Widths and collapsed state are remembered per Hcanvas profile.
 
 The right sidebar has four tabs:
 
@@ -599,6 +601,26 @@ The right sidebar has four tabs:
 - **Layers** — the page's user-layer tree (create, rename, reorder, hide, lock).
 - **Proposals** — review queue for changes proposed by agents; accept or reject before they are applied to the document.
 - **History** — revision list, read-only preview, diff comparison and restore (see Revision history).
+
+### Responsive sidebars
+
+Below 1100px the right sidebar no longer takes layout width: its toggle opens it as a compact overlay above the canvas. Below 700px the left workspace navigator behaves the same way. Only one overlay is open at a time; **Esc** or a click outside the panel closes it, and **Ctrl/Cmd+B** still toggles the left navigator. Wider windows keep the normal resizable, collapsible layout, with the widths saved per Hcanvas profile restored.
+
+## Search and internal links
+
+Press **Ctrl/Cmd+K** or use the top-bar search button to search the whole project from any document. Results update as you type and cover document titles, page names, canvas block text, Notebook cells, `.hnb.md` Notebook files and Figure captions; filter them by content type, then pick a result to open the exact page, selected block, Notebook cell or Figure.
+
+Every result has **Copy link**, which copies a Markdown link to the stable `hc://` target, and **References**, which lists the documents, pages, blocks, cells and Figures that link to it. **Current page refs** switches the same view to backlinks for the page you are on. `hc://` links address documents, pages, blocks, Notebook cells, Figures and files; opening one navigates inside Hcanvas, and a missing target reports a readable message instead of breaking the page.
+
+## Library
+
+The top-bar **Library** button opens the project library. **Pages** lists reusable page templates saved in this project: **Save current page** stores the current layout, **Add to document** creates a new page from a template, and **Built-in templates** opens the starter set. **Components** saves reusable groups of canvas blocks: select blocks, name the component and choose **Save selection**; it is written to the project at `.hcanvas/library.json`, shared by every document and window, and can be inserted on any Canvas/Infinite page with **Insert**. Components that earlier versions kept in browser storage are migrated into the project library the first time Library opens.
+
+**Agent actions** stores reusable prompts, such as “Summarize this page” or “Check layout and suggest fixes”, and runs them against the current document and page with **Run**; saved actions can be edited or deleted. Library data lives with the project folder.
+
+## Appearance themes
+
+Open **Project Hub → Settings → Appearance** and choose one of four interface styles: **Warm paper** (soft ivory and violet), **Porcelain** (clean white and blue), **Sage** (muted green and stone) or **Midnight** (dark slate and lavender). The selection is applied immediately across the editor and project hub and saved to the app profile, so it survives a reload; no restart is needed.
 
 
 

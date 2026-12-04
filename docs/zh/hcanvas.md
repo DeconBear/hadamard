@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.7</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.8</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -102,6 +102,7 @@ hcanvas doctor
 
 - **运行时**：可选填 Python、GNU Octave、C++ 编译器（`g++`/`clang++`）的绝对路径。留空表示从 `PATH` 自动检测；Windows 上 Octave 还会检查卸载注册表。可用 **Test** 验证路径，或用 **Auto-detect all** 检测本机。修改只影响新内核会话，运行中的会话保持当前解释器。
 - **通用**：界面语言（English/中文）与数据位置。修改数据位置后仍需重启桌面版。
+- **外观**：界面样式——**暖纸**、**纯净**、**青瓷**或**暗夜**；选择后立即应用并保存。
 - **Notebook**：新建 Notebook 页面的默认内核、`.hnb.md` 本地输出缓存预算，并可清理缓存输出。
 - **更新**：立即检查更新、启动时自动检查、自动下载以及 stable/preview 通道。自动安装仅桌面安装包支持；CLI 用户通过安装包或 npm 更新。
 
@@ -113,6 +114,13 @@ hcanvas doctor
 代码单元头部的 **Add to canvas** 可将完整单元、仅源码或仅输出引用到 Canvas/Infinite 页面，也可新建 Infinite 页面。画布保存的是源 Notebook 与单元 ID 的引用，不是内容副本；重新运行源单元后，引用会读取最新结果。通过引用右上角的 **↗** 或 Inspector 的 **Open source cell** 可打开并定位源单元。源文件、页面或单元缺失时，引用会保留并显示诊断，恢复来源后可再次刷新。引用右上角的 **▶** 可直接运行源单元并写回结果，无需离开当前画布。Notebook 左侧的 **Outline** 可展开全部标题并点击导航；正文支持 `#` 快捷标题和 `/` 指令（包括表格、公式与可运行代码）。Notebook 中按 **Ctrl/Cmd+Shift+Enter** 运行全部单元。
 
 `.hnb.md` 的输出缓存在本地 Hcanvas 配置中，Notebook 页面的输出保存在原生文档中。HTML 导出会内联当前可见输出（包括图片资源），可以在 Hcanvas 之外打开。不导入或导出 Jupyter `.ipynb` 文件。
+
+## 0.1.8 新功能
+
+- **界面主题** — **设置 → 外观** 提供 **暖纸**、**纯净**、**青瓷**、**暗夜** 四种样式；选择后立即应用并保存，下次启动 Hcanvas 时保持。
+- **响应式侧边栏** — 窗口变窄时侧边栏以紧凑宽度显示并转为浮层，把空间留给画布；按 **Esc** 或点击浮层外部即可关闭。
+- **全项目搜索** — **Ctrl/Cmd+K** 可搜索文档、页面、画布块、Notebook 单元、`.hnb.md` 文件和 Figure 说明文字；**Copy link** 复制 `hc://` 内部链接，**References** 列出反向引用，选中结果会打开精确目标。
+- **Library 与项目中心** — 顶栏 **Library** 按钮集中管理可复用页面模板、保存在 `.hcanvas/library.json` 的项目组件和已保存的 Agent 操作；**Projects** 项目中心新增收藏、最近排序、筛选、项目搜索和最近打开时间。
 
 ## 继续探索
 
