@@ -74,6 +74,10 @@ jobs:
         run: npm run test:hcanvas:npm-extension:e2e
       - name: Run Settings E2E
         run: npm run test:hcanvas:settings:e2e
+      - name: Run Notebook figures E2E
+        run: npm run test:hcanvas:figures:e2e
+      - name: Run Agent target E2E
+        run: npm run test:hcanvas:target:e2e
       - name: Run responsive layout E2E
         run: npm run test:hcanvas:responsive:e2e
       - name: Run keyboard and context-menu E2E

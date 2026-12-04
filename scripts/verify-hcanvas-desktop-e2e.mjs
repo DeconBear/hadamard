@@ -9,7 +9,7 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -37,7 +37,8 @@ async function assembleApp() {
     await cp(path.join(root, 'assets', icon), path.join(appDir, 'assets', icon)).catch(() => undefined);
   }
   await cp(path.join(root, 'hcanvas.version.json'), path.join(appDir, 'hcanvas.version.json'));
-  await writeFile(path.join(appDir, 'package.json'), JSON.stringify({ name: 'hadamard-canvas-desktop-smoke', version: '0.1.7', type: 'module', main: 'dist/src/hcanvas/electronMain.js' }, null, 2));
+  const version = JSON.parse(await readFile(path.join(root, 'hcanvas.version.json'), 'utf8')).version;
+  await writeFile(path.join(appDir, 'package.json'), JSON.stringify({ name: 'hadamard-canvas-desktop-smoke', version, type: 'module', main: 'dist/src/hcanvas/electronMain.js' }, null, 2));
   await mkdir(path.join(appDir, 'node_modules'), { recursive: true });
   const modules = await readdir(path.join(root, 'node_modules'), { withFileTypes: true });
   for (const entry of modules) {

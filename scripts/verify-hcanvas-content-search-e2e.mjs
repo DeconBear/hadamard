@@ -58,11 +58,22 @@ try {
   });
   await page.goto(info.url, { waitUntil: 'domcontentloaded' });
   await page.locator('.page-open').first().waitFor();
+  let shortcutTyped = false;
   const openSearch = async query => {
-    if (!(await page.locator('.content-search-modal').count())) await page.locator('#globalSearchBtn').click();
-    await page.locator('#contentSearchInput').waitFor();
-    await page.locator('#contentSearchInput').focus();
-    await page.locator('#contentSearchInput').fill(query);
+    if (!(await page.locator('.content-search-modal').count())) {
+      await page.keyboard.press('Control+k');
+      await page.locator('.content-search-modal').waitFor();
+      assert('Ctrl/Cmd+K opens project search with the query field focused', await page.evaluate(() => document.activeElement?.id === 'contentSearchInput'));
+      if (!shortcutTyped) {
+        shortcutTyped = true;
+        await page.keyboard.insertText(query);
+        assert('Ctrl/Cmd+K accepts a query without clicking the field', (await page.locator('#contentSearchInput').inputValue()) === query);
+      } else {
+        await page.locator('#contentSearchInput').fill(query);
+      }
+    } else {
+      await page.locator('#contentSearchInput').fill(query);
+    }
     await page.waitForTimeout(450);
   };
   await openSearch('量子干涉');
