@@ -52,11 +52,11 @@ export function renderStoredOutputsHtml(outputs: HcStoredOutput[] | undefined): 
     if (output.kind === 'markdown') return '<pre class="exec-out-text">' + escapeHtml(output.text) + '</pre>';
     if (output.kind === 'math') return '<div class="exec-out-math">' + renderMathHtml(output.tex, output.display === true) + '</div>';
     if (output.kind === 'image') {
-      return '<img class="exec-out-image" src="' + escapeAttr(output.url) + '" alt="' + escapeAttr(output.alt || 'output') + '" loading="lazy" decoding="async" tabindex="0" title="Click to preview"' +
+      return '<img class="exec-out-image" src="' + escapeAttr(output.url) + '" alt="' + escapeAttr(output.alt || 'output') + '" loading="lazy" decoding="async" tabindex="0" title="Click to preview" data-output-id="' + escapeAttr(output.id) + '" data-output-mime="' + escapeAttr(output.mime) + '"' +
         (output.width ? ' width="' + Number(output.width) + '"' : '') + (output.height ? ' height="' + Number(output.height) + '"' : '') + '>';
     }
     if (output.kind === 'video') {
-      return '<video class="exec-out-video" controls playsinline preload="metadata" aria-label="' + escapeAttr(output.alt || 'Video output') + '"' +
+      return '<video class="exec-out-video" controls playsinline preload="metadata" aria-label="' + escapeAttr(output.alt || 'Video output') + '" data-output-id="' + escapeAttr(output.id) + '" data-output-mime="' + escapeAttr(output.mime) + '"' +
         (output.poster ? ' poster="' + escapeAttr(output.poster) + '"' : '') +
         (output.width ? ' width="' + Number(output.width) + '"' : '') + (output.height ? ' height="' + Number(output.height) + '"' : '') +
         '><source src="' + escapeAttr(output.url) + '" type="' + escapeAttr(output.mime) + '">Your browser does not support video output. <a href="' + escapeAttr(output.url) + '" download>Download video</a></video>';

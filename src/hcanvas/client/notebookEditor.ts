@@ -1038,6 +1038,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   });
   const disposeRichEditing = installNotebookRichEditing({
     root: cellsHost,
+    request: options.request,
     getVariables: () => ({ ...(data.initialVariables || {}), ...(data.variables || {}) }),
     getKernelLanguage: () => computationLanguage(defaultKernel(kernels, data.defaultKernelId)),
     insertCalculation: (source, markdownId) => {
@@ -1047,6 +1048,16 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     commit: view => {
       touchMarkdown(view.dataset.nbMarkdownView || '');
       commitMarkdown(view);
+    },
+    onOutputResize: (cellId, outputId, width) => {
+      const cell = data.cells.find(item => item.id === cellId);
+      const output = cell?.outputs?.find(item => item.id === outputId);
+      if (!cell || !output || (output.kind !== 'image' && output.kind !== 'video')) return;
+      output.width = Math.max(40, Math.round(width));
+      delete output.height;
+      markDirty();
+      options.persistOutputs?.(data);
+      options.onCellChange?.(cellId);
     },
     openVariable: name => {
       variableDock.open();

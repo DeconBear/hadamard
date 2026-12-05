@@ -1654,7 +1654,7 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .nb-output-stale .nb-output-content { opacity:.7; }
 .nb-output-stale .nb-output-caption { color:#a77a2f; }
 .nb-output .exec-out-image { max-height:480px; width:auto; height:auto; object-fit:contain; cursor:zoom-in; box-shadow:0 1px 5px rgba(20,20,20,.06); }
-.nb-output .exec-out-video { width:100%; height:auto; max-height:none; margin:10px auto; border-radius:4px; }
+.nb-output .exec-out-video { max-width:100%; width:auto; height:auto; max-height:none; margin:10px auto; border-radius:4px; }
 .nb-output .exec-out-html { background:#fff; }
 .exec-out-math { padding:5px 0; overflow-x:auto; }
 .nb-markdown { display:grid; grid-template-columns:44px minmax(0,1fr); padding:7px 0; margin:2px 0; }
@@ -1731,6 +1731,27 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .nb-image-lightbox img { max-width:100%; max-height:calc(100% - 30px); object-fit:contain; border-radius:8px; background:#fff; box-shadow:0 12px 60px rgba(0,0,0,.35); }
 .nb-image-lightbox button { position:absolute; top:15px; right:20px; width:32px; height:32px; border:0; border-radius:50%; background:rgba(255,255,255,.12); color:#fff; font-size:22px; cursor:pointer; }
 .nb-image-lightbox small { max-width:80%; color:#ddd8e4; font:11px Inter,sans-serif; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.nb-media-chrome { position:fixed; z-index:10040; pointer-events:none; }
+.nb-media-chrome.hidden { display:none; }
+.nb-media-source-btn { position:absolute; top:7px; right:7px; pointer-events:auto; padding:4px 8px; border:1px solid rgba(70,55,95,.2); border-radius:6px; background:rgba(255,255,255,.94); color:#5b4b75; font:600 9px/1.2 Inter,sans-serif; cursor:pointer; box-shadow:0 2px 10px rgba(30,20,50,.12); }
+.nb-media-source-btn:hover { background:#fff; color:#4a3568; }
+.nb-media-source-btn.hidden { display:none; }
+.nb-media-resize { position:absolute; right:-5px; bottom:-5px; width:15px; height:15px; pointer-events:auto; border:2px solid #fff; border-radius:4px; background:#7b62b8; box-shadow:0 1px 6px rgba(30,20,50,.3); cursor:nwse-resize; }
+.nb-media-resize::after { content:''; position:absolute; right:2px; bottom:2px; width:5px; height:5px; border-right:1px solid rgba(255,255,255,.85); border-bottom:1px solid rgba(255,255,255,.85); }
+.nb-media-chrome.resizing .nb-media-resize { background:#5b438e; }
+body.nb-media-resizing { cursor:nwse-resize; user-select:none; }
+.nb-media-source-panel { position:fixed; z-index:10050; box-sizing:border-box; padding:14px; border:1px solid var(--notebook-border, #ded5ec); border-radius:13px; background:var(--notebook-panel, #fff); color:var(--notebook-text, #3d3748); box-shadow:0 18px 60px rgba(37,27,65,.18),0 2px 8px rgba(37,27,65,.07); }
+.nb-media-source-head { display:flex; flex-direction:column; gap:3px; margin-bottom:10px; }
+.nb-media-source-head strong { font-size:12px; color:#3d2f51; }
+.nb-media-source-head small { color:#8b8097; font-size:10px; }
+.nb-media-source-panel textarea { box-sizing:border-box; width:100%; min-height:220px; max-height:48vh; resize:vertical; padding:10px; border:1px solid var(--notebook-border, #ddd5e8); border-radius:8px; background:var(--notebook-bg, #fff); color:var(--notebook-text, #463d56); outline:none; font:11.5px/1.55 ui-monospace,Consolas,monospace; }
+.nb-media-source-panel textarea:focus { border-color:#a794d6; box-shadow:0 0 0 2px rgba(120,93,190,.09); }
+.nb-media-source-actions { display:flex; align-items:center; gap:8px; margin-top:10px; }
+.nb-media-source-actions span { flex:1; }
+.nb-media-source-actions button { padding:6px 12px; border:1px solid #ddd5e8; border-radius:7px; background:#fff; color:#5c526b; font:600 10px/1.2 Inter,sans-serif; cursor:pointer; }
+.nb-media-source-actions button.primary { border-color:#604b97; background:#604b97; color:#fff; }
+.nb-media-source-actions button:disabled { opacity:.55; cursor:default; }
 @keyframes nb-run-pulse { 50% { opacity:.35; transform:scale(.85); } }
 @media (max-width:900px) {
   .notebook-view { padding:0 18px 48px; }
