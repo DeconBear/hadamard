@@ -3,12 +3,16 @@ import { loadDefaultHadamardSettings } from '../config/loadDefaultHadamardSettin
 import { createOpenaiModelApi } from '../provider/openai-model-api.js';
 import { createHadamardModelApi } from '../runtime/hadamardModelApi.js';
 import { LegacyModelApiProvider, ModelRegistry, createModelRef, type ModelProvider } from '../providers-v2/index.js';
+import type { HarnessModelOption } from './contracts.js';
 
 export interface HarnessModelSelection {
   registry: ModelRegistry;
   model: ReturnType<typeof createModelRef>;
   modelLabel: string;
   providerLabel: string;
+  defaultModel: string;
+  providerId: string;
+  models: HarnessModelOption[];
 }
 
 /** Resolve the existing Hadamard provider settings into a runtime-v2 model registry. */
@@ -20,11 +24,31 @@ export async function createHarnessModel(options: { workDir: string; model?: str
     : createHadamardModelApi(config);
   const provider = new LegacyModelApiProvider({ modelApi });
   const registry = new ModelRegistry([provider]);
+  const models: HarnessModelOption[] = [];
+  const add = (model: string | undefined, label: string, tier?: 'min' | 'medium' | 'max', isDefault = false): void => {
+    const value = model?.trim();
+    if (!value || models.some(item => item.model === value)) return;
+    models.push({
+      model: value,
+      label,
+      provider: config.provider,
+      ...(tier ? { tier } : {}),
+      ...(isDefault ? { isDefault: true } : {}),
+    });
+  };
+  add(config.model, config.model + (config.modelTier ? ' · ' + config.modelTier : ''), config.modelTier, true);
+  for (const tier of ['min', 'medium', 'max'] as const) {
+    add(config.modelTiers[tier], (config.modelTiers[tier] ?? '').trim() + ' · ' + tier, tier);
+  }
+  add(config.fallbackModel, config.fallbackModel + ' · fallback');
   return {
     registry,
     model: createModelRef('legacy', config.model),
     modelLabel: config.model,
     providerLabel: config.provider,
+    defaultModel: config.model,
+    providerId: 'legacy',
+    models,
   };
 }
 
@@ -34,5 +58,8 @@ export function createHarnessModelFromProvider(provider: ModelProvider, modelLab
     model: createModelRef(provider.id, modelLabel),
     modelLabel,
     providerLabel: provider.id,
+    defaultModel: modelLabel,
+    providerId: provider.id,
+    models: [{ model: modelLabel, label: modelLabel, provider: provider.id, isDefault: true }],
   };
 }

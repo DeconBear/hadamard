@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import { appendFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,6 +37,17 @@ const singleInstance = app.requestSingleInstanceLock();
 if (process.platform === 'win32') app.setAppUserModelId('com.hadamard.harness');
 if (!singleInstance) app.quit();
 
+ipcMain.handle('harness:pick-workspace', async () => {
+  const options = {
+    title: 'Open a Harness workspace',
+    properties: ['openDirectory', 'createDirectory'] as Array<'openDirectory' | 'createDirectory'>,
+  };
+  const result = mainWindow
+    ? await dialog.showOpenDialog(mainWindow, options)
+    : await dialog.showOpenDialog(options);
+  return result.canceled ? null : result.filePaths[0] ?? null;
+});
+
 function log(message: string): void {
   const target = process.env.HADAMARD_HARNESS_LOG?.trim() || path.join(os.tmpdir(), 'hadamard-harness-desktop.log');
   try { appendFileSync(target, new Date().toISOString() + ' ' + message + '\n', 'utf8'); } catch { /* best effort */ }
@@ -65,7 +76,12 @@ async function createWindow(): Promise<void> {
     backgroundColor: '#0f1115',
     show: false,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(staticDir, 'preload.cjs'),
+    },
   });
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

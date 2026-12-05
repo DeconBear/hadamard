@@ -1,16 +1,13 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { resolveHadamardHome } from '../config/hadamardHome.js';
 import type { ModelProvider } from '../providers-v2/index.js';
-import { createHarnessEngine, type HarnessEngine } from './engine.js';
-import { HarnessFileJournal } from './fileJournal.js';
-import { HarnessConflictError, HarnessNotFoundError, HarnessTaskService } from './taskService.js';
-import { HarnessStorage } from './storage.js';
+import { HarnessConflictError, HarnessNotFoundError, type HarnessTaskService } from './taskService.js';
+import { HarnessWorkspaceManager } from './workspaces.js';
 import type { HarnessPermissionMode, HarnessServerInfo } from './contracts.js';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -28,7 +25,7 @@ export interface HarnessServerOptions {
   workspace: string;
   host?: string;
   port?: number;
-  /** Override the persisted Harness data directory (defaults under the Hadamard home). */
+  /** Root for per-workspace Harness data and the recent-workspace list (defaults under the Hadamard home). */
   dataDir?: string;
   staticDir?: string;
   token?: string;
@@ -43,37 +40,15 @@ export interface HarnessServerHandle extends HarnessServerInfo {
 }
 
 export async function startHarnessServer(options: HarnessServerOptions): Promise<HarnessServerHandle> {
-  const workspace = path.resolve(options.workspace);
-  await mkdir(workspace, { recursive: true });
-  const dataDir = options.dataDir ?? defaultHarnessDataDir(workspace);
-  await mkdir(dataDir, { recursive: true });
-  const artifactsDir = path.join(dataDir, 'artifacts');
-  const storagePath = path.join(dataDir, 'harness.sqlite');
-  const storage = await HarnessStorage.open({ filePath: storagePath });
-  const journal = new HarnessFileJournal({ workspace, storageRoot: path.join(dataDir, 'checkpoints') });
-  let engine: HarnessEngine;
-  try {
-    engine = await createHarnessEngine({
-      workspace,
-      storage,
-      journal,
-      artifactsDir,
-      ...(options.provider ? { provider: options.provider } : {}),
-      ...(options.providerModel ? { providerModel: options.providerModel } : {}),
-    });
-  } catch (error) {
-    storage.close();
-    throw error;
-  }
-  const service = new HarnessTaskService({
-    storage,
-    engine,
-    journal,
-    workspace,
-    artifactsDir,
-    ...(options.permissionMode ? { defaultPermissionMode: options.permissionMode } : {}),
+  const manager = await HarnessWorkspaceManager.open({
+    initialWorkspace: options.workspace,
+    ...(options.dataDir ? { dataDir: options.dataDir } : {}),
+    ...(options.provider ? { provider: options.provider } : {}),
+    ...(options.providerModel ? { providerModel: options.providerModel } : {}),
+    ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
   });
-  await service.recover();
+  const initial = manager.state();
+  const workspace = initial.workspace;
   const token = options.token ?? randomBytes(24).toString('hex');
   const host = options.host ?? '127.0.0.1';
   const staticDir = options.staticDir
@@ -94,15 +69,27 @@ export async function startHarnessServer(options: HarnessServerOptions): Promise
       return;
     }
     if (url.pathname === '/api/health') {
-      json(res, 200, { ok: true, product: 'hadamard-harness', workspace, model: engine.model.modelLabel, provider: engine.model.providerLabel });
+      const state = manager.state();
+      json(res, 200, { ok: true, product: 'hadamard-harness', workspace: state.workspace, model: state.defaultModel, provider: state.provider });
       return;
     }
     if (!authorized(req, url, token)) { json(res, 401, { error: 'Unauthorized', code: 'unauthorized' }); return; }
-    if (req.method === 'GET' && url.pathname === '/api/state') { json(res, 200, service.state()); return; }
+    if (req.method === 'GET' && url.pathname === '/api/state') { json(res, 200, manager.state()); return; }
+    if (req.method === 'GET' && url.pathname === '/api/workspaces') {
+      json(res, 200, { workspaces: manager.workspaces(), activeWorkspace: manager.workspace });
+      return;
+    }
+    if (req.method === 'POST' && (url.pathname === '/api/workspaces/open' || url.pathname === '/api/workspaces')) {
+      const body = await readJson(req);
+      const state = await manager.openWorkspace(String(body.path ?? ''), { create: body.create !== false });
+      json(res, 200, state);
+      return;
+    }
+    const service = manager.service;
     if (req.method === 'GET' && url.pathname === '/api/tasks') { json(res, 200, { tasks: service.listTasks() }); return; }
     if (req.method === 'POST' && url.pathname === '/api/tasks') {
       const body = await readJson(req);
-      const task = service.createTask({ goal: String(body.goal ?? ''), title: typeof body.title === 'string' ? body.title : undefined, permissionMode: body.permissionMode as HarnessPermissionMode | undefined, verificationCommands: Array.isArray(body.verificationCommands) ? body.verificationCommands.filter((item): item is string => typeof item === 'string') : undefined, verificationRequired: typeof body.verificationRequired === 'boolean' ? body.verificationRequired : undefined });
+      const task = service.createTask({ goal: String(body.goal ?? ''), title: typeof body.title === 'string' ? body.title : undefined, permissionMode: body.permissionMode as HarnessPermissionMode | undefined, model: typeof body.model === 'string' ? body.model : undefined, verificationCommands: Array.isArray(body.verificationCommands) ? body.verificationCommands.filter((item): item is string => typeof item === 'string') : undefined, verificationRequired: typeof body.verificationRequired === 'boolean' ? body.verificationRequired : undefined });
       json(res, 201, task);
       return;
     }
@@ -121,12 +108,12 @@ export async function startHarnessServer(options: HarnessServerOptions): Promise
         return;
       }
       if (parts.length === 4 && parts[3] === 'stream' && req.method === 'GET') {
-        streamEvents(req, res, taskId, Number(url.searchParams.get('after') ?? '0') || 0);
+        streamEvents(req, res, service, taskId, Number(url.searchParams.get('after') ?? '0') || 0);
         return;
       }
       if (parts.length === 4 && parts[3] === 'runs' && req.method === 'POST') {
         const body = await readJson(req);
-        json(res, 202, await service.startRun(taskId, typeof body.input === 'string' ? body.input : undefined));
+        json(res, 202, await service.startRun(taskId, typeof body.input === 'string' ? body.input : undefined, typeof body.model === 'string' ? body.model : undefined));
         return;
       }
       if (parts.length === 4 && parts[3] === 'approval' && req.method === 'POST') {
@@ -138,7 +125,11 @@ export async function startHarnessServer(options: HarnessServerOptions): Promise
       }
       if (parts.length === 4 && parts[3] === 'cancel' && req.method === 'POST') { json(res, 200, await service.cancel(taskId)); return; }
       if (parts.length === 4 && parts[3] === 'resume' && req.method === 'POST') { json(res, 200, await service.resume(taskId)); return; }
-      if (parts.length === 4 && parts[3] === 'retry' && req.method === 'POST') { json(res, 202, await service.retry(taskId)); return; }
+      if (parts.length === 4 && parts[3] === 'retry' && req.method === 'POST') {
+        const body = await readJson(req);
+        json(res, 202, await service.retry(taskId, typeof body.model === 'string' ? body.model : undefined));
+        return;
+      }
       if (parts.length === 4 && parts[3] === 'verify' && req.method === 'POST') { json(res, 200, await service.verify(taskId)); return; }
       if (parts.length === 4 && parts[3] === 'accept' && req.method === 'POST') { json(res, 200, { task: await service.accept(taskId) }); return; }
       if (parts.length === 4 && parts[3] === 'diff' && req.method === 'GET') { json(res, 200, await service.getDiff(taskId)); return; }
@@ -157,7 +148,7 @@ export async function startHarnessServer(options: HarnessServerOptions): Promise
     json(res, 404, { error: 'Not found' });
   }
 
-  function streamEvents(req: IncomingMessage, res: ServerResponse, taskId: string, after: number): void {
+  function streamEvents(req: IncomingMessage, res: ServerResponse, eventService: HarnessTaskService, taskId: string, after: number): void {
     res.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
@@ -168,8 +159,8 @@ export async function startHarnessServer(options: HarnessServerOptions): Promise
     const write = (event: { seq: number; type: string; payload: unknown }): void => {
       res.write('id: ' + event.seq + '\nevent: harness\ndata: ' + JSON.stringify(event) + '\n\n');
     };
-    for (const event of service.events(taskId, after)) write(event);
-    const unsubscribe = service.subscribe(event => { if (event.taskId === taskId) write(event); });
+    for (const event of eventService.events(taskId, after)) write(event);
+    const unsubscribe = eventService.subscribe(event => { if (event.taskId === taskId) write(event); });
     const ping = setInterval(() => { res.write('event: ping\ndata: {}\n\n'); }, 15_000);
     const cleanup = (): void => { clearInterval(ping); unsubscribe(); };
     req.on('close', cleanup);
@@ -177,24 +168,19 @@ export async function startHarnessServer(options: HarnessServerOptions): Promise
   }
 
   const close = async (): Promise<void> => {
-    await new Promise<void>(resolve => server.close(() => resolve()));
-    await service.close().catch(() => undefined);
-    await engine.close();
-    storage.close();
+    const closed = new Promise<void>(resolve => server.close(() => resolve()));
+    server.closeAllConnections();
+    await closed;
+    await manager.close();
   };
   return {
     url: 'http://' + host + ':' + port + '/',
     token,
     workspace,
-    model: engine.model.modelLabel,
-    provider: engine.model.providerLabel,
+    model: initial.defaultModel,
+    provider: initial.provider,
     close,
   };
-}
-
-function defaultHarnessDataDir(workspace: string): string {
-  const hash = createHash('sha1').update(workspace).digest('hex').slice(0, 12);
-  return path.join(resolveHadamardHome(), 'harness', hash);
 }
 
 function authorized(req: IncomingMessage, url: URL, token: string): boolean {

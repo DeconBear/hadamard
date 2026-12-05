@@ -69,4 +69,4 @@ hadamard-gui ~/work/my-project
 - Sessions, projects, memory, issues and canvases of the full app live in the shared Hadamard data root / project `.hadamard` directory.
 - A canvas created in the full-suite canvas-only surface is immediately visible in the full app (and vice versa).
 - Agent tools are only registered where the owning module is active: the full-suite canvas-only window has no chat loop, and the full-suite harness-only window has no canvas tools.
-- The standalone Harness stores its own tasks, runs and checkpoints under `~/.hadamard/harness/<workspace-hash>/`; it does not share the full app's session list. The standalone Canvas package manages its own workspace data.
+- The standalone Harness stores its own tasks, runs and checkpoints under `~/.hadamard/harness/workspaces/<workspace-hash>/`; it does not share the full app's session list. The standalone Canvas package manages its own workspace data.

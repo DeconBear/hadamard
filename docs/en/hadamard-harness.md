@@ -35,7 +35,7 @@ Provider settings live at `~/.hadamard/settings.json`. Any Anthropic-compatible 
 npx hadamard-harness [work-dir]
 ```
 
-Opens a dedicated Electron window backed by a loopback-only HTTP server. The workspace defaults to the current directory. Run it from the repository after `npm run build` with:
+Opens a dedicated Electron window backed by a loopback-only HTTP server. The initial workspace defaults to the current directory; use **Change** in the left rail to switch to another folder at runtime. Run it from the repository after `npm run build` with:
 
 ```bash
 npm run gui:harness
@@ -50,13 +50,14 @@ npx hadamard-harness --web --workdir <dir>
 This prints one JSON line with `url`, `token` and `uiUrl`, then serves the same UI until interrupted. Useful flags:
 
 - `--port <port>` — bind a fixed local port (default: random)
-- `--data-dir <dir>` — override the Harness persistence directory
+- `--data-dir <dir>` — override the Harness data root (per-workspace databases and recent workspaces)
 - `--permission-mode default|acceptEdits|bypassPermissions` — default task permission mode
 - `--fake-provider` — deterministic provider for tests and UI development
 
 ### What the minimal kernel includes
 
-- One local workspace and one focused agent loop.
+- A local workspace picker and one focused agent loop per workspace. Tasks, runs and checkpoints are isolated per folder.
+- A model picker for configured default/tier/fallback models; a task keeps its model and runs can switch it explicitly.
 - Exactly six tools: `Read`, `Glob`, `Grep`, `Edit`, `Write` and `Bash`.
 - `AGENTS.md` as the only project-context injection. No memory, skills, rules or workflow graph.
 - Real streaming model calls through the configured Hadamard provider.
@@ -66,9 +67,17 @@ This prints one JSON line with `url`, `token` and `uiUrl`, then serves the same 
 - Review drawer with git diff, file checkpoints, host-run verification evidence, and run history.
 - A minimal task-oriented UI plus the Electron shell; the full Hadamard GUI is not imported.
 
+### Workspace selection
+
+Use **Change** in the left rail to open another folder. The desktop app uses a native folder dialog; the web UI also accepts a path and remembers recent workspaces. The recent list is stored in `~/.hadamard/harness/workspaces.json`. Switching workspaces changes the task list and the agent's working directory; existing tasks remain stored under their original workspace.
+
+### Model selection
+
+The composer model picker lists the configured model and any configured `min` / `medium` / `max` tiers or fallback model. A new task uses the selected model. For an existing task, changing the picker and sending/starting another run updates the task model for that run; prior runs keep their original model. Model identifiers are passed through to the configured Hadamard provider.
+
 ### Storage
 
-By default each workspace gets a data directory under `~/.hadamard/harness/<workspace-hash>/` containing `harness.sqlite`, checkpoints and truncated-command artifacts. The workspace itself is never used as the database location. Use `--data-dir` for isolated testing.
+Each workspace gets a data directory under `~/.hadamard/harness/workspaces/<workspace-hash>/` containing `harness.sqlite`, checkpoints and truncated-command artifacts. The workspace itself is never used as the database location. The recent-workspace index lives at `~/.hadamard/harness/workspaces.json`. Use `--data-dir` to move this root for isolated testing.
 
 ### Security boundary
 

@@ -46,7 +46,7 @@ function printHelp(): void {
     '  -p, --port <port>            Local HTTP port (default: random)',
     '      --fake-provider          Use deterministic fake model (E2E only)',
     '      --host <host>            Bind host (default: 127.0.0.1)',
-    '      --data-dir <dir>         Override Harness persistence directory',
+    '      --data-dir <dir>         Root for Harness workspace data and recent workspaces',
     '      --permission-mode <mode> default | acceptEdits | bypassPermissions',
     '      --open                   Open the UI in the default browser',
     '  -h, --help                   Show this help',

@@ -69,4 +69,4 @@ hadamard-gui ~/work/my-project
 - 完整应用的会话、项目、记忆、issues、画布都在共享的 Hadamard data root / 项目 `.hadamard` 目录中。
 - 在完整套件的 canvas-only 窗口中创建的画布，在完整应用中立即可见，反之亦然。
 - agent 工具只在所属模块激活处注册：完整套件的 canvas-only 窗口没有聊天循环，完整套件的 harness-only 窗口没有画布工具。
-- 独立 Harness 在 `~/.hadamard/harness/<工作区哈希>/` 下保存自己的任务、运行与 Checkpoint，不共享完整应用的会话列表。独立 Canvas 包管理自己的工作区数据。
+- 独立 Harness 在 `~/.hadamard/harness/workspaces/<工作区哈希>/` 下保存自己的任务、运行与 Checkpoint，不共享完整应用的会话列表。独立 Canvas 包管理自己的工作区数据。

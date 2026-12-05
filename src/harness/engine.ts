@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
+
 import type { InputItem } from '../core/index.js';
 import { AgentRuntime } from '../runtime-v2/agentRuntime.js';
 import { RuntimeServices } from '../runtime-v2/services.js';
 import type { RuntimeSessionStore } from '../runtime-v2/state.js';
 import type { RunCheckpointStore, SerializedRunState } from '../runtime-v2/state.js';
 import type { AgentSpec } from '../core/agent-spec.js';
-import type { ModelProvider } from '../providers-v2/index.js';
+import { createModelRef, type ModelProvider } from '../providers-v2/index.js';
 import { HARNESS_TOOL_NAMES } from './contracts.js';
 import { buildHarnessInstructions, loadHarnessAgentsContext } from './context.js';
 import type { HarnessFileJournal } from './fileJournal.js';
@@ -13,11 +15,6 @@ import { createHarnessToolPolicy, createHarnessToolRegistry } from './tools/inde
 import type { HarnessStorage } from './storage.js';
 
 export const HARNESS_AGENT_ID = 'harness-main';
-
-interface HarnessRunContext {
-  agentsText: string;
-  taskId: string;
-}
 
 class HarnessRuntimeSessionStore implements RuntimeSessionStore {
   constructor(private readonly storage: HarnessStorage) {}
@@ -54,8 +51,14 @@ export interface HarnessEngineOptions {
 
 export interface HarnessEngine {
   runtime: AgentRuntime;
-  agent: AgentSpec<HarnessRunContext>;
+  /** Default-model agent (kept for callers that only need the configured model). */
+  agent: AgentSpec;
   model: HarnessModelSelection;
+  defaultModel: string;
+  providerLabel: string;
+  models: HarnessModelSelection['models'];
+  /** Return the registered agent for a model, registering a variant on first use. */
+  agentFor(model?: string): AgentSpec;
   close(): Promise<void>;
 }
 
@@ -80,14 +83,17 @@ export async function createHarnessEngine(options: HarnessEngineOptions): Promis
     checkpointStore: new HarnessRunCheckpointStore(options.storage),
     maxConcurrentRuns: 4,
   });
-  const agent: AgentSpec<HarnessRunContext> = {
-    id: HARNESS_AGENT_ID,
-    name: 'Hadamard Harness',
-    description: 'Focused single-agent coding harness.',
-    instructions,
-    model: model.model,
-    tools: [...HARNESS_TOOL_NAMES],
-    limits: {
+  const agentsByModel = new Map<string, AgentSpec>();
+  const createAgent = (modelId: string): AgentSpec => {
+    const isDefault = modelId === model.defaultModel;
+    const agent: AgentSpec = {
+      id: isDefault ? HARNESS_AGENT_ID : HARNESS_AGENT_ID + ':' + createHash('sha1').update(modelId).digest('hex').slice(0, 10),
+      name: isDefault ? 'Hadamard Harness' : 'Hadamard Harness (' + modelId + ')',
+      description: 'Focused single-agent coding harness.',
+      instructions,
+      model: isDefault ? model.model : createModelRef(model.providerId, modelId),
+      tools: [...HARNESS_TOOL_NAMES],
+      limits: {
       maxTurns: 1_000_000,
       runDeadlineMs: 24 * 60 * 60 * 1000,
       modelCallTimeoutMs: 10 * 60 * 1000,
@@ -102,13 +108,24 @@ export async function createHarnessEngine(options: HarnessEngineOptions): Promis
       maxTotalTokens: 2_000_000_000,
       maxCostUsd: 10_000,
     },
-    metadata: { product: 'harness', version: 1 },
+      metadata: { product: 'harness', version: 1 },
+    };
+    runtime.registerAgent(agent);
+    agentsByModel.set(modelId, agent);
+    return agent;
   };
-  runtime.registerAgent(agent);
+  const defaultAgent = createAgent(model.defaultModel);
   return {
     runtime,
-    agent,
+    agent: defaultAgent,
     model,
+    defaultModel: model.defaultModel,
+    providerLabel: model.providerLabel,
+    models: model.models,
+    agentFor(requested?: string) {
+      const modelId = requested?.trim() || model.defaultModel;
+      return agentsByModel.get(modelId) ?? createAgent(modelId);
+    },
     async close() { await runtime.close(); },
   };
 }

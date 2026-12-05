@@ -17,6 +17,7 @@ import type {
   HarnessCreateTaskRequest,
   HarnessDiff,
   HarnessEvent,
+  HarnessModelOption,
   HarnessPermissionMode,
   HarnessRun,
   HarnessRunAccepted,
@@ -27,7 +28,16 @@ import type {
   HarnessTaskStatus,
   HarnessVerificationRecord,
   HarnessVerificationStatus,
+  HarnessWorkspaceSummary,
 } from '../contracts.js';
+
+declare global {
+  interface Window {
+    harnessDesktop?: {
+      pickWorkspace(): Promise<string | null>;
+    };
+  }
+}
 
 /* ---------------------------------- types ---------------------------------- */
 
@@ -101,6 +111,7 @@ interface CreateTaskInput {
   goal: string;
   title?: string;
   permissionMode: HarnessPermissionMode;
+  model?: string;
   verificationCommands: string[];
   verificationRequired: boolean;
 }
@@ -329,6 +340,7 @@ function collectDom() {
   return {
     app: byId<HTMLDivElement>('app'),
     copyWorkspaceBtn: byId<HTMLButtonElement>('copyWorkspaceBtn'),
+    workspaceChangeBtn: byId<HTMLButtonElement>('workspaceChangeBtn'),
     workspacePath: byId<HTMLDivElement>('workspacePath'),
     newTaskBtn: byId<HTMLButtonElement>('newTaskBtn'),
     taskCount: byId<HTMLSpanElement>('taskCount'),
@@ -355,6 +367,7 @@ function collectDom() {
     timelineEmptyTitle: byId<HTMLDivElement>('timelineEmptyTitle'),
     timelineEmptyHint: byId<HTMLDivElement>('timelineEmptyHint'),
     composerInput: byId<HTMLTextAreaElement>('composerInput'),
+    modelSelect: byId<HTMLSelectElement>('modelSelect'),
     sendBtn: byId<HTMLButtonElement>('sendBtn'),
     stopBtn: byId<HTMLButtonElement>('stopBtn'),
     composerHint: byId<HTMLSpanElement>('composerHint'),
@@ -370,12 +383,22 @@ function collectDom() {
     modalCloseBtn: byId<HTMLButtonElement>('modalCloseBtn'),
     goalInput: byId<HTMLTextAreaElement>('goalInput'),
     titleInput: byId<HTMLInputElement>('titleInput'),
+    taskModelSelect: byId<HTMLSelectElement>('taskModelSelect'),
     commandsInput: byId<HTMLTextAreaElement>('commandsInput'),
     requiredInput: byId<HTMLInputElement>('requiredInput'),
     permissionSelect: byId<HTMLSelectElement>('permissionSelect'),
     modalError: byId<HTMLParagraphElement>('modalError'),
     modalCancelBtn: byId<HTMLButtonElement>('modalCancelBtn'),
     modalCreateBtn: byId<HTMLButtonElement>('modalCreateBtn'),
+    workspaceScrim: byId<HTMLDivElement>('workspaceScrim'),
+    workspaceForm: byId<HTMLFormElement>('workspaceForm'),
+    workspaceInput: byId<HTMLInputElement>('workspaceInput'),
+    workspaceBrowseBtn: byId<HTMLButtonElement>('workspaceBrowseBtn'),
+    workspaceRecent: byId<HTMLDivElement>('workspaceRecent'),
+    workspaceError: byId<HTMLParagraphElement>('workspaceError'),
+    workspaceCloseBtn: byId<HTMLButtonElement>('workspaceCloseBtn'),
+    workspaceCancelBtn: byId<HTMLButtonElement>('workspaceCancelBtn'),
+    workspaceOpenBtn: byId<HTMLButtonElement>('workspaceOpenBtn'),
     toastHost: byId<HTMLDivElement>('toastHost'),
   };
 }
@@ -511,6 +534,9 @@ let verificationRunning = false;
 
 /* modal state */
 let modalReturnFocus: HTMLElement | null = null;
+let workspaceModalReturnFocus: HTMLElement | null = null;
+let workspaceSwitching = false;
+let preferredModel = '';
 
 function emptyDrawerData(): DrawerData {
   return { loading: false, diff: null, checkpoints: null, diffError: null, checkpointsError: null };
@@ -615,9 +641,192 @@ function renderRail(): void {
   const workspace = harnessState?.workspace ?? snapshot?.task.workspace ?? '';
   dom.workspacePath.textContent = workspace || 'Not configured';
   dom.workspacePath.title = workspace;
-  const model = harnessState ? harnessState.provider + ' · ' + harnessState.model : '';
+  dom.workspaceChangeBtn.disabled = !harnessState;
+  const model = harnessState ? harnessState.provider + ' · ' + harnessState.defaultModel : '';
   dom.providerInfo.textContent = model || 'No provider configured';
   dom.providerInfo.title = model;
+}
+
+function modelOptions(): HarnessModelOption[] {
+  const options = harnessState?.models ?? [];
+  if (options.length > 0) return options;
+  const fallback = snapshot?.task.model || harnessState?.defaultModel || preferredModel;
+  return fallback ? [{ model: fallback, label: fallback, provider: harnessState?.provider ?? '' }] : [];
+}
+
+function currentModelSelection(): string {
+  const task = snapshot?.task ?? headerTask();
+  return preferredModel || task?.model || harnessState?.defaultModel || modelOptions()[0]?.model || '';
+}
+
+function fillModelSelect(select: HTMLSelectElement, selected: string): void {
+  const options = modelOptions();
+  const signature = options.map(option => option.model + '|' + option.label + '|' + option.provider).join('\n') + '#selected:' + selected;
+  if (select.dataset.signature === signature) return;
+  select.dataset.signature = signature;
+  const fragment = document.createDocumentFragment();
+  let hasSelected = false;
+  for (const option of options) {
+    const element = document.createElement('option');
+    element.value = option.model;
+    element.textContent = option.label + (option.provider && option.provider !== harnessState?.provider ? ' · ' + option.provider : '');
+    if (option.model === selected) { element.selected = true; hasSelected = true; }
+    fragment.appendChild(element);
+  }
+  if (!hasSelected && selected) {
+    const custom = document.createElement('option');
+    custom.value = selected;
+    custom.textContent = selected;
+    custom.selected = true;
+    fragment.appendChild(custom);
+  }
+  select.replaceChildren(fragment);
+}
+
+function renderModelSelects(force = false): void {
+  const selected = currentModelSelection();
+  if (!force) {
+    const signature = modelOptions().map(option => option.model).join(',') + '#selected:' + selected;
+    if (dom.modelSelect.dataset.sharedSignature === signature) {
+      const task = snapshot?.task ?? headerTask();
+      const status = task ? asTaskStatus(task.status) : null;
+      dom.modelSelect.disabled = isTaskActive(status) || actionPending > 0;
+      return;
+    }
+    dom.modelSelect.dataset.sharedSignature = signature;
+  }
+  fillModelSelect(dom.modelSelect, selected);
+  fillModelSelect(dom.taskModelSelect, selected);
+  const task = snapshot?.task ?? headerTask();
+  const status = task ? asTaskStatus(task.status) : null;
+  dom.modelSelect.disabled = isTaskActive(status) || actionPending > 0;
+}
+
+function renderWorkspaceRecent(): void {
+  const workspaces: HarnessWorkspaceSummary[] = harnessState?.workspaces ?? [];
+  dom.workspaceRecent.replaceChildren();
+  if (workspaces.length === 0) {
+    dom.workspaceRecent.appendChild(make('div', 'workspace-recent-empty', 'No recent workspaces yet.'));
+    return;
+  }
+  for (const workspace of workspaces) {
+    const button = make('button', '', '');
+    button.type = 'button';
+    button.appendChild(make('strong', '', workspace.name || pathLabel(workspace.path)));
+    button.appendChild(make('small', '', workspace.path));
+    button.addEventListener('click', () => {
+      dom.workspaceInput.value = workspace.path;
+      void switchWorkspace(workspace.path);
+    });
+    dom.workspaceRecent.appendChild(button);
+  }
+}
+
+function pathLabel(workspacePath: string): string {
+  return workspacePath.split(/[\\/]/u).filter(Boolean).pop() || workspacePath;
+}
+
+function setWorkspaceError(message: string | null): void {
+  if (!message) {
+    dom.workspaceError.textContent = '';
+    dom.workspaceError.classList.add('hidden');
+    return;
+  }
+  dom.workspaceError.textContent = message;
+  dom.workspaceError.classList.remove('hidden');
+}
+
+function openWorkspaceModal(): void {
+  workspaceModalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  dom.workspaceInput.value = harnessState?.workspace ?? '';
+  setWorkspaceError(null);
+  dom.workspaceOpenBtn.disabled = false;
+  dom.workspaceCancelBtn.disabled = false;
+  dom.workspaceCloseBtn.disabled = false;
+  renderWorkspaceRecent();
+  dom.workspaceScrim.classList.remove('hidden');
+  dom.app.setAttribute('inert', '');
+  dom.workspaceInput.focus();
+  dom.workspaceInput.select();
+}
+
+function closeWorkspaceModal(): void {
+  if (dom.workspaceScrim.classList.contains('hidden')) return;
+  dom.workspaceScrim.classList.add('hidden');
+  dom.app.removeAttribute('inert');
+  if (workspaceModalReturnFocus && document.contains(workspaceModalReturnFocus)) workspaceModalReturnFocus.focus();
+  workspaceModalReturnFocus = null;
+}
+
+async function chooseWorkspace(): Promise<void> {
+  const picker = window.harnessDesktop?.pickWorkspace;
+  if (picker) {
+    try {
+      const selected = await picker();
+      if (selected) await switchWorkspace(selected);
+    } catch (error) {
+      showToast('Could not open the folder picker: ' + errorMessage(error), 'error');
+    }
+    return;
+  }
+  openWorkspaceModal();
+}
+
+async function switchWorkspace(workspacePath: string): Promise<boolean> {
+  const pathValue = workspacePath.trim();
+  if (!pathValue) {
+    setWorkspaceError('Enter a workspace folder path.');
+    return false;
+  }
+  if (workspaceSwitching) {
+    showToast('A workspace switch is already in progress', 'info');
+    return false;
+  }
+  workspaceSwitching = true;
+  dom.workspaceOpenBtn.disabled = true;
+  dom.workspaceCancelBtn.disabled = true;
+  try {
+    const next = await api<HarnessState>('/workspaces/open', {
+      method: 'POST',
+      body: { path: pathValue, create: true },
+    });
+    closeWorkspaceModal();
+    closeStream();
+    clearSnapshotRefreshTimer();
+    selectedTaskId = null;
+    snapshot = null;
+    taskEvents = [];
+    seenEventSeq.clear();
+    lastEventSeq = 0;
+    preferredModel = '';
+    applyState(next);
+    renderRail();
+    renderTaskList(true);
+    renderModelSelects(true);
+    const initial = chooseInitialTask(next);
+    await activateTask(initial);
+    showToast('Workspace opened: ' + next.workspace, 'success');
+    return true;
+  } catch (error) {
+    setWorkspaceError('Could not open workspace: ' + errorMessage(error));
+    showToast('Could not open workspace: ' + errorMessage(error), 'error');
+    return false;
+  } finally {
+    workspaceSwitching = false;
+    dom.workspaceOpenBtn.disabled = false;
+    dom.workspaceCancelBtn.disabled = false;
+  }
+}
+
+async function submitWorkspaceForm(event: Event): Promise<void> {
+  event.preventDefault();
+  const pathValue = dom.workspaceInput.value.trim();
+  if (!pathValue) {
+    setWorkspaceError('Enter a workspace folder path.');
+    return;
+  }
+  setWorkspaceError(null);
+  await switchWorkspace(pathValue);
 }
 
 function renderTaskList(force = false): void {
@@ -775,6 +984,7 @@ function renderChrome(): void {
   renderActions();
   updateComposerState();
   updateReviewDot();
+  renderModelSelects();
 }
 
 /* ------------------------------- timeline ---------------------------------- */
@@ -1726,9 +1936,11 @@ function clearSnapshotRefreshTimer(): void {
 
 function applyState(next: HarnessState): void {
   harnessState = next;
+  if (!preferredModel) preferredModel = next.defaultModel || next.model || '';
   renderRail();
   renderTaskList();
   renderTaskMeta();
+  renderModelSelects(true);
 }
 
 function scheduleStateRefresh(): void {
@@ -1920,6 +2132,7 @@ async function activateTask(taskId: string | null): Promise<void> {
     const data = await api<HarnessTaskSnapshot>('/tasks/' + encodeURIComponent(taskId));
     if (generation !== activeTaskLoadGeneration || selectedTaskId !== taskId) return;
     snapshot = data;
+    preferredModel = data.task.model || harnessState?.defaultModel || '';
     mergeSnapshotTaskIntoState();
     resetTimeline();
     renderGoalCard(data.task);
@@ -1992,6 +2205,7 @@ async function onSend(): Promise<void> {
     const created = await createAndStart({
       goal: text,
       permissionMode: defaultPermissionMode(),
+      model: dom.modelSelect.value || currentModelSelection(),
       verificationCommands: [],
       verificationRequired: false,
     });
@@ -2014,9 +2228,10 @@ async function onSend(): Promise<void> {
     return;
   }
   await performAction(text ? 'Send' : 'Start run', async () => {
+    const model = currentModelSelection();
     const accepted = await api<HarnessRunAccepted>('/tasks/' + encodeURIComponent(taskId) + '/runs', {
       method: 'POST',
-      body: text ? { input: text } : {},
+      body: { ...(text ? { input: text } : {}), ...(model ? { model } : {}) },
     });
     rememberStartedRun(accepted, text);
     if (text) {
@@ -2038,6 +2253,7 @@ async function createAndStart(input: CreateTaskInput): Promise<boolean> {
       permissionMode: input.permissionMode,
     };
     if (input.title) body.title = input.title;
+    if (input.model) body.model = input.model;
     if (input.verificationCommands.length > 0) {
       body.verificationCommands = input.verificationCommands;
       body.verificationRequired = input.verificationRequired;
@@ -2075,7 +2291,11 @@ function doRetry(): void {
   const taskId = selectedTaskId;
   if (!taskId) return;
   void performAction('Retry', async () => {
-    const accepted = await api<HarnessRunAccepted>('/tasks/' + encodeURIComponent(taskId) + '/retry', { method: 'POST' });
+    const model = currentModelSelection();
+    const accepted = await api<HarnessRunAccepted>('/tasks/' + encodeURIComponent(taskId) + '/retry', {
+      method: 'POST',
+      body: model ? { model } : {},
+    });
     rememberStartedRun(accepted, '');
     ensureStream(taskId);
     showToast('Retry started (attempt ' + accepted.attempt + ')', 'success');
@@ -2156,6 +2376,7 @@ function openNewTaskModal(prefillGoal?: string): void {
   dom.commandsInput.value = '';
   dom.requiredInput.checked = false;
   dom.permissionSelect.value = defaultPermissionMode();
+  fillModelSelect(dom.taskModelSelect, currentModelSelection());
   setModalError(null);
   setModalBusy(false);
   dom.modalScrim.classList.remove('hidden');
@@ -2187,11 +2408,13 @@ async function submitNewTask(event: Event): Promise<void> {
     .filter((line) => line.length > 0);
   const permissionMode = asPermissionMode(dom.permissionSelect.value) ?? defaultPermissionMode();
   const title = dom.titleInput.value.trim();
+  const model = dom.taskModelSelect.value || currentModelSelection();
   setModalError(null);
   setModalBusy(true);
   const input: CreateTaskInput = {
     goal,
     permissionMode,
+    ...(model ? { model } : {}),
     verificationCommands: commands,
     verificationRequired: dom.requiredInput.checked,
   };
@@ -2766,6 +2989,11 @@ function handleDrawerBodyClick(event: MouseEvent): void {
 
 function handleGlobalKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return;
+  if (!dom.workspaceScrim.classList.contains('hidden')) {
+    event.preventDefault();
+    closeWorkspaceModal();
+    return;
+  }
   if (!dom.modalScrim.classList.contains('hidden')) {
     event.preventDefault();
     closeNewTaskModal();
@@ -2816,6 +3044,36 @@ function bindEvents(): void {
   dom.newTaskBtn.addEventListener('click', () => openNewTaskModal());
   dom.copyWorkspaceBtn.addEventListener('click', () => {
     void copyWorkspacePath();
+  });
+  dom.workspaceChangeBtn.addEventListener('click', () => {
+    void chooseWorkspace();
+  });
+  dom.workspaceForm.addEventListener('submit', (event) => {
+    void submitWorkspaceForm(event);
+  });
+  dom.workspaceCloseBtn.addEventListener('click', closeWorkspaceModal);
+  dom.workspaceCancelBtn.addEventListener('click', closeWorkspaceModal);
+  dom.workspaceScrim.addEventListener('mousedown', (event) => {
+    if (event.target === dom.workspaceScrim) closeWorkspaceModal();
+  });
+  dom.workspaceBrowseBtn.addEventListener('click', () => {
+    const picker = window.harnessDesktop?.pickWorkspace;
+    if (!picker) {
+      setWorkspaceError('The native folder picker is available in the desktop app. Type or paste a folder path here.');
+      return;
+    }
+    void picker().then((selected) => {
+      if (selected) dom.workspaceInput.value = selected;
+    }).catch((error: unknown) => setWorkspaceError(errorMessage(error)));
+  });
+  dom.modelSelect.addEventListener('change', () => {
+    preferredModel = dom.modelSelect.value;
+    dom.modelSelect.dataset.sharedSignature = '';
+    renderModelSelects(true);
+  });
+  dom.taskModelSelect.addEventListener('change', () => {
+    preferredModel = dom.taskModelSelect.value;
+    renderModelSelects(true);
   });
   dom.sendBtn.addEventListener('click', () => {
     void onSend();

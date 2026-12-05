@@ -19,4 +19,5 @@ await build({
 });
 await copyFile(path.join(root, 'src', 'harness', 'client', 'index.html'), path.join(outDir, 'index.html'));
 await copyFile(path.join(root, 'src', 'harness', 'client', 'styles.css'), path.join(outDir, 'assets', 'app.css'));
+await copyFile(path.join(root, 'src', 'harness', 'desktop', 'preload.cjs'), path.join(outDir, 'preload.cjs'));
 console.log('harness bundle: dist/harness');

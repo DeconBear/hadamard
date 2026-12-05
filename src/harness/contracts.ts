@@ -146,6 +146,21 @@ export interface HarnessTask {
   model?: string;
 }
 
+export interface HarnessModelOption {
+  /** Model identifier passed to the provider. */
+  model: string;
+  label: string;
+  provider: string;
+  tier?: 'min' | 'medium' | 'max';
+  isDefault?: boolean;
+}
+
+export interface HarnessWorkspaceSummary {
+  path: string;
+  name: string;
+  lastOpenedAt: string;
+}
+
 export interface HarnessTaskSnapshot {
   task: HarnessTask;
   session: HarnessSession;
@@ -163,6 +178,9 @@ export interface HarnessState {
   provider: string;
   permissionMode: HarnessPermissionMode;
   tasks: HarnessTask[];
+  models: HarnessModelOption[];
+  defaultModel: string;
+  workspaces: HarnessWorkspaceSummary[];
   activeTaskId?: string;
 }
 
@@ -170,12 +188,19 @@ export interface HarnessCreateTaskRequest {
   goal: string;
   title?: string;
   permissionMode?: HarnessPermissionMode;
+  model?: string;
   verificationCommands?: string[];
   verificationRequired?: boolean;
 }
 
 export interface HarnessStartRunRequest {
   input?: string;
+  model?: string;
+}
+
+export interface HarnessWorkspaceOpenRequest {
+  path: string;
+  create?: boolean;
 }
 
 export interface HarnessApprovalRequest {

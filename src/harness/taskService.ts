@@ -13,7 +13,6 @@ import type {
   HarnessRun,
   HarnessRunAccepted,
   HarnessSession,
-  HarnessState,
   HarnessTask,
   HarnessTaskSnapshot,
   HarnessTaskStatus,
@@ -62,6 +61,12 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function normalizeModel(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= 200 ? trimmed : undefined;
+}
+
 export class HarnessTaskService {
   private readonly activeRuns = new Map<string, ActiveRun>();
   private readonly listeners = new Set<HarnessEventListener>();
@@ -78,18 +83,6 @@ export class HarnessTaskService {
       try { active.handle.cancel('Harness is shutting down.'); } catch { /* already settled */ }
     }
     await Promise.allSettled([...this.activeRuns.values()].map(active => active.promise));
-  }
-
-  state(): HarnessState {
-    return {
-      apiVersion: 1,
-      product: 'hadamard-harness',
-      workspace: this.options.workspace,
-      model: this.options.engine.model.modelLabel,
-      provider: this.options.engine.model.providerLabel,
-      permissionMode: this.options.defaultPermissionMode ?? 'default',
-      tasks: this.options.storage.listTasks(),
-    };
   }
 
   listTasks(): HarnessTask[] { return this.options.storage.listTasks(); }
@@ -121,6 +114,7 @@ export class HarnessTaskService {
     const goal = String(input.goal ?? '').trim();
     if (!goal) throw new Error('A task goal is required.');
     if (goal.length > 100_000) throw new Error('Task goal is too long.');
+    const requestedModel = normalizeModel(input.model) ?? this.options.engine.defaultModel;
     const permissionMode = isHarnessPermissionMode(input.permissionMode)
       ? input.permissionMode
       : (this.options.defaultPermissionMode ?? 'default');
@@ -150,14 +144,14 @@ export class HarnessTaskService {
       verificationStatus: verification.commands.length ? 'not_run' : 'not_required',
       createdAt,
       updatedAt: createdAt,
-      model: this.options.engine.model.modelLabel,
+      model: requestedModel,
     };
     this.options.storage.createTask(task);
     this.emit(task.id, 'task.created', { task });
     return task;
   }
 
-  async startRun(taskId: string, input?: string): Promise<HarnessRunAccepted> {
+  async startRun(taskId: string, input?: string, model?: string): Promise<HarnessRunAccepted> {
     const task = this.getTask(taskId);
     if (this.activeRuns.has(task.currentRunId ?? '')) throw new HarnessConflictError('A run is already active for this task.');
     if (task.status === 'waiting_approval') throw new HarnessConflictError('Approve or reject the pending tool first.');
@@ -166,6 +160,7 @@ export class HarnessTaskService {
     const attempt = runs.length + 1;
     const startedAt = nowIso();
     const runInput = (input ?? '').trim() || task.goal;
+    const selectedModel = normalizeModel(model) ?? task.model ?? this.options.engine.defaultModel;
     const run: HarnessRun = {
       id: id('run'),
       taskId,
@@ -175,7 +170,7 @@ export class HarnessTaskService {
       input: runInput,
       output: '',
       startedAt,
-      model: this.options.engine.model.modelLabel,
+      model: selectedModel,
     };
     this.options.storage.createRun(run);
     const runningTask: HarnessTask = {
@@ -184,6 +179,7 @@ export class HarnessTaskService {
       currentRunId: run.id,
       updatedAt: nowIso(),
       lastError: undefined,
+      model: selectedModel,
     };
     delete runningTask.lastError;
     this.options.storage.updateTask(runningTask);
@@ -194,7 +190,7 @@ export class HarnessTaskService {
     } catch (error) {
       this.emit(taskId, 'error', { message: 'Checkpoint journal unavailable: ' + errorMessage(error) }, run.id);
     }
-    const handle = this.options.engine.runtime.stream(this.options.engine.agent, runInput, {
+    const handle = this.options.engine.runtime.stream(this.options.engine.agentFor(selectedModel), runInput, {
       runId: run.id,
       sessionId: task.sessionId,
       tenantId: 'local',
@@ -260,6 +256,7 @@ export class HarnessTaskService {
     this.options.storage.updateRun(resumedRun);
     this.updateTaskStatus(task, 'running');
     this.emit(taskId, 'run.resumed', { runId: run.id }, run.id);
+    this.options.engine.agentFor(run.model ?? task.model);
     const handle = this.options.engine.runtime.resume(state, [decision]);
     this.trackActive(taskId, resumedRun.id, handle);
     return { ok: true };
@@ -272,6 +269,7 @@ export class HarnessTaskService {
     if (!run) throw new HarnessNotFoundError('Run not found: ' + task.currentRunId);
     const state = this.options.storage.loadRunState<SerializedRunState>(run.id);
     if (!state) throw new HarnessConflictError('No resumable run state was found.');
+    this.options.engine.agentFor(run.model ?? task.model);
     const handle = this.options.engine.runtime.resume(state);
     run.status = 'running';
     this.options.storage.updateRun(run);
@@ -281,8 +279,8 @@ export class HarnessTaskService {
     return { runId: run.id, taskId, attempt: run.attempt, status: 'running' };
   }
 
-  async retry(taskId: string): Promise<HarnessRunAccepted> {
-    return this.startRun(taskId);
+  async retry(taskId: string, model?: string): Promise<HarnessRunAccepted> {
+    return this.startRun(taskId, undefined, model);
   }
 
   async accept(taskId: string): Promise<HarnessTask> {

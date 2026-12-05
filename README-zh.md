@@ -151,7 +151,7 @@ node bin/hcanvas-desktop.js --workspace ./hcanvas-demo
 
 **Hadamard Harness** 有两层相关能力：
 
-- **独立最小 Harness**：由 `hadamard-harness` 启动的独立单 Agent 产品，恰好六个工具（Read/Glob/Grep/Edit/Write/Bash）、仅注入 AGENTS.md、权限审批、停止/取消、可恢复的 Task/Run、Diff/Checkpoint/验证证据，以及最小 Electron/Web UI。它刻意不包含 Team、Workflow、MCP、Skill、Memory、Bridge 或子 Agent。
+- **独立最小 Harness**：由 `hadamard-harness` 启动的独立单 Agent 产品，支持运行时工作区选择与已配置模型选择，恰好六个工具（Read/Glob/Grep/Edit/Write/Bash）、仅注入 AGENTS.md、权限审批、停止/取消、可恢复的 Task/Run、Diff/Checkpoint/验证证据，以及最小 Electron/Web UI。它刻意不包含 Team、Workflow、MCP、Skill、Memory、Bridge 或子 Agent。
 - **完整 Hadamard SDK 与套件**：同一个 npm 包继续提供完整的 TypeScript runtime、TUI、桌面 GUI、App Server、ACP、可选高级模块与 Bridge。
 
 在仓库内构建后启动独立产品：

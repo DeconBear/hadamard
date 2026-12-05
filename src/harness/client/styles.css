@@ -769,3 +769,57 @@ details[open] > .reasoning-summary::before { transform: rotate(90deg); }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes shimmer { 100% { transform: translateX(100%); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Workspace + model selection additions */
+.workspace-head-actions { display: inline-flex; align-items: center; gap: 4px; }
+.composer-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.composer-select {
+  height: 26px;
+  max-width: 260px;
+  padding: 0 22px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text-dim);
+  font: 11.5px var(--font-sans);
+  cursor: pointer;
+}
+.composer-select:focus { outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-focus); }
+.composer-select:disabled { opacity: 0.55; cursor: default; }
+.field > select, .field > .field-with-action {
+  width: 100%;
+}
+.field > select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font: 12px var(--font-sans);
+}
+.field > select:focus { outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-focus); }
+.field-with-action { display: flex; align-items: stretch; gap: 6px; }
+.field-with-action input { flex: 1; min-width: 0; }
+.field-with-action .btn { flex: 0 0 auto; }
+.workspace-recent { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow: auto; padding: 2px 0; }
+.workspace-recent-empty { color: var(--text-faint); font-size: 11.5px; padding: 4px 0; }
+.workspace-recent button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.workspace-recent button:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.workspace-recent button strong { font-size: 12px; font-weight: 600; }
+.workspace-recent button small { color: var(--text-faint); font-size: 10.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+

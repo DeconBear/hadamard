@@ -147,7 +147,7 @@ Each project keeps its data in .hcanvas/ inside the project folder.
 
 **Hadamard Harness** has two related surfaces:
 
-- **Standalone minimal Harness** — an independent single-agent product launched by `hadamard-harness`: six tools (Read/Glob/Grep/Edit/Write/Bash), AGENTS.md-only context, approvals, stop/cancel, durable Task/Run recovery, diff/checkpoints/verification review, and a minimal Electron/web UI. It deliberately excludes Team, Workflow, MCP, Skills, Memory, Bridge and subagents.
+- **Standalone minimal Harness** — an independent single-agent product launched by `hadamard-harness`: a runtime workspace picker, configured model picker, six tools (Read/Glob/Grep/Edit/Write/Bash), AGENTS.md-only context, approvals, stop/cancel, durable Task/Run recovery, diff/checkpoints/verification review, and a minimal Electron/web UI. It deliberately excludes Team, Workflow, MCP, Skills, Memory, Bridge and subagents.
 - **Complete Hadamard SDK and suites** — the same npm package still ships the full TypeScript runtime, TUI, desktop GUI, App Server, ACP, advanced modules and optional bridges for engineering and research.
 
 Start the standalone product from the repository after `npm run build`:

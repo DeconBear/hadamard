@@ -20,7 +20,10 @@
     <div class="workspace">
       <div class="workspace-head">
         <span class="label">Workspace</span>
-        <button class="icon-btn" id="copyWorkspaceBtn" type="button" title="Copy workspace path" aria-label="Copy workspace path">Copy</button>
+        <span class="workspace-head-actions">
+          <button class="icon-btn" id="copyWorkspaceBtn" type="button" title="Copy workspace path" aria-label="Copy workspace path">Copy</button>
+          <button class="icon-btn" id="workspaceChangeBtn" type="button" title="Open another workspace" aria-label="Open another workspace">Change</button>
+        </span>
       </div>
       <div class="workspace-path" id="workspacePath" title="">…</div>
     </div>
@@ -76,7 +79,11 @@
         <label class="sr-only" for="composerInput">Task message</label>
         <textarea id="composerInput" rows="1" placeholder="Describe the task…" spellcheck="false"></textarea>
         <div class="composer-actions">
-          <div class="composer-hints"><span id="composerHint">Ctrl/⌘+Enter to create a task and start a run</span></div>
+          <div class="composer-left">
+            <label class="sr-only" for="modelSelect">Model</label>
+            <select class="composer-select" id="modelSelect" title="Model for the next task or run"></select>
+            <div class="composer-hints"><span id="composerHint">Ctrl/⌘+Enter to create a task and start a run</span></div>
+          </div>
           <div class="composer-buttons">
             <button class="btn danger hidden" id="stopBtn" type="button" title="Cancel the active run">Stop</button>
             <button class="btn primary" id="sendBtn" type="button" title="Send (Ctrl/⌘+Enter)">Send</button>
@@ -126,6 +133,10 @@
         <label class="field-label" for="commandsInput">Verification commands <span class="optional">optional</span></label>
         <textarea id="commandsInput" rows="2" spellcheck="false" placeholder="One command per line, for example: npm test"></textarea>
       </div>
+      <div class="field">
+        <label class="field-label" for="taskModelSelect">Model</label>
+        <select id="taskModelSelect"></select>
+      </div>
       <div class="field-row">
         <label class="check-field"><input id="requiredInput" type="checkbox" /> <span>Verification required to accept</span></label>
         <label class="field-inline"><span class="field-label">Permissions</span>
@@ -141,6 +152,33 @@
     <footer class="modal-foot">
       <button class="btn" id="modalCancelBtn" type="button">Cancel</button>
       <button class="btn primary" id="modalCreateBtn" type="submit">Create &amp; start</button>
+    </footer>
+  </form>
+</div>
+
+<div class="scrim hidden" id="workspaceScrim">
+  <form class="modal" id="workspaceForm" role="dialog" aria-modal="true" aria-labelledby="workspaceHeading">
+    <header class="modal-head">
+      <div><strong id="workspaceHeading">Open workspace</strong><small>Tasks and checkpoints are stored per workspace.</small></div>
+      <button class="icon-btn" id="workspaceCloseBtn" type="button" aria-label="Close workspace dialog">✕</button>
+    </header>
+    <div class="modal-body">
+      <div class="field">
+        <label class="field-label" for="workspaceInput">Folder path</label>
+        <div class="field-with-action">
+          <input id="workspaceInput" type="text" autocomplete="off" spellcheck="false" placeholder="C:path	oproject" />
+          <button class="btn" id="workspaceBrowseBtn" type="button">Browse…</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">Recent workspaces</span>
+        <div class="workspace-recent" id="workspaceRecent"></div>
+      </div>
+      <p class="modal-error hidden" id="workspaceError" role="alert"></p>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn" id="workspaceCancelBtn" type="button">Cancel</button>
+      <button class="btn primary" id="workspaceOpenBtn" type="submit">Open workspace</button>
     </footer>
   </form>
 </div>

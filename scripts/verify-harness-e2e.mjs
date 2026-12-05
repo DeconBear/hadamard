@@ -6,7 +6,7 @@
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -207,10 +207,39 @@ async function main() {
   await secondPage.locator('#acceptBtn').click();
   await secondPage.waitForFunction(() => document.querySelector('#taskStatus')?.textContent?.includes('Completed'));
 
+  // Workspace and model selection in the shell.
+  await secondPage.waitForTimeout(900);
+  const modelOptions = await secondPage.locator('#modelSelect option').evaluateAll(options => options.map(option => option.value));
+  assert('Model picker exposes the configured model', modelOptions.includes('fake-model'), modelOptions.join(','));
+
+  const secondWorkspace = path.join(workspace, 'second-project');
+  await mkdir(secondWorkspace, { recursive: true });
+  await secondPage.locator('#workspaceChangeBtn').click();
+  await secondPage.locator('#workspaceInput').fill(secondWorkspace);
+  await secondPage.locator('#workspaceOpenBtn').click();
+  await secondPage.waitForFunction(pathValue => document.querySelector('#workspacePath')?.textContent?.includes(pathValue), path.basename(secondWorkspace));
+  await secondPage.waitForFunction(() => document.querySelector('#taskCount')?.textContent?.trim() === '0');
+  assert('Workspace picker switches to a new workspace', (await secondPage.locator('#taskCount').innerText()).trim() === '0');
+
+  await secondPage.locator('#composerInput').fill('a task in the second workspace');
+  await secondPage.locator('#sendBtn').click();
+  await secondPage.waitForFunction(() => document.querySelector('#taskStatus')?.textContent?.includes('In review'));
+  assert('Task created in the second workspace', (await secondPage.locator('#taskCount').innerText()).trim() === '1');
+  await secondPage.locator('#acceptBtn').click();
+  await secondPage.waitForFunction(() => document.querySelector('#taskStatus')?.textContent?.includes('Completed'));
+
+  await secondPage.waitForTimeout(400);
+  await secondPage.locator('#workspaceChangeBtn').click();
+  await secondPage.locator('#workspaceInput').fill(workspace);
+  await secondPage.locator('#workspaceOpenBtn').click();
+  await secondPage.waitForFunction(() => document.querySelector('#taskCount')?.textContent?.trim() === '3');
+  assert('Switching back restores the original workspace tasks', (await secondPage.locator('#taskCount').innerText()).trim() === '3');
+
   assert('No browser page errors', pageErrors.length === 0, pageErrors.join('; ').slice(0, 1000));
   assert('No unexpected browser console errors', consoleErrors.length === 0, consoleErrors.join('; ').slice(0, 1000));
   const apiState = await (await fetch(secondBase + '/api/state', { headers: { 'x-harness-token': secondToken } })).json();
   assert('API state retains all tasks', Array.isArray(apiState.tasks) && apiState.tasks.length === 3, JSON.stringify(apiState.tasks?.length));
+  assert('API state exposes recent workspaces', Array.isArray(apiState.workspaces) && apiState.workspaces.length >= 2, JSON.stringify(apiState.workspaces?.length));
 } finally {
   await browser?.close().catch(() => undefined);
   await stopServer(server);

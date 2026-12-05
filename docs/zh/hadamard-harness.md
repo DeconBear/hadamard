@@ -35,7 +35,7 @@ npm install -g actoviq-agent-sdk
 npx hadamard-harness [工作目录]
 ```
 
-打开一个独立的 Electron 窗口，由仅绑定本机的 HTTP 服务提供后端。工作目录默认是当前目录。在仓库内构建后用以下命令启动：
+打开一个独立的 Electron 窗口，由仅绑定本机的 HTTP 服务提供后端。初始工作区默认是当前目录；运行后可在左侧栏点击 **Change** 切换工作区。在仓库内构建后用以下命令启动：
 
 ```bash
 npm run gui:harness
@@ -50,13 +50,14 @@ npx hadamard-harness --web --workdir <目录>
 启动后输出一行 JSON，包含 `url`、`token` 与 `uiUrl`，并持续提供同一套 UI 直到进程退出。常用参数：
 
 - `--port <端口>` —— 固定本地端口（默认随机）
-- `--data-dir <目录>` —— 覆盖 Harness 持久化目录
+- `--data-dir <目录>` —— 覆盖 Harness 数据根目录（各工作区数据库与最近工作区列表）
 - `--permission-mode default|acceptEdits|bypassPermissions` —— 默认任务权限模式
 - `--fake-provider` —— 使用确定性 Provider，便于测试和 UI 开发
 
 ### 最小内核包含什么
 
-- 一个本地工作区、一个专注的单 Agent 循环。
+- 一个本地工作区选择器；每个工作区拥有独立的单 Agent 循环、任务、运行与 Checkpoint。
+- 一个模型选择器：列出已配置的默认模型、min/medium/max 档位与 fallback 模型；任务保留所选模型，后续运行可显式切换。
 - 恰好六个工具：`Read`、`Glob`、`Grep`、`Edit`、`Write`、`Bash`。
 - 仅注入 `AGENTS.md` 作为项目上下文；不注入 memory、skills、rules 或 workflow 图。
 - 通过已配置的 Hadamard 提供商进行真实流式模型调用。
@@ -66,9 +67,17 @@ npx hadamard-harness --web --workdir <目录>
 - 审查抽屉提供 git diff、文件 Checkpoint、宿主验证证据与运行历史。
 - 最小任务型 UI 与 Electron 外壳；不会导入完整 Hadamard GUI。
 
+### 工作区选择
+
+点击左侧栏的 **Change** 打开另一个文件夹。桌面应用使用原生文件夹选择器；Web UI 也支持输入路径，并记住最近工作区。最近列表保存在 `~/.hadamard/harness/workspaces.json`。切换工作区会切换任务列表与 Agent 的工作目录；原工作区的任务仍保存在原目录下。
+
+### 模型选择
+
+输入框下方的模型选择器列出已配置的默认模型、`min` / `medium` / `max` 档位与 fallback 模型。新任务使用当前选中的模型；对已有任务，切换模型后发送或开始下一次运行会更新该任务的模型，历史运行保留原模型。模型 ID 会原样传给已配置的 Hadamard 提供商。
+
 ### 存储位置
 
-默认每个工作区在 `~/.hadamard/harness/<工作区哈希>/` 下拥有独立数据目录，包含 `harness.sqlite`、Checkpoints 与被截断命令输出的 Artifacts。工作区本身不会被当作数据库目录。测试时可使用 `--data-dir` 隔离数据。
+每个工作区在 `~/.hadamard/harness/workspaces/<工作区哈希>/` 下拥有独立数据目录，包含 `harness.sqlite`、Checkpoints 与被截断命令输出的 Artifacts。工作区本身不会被当作数据库目录。最近工作区索引位于 `~/.hadamard/harness/workspaces.json`。测试时可使用 `--data-dir` 移动整个数据根。
 
 ### 安全边界
 
