@@ -21,10 +21,11 @@ function containsMath(range: Range): boolean {
  * Copy formulas as Markdown/LaTeX and paste LaTeX-looking text back as formulas.
  *
  * Selecting across a formula must feel like normal document text (issue: the
- * formulas used to be user-select:none). Once selected, copy writes `$tex$` to
- * text/plain and cancels the default action so Chromium cannot overwrite it
- * with the rendered glyphs; paste turns LaTeX-looking plain text back into
- * formula elements.
+ * formulas used to be user-select:none). A single selected formula copies only
+ * its raw LaTeX source to text/plain and cancels the default action so Chromium
+ * cannot overwrite it with rendered glyphs or surrounding Markdown. Mixed
+ * selections still copy Markdown so prose and math keep their structure; paste
+ * turns delimited LaTeX text back into formula elements.
  */
 function asElement(target: EventTarget | null): Element | null {
   // Events from an iframe belong to that document's realm, so avoid instanceof.
@@ -46,16 +47,31 @@ export function installMathClipboard(doc: Document): () => void {
     // it) still copies the LaTeX source rather than the rendered glyph text.
     const enclosing = elementOf(range.commonAncestorContainer)?.closest('.hc-math');
     if (enclosing && enclosing.contains(range.startContainer) && enclosing.contains(range.endContainer)) {
-      const tex = enclosing.getAttribute('data-tex') || '';
+      const tex = (enclosing.getAttribute('data-tex') || '').trim();
       if (tex) {
-        const display = enclosing.classList.contains('hc-math-block') || enclosing.getAttribute('data-display') === 'true';
         event.preventDefault();
-        event.clipboardData?.setData('text/plain', display ? '$$' + tex + '$$' : '$' + tex + '$');
+        event.clipboardData?.setData('text/plain', tex);
         return;
       }
     }
     const holder = doc.createElement('div');
     holder.appendChild(range.cloneContents());
+    const mathNodes = Array.from(holder.querySelectorAll<HTMLElement>('.hc-math'));
+    if (mathNodes.length) {
+      // A formula-only selection can still be wrapped by a Markdown heading or
+      // paragraph. Strip the math nodes and, when nothing else was selected,
+      // copy raw LaTeX instead of reconstructed Markdown such as `## $...$`.
+      const withoutMath = holder.cloneNode(true) as HTMLElement;
+      withoutMath.querySelectorAll('.hc-math').forEach(node => node.remove());
+      if (!(withoutMath.textContent || '').trim()) {
+        const texSources = mathNodes.map(node => (node.dataset.tex || '').trim()).filter(Boolean);
+        if (texSources.length) {
+          event.preventDefault();
+          event.clipboardData?.setData('text/plain', texSources.join('\n\n'));
+          return;
+        }
+      }
+    }
     const markdown = htmlToMarkdown(holder).trim();
     if (!markdown) return;
     // Chromium overwrites text/plain with the selection text unless the copy

@@ -399,7 +399,7 @@ async function main() {
   await page.keyboard.press('Control+C');
   await page.waitForTimeout(350);
   const copiedFormula = await page.evaluate(() => navigator.clipboard.readText());
-  assert('Copying a selected formula yields LaTeX', copiedFormula.includes('$x^2 + y^2$'), copiedFormula);
+  assert('Copying a selected formula yields only LaTeX', copiedFormula.trim() === 'x^2 + y^2' && !copiedFormula.includes('##') && !copiedFormula.includes('$'), copiedFormula);
   await frame.locator('body').click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nDistance /formula');
