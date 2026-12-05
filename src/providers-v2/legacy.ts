@@ -338,9 +338,9 @@ function toLegacyRequest(
     .filter(item => item.type === 'text' && item.role === 'system' && typeof item.text === 'string')
     .map(item => item.text as string)
     .join('\n\n');
-  const messages = request.input
-    .filter(item => !(itemRecord(item).type === 'text' && itemRecord(item).role === 'system'))
-    .map(toLegacyMessageParam);
+  const messages = toLegacyMessageParams(
+    request.input.filter(item => !(itemRecord(item).type === 'text' && itemRecord(item).role === 'system')),
+  );
   return {
     model: model.modelId,
     messages,
@@ -363,6 +363,26 @@ function toLegacyRequest(
         : request.reasoning?.effort,
     signal: context.signal,
   };
+}
+
+function toLegacyMessageParams(items: readonly InputItem[]): LegacyMessageParam[] {
+  const messages: LegacyMessageParam[] = [];
+  for (const item of items) {
+    const message = toLegacyMessageParam(item);
+    const previous = messages[messages.length - 1];
+    if (previous && previous.role === message.role) {
+      const previousContent = Array.isArray(previous.content)
+        ? previous.content as LegacyContentBlockParam[]
+        : [{ type: 'text', text: previous.content } as LegacyContentBlockParam];
+      const nextContent = Array.isArray(message.content)
+        ? message.content as LegacyContentBlockParam[]
+        : [{ type: 'text', text: message.content } as LegacyContentBlockParam];
+      previous.content = [...previousContent, ...nextContent];
+      continue;
+    }
+    messages.push(message);
+  }
+  return messages;
 }
 
 function toLegacyMessageParam(item: InputItem): LegacyMessageParam {

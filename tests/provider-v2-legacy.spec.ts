@@ -57,6 +57,30 @@ describe('LegacyModelApiProvider (old ModelApi -> Provider v2)', () => {
     });
   });
 
+  it('groups consecutive assistant blocks (thinking + tool call) into one legacy message', async () => {
+    const legacy = new FakeLegacyModelApi();
+    const provider = new LegacyModelApiProvider({ modelApi: legacy });
+    await provider.generate({
+      model: { provider: 'legacy', model: 'legacy-model' },
+      input: [
+        { type: 'text', role: 'user', text: 'go' },
+        { type: 'reasoning', provider: 'legacy', summary: 'think', opaque: { type: 'thinking', thinking: 'think', signature: 'sig' } },
+        { type: 'tool_call', id: 'tool_1', name: 'Bash', input: { command: 'echo ok' } },
+        { type: 'text', role: 'assistant', text: 'after' },
+      ],
+    }, {});
+    const messages = legacy.requests[0]?.messages;
+    expect(messages).toHaveLength(2);
+    expect(messages?.[1]).toEqual({
+      role: 'assistant',
+      content: [
+        { type: 'thinking', thinking: 'think', signature: 'sig' },
+        { type: 'tool_use', id: 'tool_1', name: 'Bash', input: { command: 'echo ok' } },
+        { type: 'text', text: 'after' },
+      ],
+    });
+  });
+
   it('preflights unsupported structured output before calling the old ModelApi', async () => {
     const legacy = new FakeLegacyModelApi();
     const provider = new LegacyModelApiProvider({ modelApi: legacy });

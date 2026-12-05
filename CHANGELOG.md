@@ -12,6 +12,7 @@ The format is based on Keep a Changelog, with automated updates from GitHub Rele
 - Add runtime workspace switching to the standalone Harness: native Electron folder picker, web/recent-workspace dialog, per-workspace task/run/checkpoint isolation, and a persisted recent-workspace index
 - Add a configured-model picker to the standalone Harness (default, min/medium/max tiers and fallback) with per-task model selection and model-aware run retry
 - Harden the standalone Harness local-only mode: restore the last recent workspace on launch, accept quoted and `~` folder paths, auto-migrate the earlier single-workspace data layout, use a consistent workspace dialog with a native Electron Browse action, and fix cancellation races while an approval is being finalized
+- Fix `LegacyModelApiProvider` to group consecutive canonical assistant items into one provider message, preserving thinking + tool_use round-trips required by DeepSeek thinking-mode endpoints during tool loops and approval resumes
 - Add the dedicated Electron shell and loopback-token HTTP UI launched by `hadamard-harness`; the existing full-suite `hadamard-gui --surface harness` module window remains available separately
 - Add Harness contract, tool-policy, approval, cancellation, checkpoint, restart-recovery and browser E2E coverage, plus `build:harness` and `test:harness:e2e` scripts
 
