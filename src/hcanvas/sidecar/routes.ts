@@ -484,7 +484,7 @@ export async function handleKernelRoute(services: HcRuntimeServices, ctx: HcRunt
       return true;
     }
     if (ctx.pathname === '/api/kernel-outputs' && ctx.method === 'POST') {
-      const body = await readBody(ctx.req, 16 * 1024 * 1024);
+      const body = await readBody(ctx.req, 32 * 1024 * 1024);
       await handleKernelOutput(services, body, ctx.res);
       return true;
     }
@@ -586,7 +586,8 @@ async function handleKernelOutput(services: HcRuntimeServices, body: Record<stri
   }
   const cap = mime === 'text/html' ? services.kernelLimits.maxHtmlBytes
     : mime === 'application/json' ? services.kernelLimits.maxJsonBytes
-      : services.kernelLimits.maxMimeValueBytes;
+      : mime.startsWith('video/') ? services.kernelLimits.maxVideoBytes
+        : services.kernelLimits.maxMimeValueBytes;
   if (data.length > cap) throw new HcRuntimeError('limit_exceeded', 'Kernel output exceeds the ' + cap + ' byte cap for ' + mime);
   const asset = await services.kernelOutputs.save({
     sessionId,

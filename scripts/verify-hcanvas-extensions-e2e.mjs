@@ -236,6 +236,9 @@ async function main() {
   await page.locator('[data-nb-variable-expand]').click();
   const cellCountBeforeFormula = await page.locator('.nb-code').count();
   await page.locator('.nb-markdown-body .hc-math').click();
+  await page.waitForTimeout(250);
+  assert('Notebook formula click selects instead of editing', await page.locator('.nb-formula-popover').count() === 0 && await page.locator('.nb-markdown-body .hc-math-selected').count() === 1);
+  await page.locator('.nb-markdown-body .hc-math').dblclick();
   await page.waitForSelector('.nb-formula-popover');
   assert('formula opens an inline LaTeX editor', await page.locator('.nb-formula-popover textarea').inputValue() === 'E=mc^2');
   await page.locator('.nb-formula-popover textarea').fill('total = distance * 2');

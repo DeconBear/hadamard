@@ -222,6 +222,8 @@ async function main() {
     assert('undo restores drag order', JSON.stringify(afterUndo) === JSON.stringify(beforeDrag), JSON.stringify({ beforeDrag, afterUndo }));
 
     await page.locator('.nb-markdown-body .hc-math').click();
+    assert('formula click selects without editing', await page.locator('.nb-formula-popover').count() === 0 && await page.locator('.nb-markdown-body .hc-math-selected').count() === 1);
+    await page.locator('.nb-markdown-body .hc-math').dblclick();
     await page.locator('[data-formula-symbolic]').click();
     const symbolicCell = page.locator('.nb-code', { hasText: 'import sympy as sp' }).first();
     assert('symbolic formula generates real SymPy code', await symbolicCell.count() === 1);
@@ -348,7 +350,7 @@ async function main() {
     await page.locator('.file-tree-node', { hasText: 'interaction.hnb.md' }).first().click();
     await page.waitForSelector('.nb-code');
     await page.waitForTimeout(300);
-    await page.locator('.nb-markdown-body .hc-math').click();
+    await page.locator('.nb-markdown-body .hc-math').dblclick();
     await page.locator('.nb-formula-popover textarea').fill('distance * 2');
     await page.locator('[data-nb-formula-symbol="distance"]').click();
     assert('formula variable opens its panel row', await page.locator('[data-nb-variable-expand]').getAttribute('aria-expanded') === 'true' && await page.locator('[data-nb-variable-row="distance"] [data-nb-variable-value]').inputValue() === '4');

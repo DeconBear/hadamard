@@ -17,6 +17,8 @@ export interface NotebookPageDeps {
   windowSessionId?: string;
   workspace?: string;
   savePageData(pageId: string, data: unknown): Promise<boolean | number>;
+  /** Rename the backing canvas page (inline notebook title editing). */
+  renamePage?(pageId: string, name: string): Promise<boolean>;
   addToCanvas(source: NotebookSource, cellId: string): void;
   notifyCellChange(source: NotebookSource, cellId?: string): void;
   consumeFocusCell(source: NotebookSource): string | null;
@@ -109,8 +111,8 @@ export async function loadPreferredKernel(request: <T = Record<string, unknown>>
 export function createNotebookPageDefinition(kernels: KernelDescriptor[], name = 'Notebook', preferredKernel = ''): HcPage {
   const defaultKernelId = pickDefaultKernel(kernels, preferredKernel);
   const instructions = getLanguage() === 'zh'
-    ? '在 Markdown 中点击公式或图片即可编辑。代码按 **Shift+Enter** 运行；通过 **Variables** 在 Python、Octave 和 C++ 之间共享变量。'
-    : 'Click a formula or image in Markdown to edit it. Run code with **Shift+Enter**; share variables between Python, Octave and C++ using **Variables**.';
+    ? '在 Markdown 中单击公式可选中、双击可编辑，点击图片也可编辑。代码按 **Shift+Enter** 运行；通过 **Variables** 在 Python、Octave 和 C++ 之间共享变量。'
+    : 'Click a formula in Markdown to select it, double-click it to edit; click an image to edit it. Run code with **Shift+Enter**; share variables between Python, Octave and C++ using **Variables**.';
   const data: NotebookPageData = {
     version: 1,
     variables: {},
@@ -132,7 +134,7 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
   const kernels = deps.getKernels();
   const data = normalizeNotebookPageData(context.data, kernels);
   host.classList.add('notebook-page-host');
-  return mountNotebookEditor({
+  const handle = mountNotebookEditor({
     host,
     title: context.name || 'Notebook',
     subtitle: 'Notebook · ' + (kernels.length ? kernels.length + ' kernel' + (kernels.length === 1 ? '' : 's') : 'install a kernel extension to run code'),
@@ -153,5 +155,22 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
       const payload: NotebookPageData = { version: 1, ...snapshot };
       if (!await deps.savePageData(pageId, payload)) throw new Error('Notebook changes could not be saved.');
     },
+    ...(deps.renamePage ? { onRename: (name: string) => deps.renamePage!(pageId, name) } : {}),
   });
+  // Keep the inline toolbar title in sync when the same page is renamed from
+  // the Pages panel (F2) or the Inspector.
+  const onPageRenamed = (event: Event): void => {
+    const detail = (event as CustomEvent<{ docId?: string; pageId?: string; name?: string }>).detail;
+    if (!detail?.pageId || detail.pageId !== pageId || !detail.name) return;
+    if (detail.docId && detail.docId !== deps.getDocumentId()) return;
+    handle.setTitle?.(detail.name);
+  };
+  window.addEventListener('hcanvas:page-renamed', onPageRenamed);
+  return {
+    ...handle,
+    dispose() {
+      window.removeEventListener('hcanvas:page-renamed', onPageRenamed);
+      handle.dispose();
+    },
+  };
 }

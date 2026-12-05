@@ -124,11 +124,24 @@ HTML 页面和 HTML block 在沙箱 iframe 中渲染：
 
 **Markdown** 页是一整页 A4 文档，不是 Markdown block。用 **+ Page → Markdown · A4** 新建；页面通过 `markdownPageHtml` 渲染，正文可直接编辑：点击文字即可按富文本编辑，修改会通过带 revision 校验的 `set_page_markdown` 操作自动保存。右键 **Pages** 面板中的页面，或右键渲染文档的空白区域，选择 **Edit Markdown source**，即可在带实时预览的全屏源码工作区编辑 Markdown。源码工作区自动保存：没有 Save 按钮，按 **Done**、**×** 或 **Esc** 时会先写入待保存的修改，**Ctrl/Cmd+S** 立即保存；每次保存都会重新生成 Present/PDF/PPTX/HTML 导出使用的 HTML 快照，Markdown 源保存在 `page.markdown`。
 
-富文本模式下可直接输入 Markdown 快捷语法：`# `、`## `、`### ` 生成标题；`- ` / `* ` 生成无序列表；`1. ` 生成有序列表；`> ` 生成引用；输入围栏代码标记生成代码块；`---` 生成分隔线。在块首输入 `/` 打开斜杠命令菜单（Text、标题、列表、代码、引用、分隔线、链接、任务列表、表格、高亮和 formula），支持方向键/Enter 和 Escape。
+富文本模式下可直接输入 Markdown 快捷语法：`# `、`## `、`### ` 生成标题；`- ` / `* ` 生成无序列表；`1. ` 生成有序列表；`> ` 生成引用；输入围栏代码标记生成代码块；`---` 生成分隔线。在块首输入 `/` 打开斜杠命令菜单（Text、标题、列表、代码、引用、分隔线、链接、任务列表、表格、高亮、笔记块和 formula），支持方向键/Enter 和 Escape。
 
 Markdown 页右上角有 **?** 帮助按钮：首次进入会自动弹出简短的编辑帮助（说明点击文字可直接编辑、右键打开 Markdown 源码），可 **Dismiss** 或 **Don't show again**；之后仍可点 **?** 重新打开。
 
-点击 Markdown 页中的行内或独立公式，会在公式旁打开小型 LaTeX 编辑浮层并实时预览：**Enter** 应用、**Esc** 取消、清空输入会删除该公式，点击浮层外部也会应用修改。
+单击 Markdown 页中的行内或独立公式会把它作为对象选中，因此可以像普通文字一样拖选（含公式）并复制：**Ctrl/Cmd+C** 的纯文本是 LaTeX（例如 `$E=mc^2$`），粘贴形如公式的文本也会自动还原为公式。双击公式会在公式旁打开小型 LaTeX 编辑浮层并实时预览：**Enter** 应用、**Esc** 取消、清空输入会删除该公式，点击浮层外部也会应用修改。
+
+可折叠笔记块用来收纳较长的旁注，避免正文过长。在 Markdown 页输入 `/note`，或在 Notebook 使用 **+ Note** / 插入菜单即可添加；标题可点击折叠/展开，双击标题可重命名。折叠状态直接保存在 Markdown 中：
+
+```markdown
+:::note 可选标题
+任意 Markdown、列表或公式。
+:::
+
+:::note collapsed 默认折叠
+:::
+```
+
+笔记块支持嵌套。
 
 ## 无限画布与工具栏
 
@@ -203,7 +216,7 @@ Agent 可以是外部客户端，也可以是 Hadamard 自有的进程内运行�
 
 #### 将选中内容交给 Agent
 
-在 Notebook 中选中一个或多个单元，或在画布中选中对象，然后点击 **Agent ↗**。交接窗口会预览实际共享的条目、来源、revision、类型和展示方式。用户可以查看或修改代码，必须显式点击 **Run code** 才会执行；结果和动作审计显示在同一窗口，取消会终止当前 Worker。
+在画布中选中对象，然后在选区工具条点击 **Agent ↗**。交接窗口会预览实际共享的条目、来源、revision、类型和展示方式。Notebook 不再提供内置 Agent 按钮：选中单元后右键复制文档/页面 CLI 命令，交给外部 Agent 即可。用户可以查看或修改代码，必须显式点击 **Run code** 才会执行；结果和动作审计显示在同一窗口，取消会终止当前 Worker。
 
 `hc.selection.get()` 返回本次运行绑定的不可变选择快照，而不是整个文档。快照有唯一的 `selectionId`，只保存在创建它的窗口内，最多保留 32 个、每个最多 200 项 / 2 MiB，30 分钟后过期。缺失、过期和不属于当前窗口的 ID 都会返回不同错误。默认示例只读取选择，不会自动运行代码单元或修改画布；如需执行 Notebook 单元，代码必须显式调用 `hc.ui.click('runCell:<cellId>')`，并由用户启动本次运行。
 
@@ -230,43 +243,18 @@ return { selection, cells: tree.nodes };
 
 成功结果包含 `requestId`、实际执行的 `session`、`result` 和 `audit`；错误输出为 JSON 并使用非零退出码。多个窗口必须显式指定 `--session`。选择 ID 不能跨窗口使用，窗口关闭、请求超时或取消后，挂起的 CLI 会收到结构化错误。`--selection` 省略时读取该窗口最近一次显式交接的选择；没有交接记录则会报错，而不是共享整个文档。
 
-#### 统一 Agent Target
+#### Agent CLI 命令
 
-Inspector 的 **Agent target** 以文档名和页面名为主，提供 **Copy target** 和 **Copy CLI command**；裸 doc/page/session/selection ID 位于 **Advanced IDs** 中。选择对话框同样支持这两个复制操作，临时 `sel_...` 仅在高级信息中展示，并标明所属窗口和过期时间。复制内容不包含服务 token，也不包含整篇文档。
+Inspector 的 **Agent target** 只保留两个复制操作：
 
-最快的方式是在 Notebook 单元、画布对象或页面名称上**右键 → Copy context**。复制内容是一条可直接执行的 `hcanvas agent tree --workspace "<当前工作区>" --target … --activate --pretty` 命令，只包含实际工作区、文档、页面、source、revision、窗口以及主单元/主对象的定位信息，不包含单元源码、输出、画布对象数据或服务 token。`--workspace` 确保多项目同时运行时 CLI 连接到复制来源窗口所属的服务，而不是误用默认工作区。多选时以主单元/主对象为 Target；Agent 执行命令后按需读取语义树。需要共享完整选区内容时，仍使用 **Send selection to Agent**。
+- **Copy document CLI** — `hcanvas read "<docId>" --workspace "<workspace>" --format outline --pretty`
+- **Copy page CLI** — `hcanvas read "<docId>" --workspace "<workspace>" --page "<pageId>" --format page --pretty`
 
-`--activate` 会在读取或执行前打开目标文档和页面，或重新打开目标 `.hnb.md` 文件。原窗口 session 失效时，仅在当前只有一个连接窗口的情况下自动重绑；多窗口时返回候选 session，不会猜测。目标文档不存在时返回 `target_document_not_found` 和 `availableDocuments`，不会静默选择其他文档。未带 `--activate` 的旧命令保持原行为，只校验当前状态，不自动导航。
+把任意一条命令交给能执行本地命令的 Agent 即可。文档命令输出文档大纲；页面命令返回该页面（包括 Notebook 单元或画布对象）。两条命令都带 `--workspace`，多项目同时运行时也会连接到拥有该条目的服务实例；不包含服务 token、文档正文、选择 JSON，也不把裸 ID 单独暴露成复制按钮。
 
-**Copy Agent target** 继续生成统一 JSON，可用于 `agent run --target target.json`。为兼容已有自动化，Target JSON 仍支持可选 `content` 并形成 `sel_inline_...` SelectionContext，但右键 **Copy context** 不再生成或复制这些内容。普通 `sel_...` 快照仍按原有窗口和过期规则工作。
+在工作区导航中右键页面或画布行（画布行只有文档命令）、右键页面型 Notebook 单元或画布对象，也会看到同样两项；`.hnb.md` 文件型 Notebook 的单元保留一个文件级 CLI 命令（文件 Notebook 没有画布页面）。**Ctrl/Cmd+单击** 可多选页面或画布，再右键即可一次复制所有选中项的命令，每项一行。原有的“复制页面/画布”实际是创建副本，现改名为 **Duplicate page(s)** / **Duplicate canvas(es)**（中文为“创建页面/画布副本”），避免与复制 CLI 命令混淆。
 
-**Copy target** 生成统一 JSON，明确文档、页面、单元或画布对象、revision、执行窗口以及可选的临时选择：
-
-```json
-{
-  "version": 1,
-  "document": { "id": "doc_notes", "title": "CV Notebook" },
-  "page": { "id": "page_intro", "title": "Introduction" },
-  "cell": { "id": "nbcell_code", "type": "codeCell" },
-  "source": { "kind": "page", "docId": "doc_notes", "pageId": "page_intro" },
-  "revision": 3,
-  "windowSessionId": "session_...",
-  "selection": { "id": "sel_...", "expiresAt": "2026-11-28T12:00:00.000Z" }
-}
-```
-
-可将它保存为 `target.json` 后传给 CLI，也支持内联 JSON 和 `@文件` 三种形式：
-
-```bash
-hcanvas agent tree --target target.json --pretty
-hcanvas agent run --file script.js --target target.json --pretty
-hcanvas agent tree --target '{"version":1,"document":{"id":"doc_notes"},"page":{"id":"page_intro"},"revision":3}' --pretty
-hcanvas agent tree --target @target.json --pretty
-```
-
-`agent tree --target` 会收窄到目标页面、单元或对象；`agent run --target` 在指定窗口验证当前文档、活动页面和单元后执行。结果包含解析后的 `target`。revision 不一致时仍允许执行，但会返回 `stale: true` 与 `baseRevision`，而不是误报页面不存在。文档、页面或窗口不匹配时，错误会给出当前目标、候选页面名称和可用 session。`.hnb.md` 使用 `source.kind: 'file'`、`rootId` 和 `path` 定位。
-
-原有 `--session`、`--selection`、`--page` 参数继续有效；与 Target 同时出现时，指向必须一致。`Copy CLI command` 生成可直接替换 `script.js` 后使用的命令。
+旧的 **Copy target**、**Copy Agent target**、**Copy page/canvas ID**、**Copy context** 已移除；底层的 `hcanvas agent tree|run --target <json>` 协议仍保留给已有自动化使用，界面不再复制 Target JSON。
 
 #### Notebook 插图（Figure）
 
@@ -505,7 +493,9 @@ Canvas 页面的选中工具栏现在提供布局与连线工具。选中两个�
 
 左侧边栏是单面板的 workspace 导航，分为 **Canvases**、**Pages**、**Files**、**Assets**、**Plugins** 五个区块。点击区块图标切换面板，按 **Ctrl/Cmd+B** 显示/隐藏整个导航；当前区块会按 Hcanvas 配置记住。**Canvases** 和 **Pages** 会显示条目数量，**Plugins** 区块可在不离开当前文档的情况下打开插件管理器与 Gallery。
 
-同一时间只显示一个区块。焦点在区块 Tab 上时，**←/→/↑/↓** 切换区块，**Home/End** 跳到第一个/最后一个区块；**↑/↓** 在当前面板的条目之间浏览，**Enter** 打开焦点条目，**F2** 重命名页面。**Ctrl/Cmd+F** 聚焦面板过滤器；过滤器（占位符 **Find a canvas…** / **Find a page…**）按名称实时过滤并显示匹配数量，**Esc** 清空；**Canvases** 和 **Pages** 分别记住自己的过滤文本。Files 不会持续监听文件系统：外部新增/删除文件后，点 Files 标题栏的 **↻** 手动刷新，或等窗口重新获得焦点时自动刷新。Assets 中点击图片/视频行可先预览，再点 Insert 或拖拽插入页面。
+同一时间只显示一个区块。焦点在区块 Tab 上时，**←/→/↑/↓** 切换区块，**Home/End** 跳到第一个/最后一个区块；**↑/↓** 在当前面板的条目之间浏览，**Enter** 打开焦点条目，**F2** 重命名页面。**Ctrl/Cmd+F** 聚焦面板过滤器；过滤器（占位符 **Find a canvas…** / **Find a page…**）按名称实时过滤并显示匹配数量，**Esc** 清空；**Canvases** 和 **Pages** 分别记住自己的过滤文本。Notebook 页面上 **F2** 直接聚焦内联标题；其他页面模式聚焦 Inspector 的 **Name** 字段。Files 不会持续监听文件系统：外部新增/删除文件后，点 Files 标题栏的 **↻** 手动刷新，或等窗口重新获得焦点时自动刷新；顶栏的刷新按钮会同时从磁盘重载当前文件/Notebook 查看器，并保留阅读位置。Assets 中点击图片/视频行可先预览，再点 Insert 或拖拽插入页面。
+
+文件查看：HTML 文件直接以流式预览打开，**不受 4 MB 源码编辑上限影响**（超过 4 MB 时只预览、不提供源码编辑）；更大的 Markdown/文本文件显示“仅预览”提示并提供原始文件链接。PDF 使用浏览器/桌面端内置的原生 PDF 查看器（连续滚动、页码、缩放、文字选择、搜索、打印），无需安装 Poppler。
 
 ### 响应式侧边栏
 
@@ -845,7 +835,7 @@ kernel 贡献描述语言与实现 Hcanvas kernel 协议（HKP）的 sidecar 命
 - Python kernel 示例是真正的持久 kernel，支持全局变量、`hc_display(...)`、matplotlib 图形和结构化 traceback：[python-kernel](https://github.com/DeconBear/hadamard/tree/main/examples/hcanvas-extensions/python-kernel)。
 - C++ kernel 示例用 g++/clang++ 编译每个 cell 并流式返回编译/运行输出；没有 `int main` 的代码会被包进 main()；C++ cell 之间不保留变量：[cpp-kernel](https://github.com/DeconBear/hadamard/tree/main/examples/hcanvas-extensions/cpp-kernel)。
 - GNU Octave kernel 示例保持一个交互式 Octave 进程存活，变量可跨 canvas cell 与 notebook cell 持久；文本流式输出，新建图形自动捕获为 PNG：[octave-kernel](https://github.com/DeconBear/hadamard/tree/main/examples/hcanvas-extensions/octave-kernel)。Interrupt/restart 会重置 Octave 状态。
-- **Notebook 页面**从 **页面 → 添加页面 → Notebook** 创建。每个 code cell 可独立选择内核（Python、GNU Octave、C++ 等）；Markdown 直接在渲染后的正文中编辑，不带单元格边框，也没有单独的编辑模式——点击文字即可输入，Ctrl/Cmd+B/I/U 可格式化，失焦/自动保存时会把 HTML 转回 Markdown。支持 GFM（标题、列表、表格、任务列表、代码块、链接/图片）与 KaTeX 数学公式。源码、所选内核和输出都保存在 `page.extension.data`，即 workspace docs 目录中的文档 JSON（项目工作区为 `.hcanvas/docs/`），不是单独文件。内置 **Hadamard Notebook** viewer 仍兼容打开 `.hnb.md` 文件（Markdown + fenced 可执行 cell、Run/Run all/Restart、自动保存、输出缓存、HTML 导出）。顶部 **Run all** 在有活动任务时切换为 **Stop all**，点击同一按钮可停止执行，全部结束或取消后恢复。
+- **Notebook 页面**从 **页面 → 添加页面 → Notebook** 创建。每个 code cell 可独立选择内核（Python、GNU Octave、C++ 等）；Markdown 直接在渲染后的正文中编辑，不带单元格边框，也没有单独的编辑模式——点击文字即可输入，Ctrl/Cmd+B/I/U 可格式化，失焦/自动保存时会把 HTML 转回 Markdown。点击工具栏中的 Notebook 标题即可就地重命名页面（Enter 应用、Esc 取消），Pages 列表与工作区标签会立即更新；Inspector 不再重复显示页面名称字段，重命名以内联标题为准。需要把选中的单元交给外部 Agent 时，右键复制文档/页面 CLI 命令即可，Notebook 不再提供 Agent 按钮。支持 GFM（标题、列表、表格、任务列表、代码块、链接/图片）、KaTeX 数学公式和可折叠的 `:::note` 笔记块（**+ Note** 或浮动 **+** 菜单插入；单击标题折叠、双击重命名，折叠状态写入 Markdown，支持嵌套）。单击公式选中、双击编辑；复制公式时纯文本为 LaTeX。输出支持文本、HTML、JSON、图片和视频；Python 单元可调用 `display_video("clip.mp4")`（或 `hc_display_video`）显示本地 MP4/WebM/Ogg 或 Manim 渲染结果，视频会持久化为工作区资产（内联上限 12 MB）。切换标签页/页面或刷新后，Notebook 会恢复之前的滚动位置；顶栏刷新会就地重载 `.hnb.md` 查看器与 Notebook 页面，不再跳到画布标签。源码、所选内核和输出都保存在 `page.extension.data`，即 workspace docs 目录中的文档 JSON（项目工作区为 `.hcanvas/docs/`），不是单独文件。内置 **Hadamard Notebook** viewer 仍兼容打开 `.hnb.md` 文件（Markdown + fenced 可执行 cell、Run/Run all/Restart、自动保存、输出缓存、HTML 导出）。顶部 **Run all** 在有活动任务时切换为 **Stop all**，点击同一按钮可停止执行，全部结束或取消后恢复。
 - **Notebook 引用**：代码单元的 **Add to canvas** 可在 Canvas/Infinite 中创建 `notebook-ref` block，展示完整单元、仅源码或仅输出。`data.notebookReference` 只保存版本化 source、`cellId` 和 `view`；原生 page source 为 `{ kind: "page", docId, pageId }`，文件 source 为 `{ kind: "file", rootId, path }`。代码与输出仍由源 Notebook 提供，重跑后刷新，Inspector 可切换视图、刷新或打开并聚焦源单元。源缺失时保留诊断块，恢复后可刷新；引用右上角的 **▶** 可直接运行源单元并持久化结果；移动、删除和撤销引用不修改源 Notebook。左侧 **Outline** 展开全部标题并支持点击导航；正文与 Markdown 页面共用 `#` 和 `/` 指令实现，可插入表格、公式、任务与可运行代码。Notebook 中按 **Ctrl/Cmd+Shift+Enter** 运行全部单元。
 - kernel session 有作用域且可回收；中断会从协作取消升级到重启。
 

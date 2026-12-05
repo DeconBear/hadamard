@@ -37,7 +37,7 @@ import { WorkspaceViewLifecycle } from './workspaceViewLifecycle.js';
 interface FileRoot { id: string; name: string; path: string; }
 interface FileEntry { name: string; path: string; type: 'file' | 'directory'; ext?: string; size?: number; }
 type FilePreview = 'text' | 'image' | 'pdf' | 'office' | 'binary';
-interface FileContent { path: string; name: string; ext: string; size: number; binary: boolean; content: string; language: string; preview: FilePreview; hash?: string; mtime?: number; }
+interface FileContent { path: string; name: string; ext: string; size: number; binary: boolean; content: string; language: string; preview: FilePreview; oversized?: boolean; hash?: string; mtime?: number; }
 interface FileConflict { message: string; hash?: string; mtime?: number; }
 interface CanvasTab { id: string; docId: string; pageId: string; label: string; }
 interface FileTab {
@@ -47,11 +47,14 @@ interface FileTab {
   name: string;
   language: string;
   content: string;
+  size: number;
   binary: boolean;
   ext: string;
   preview: FilePreview;
   mode: 'view' | 'edit';
   dirty: boolean;
+  /** Text file larger than the inline-editing limit: preview only, no source editor. */
+  oversized?: boolean;
   hash?: string;
   mtime?: number;
   conflict?: FileConflict;
@@ -149,6 +152,13 @@ function escapeHtml(value: string): string {
 }
 function escapeAttr(value: string): string {
   return escapeHtml(value).replace(/'/g, '&#39;');
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1) + ' MB';
+  if (bytes >= 1024) return Math.round(bytes / 1024) + ' KB';
+  return bytes + ' B';
 }
 
 interface MarkdownFrontmatterParts {
@@ -421,8 +431,21 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
 
   async function refreshWorkspace(): Promise<void> {
     await loadRoots();
+    if (activeId.startsWith('view:')) {
+      // Custom viewers (for example .hnb.md notebooks) keep their own mounted
+      // state. Flush pending edits, then remount so they re-read the file from
+      // disk: this is what the top refresh button promises.
+      const viewId = activeId.slice('view:'.length);
+      const view = viewTabs.get(viewId);
+      if (!view) return;
+      try { await viewLifecycle.flush(viewId); } catch { /* the viewer reports save failures itself */ }
+      viewLifecycle.dispose(viewId);
+      activateViewTab(view);
+      return;
+    }
     const tab = tabs.find(item => item.id === activeId);
     if (!tab) return;
+    if (tab.oversized) { renderSurface(tab); return; }
     flushRichMarkdown(tab);
     if (tab.dirty && !(await saveTab(tab))) return;
     try {
@@ -648,7 +671,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     surface = document.createElement('div');
     surface.className = 'file-surface';
     const image = tab.preview === 'image';
-    const editable = tab.preview === 'text';
+    const editable = tab.preview === 'text' && tab.oversized !== true;
     const isHtml = ['.html', '.htm'].includes(tab.ext);
     const isMarkdown = ['.md', '.markdown'].includes(tab.ext);
     const canToggle = editable && (isHtml || isMarkdown);
@@ -657,7 +680,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     const toggle = canToggle ? '<button type="button" class="btn tiny" data-file-action="toggle">' + (tab.mode === 'edit' ? 'Preview' : 'Source') + '</button>' : '';
     const zoom = editorActive ? '<span class="file-zoom-group" title="Ctrl/Cmd + wheel to zoom"><button type="button" class="file-zoom-btn" data-file-action="zoom-out">−</button><span class="file-zoom-value" data-file-zoom>' + Math.round(tab.fontSize / 13 * 100) + '%</span><button type="button" class="file-zoom-btn" data-file-action="zoom-in">+</button></span>' : '';
     const history = editorActive ? '<button type="button" class="btn tiny" data-file-action="undo" title="Undo (Ctrl/Cmd+Z)">Undo</button><button type="button" class="btn tiny" data-file-action="redo" title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>' : '';
-    const saveStatus = editorActive || richEditing ? '<span class="file-save-status" data-file-save-status>Auto-save on</span>' : '';
+    const saveStatus = tab.oversized ? '<span class="file-save-status" data-file-save-status>Preview only · ' + escapeHtml(formatBytes(tab.size)) + '</span>' : editorActive || richEditing ? '<span class="file-save-status" data-file-save-status>Auto-save on</span>' : '';
     surface.innerHTML = '<div class="file-surface-head"><div class="file-surface-title"><span class="file-type">' + escapeHtml(iconFor(tab.name)) + '</span><div><strong>' + escapeHtml(tab.name) + '</strong><small>' + escapeHtml(tab.language) + ' · ' + escapeHtml(tab.path) + '</small></div></div><div class="file-surface-actions">' + saveStatus + zoom + toggle + history + '<button type="button" class="btn tiny" data-file-action="close">Close</button></div></div><div class="file-surface-body"></div>';
     options.viewport.appendChild(surface);
     if (tab.conflict) showConflictBanner(tab);
@@ -683,6 +706,12 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     }, { passive: false });
     surface.querySelector('[data-file-action="close"]')?.addEventListener('click', () => { void closeTab(tab.id); });
     if (image) { body.innerHTML = '<div class="file-image-view"><img src="' + escapeAttr(options.serveUrl(tab.rootId, tab.path)) + '" alt="' + escapeAttr(tab.name) + '"></div>'; return; }
+    if (tab.oversized && !isHtml) {
+      // Large text (Markdown, source, logs) cannot be loaded into the editor or
+      // rendered inline, but the raw file remains reachable from disk.
+      body.innerHTML = '<div class="file-oversized"><strong>Preview unavailable</strong><span>' + escapeHtml(tab.name) + ' is ' + escapeHtml(formatBytes(tab.size)) + ' — larger than the 4 MB inline-editing limit.</span><a href="' + escapeAttr(options.serveUrl(tab.rootId, tab.path)) + '" target="_blank" rel="noopener">Open raw file</a></div>';
+      return;
+    }
     if (tab.preview === 'pdf') {
       void mountPdfPreview(body, {
         rootId: tab.rootId,
@@ -729,8 +758,10 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       const result = await options.request<{ file: FileContent }>('/api/files/read?root=' + encodeURIComponent(rootId) + '&path=' + encodeURIComponent(relative));
       const file = result.file;
       if (options.resolveCustomViewer?.({ rootId, path: relative, name: file.name, ext: file.ext })) return;
-      const viewOnly = file.preview !== 'text' || ['.html', '.htm', '.md', '.markdown'].includes(file.ext);
-      const tab: FileTab = { id: 'file_' + rootId + '_' + relative, rootId, path: relative, name: file.name, language: file.language, content: file.content, binary: file.binary, ext: file.ext, preview: file.preview, mode: viewOnly ? 'view' : 'edit', dirty: false, ...(file.hash === undefined ? {} : { hash: file.hash }), ...(file.mtime === undefined ? {} : { mtime: file.mtime }), fontSize: 13 };
+      const oversized = file.oversized === true;
+      const viewOnly = oversized || file.preview !== 'text' || ['.html', '.htm', '.md', '.markdown'].includes(file.ext);
+      const tab: FileTab = { id: 'file_' + rootId + '_' + relative, rootId, path: relative, name: file.name, language: file.language, content: file.content, size: file.size, binary: file.binary, ext: file.ext, preview: file.preview, mode: viewOnly ? 'view' : 'edit', dirty: false, ...(oversized ? { oversized: true } : {}), ...(file.hash === undefined ? {} : { hash: file.hash }), ...(file.mtime === undefined ? {} : { mtime: file.mtime }), fontSize: 13 };
+      if (oversized && ['.html', '.htm'].includes(file.ext)) options.toast('Previewing ' + formatBytes(file.size) + ' HTML without the source editor (4 MB inline limit).', 'info');
       tabs.push(tab);
       await activateFile(tab.id);
     } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); }
@@ -1014,7 +1045,12 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     const tab = canvasTabs.find(item => item.id === id);
     if (tab) {
       const activeFile = tabs.some(item => item.id === activeId);
-      if (detail.reopen === true || !activeFile) {
+      const activeView = activeId.startsWith('view:') && viewTabs.has(activeId.slice('view:'.length));
+      // A background canvas sync (openDoc(..., reopen=false), for example the
+      // top refresh) must not steal focus from an open viewer tab: doing so
+      // tore down the notebook view and made refresh look like it only worked
+      // after switching tabs.
+      if (detail.reopen === true || (!activeFile && !activeView)) {
         if (activeId.startsWith('view:')) teardownActiveView();
         activeId = tab.id;
         surface?.remove();

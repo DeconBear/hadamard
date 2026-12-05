@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { agentTargetCli, agentTargetJson, agentTargetLocation, agentTargetLocationCli, parseAgentTarget } from '../src/hcanvas/agent/targetTypes.js';
+import { agentTargetCli, agentTargetJson, agentTargetLocation, agentTargetLocationCli, documentCliCommand, pageCliCommand, parseAgentTarget } from '../src/hcanvas/agent/targetTypes.js';
 import { activateAgentTarget, agentTargetForPage, agentTargetFromSelection, resolveAgentTarget } from '../src/hcanvas/client/agentTargetResolver.js';
 import type { HcDocument } from '../src/hcanvas/types.js';
 
@@ -46,6 +46,19 @@ describe('Hcanvas Agent target model', () => {
     expect(routed.startsWith('hcanvas agent tree --workspace ')).toBe(true);
     expect(routed).toContain('work space');
     expect(routed).toContain(' --target ');
+  });
+
+  it('creates the two copyable document and page CLI commands', () => {
+    const documentCommand = documentCliCommand('doc_one', { workspace: 'C:\\work space\\literature\\.hcanvas' });
+    expect(documentCommand.startsWith('hcanvas read "doc_one" --workspace "')).toBe(true);
+    expect(documentCommand).toContain('work space');
+    expect(documentCommand).toContain(' --format outline --pretty');
+    expect(documentCommand).not.toContain(' --page ');
+    const pageCommand = pageCliCommand('doc_one', 'page_intro', { workspace: 'C:\\work space\\literature\\.hcanvas' });
+    expect(pageCommand.startsWith('hcanvas read "doc_one" --workspace "')).toBe(true);
+    expect(pageCommand).toContain(' --page "page_intro" --format page --pretty');
+    expect(documentCliCommand('doc_one')).toBe('hcanvas read "doc_one" --format outline --pretty');
+    expect(pageCliCommand('doc_one', 'page_intro')).toBe('hcanvas read "doc_one" --page "page_intro" --format page --pretty');
   });
 
   it('builds selection targets with source, cell and expiry', () => {

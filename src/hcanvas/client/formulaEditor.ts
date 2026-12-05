@@ -15,7 +15,6 @@ export class MarkdownFormulaEditor {
     this.target = target;
     this.originalTex = target.dataset.tex || 'E = mc^2';
     target.contentEditable = 'false';
-    target.style.userSelect = 'none';
     target.classList.add('hc-math-selected');
     const editor = this.doc.createElement('div');
     editor.className = 'hc-formula-editor';
@@ -93,7 +92,6 @@ export class MarkdownFormulaEditor {
         target.dataset.tex = tex;
         target.innerHTML = renderMathHtml(tex, this.displayMode(target));
         target.contentEditable = 'false';
-        target.style.userSelect = 'none';
       } else target.remove();
       if (changed || !tex) this.emit();
     }

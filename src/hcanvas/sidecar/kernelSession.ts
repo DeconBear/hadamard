@@ -180,7 +180,7 @@ export function capHkpMimeBundle(bundle: HkpMimeBundle, limits: HcKernelLimits):
       size = measureMimeValue(marker);
       truncated = true;
     }
-    if (size > limits.maxMimeValueBytes) {
+    if (size > (mime.startsWith('video/') ? limits.maxVideoBytes : limits.maxMimeValueBytes)) {
       truncated = true;
       continue;
     }

@@ -7,6 +7,7 @@ export type HcStoredOutput =
   | { id: string; kind: 'markdown'; text: string }
   | { id: string; kind: 'math'; tex: string; display?: boolean }
   | { id: string; kind: 'image'; mime: 'image/png' | 'image/jpeg' | 'image/svg+xml'; url: string; assetId?: string; size?: number; alt?: string; width?: number; height?: number }
+  | { id: string; kind: 'video'; mime: 'video/mp4' | 'video/webm' | 'video/ogg'; url: string; assetId?: string; size?: number; alt?: string; width?: number; height?: number; poster?: string }
   | { id: string; kind: 'html'; html: string }
   | { id: string; kind: 'json'; value: unknown }
   | { id: string; kind: 'error'; ename: string; evalue: string; traceback: string[] }
@@ -21,9 +22,11 @@ export interface HcExecStoredData {
 export const EXEC_OUTPUT_LIMITS = {
   text: 64 * 1024,
   html: 256 * 1024,
-  total: 1024 * 1024,
+  total: 24 * 1024 * 1024,
   image: 2 * 1024 * 1024,
   images: 10,
+  video: 16 * 1024 * 1024,
+  videos: 4,
 } as const;
 
 function escapeHtml(value: unknown): string {
@@ -52,9 +55,15 @@ export function renderStoredOutputsHtml(outputs: HcStoredOutput[] | undefined): 
       return '<img class="exec-out-image" src="' + escapeAttr(output.url) + '" alt="' + escapeAttr(output.alt || 'output') + '" loading="lazy" decoding="async" tabindex="0" title="Click to preview"' +
         (output.width ? ' width="' + Number(output.width) + '"' : '') + (output.height ? ' height="' + Number(output.height) + '"' : '') + '>';
     }
+    if (output.kind === 'video') {
+      return '<video class="exec-out-video" controls playsinline preload="metadata" aria-label="' + escapeAttr(output.alt || 'Video output') + '"' +
+        (output.poster ? ' poster="' + escapeAttr(output.poster) + '"' : '') +
+        (output.width ? ' width="' + Number(output.width) + '"' : '') + (output.height ? ' height="' + Number(output.height) + '"' : '') +
+        '><source src="' + escapeAttr(output.url) + '" type="' + escapeAttr(output.mime) + '">Your browser does not support video output. <a href="' + escapeAttr(output.url) + '" download>Download video</a></video>';
+    }
     if (output.kind === 'html') {
       const resize = '<script>(()=>{const post=()=>parent.postMessage({hcOutputResize:1,height:Math.ceil(document.documentElement.scrollHeight)},\'*\');if(window.ResizeObserver)new ResizeObserver(post).observe(document.body);addEventListener(\'load\',post);post()})()</script>';
-      const doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:;"></head><body style="margin:0;font:13px/1.5 Inter,sans-serif;color:#1f2430">' + output.html + resize + '</body></html>';
+      const doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:;"></head><body style="margin:0;font:13px/1.5 Inter,sans-serif;color:#1f2430">' + output.html + resize + '</body></html>';
       return '<iframe class="exec-out-html" sandbox="allow-scripts" loading="lazy" title="HTML output" srcdoc="' + escapeAttr(doc) + '"></iframe>';
     }
     if (output.kind === 'json') {

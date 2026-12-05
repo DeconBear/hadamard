@@ -146,6 +146,10 @@ export function exportCss(): string {
     '.hc-md pre{background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px;overflow:auto}',
     '.hc-md blockquote{border-left:3px solid #c4b5fd;margin:0;padding-left:14px;color:#64748b}',
     '.hc-md img{max-width:100%}',
+    '.hc-md .hc-note{margin:12px 0;border:1px solid #e4dccf;border-radius:10px;background:#faf7ef}',
+    '.hc-md .hc-note-summary{padding:6px 11px;font:600 12px Inter,sans-serif;color:#6b5f74}',
+    '.hc-md .hc-note-caret{display:none}',
+    '.hc-md .hc-note-body{padding:0 13px 8px}',
     '@media print{html,body,.hc-doc{background:#fff;padding:0;gap:0}.hc-page{box-shadow:none;break-after:page;page-break-after:always}.hc-page:last-child{break-after:auto;page-break-after:auto}}',
   ].join('\n');
 }

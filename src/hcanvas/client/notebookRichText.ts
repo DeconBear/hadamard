@@ -1,5 +1,6 @@
 import { renderMathHtml } from '../markdown.js';
 import { latexToComputation, latexToSymbolicComputation, type ComputationLanguage } from '../notebook/latexCompute.js';
+import { installMathClipboard } from './mathClipboard.js';
 import type { NotebookVariables } from '../notebook/variables.js';
 import { esc } from './utils.js';
 
@@ -20,7 +21,7 @@ export function prepareNotebookMarkdown(view: HTMLElement): void {
     math.contentEditable = 'false';
     math.tabIndex = 0;
     math.setAttribute('role', 'button');
-    math.title = 'Click to edit LaTeX';
+    math.title = 'Click to select · double-click to edit LaTeX';
   });
   view.querySelectorAll<HTMLImageElement>('img').forEach(image => {
     image.contentEditable = 'false';
@@ -78,7 +79,7 @@ function openFormulaPopover(target: HTMLElement, view: HTMLElement, options: Ric
       symbols.innerHTML = result.symbols.length ? 'Variables: ' + result.symbols.map(name => '<button type="button" data-nb-formula-symbol="' + esc(name) + '">' + esc(name) + '</button>').join('') : '';
     } catch { symbols.innerHTML = ''; }
   };
-  const save = (): void => {
+  const save = (restoreFocus = true): void => {
     const value = input.value.trim();
     if (value !== original) {
       target.setAttribute('data-tex', value);
@@ -86,22 +87,27 @@ function openFormulaPopover(target: HTMLElement, view: HTMLElement, options: Ric
       options.commit(view);
     }
     cleanup();
-    view.focus();
+    // Focusing the whole contenteditable scrolls its box into view; because a
+    // Markdown cell can be taller than the viewport, that jumped to the top of
+    // the document. Committing while preserving scroll keeps the reader place.
+    if (restoreFocus) view.focus({ preventScroll: true });
   };
   const keydown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cleanup(); view.focus(); }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cleanup(); view.focus({ preventScroll: true }); }
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); save(); }
   };
   const outside = (event: PointerEvent): void => {
-    if (!popover.contains(event.target as Node)) save();
+    // Clicking blank space commits the formula but must not steal focus back
+    // into the document: the pointer interaction continues where the user clicked.
+    if (!popover.contains(event.target as Node)) save(false);
   };
   input.addEventListener('input', paint);
   symbols.addEventListener('click', event => {
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-nb-formula-symbol]');
     if (button?.dataset.nbFormulaSymbol) options.openVariable(button.dataset.nbFormulaSymbol);
   });
-  popover.querySelector('[data-formula-cancel]')?.addEventListener('click', () => { cleanup(); view.focus(); });
-  popover.querySelector('[data-formula-save]')?.addEventListener('click', save);
+  popover.querySelector('[data-formula-cancel]')?.addEventListener('click', () => { cleanup(); view.focus({ preventScroll: true }); });
+  popover.querySelector('[data-formula-save]')?.addEventListener('click', () => save());
   popover.querySelector('[data-formula-calculate]')?.addEventListener('click', () => {
     try {
       const result = latexToComputation(input.value, options.getKernelLanguage(), options.getVariables());
@@ -171,10 +177,10 @@ function openImagePopover(target: HTMLImageElement, view: HTMLElement, options: 
     else target.removeAttribute('width');
     options.commit(view);
     cleanup();
-    view.focus();
+    view.focus({ preventScroll: true });
   };
   const keydown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cleanup(); view.focus(); }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cleanup(); view.focus({ preventScroll: true }); }
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); save(); }
   };
   const outside = (event: PointerEvent): void => { if (!popover.contains(event.target as Node)) save(); };
@@ -211,28 +217,69 @@ export function openImagePreview(source: string, alt = 'Image output'): void {
 }
 
 export function installNotebookRichEditing(options: RichEditingOptions): () => void {
-  const activate = (event: Event): void => {
+  const doc = options.root.ownerDocument;
+  const clearMathSelection = (): void => {
+    doc.querySelectorAll('.hc-math-selected').forEach(node => node.classList.remove('hc-math-selected'));
+  };
+  const selectMath = (math: HTMLElement): void => {
+    clearMathSelection();
+    math.classList.add('hc-math-selected');
+    const selection = doc.getSelection();
+    if (!selection) return;
+    const range = doc.createRange();
+    range.selectNode(math);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+  const activate = (event: Event, openEditor = false): void => {
     const target = event.target as Element | null;
     const image = target?.closest<HTMLImageElement>('.exec-out-image');
     if (image) { event.preventDefault(); openImagePreview(image.currentSrc || image.src, image.alt); return; }
     const view = target?.closest<HTMLElement>('[data-nb-markdown-view]');
     if (!view || !options.root.contains(view) || target?.closest('.nb-figure')) return;
     const math = target?.closest<HTMLElement>('.hc-math');
-    if (math) { event.preventDefault(); openFormulaPopover(math, view, options); return; }
+    if (math) {
+      event.preventDefault();
+      // A single click selects the formula (like an object in a word processor)
+      // so it can be copied and the caret can move around it; double-click, Enter
+      // or the explicit notebook event opens the LaTeX editor.
+      if (openEditor) { clearMathSelection(); openFormulaPopover(math, view, options); return; }
+      if (math.classList.contains('hc-math-selected')) return;
+      selectMath(math);
+      return;
+    }
     const markdownImage = target?.closest<HTMLImageElement>('img');
     if (markdownImage) { event.preventDefault(); openImagePopover(markdownImage, view, options); }
   };
   const keydown = (event: KeyboardEvent): void => {
     if (event.key !== 'Enter' || !(event.target as Element | null)?.matches('.hc-math, .nb-markdown-body img, .exec-out-image')) return;
-    activate(event);
+    activate(event, true);
   };
-  options.root.addEventListener('click', activate);
-  options.root.addEventListener('hcanvas:notebook-formula-open', activate);
+  const pointerdown = (event: PointerEvent): void => {
+    if (!(event.target as Element | null)?.closest('.hc-math')) clearMathSelection();
+  };
+  const selectionchange = (): void => {
+    const selection = doc.getSelection();
+    if (!selection || selection.isCollapsed) clearMathSelection();
+  };
+  const disposeClipboard = installMathClipboard(doc);
+  const onClick = (event: Event): void => activate(event, false);
+  const onDoubleClick = (event: Event): void => activate(event, true);
+  const onFormulaOpen = (event: Event): void => activate(event, true);
+  options.root.addEventListener('click', onClick);
+  options.root.addEventListener('dblclick', onDoubleClick);
+  options.root.addEventListener('hcanvas:notebook-formula-open', onFormulaOpen);
   options.root.addEventListener('keydown', keydown);
+  options.root.addEventListener('pointerdown', pointerdown, true);
+  doc.addEventListener('selectionchange', selectionchange);
   return () => {
     activePopover?.();
-    options.root.removeEventListener('click', activate);
-    options.root.removeEventListener('hcanvas:notebook-formula-open', activate);
+    disposeClipboard();
+    doc.removeEventListener('selectionchange', selectionchange);
+    options.root.removeEventListener('pointerdown', pointerdown, true);
     options.root.removeEventListener('keydown', keydown);
+    options.root.removeEventListener('click', onClick);
+    options.root.removeEventListener('dblclick', onDoubleClick);
+    options.root.removeEventListener('hcanvas:notebook-formula-open', onFormulaOpen);
   };
 }

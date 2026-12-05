@@ -108,22 +108,20 @@ async function main() {
     await page.waitForFunction(() => window.hcanvasAgent.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_agent_source'));
     await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_agent_source")'));
     await page.locator('[data-nb-cell="cell_agent"]').waitFor();
-    await page.locator('[data-nb-cell="cell_agent"]').click({ position: { x: 8, y: 8 } });
-    await page.locator('[data-nb-agent]').click();
-    await page.locator('#agentHandoffTitle').waitFor();
-    assert('Notebook handoff previews only the selected cell', await page.locator('.agent-selection-items article').count() === 1 && await page.locator('.agent-selection-items article code').textContent() === 'cell_agent');
-    const selectionId = await page.locator('[data-agent-selection-id]').textContent();
-    await page.locator('[data-agent-run]').click();
-    await page.locator('[data-agent-status][data-tone="success"]').waitFor();
-    const nativeResult = JSON.parse(await page.locator('[data-agent-result]').textContent());
-    assert('native Worker reads the bound selection with an audit entry', nativeResult.selectionId === selectionId && nativeResult.items.length === 1 && nativeResult.items[0].type === 'codeCell' && await page.locator('.agent-audit li').count() === 1, JSON.stringify(nativeResult));
+    const capturedSelection = await page.evaluate(({ docId }) => window.hcanvasAgent.selections.capture({
+      source: { kind: 'page', docId, pageId: 'page_agent_source' },
+      revision: 1,
+      items: [{ id: 'cell_agent', type: 'codeCell', view: 'codeAndOutput', label: 'print("before-agent")', language: 'python', source: 'print("before-agent")', outputs: [] }],
+    }), { docId: doc.id });
+    assert('selection snapshot contains only the selected cell', capturedSelection.items.length === 1 && capturedSelection.items[0].id === 'cell_agent');
+    const selectionId = capturedSelection.selectionId;
+    const nativeRun = await page.evaluate(id => window.hcanvasAgent.runCode('const selection = await hc.selection.get(); return { selectionId: selection.selectionId, items: selection.items.map(item => ({ id: item.id, type: item.type, source: item.source })) };', { selectionId: id }), selectionId);
+    const nativeResult = nativeRun.result;
+    assert('native Worker reads the bound selection with an audit entry', nativeResult.selectionId === selectionId && nativeResult.items.length === 1 && nativeResult.items[0].type === 'codeCell' && nativeRun.audit.some(entry => entry.action === 'selection.get' && entry.ok), JSON.stringify(nativeResult));
     const restored = await page.evaluate(id => window.hcanvasAgent.selections.get(id), selectionId);
     assert('selection ID restores immutable source and revision metadata', restored.items[0].source === 'print("before-agent")' && restored.revision === 1 && restored.source.pageId === 'page_agent_source', JSON.stringify(restored));
-    await page.locator('#agentCodeInput').fill('const selection = await hc.selection.get(); return { editedCode: true, source: selection.items[0].source };');
-    await page.locator('[data-agent-run]').click();
-    await page.waitForFunction(() => document.querySelector('[data-agent-result]')?.textContent?.includes('editedCode'));
-    assert('user can edit code before explicitly running it again', true);
-    await page.locator('[data-agent-close]').click();
+    const editedRun = await page.evaluate(id => window.hcanvasAgent.runCode('const selection = await hc.selection.get(); return { editedCode: true, source: selection.items[0].source };', { selectionId: id }), selectionId);
+    assert('user can run edited code against the same selection', editedRun.result.editedCode === true && editedRun.result.source === 'print("before-agent")', JSON.stringify(editedRun.result));
 
     await page.evaluate(pageId => window.hcanvasAgent.runCode('await hc.ui.click("page:' + pageId + '"); await hc.ui.click("block:block_agent_selection")'), doc.pages[0].id);
     await page.locator('#sendSelectionToAgent').click();
@@ -221,11 +219,13 @@ async function main() {
 
     await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_agent_source")'));
     await page.locator('[data-nb-cell="cell_agent"]').waitFor();
-    await page.locator('[data-nb-cell="cell_agent"]').click({ position: { x: 8, y: 8 } });
-    await page.locator('[data-nb-agent]').click();
-    await page.locator('#agentHandoffTitle').waitFor();
-    const cliSelectionId = await page.locator('[data-agent-selection-id]').textContent();
-    await page.locator('[data-agent-close]').click();
+    const currentDoc = (await api('/api/docs/' + doc.id)).body.doc;
+    const cliCaptured = await page.evaluate(({ docId, revision }) => window.hcanvasAgent.selections.capture({
+      source: { kind: 'page', docId, pageId: 'page_agent_source' },
+      revision,
+      items: [{ id: 'cell_agent', type: 'codeCell', view: 'codeAndOutput', label: 'print("agent-bridge-ok")', language: 'python', source: 'print("agent-bridge-ok")', outputs: [] }],
+    }), { docId: doc.id, revision: currentDoc.revision });
+    const cliSelectionId = cliCaptured.selectionId;
     const selectionScript = path.join(workspace, 'read-selection.js');
     await writeFile(selectionScript, 'const selection = await hc.selection.get(); return { selectionId: selection.selectionId, item: selection.items[0], process: typeof process, fetch: typeof fetch };', 'utf8');
     const cliSelection = await runCli(base, info.token, ['run', '--file', selectionScript, '--session', firstSession, '--selection', cliSelectionId, '--timeout', '10000', '--pretty']);

@@ -44,7 +44,7 @@ import { createNotebookReferenceController } from './notebookReferenceController
 import { listNotebookKernelChoices } from './notebookKernelChoices.js';
 import { openExtensionManager } from './extensionManagerV2.js';
 import { bindNotebookReferenceInspector, notebookReferenceActionMarkup, notebookReferenceInspectorMarkup } from './notebookReferenceInspector.js';
-import { createExtensionPageDataWriter, disposeExtensionPage, flushExtensionPage, installExtensionPage, renderExtensionPage } from './extensionPage.js';
+import { createExtensionPageDataWriter, disposeExtensionPage, flushExtensionPage, installExtensionPage, invalidateExtensionPage, renderExtensionPage } from './extensionPage.js';
 import { installAssetLibrary, type HcAssetView } from './assetLibrary.js';
 import { installHistoryPanel } from './historyPanel.js';
 import { insertAssetIntoPage } from './assetInsert.js';
@@ -65,7 +65,7 @@ import { bindSliderWidget } from './sliderWidget.js';
 import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.js';
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
-import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { canvasContextTarget } from './contextCopy.js'; import { agentTargetLocationCli } from '../agent/targetTypes.js';
+import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { documentCliCommand, pageCliCommand } from '../agent/targetTypes.js';
 import { installContentWorkspace } from './contentWorkspace.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
@@ -816,11 +816,12 @@ function bindStaticActions(): void {
     onDelete: ids => { void deletePages(ids); },
     canDelete: ids => (state.doc?.pages.length || 0) > ids.length,
     menuActions: ids => {
-      if (ids.length !== 1) return [];
-      const page = state.doc?.pages.find(item => item.id === ids[0]);
-      if (!page) return [];
-      const actions = state.doc ? pageAgentIdMenuActions(state.doc, page, windowSessionId, (text, message) => { void copyText(text, message); }, boot.workspace) : [];
-      if (page.markdown !== undefined) actions.push({ label: translatePhrase('Edit Markdown source'), action: () => { void markdownPages.openSource(page.id); } });
+      const doc = state.doc;
+      if (!doc) return [];
+      const pages = ids.map(id => doc.pages.find(item => item.id === id)).filter((page): page is HcPage => Boolean(page));
+      if (!pages.length) return [];
+      const actions = pageAgentIdMenuActions(doc, pages, (text, message) => { void copyText(text, message); }, boot.workspace);
+      if (pages.length === 1 && pages[0]!.markdown !== undefined) actions.push({ label: translatePhrase('Edit Markdown source'), action: () => { void markdownPages.openSource(pages[0]!.id); } });
       return actions;
     },
   });
@@ -831,7 +832,7 @@ function bindStaticActions(): void {
     noun: 'canvas',
     onDuplicate: ids => { void duplicateDocs(ids); },
     onDelete: ids => { void deleteDocs(ids); },
-    menuActions: ids => ids.length === 1 ? canvasAgentIdMenuActions(ids[0], (text, message) => { void copyText(text, message); }) : [],
+    menuActions: ids => canvasAgentIdMenuActions(ids, (text, message) => { void copyText(text, message); }, boot.workspace),
   });
   installPluginSidebar({ request: api, openModal: html => openModal(html), closeModal: () => closeModal(), confirm: message => confirmDialog(message), toast, reload: () => loadExternalPlugins(api), onChanged: () => renderInspector() });
   installCoreCommands({
@@ -884,7 +885,15 @@ function bindStaticActions(): void {
   registerBuiltinViewer('hcanvas.notebook', createNotebookViewer({
     request: api, getKernelManager: () => kernelManager, getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution), getKernelChoices: listNotebookKernelChoices,
     manageKernels: () => { void openExtensionManager({ request: api, openModal, closeModal, confirm: confirmDialog, toast }); }, getDocumentId: () => state.doc?.id || '', getDocument: () => state.doc, windowSessionId, workspace: boot.workspace, addToCanvas: notebookReferences.addToCanvas, notifyCellChange: notebookReferences.notifyCellChange, consumeFocusCell: notebookReferences.consumeFocusCell,
-    savePageData: saveExtensionPageData, toast,
+    savePageData: saveExtensionPageData,
+    renamePage: async (pageId, name) => {
+      const trimmed = name.trim();
+      if (!trimmed || !state.doc?.pages.some(page => page.id === pageId)) return false;
+      const result = await applyOps([{ op: 'update_page', pageId, patch: { name: trimmed } }], { refreshArtboard: false });
+      if (result) setSaveStatus('Renamed', 'saved');
+      return Boolean(result);
+    },
+    toast,
   }));
   commandRegistry.register({ id: 'page.addExtension', title: 'Page: Add extension page', category: 'Page', handler: () => openAddExtensionPageModal() });
   commandRegistry.register({ id: 'terminal.toggle', title: 'Terminal: Toggle terminal panel', category: 'Terminal', handler: () => terminalDock?.toggle() });
@@ -918,6 +927,7 @@ function bindStaticActions(): void {
       state.context = context; state.docs = context.docs || []; state.presence = context.presence || [];
       const activeId = context.active?.docId || state.docs[0]?.id || null;
       if (!activeId) { state.doc = null; state.activePageId = null; state.activeBlockId = null; renderAll(); return null; }
+      invalidateExtensionPage();
       await openDoc(activeId, context.active?.docId === activeId ? context.active.pageId : state.activePageId || undefined, false); await fileBrowser?.refreshWorkspace();
       return state.doc?.revision ?? null;
     },
@@ -934,7 +944,7 @@ function bindStaticActions(): void {
     selectBlocks: (ids, primaryId) => setBlockSelection(ids, primaryId),
     toast,
   });
-  installBlockDirectEdit({ viewport: el('viewport'), getPage: activePage, getBlocks: () => activePage()?.blocks || [], getSelectedIds: () => state.selectedBlockIds, getWorldPoint: viewportToWorldPoint, getZoom: () => state.zoom, isLocked: id => { const pg = activePage(); const item = pg?.blocks?.find(block => block.id === id); return Boolean(pg && item && isBlockLocked(pg, item)); }, select: (ids, primary) => setBlockSelection(ids, primary), applyOps: ops => applyOps(ops, { refreshArtboard: true }).then(Boolean), edit: editActiveBlock, duplicate: () => { void duplicateActiveBlock(); }, cut: () => { void copySelectedBlocks(true); }, copy: () => { void copySelectedBlocks(); }, paste: () => { void pasteBlock(); }, remove: () => { void deleteSelectedBlocks(); }, copyContext: blocks => { const page = activePage(); if (state.doc && page) copyText(agentTargetLocationCli(canvasContextTarget(state.doc, page, blocks.map(block => block.id), windowSessionId), { workspace: boot.workspace }), 'Copied Agent CLI target'); }, toast });
+  installBlockDirectEdit({ viewport: el('viewport'), getPage: activePage, getBlocks: () => activePage()?.blocks || [], getSelectedIds: () => state.selectedBlockIds, getWorldPoint: viewportToWorldPoint, getZoom: () => state.zoom, isLocked: id => { const pg = activePage(); const item = pg?.blocks?.find(block => block.id === id); return Boolean(pg && item && isBlockLocked(pg, item)); }, select: (ids, primary) => setBlockSelection(ids, primary), applyOps: ops => applyOps(ops, { refreshArtboard: true }).then(Boolean), edit: editActiveBlock, duplicate: () => { void duplicateActiveBlock(); }, cut: () => { void copySelectedBlocks(true); }, copy: () => { void copySelectedBlocks(); }, paste: () => { void pasteBlock(); }, remove: () => { void deleteSelectedBlocks(); }, copyDocumentCli: () => { if (state.doc) copyText(documentCliCommand(state.doc.id, { workspace: boot.workspace }), 'Copied document CLI command'); }, copyPageCli: () => { const page = activePage(); if (state.doc && page) copyText(pageCliCommand(state.doc.id, page.id, { workspace: boot.workspace }), 'Copied page CLI command'); }, toast });
   configureLayersPanel({
     panel: el('layersPanel'), getPage: activePage, getSelectedIds: () => state.selectedBlockIds,
     select: (ids, primary) => setBlockSelection(ids, primary),
@@ -1698,8 +1708,15 @@ function createPageItem(page: HcPage, index: number): PageItemCache {
       state.tab = 'inspector';
       renderTabs();
       renderInspector();
-      const input = document.getElementById('pageName');
-      if (input instanceof HTMLInputElement) { input.focus(); input.select(); }
+      const focusRename = (attempt = 0): void => {
+        const input = document.getElementById('pageName');
+        if (input instanceof HTMLInputElement) { input.focus(); input.select(); return; }
+        const titles = Array.from(document.querySelectorAll<HTMLElement>('.notebook-host [data-nb-title][contenteditable="true"]'));
+        const title = titles.find(element => element.getClientRects().length > 0) || titles[0];
+        if (title) { title.focus({ preventScroll: true }); return; }
+        if (attempt < 12) window.setTimeout(() => focusRename(attempt + 1), 50);
+      };
+      focusRename();
     }
   });
   return { fingerprint: pageFingerprint(page), item, thumb, info, index };
@@ -2448,6 +2465,12 @@ async function applyOpsNow(ops: HcOp[], options: ApplyOptions = {}): Promise<HcD
       updateHistoryButtons();
     }
     patchDocSummary(result.doc);
+    for (const op of finalOps) {
+      if (op.op !== 'update_page' || typeof op.patch?.name !== 'string') continue;
+      const renamed = result.doc.pages.find(page => page.id === op.pageId)?.name;
+      if (!renamed) continue;
+      window.dispatchEvent(new CustomEvent('hcanvas:page-renamed', { detail: { docId: result.doc.id, pageId: op.pageId, name: renamed } }));
+    }
     setSaveStatus('Saved · rev ' + result.doc.revision, 'saved');
     if (options.silent) {
       renderTop();
@@ -2791,7 +2814,10 @@ function renderPageInspector(): void {
   const blocks = page.blocks || [];
   let html = state.doc ? agentIdsMarkup(agentTargetForPage(state.doc, page, windowSessionId)) : '';
   html += '<section class="inspector-section"><div class="inspector-title">Page</div>';
-  html += field('pageName', 'Name', '<input id="pageName" value="' + esc(page.name) + '">');
+  // Notebook pages have an inline-editable toolbar title, so the Inspector's
+  // duplicate Name field is unnecessary there. Other page modes still need it.
+  const inlineTitleEditable = page.mode === 'extension' && page.extension?.format === 'hadamard-notebook';
+  if (!inlineTitleEditable) html += field('pageName', 'Name', '<input id="pageName" value="' + esc(page.name) + '">');
   if (page.mode === 'infinite') html += field('pageSurface', 'Surface', '<input id="pageSurface" readonly value="Infinite · no page bounds">');
   else html += '<div class="field-row">' + field('pageWidth', 'Width', '<input id="pageWidth" type="number" value="' + page.width + '">') + field('pageHeight', 'Height', '<input id="pageHeight" type="number" value="' + page.height + '">') + '</div>';
   html += '<div class="field"><span>Background</span><div class="swatch-row"><input id="pageBgPicker" type="color" aria-label="Background color picker" value="' + esc(toHex(page.background)) + '"><input id="pageBg" aria-label="Background color value" value="' + esc(page.background) + '"></div></div>';
@@ -2817,8 +2843,8 @@ function bindPageInspector(page: HcPage): void {
   const applyPage = async (patch: Record<string, unknown>, refresh = false): Promise<void> => {
     await applyOps([{ op: 'update_page', pageId: page.id, patch } as HcOp], { refreshArtboard: refresh });
   };
-  if (state.doc) bindAgentIdButtons(el('inspectorPanel'), agentTargetForPage(state.doc, page, windowSessionId), (text, message) => { void copyText(text, message); });
-  el<HTMLInputElement>('pageName').addEventListener('change', event => { void applyPage({ name: (event.target as HTMLInputElement).value }); });
+  if (state.doc) bindAgentIdButtons(el('inspectorPanel'), agentTargetForPage(state.doc, page, windowSessionId), (text, message) => { void copyText(text, message); }, boot.workspace);
+  qs<HTMLInputElement>('#pageName')?.addEventListener('change', event => { void applyPage({ name: (event.target as HTMLInputElement).value }); });
   qs<HTMLInputElement>('#pageWidth')?.addEventListener('change', event => { void applyPage({ width: Math.max(100, Number((event.target as HTMLInputElement).value) || page.width) }, true); });
   qs<HTMLInputElement>('#pageHeight')?.addEventListener('change', event => { void applyPage({ height: Math.max(100, Number((event.target as HTMLInputElement).value) || page.height) }, true); });
   const bg = el<HTMLInputElement>('pageBg');

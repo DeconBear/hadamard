@@ -91,6 +91,58 @@ def hc_display(value):
     return None
 
 
+VIDEO_MIME_BY_EXT = {
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".ogv": "video/ogg",
+    ".ogg": "video/ogg",
+}
+MAX_VIDEO_BYTES = 12 * 1024 * 1024
+
+
+def hc_display_video(path, mime=None):
+    """Display a local MP4/WebM/Ogg video in the current cell output.
+
+    ``path`` may be a filesystem path (str or os.PathLike) or raw video bytes.
+    Manim users can pass ``scene.renderer.file_writer.movie_file_path`` after
+    rendering. The file is embedded as base64 in the MIME bundle and then
+    persisted as a workspace asset by the Hcanvas client.
+    """
+    if isinstance(path, (bytes, bytearray, memoryview)):
+        data = bytes(path)
+        selected_mime = mime or "video/mp4"
+    else:
+        filename = os.fspath(path)
+        if isinstance(filename, bytes):
+            filename = filename.decode(sys.getfilesystemencoding() or "utf-8")
+        extension = os.path.splitext(filename)[1].lower()
+        selected_mime = mime or VIDEO_MIME_BY_EXT.get(extension)
+        if selected_mime not in VIDEO_MIME_BY_EXT.values():
+            raise ValueError(
+                "Unsupported video type. Use MP4 (H.264), WebM or Ogg, or pass mime= explicitly."
+            )
+        try:
+            size = os.path.getsize(filename)
+        except OSError as error:
+            raise FileNotFoundError("Video file not found: " + filename) from error
+        if size > MAX_VIDEO_BYTES:
+            raise ValueError(
+                "Video is too large for inline display (" + str(size) + " bytes; max "
+                + str(MAX_VIDEO_BYTES) + "). Render a shorter or lower-resolution clip."
+            )
+        with open(filename, "rb") as video:
+            data = video.read(MAX_VIDEO_BYTES + 1)
+    if mime is not None and mime not in VIDEO_MIME_BY_EXT.values():
+        raise ValueError("Unsupported video MIME type: " + str(mime))
+    if len(data) > MAX_VIDEO_BYTES:
+        raise ValueError(
+            "Video is too large for inline display (max " + str(MAX_VIDEO_BYTES) + " bytes)."
+        )
+    encoded = base64.b64encode(data).decode("ascii")
+    hc_display({selected_mime: encoded})
+    return None
+
+
 def loaded_pyplot():
     """Return matplotlib.pyplot only when the user's code imported it."""
     module = sys.modules.get("matplotlib.pyplot")
@@ -272,7 +324,7 @@ def handle_message(body):
             "languageVersion": sys.version.split()[0],
             "displayName": "Python " + sys.version.split()[0],
             "features": {"execute": True, "interrupt": True, "complete": True, "inspect": True, "variables": True},
-            "mimeTypes": ["text/plain", "text/html", "image/png", "application/json", "text/markdown"],
+            "mimeTypes": ["text/plain", "text/html", "image/png", "image/jpeg", "image/svg+xml", "video/mp4", "video/webm", "video/ogg", "application/json", "text/markdown"],
         })
         return
     if method == "initialized":
@@ -320,6 +372,9 @@ def json_value(value):
 def build_globals():
     namespace = {"__name__": "__main__", "__builtins__": __builtins__}
     namespace["hc_display"] = hc_display
+    namespace["hc_display_video"] = hc_display_video
+    namespace["display"] = hc_display
+    namespace["display_video"] = hc_display_video
     shared = {}
     namespace["hc_vars"] = shared
 

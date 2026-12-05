@@ -83,8 +83,8 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     const desktop = deps.desktop();
     const footNote = document.getElementById('hubFootNote');
     if (footNote) footNote.textContent = zh
-      ? '运行中：项目服务正在运行；已关闭：项目已登记但当前没有运行。语言和数据位置在 Settings 中设置。'
-      : 'Running: project server is active. Closed: project is registered but not running. Language and data location are configured in Settings.';
+      ? '语言和数据位置在 Settings 中设置。'
+      : 'Language and data location are configured in Settings.';
     document.querySelectorAll<HTMLButtonElement>('[data-hub-project-filter]').forEach(button => {
       const selected = button.dataset.hubProjectFilter === filter;
       button.classList.toggle('active', selected);
@@ -118,14 +118,12 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     }
     grid.innerHTML = visible.map(project => {
       const active = current.current.project === project.projectPath;
-      const running = Boolean(project.runningUrl);
       const action = active ? 'Return to this canvas →' : desktop ? 'Open in new window ↗' : 'Desktop app required';
-      const badgeLabel = active ? (zh ? '当前' : 'current') : running ? (zh ? '运行中' : 'running') : (zh ? '已关闭' : 'closed');
-      const badgeTitle = active ? (zh ? '当前窗口正在显示此项目' : 'This project is open in the current window') : running ? (zh ? '此项目的本地服务正在运行' : 'The project server is running') : (zh ? '项目已登记，但当前没有运行' : 'Project is registered but not running');
+      const badge = active ? '<span class="hub-badge current" title="' + esc(zh ? '当前窗口正在显示此项目' : 'This project is open in the current window') + '">' + (zh ? '当前' : 'current') + '</span>' : '';
       const favoriteLabel = project.favorite ? 'Remove from favorites' : 'Add to favorites';
       const opened = project.lastOpenedAt ? new Date(project.lastOpenedAt).toLocaleString() : '';
       return '<article class="hub-card' + (active ? ' current' : '') + '" role="button" tabindex="0" data-hub-project="' + esc(project.projectPath) + '">' +
-        '<div class="hub-card-top"><strong data-no-i18n>' + esc(project.name) + '</strong><div class="hub-card-badges"><button type="button" class="hub-favorite-btn" data-hub-favorite="' + esc(project.projectPath) + '" aria-pressed="' + String(Boolean(project.favorite)) + '" aria-label="' + esc(favoriteLabel + ': ' + project.name) + '" title="' + esc(favoriteLabel) + '">' + (project.favorite ? '★' : '☆') + '</button><span class="hub-badge ' + (active ? 'current' : running ? 'running' : 'idle') + '" title="' + esc(badgeTitle) + '">' + esc(badgeLabel) + '</span></div></div>' +
+        '<div class="hub-card-top"><strong data-no-i18n>' + esc(project.name) + '</strong><div class="hub-card-badges"><button type="button" class="hub-favorite-btn" data-hub-favorite="' + esc(project.projectPath) + '" aria-pressed="' + String(Boolean(project.favorite)) + '" aria-label="' + esc(favoriteLabel + ': ' + project.name) + '" title="' + esc(favoriteLabel) + '">' + (project.favorite ? '★' : '☆') + '</button>' + badge + '</div></div>' +
         '<small class="hub-card-path" data-no-i18n>' + esc(project.projectPath) + '</small>' +
         '<small class="hub-card-workspace" data-no-i18n>' + esc(project.workspacePath) + '</small>' +
         (opened ? '<small class="hub-card-last">' + esc(translatePhrase('Last opened') + ' · ' + opened) + '</small>' : '') +

@@ -51,6 +51,7 @@ try {
   const names = async () => page.locator('#hubProjectGrid .hub-card-top > strong').allInnerTexts();
   await openHub();
   assert('Projects list favorites before recent entries', JSON.stringify(await names()) === JSON.stringify(['alpha', 'beta', 'gamma']), JSON.stringify(await names()));
+  assert('Project cards omit server running/closed status badges', await page.locator('.hub-badge.running, .hub-badge.idle').count() === 0 && !/Running:|Closed:|运行中|已关闭/u.test(await page.locator('#hubFootNote').innerText()));
   assert('Project cards expose favorite state and last-opened time', await page.locator('[data-hub-favorite][aria-pressed="true"]').count() === 1 && (await page.locator('.hub-card').first().innerText()).includes('Last opened'));
   await page.locator('[data-hub-project-filter="favorites"]').click();
   await page.waitForFunction(() => document.querySelectorAll('#hubProjectGrid .hub-card').length === 1);

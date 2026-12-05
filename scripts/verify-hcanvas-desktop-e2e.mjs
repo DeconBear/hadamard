@@ -54,6 +54,7 @@ async function main() {
     if (!packagedExe) await assembleApp();
     const fence = String.fromCharCode(96).repeat(3);
     await writeFile(path.join(workspace, 'desktop.hnb.md'), ['---', 'hcanvas: notebook', 'kernel: python', '---', '', '# Desktop notebook', '', fence + 'python exec', 'print("desktop-e2e")', fence, ''].join('\n'), 'utf8');
+    await writeFile(path.join(workspace, 'sample.pdf'), ['%PDF-1.4', '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj', '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj', '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj', 'trailer<</Root 1 0 R/Size 4>>', '%%EOF', ''].join('\n'), 'utf8');
     const childEnv = { ...process.env, HCANVAS_CONFIG_HOME: path.join(workspace, '.config'), HCANVAS_HOME: path.join(workspace, '.home'), HADAMARD_HOME: path.join(workspace, '.home') };
     delete childEnv.ELECTRON_RUN_AS_NODE;
     const profileDir = path.join(workspace, '.electron-profile');
@@ -121,7 +122,11 @@ async function main() {
     await page.locator('.file-tree-node', { hasText: 'desktop.hnb.md' }).first().click();
     await page.waitForSelector('.nb-code');
     assert('desktop Notebook reopens after reload', await page.locator('.nb-markdown-body').count() > 0);
-    console.log('Windows desktop-shell Notebook E2E passed');
+    await page.locator('.file-tree-node', { hasText: 'sample.pdf' }).first().click();
+    await page.waitForSelector('.pdf-native-frame', { timeout: 15_000 });
+    const pdfState = await page.evaluate(() => ({ viewer: navigator.pdfViewerEnabled, plugins: Array.from(navigator.plugins || []).map(plugin => plugin.name) }));
+    assert('desktop PDF opens in the native viewer', pdfState.viewer === true && await page.locator('.pdf-native-fallback').count() === 0, JSON.stringify(pdfState));
+    console.log('Windows desktop-shell Notebook + PDF E2E passed');
   } finally {
     if (browser) await browser.close().catch(() => undefined);
     if (electronProcess?.pid) {

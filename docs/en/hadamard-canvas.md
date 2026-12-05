@@ -118,23 +118,36 @@ The **Pages** panel in the workspace navigator renders live thumbnails: HTML pag
 
 A **Markdown** page is a full A4 document, not a Markdown block. Create one from **+ Page → Markdown · A4**. The page renders through `markdownPageHtml` and its body is directly editable: click into the prose to edit it as rich text; changes save automatically through the revision-checked `set_page_markdown` op. Right-click the page in the **Pages** panel or right-click any blank area of the rendered document to choose **Edit Markdown source** and edit the Markdown source in a full-screen workspace with live preview. The source workspace auto-saves: there is no Save button, pending edits are flushed when you press **Done**, the **×** close control or **Esc**, and **Ctrl/Cmd+S** saves immediately. Each save regenerates the HTML snapshot used by Present/PDF/PPTX/HTML export. The Markdown source is stored alongside the page as `page.markdown`.
 
-In rich-text mode, Markdown shortcuts work as you type: `# `, `## ` and `### ` create headings; `- ` / `* ` create bullet lists; `1. ` creates a numbered list; `> ` creates a quote; a fenced-code marker creates a code block; `---` creates a divider. Type `/` at the start of a block to open the slash-command menu (Text, headings, lists, code, quote, divider, link, task list, table, highlight and formula), with arrow keys/Enter and Escape support.
+In rich-text mode, Markdown shortcuts work as you type: `# `, `## ` and `### ` create headings; `- ` / `* ` create bullet lists; `1. ` creates a numbered list; `> ` creates a quote; a fenced-code marker creates a code block; `---` creates a divider. Type `/` at the start of a block to open the slash-command menu (Text, headings, lists, code, quote, divider, link, task list, table, highlight, note block and formula), with arrow keys/Enter and Escape support.
 
 A **?** help button sits on every Markdown page. It opens a short editing-help popover (shown automatically on first visit) with **Dismiss** and **Don't show again** actions, and stays available to reopen the help later.
 
-Click an inline or display formula in a Markdown page to edit it in a small LaTeX popover with a live preview. **Enter** applies the change, **Esc** cancels, clearing the input removes the formula, and clicking outside the popover applies the edit.
+A single click on an inline or display formula selects it as an object, so it participates in normal text selection: drag across formulas to select them with the surrounding prose, press **Ctrl/Cmd+C** to copy (plain text copies the LaTeX, e.g. `$E=mc^2$`), and paste LaTeX-looking text to render formulas again. Double-click a formula to edit it in a small LaTeX popover with a live preview. **Enter** applies the change, **Esc** cancels, clearing the input removes the formula, and clicking outside the popover applies the edit.
+
+Collapsible note blocks keep long asides out of the reading flow. In a Markdown page type `/note`, or use the notebook's **+ Note** / insert menu. The block renders as a folded panel with a title, and its state is stored in Markdown:
+
+```markdown
+:::note Optional title
+Any Markdown, lists or formulas.
+:::
+
+:::note collapsed Folded from the start
+:::
+```
+
+Click the note title to fold or unfold it; double-click the title to rename it. Notes may be nested.
 
 ## Page types and local HTML
 
 Page modes: **HTML** (one editable HTML document per page), **Canvas** (fixed-size block layout), **Infinite** (boundless block surface; blocks live in world coordinates, the viewport paints the grid). Canvas/infinite pages use **HTML, text, Markdown, code, Notebook reference (`notebook-ref`), image, shape, freehand and arrow blocks**. Select blocks with **drag-marquee**, **Shift+click**, or by clicking a grouped block; **Ctrl/Cmd+G** groups / **Ctrl/Cmd+Shift+G** ungroups, and dragging any selected block moves the whole selection. Frames contain converted Excalidraw children: dragging a frame moves its `frameId` children with it. **Arrow (A)** snaps its endpoints to shapes, text, images and frames when dropped on them; bindings are stored as `startBinding` / `endBinding` and the arrow follows when a bound block is moved or resized. Text blocks can be dragged by their body after selection or by the small **label handle** above the block; double-click edits in place, `Esc` finishes. When blocks overlap, **Alt+click** cycles through the stacked blocks. On Infinite pages, choosing an insert type (HTML/Text/Markdown/Code/Shape) enters **click-to-place** mode: the next canvas click creates the block at that world coordinate. Infinite coordinates are unbounded (negative x/y are valid) and frames never clip or constrain blocks; a frame can be **dissolved** from its Inspector while keeping its children. **Pen (P)**, **Arrow (A)** and **Eraser (E)** draw/erase native vectors directly on Infinite pages; freehand strokes are smoothed into paths, stored in the document JSON as block points, resizable, and use stroke color/width from the Inspector. **Ctrl/Cmd+Z** / **Ctrl/Cmd+Shift+Z** undo and redo block edits, **Ctrl/Cmd+C/V** copy and paste the selected block. Add Page also provides 19 presets: blank/HTML slides, Cover/Section/Two columns/Quote/Agenda, Canvas PPT cover/content, A4/square canvas, HTML A4, Résumé Classic/Modern/ATS, Event/... (line truncated to 2000 chars)
 
-The **Files** section of the workspace navigator browses workspace folders directly; add more folders with **+**. Open an HTML file to preview it as a page, or open Markdown/code/text files for direct editing; code and text open editable immediately, with undo/redo, automatic save after edits, dirty-tab state, and **Ctrl/Cmd + wheel** font zoom. The original file stays authoritative on disk. Text editing is capped at 4 MB because the whole document is loaded into the editor and written back as a whole file; Office/PDF/image previews use a separate 64 MB preview limit. Word, PowerPoint, Excel and PDF files open as read-only previews (Office formats are converted to PDF through LibreOffice; LibreOffice must be installed on the machine).
+The **Files** section of the workspace navigator browses workspace folders directly; add more folders with **+**. Open an HTML file to preview it as a page, or open Markdown/code/text files for direct editing; code and text open editable immediately, with undo/redo, automatic save after edits, dirty-tab state, and **Ctrl/Cmd + wheel** font zoom. The original file stays authoritative on disk. Text editing is capped at 4 MB because the whole document is loaded into the editor and written back as a whole file, but the cap no longer blocks opening: larger HTML files stream directly from disk into the preview, while larger Markdown/text files open a preview-only notice with a link to the raw file (5 MB-sized HTML reports therefore open normally). Word, PowerPoint, Excel and PDF files open as read-only previews (Office formats are converted to PDF through LibreOffice; LibreOffice must be installed on the machine).
 
 The **Files** tree supports search, right-click new file/folder, rename and delete, in addition to opening, editing and autosaving files. Hidden dotfiles and dotfolders are listed too. The new-file/new-folder/rename prompts are in-app dialogs (Electron does not support `window.prompt`). Files are not watched continuously: use the ↻ button in the Files header to reload the tree, or let the app refresh it when the window regains focus. Click an image or video asset row to preview it before using Insert or drag-and-drop.
 
-### PDF preview and annotations
+### PDF preview
 
-PDF files open in an annotated preview built from `pdftoppm` page images plus a `pdftotext -bbox` selection layer. Select text on a page and choose **Highlight** or **Underline** in the preview toolbar. Annotations are stored locally per workspace/file; **Clear annotations** removes them. PDF annotation preview requires Poppler (`pdftoppm` and `pdftotext`, available in TeX Live on this machine); when Poppler is unavailable the preview falls back to the browser PDF viewer without annotations.
+PDF files open in the browser's native PDF viewer (Chromium PDFium, also enabled in the desktop app) with continuous scrolling, page navigation, zoom-to-fit, text selection, search and printing. A compact toolbar offers **Fit width** and **Open in new tab**; PDFs are streamed from disk, so no page-image conversion or Poppler installation is required.
 
 
 ## Auto layout and smart connectors
@@ -166,7 +179,7 @@ The same menu also includes **Theme · Neon / Paper / Mono** presets, **Save com
 
 The left sidebar is a single-panel workspace navigator with five sections: **Canvases**, **Pages**, **Files**, **Assets** and **Plugins**. Click a section icon to switch panels, and press **Ctrl/Cmd+B** to show or hide the navigator. The active section is remembered per Hcanvas profile. **Canvases** and **Pages** show a live item count; the **Plugins** section opens the plugin manager and gallery without leaving the current document.
 
-Only one section is visible at a time. With a section tab focused, **←/→/↑/↓** move between sections and **Home/End** jump to the first/last section; **↑/↓** browse the items of the active panel, **Enter** opens the focused item and **F2** renames a page. **Ctrl/Cmd+F** focuses the panel filter. The filter (labelled **Find a canvas…** or **Find a page…**) matches names as you type, reports the number of matches, and **Esc** clears it; **Canvases** and **Pages** each keep their own filter text.
+Only one section is visible at a time. With a section tab focused, **←/→/↑/↓** move between sections and **Home/End** jump to the first/last section; **↑/↓** browse the items of the active panel, **Enter** opens the focused item and **F2** renames a page. **Ctrl/Cmd+F** focuses the panel filter. The filter (labelled **Find a canvas…** or **Find a page…**) matches names as you type, reports the number of matches, and **Esc** clears it; **Canvases** and **Pages** each keep their own filter text. On a Notebook page, **F2** focuses the inline title; on other page modes it focuses the Inspector **Name** field.
 
 ### Workspace tabs
 
@@ -294,7 +307,7 @@ Agents may be external clients or Hadamard-owned in-process runtimes. Hcanvas ha
 
 #### Send a selection to Agent
 
-Select one or more Notebook cells or canvas blocks, then click **Agent ↗**. The handoff previews exactly which items are shared, including their source, revision, type and view. Review or edit the code, then explicitly click **Run code**. Results and the action audit appear in the same dialog; Cancel terminates the active Worker.
+Select one or more canvas blocks, then click **Agent ↗** in the selection toolbar. The handoff previews exactly which items are shared, including their source, revision, type and view. Notebook cells no longer have an in-app Agent button: select cells, right-click and copy the document/page CLI command for an external agent. Review or edit the code, then explicitly click **Run code**. Results and the action audit appear in the same dialog; Cancel terminates the active Worker.
 
 `hc.selection.get()` returns the immutable selection bound to that run, not the whole document. Each snapshot has a unique `selectionId` and remains only in the window that created it. Storage is bounded to 32 snapshots, at most 200 items / 2 MiB each, with a 30-minute expiry. Missing, expired and wrong-window IDs produce distinct diagnostics. The default example only reads the selection; it does not run Notebook cells or edit the canvas. Running a cell requires an explicit `hc.ui.click('runCell:<cellId>')` action in code that the user starts.
 
@@ -321,43 +334,18 @@ return { selection, cells: tree.nodes };
 
 Successful responses contain `requestId`, the actual execution `session`, `result` and `audit`. Errors are JSON and use a non-zero exit code. With multiple windows, `--session` is required. Selection IDs cannot be used across windows; a closed window, timeout or cancellation rejects the pending CLI request with a structured error. If `--selection` is omitted, the Worker reads the window's most recent explicit handoff. If no handoff exists, it reports an error instead of sharing the whole document.
 
-#### Unified Agent Target
+#### Agent CLI commands
 
-The Inspector's **Agent target** prioritizes document and page names, with **Copy target** and **Copy CLI command** actions. Raw doc/page/session/selection IDs are available under **Advanced IDs**. The selection dialog provides the same actions, while temporary `sel_...` snapshots appear only in advanced details with their owning window and expiry. Copied content contains neither service tokens nor the full document.
+The Inspector's **Agent target** exposes exactly two copy actions:
 
-The fastest path is **right-click → Copy context** on a Notebook cell, canvas block or page name. It copies a directly executable `hcanvas agent tree --workspace "<current workspace>" --target … --activate --pretty` command containing only the actual workspace, document, page, source, revision, window and primary cell/block targeting metadata. It never includes cell source, outputs, block data or the service token. `--workspace` ensures that the CLI connects to the service owning the copied window when multiple projects are running, instead of falling back to the default workspace. A multi-selection targets its primary cell/block; the Agent runs the command and reads the semantic tree on demand. Use **Send selection to Agent** when full selected content needs to be shared.
+- **Copy document CLI** — `hcanvas read "<docId>" --workspace "<workspace>" --format outline --pretty`
+- **Copy page CLI** — `hcanvas read "<docId>" --workspace "<workspace>" --page "<pageId>" --format page --pretty`
 
-`--activate` opens the target document and page, or reopens the target `.hnb.md` file, before reading or executing. If the original window session is stale, it rebinds only when exactly one window is connected; with multiple windows it returns candidate sessions instead of guessing. A missing document returns `target_document_not_found` with `availableDocuments` and never silently selects another document. Commands without `--activate` retain the original behavior: validate current state without navigating.
+Paste either command into any agent that can run local commands. The document command prints the document outline; the page command returns that page, including Notebook cells or canvas blocks. Both include `--workspace` so the CLI reconnects to the service that owns the item even when several projects are running. They contain no service token, document content, selection JSON, or raw IDs outside the CLI arguments.
 
-**Copy Agent target** still produces unified JSON for `agent run --target target.json`. For compatibility with existing automation, Target JSON still accepts optional `content` and creates a `sel_inline_...` SelectionContext, but right-click **Copy context** no longer generates or copies that content. Existing temporary `sel_...` snapshots keep their original window and expiry behavior.
+The same two actions appear when you right-click a page or canvas row in the workspace navigator (a canvas row only has the document command) and when you right-click a page-backed Notebook cell or canvas block. A cell inside a `.hnb.md` file keeps one file-level CLI action because file notebooks have no canvas page. **Ctrl/Cmd+click** selects multiple pages or canvases; right-click then copies commands for all of them at once, one command per line. The duplicate actions are labelled **Duplicate page(s)** / **Duplicate canvas(es)**, not Copy, to keep them distinct from these commands.
 
-**Copy target** produces a single JSON object that identifies the document, page, cell or block, revision, execution window and optional temporary selection:
-
-```json
-{
-  "version": 1,
-  "document": { "id": "doc_notes", "title": "CV Notebook" },
-  "page": { "id": "page_intro", "title": "Introduction" },
-  "cell": { "id": "nbcell_code", "type": "codeCell" },
-  "source": { "kind": "page", "docId": "doc_notes", "pageId": "page_intro" },
-  "revision": 3,
-  "windowSessionId": "session_...",
-  "selection": { "id": "sel_...", "expiresAt": "2026-11-28T12:00:00.000Z" }
-}
-```
-
-Save it as `target.json`, use inline JSON, or prefix a file with `@`:
-
-```bash
-hcanvas agent tree --target target.json --pretty
-hcanvas agent run --file script.js --target target.json --pretty
-hcanvas agent tree --target '{"version":1,"document":{"id":"doc_notes"},"page":{"id":"page_intro"},"revision":3}' --pretty
-hcanvas agent tree --target @target.json --pretty
-```
-
-`agent tree --target` narrows the semantic tree to the target page, cell or block. `agent run --target` verifies the current document, active page and cell in the selected window, then executes. Responses include the resolved `target`. A newer revision does not reject execution: it returns `stale: true` and `baseRevision` instead of pretending the page is missing. Document, page and window mismatches include the current target, candidate page names and available sessions. File Notebooks use `source.kind: 'file'` with `rootId` and `path`.
-
-Existing `--session`, `--selection` and `--page` flags remain supported; when combined with a Target, they must identify the same destination. **Copy CLI command** produces a command where only `script.js` needs to be replaced.
+The older **Copy target**, **Copy Agent target**, **Copy page/canvas ID** and **Copy context** actions were removed. The lower-level `hcanvas agent tree|run --target <json>` protocol remains available for existing automation; the UI no longer copies target JSON.
 
 #### Notebook Figures
 
@@ -927,8 +915,8 @@ A kernel contribution describes a language and a sidecar command implementing th
 - The Python kernel example is a real persistent kernel with globals, `hc_display(...)`, matplotlib figures and structured tracebacks: [python-kernel](https://github.com/DeconBear/hadamard/tree/main/examples/hcanvas-extensions/python-kernel).
 - The C++ kernel example compiles each cell with g++/clang++ and streams compiler/runtime output; code without `int main` is wrapped in a main(), and C++ cells do not keep variables between cells: [cpp-kernel](https://github.com/DeconBear/hadamard/tree/main/examples/hcanvas-extensions/cpp-kernel).
 - The GNU Octave kernel example keeps one interactive Octave process alive so variables persist across canvas cells and notebook cells, streams text output, and captures newly created figures as PNG: [octave-kernel](https://github.com/DeconBear/hadamard/tree/main/examples/hcanvas-extensions/octave-kernel). Interrupt/restart resets Octave state.
-- **Notebook pages** are created from **Pages → Add a page → Notebook**. Every code cell picks its own kernel (Python, GNU Octave, C++, ...); Markdown is edited directly in place without cell frames or an edit mode — click into the rendered text and type, use Ctrl/Cmd+B/I/U to format, and the HTML is converted back to Markdown on blur/autosave. Markdown supports GFM (headings, lists, tables, task lists, fenced code, links/images) and KaTeX math. Sources, selected kernels and outputs are stored in `page.extension.data`, i.e. inside the document JSON in the workspace's docs folder (`.hcanvas/docs/` for project workspaces), not as a separate file. The bundled **Hadamard Notebook** viewer still opens `.hnb.md` files for compatibility: Markdown + fenced executable cells, Run / Run all / Restart, autosave, output caching and HTML export. The main **Run all** button switches to **Stop all** while any task is active; clicking the same button stops execution, and completion or cancellation restores Run all.
-- **Notebook references**: **Add to canvas** on a code cell creates a `notebook-ref` block on Canvas/Infinite, showing the whole cell, source only, or output only. `data.notebookReference` stores only the versioned source, `cellId` and `view`: native pages use `{ kind: "page", docId, pageId }`, while files use `{ kind: "file", rootId, path }`. Source and output remain Notebook-owned, runs refresh the resolved result, and the Inspector can switch views, refresh, or open and focus the source cell. Missing sources leave a diagnostic reference that can recover after restoration; Use **▶** on a reference to run and persist the source result without leaving the canvas; moving, deleting, or undoing a reference never edits the Notebook. The left **Outline** navigates all headings, and Notebook shares `#` and `/` commands with Markdown pages for tables, formulas, tasks, and runnable code. Press **Ctrl/Cmd+Shift+Enter** in a Notebook to run all cells.
+- **Notebook pages** are created from **Pages → Add a page → Notebook**. Every code cell picks its own kernel (Python, GNU Octave, C++, ...); Markdown is edited directly in place without cell frames or an edit mode — click into the rendered text and type, use Ctrl/Cmd+B/I/U to format, and the HTML is converted back to Markdown on blur/autosave. Click the notebook title in the toolbar to rename the page inline (Enter applies, Esc cancels); the Pages list and workspace tab update immediately. The Inspector omits its duplicate page-name field for Notebook pages and uses this inline title instead. To hand selected cells to an external agent, right-click and copy the document/page CLI command; there is no Notebook Agent button. Markdown supports GFM (headings, lists, tables, task lists, fenced code, links/images) and KaTeX math. Outputs render text, HTML, JSON, images and video; Python cells can call `display_video("clip.mp4")` (or `hc_display_video`) to show a local MP4/WebM/Ogg or a Manim render, persisted as a workspace asset (12 MB inline limit). Sources, selected kernels and outputs are stored in `page.extension.data`, i.e. inside the document JSON in the workspace's docs folder (`.hcanvas/docs/` for project workspaces), not as a separate file. The bundled **Hadamard Notebook** viewer still opens `.hnb.md` files for compatibility: Markdown + fenced executable cells, Run / Run all / Restart, autosave, output caching and HTML export. The main **Run all** button switches to **Stop all** while any task is active; clicking the same button stops execution, and completion or cancellation restores Run all.
+- **Notebook references**: **Add to canvas** on a code cell creates a `notebook-ref` block on Canvas/Infinite, showing the whole cell, source only, or output only. `data.notebookReference` stores only the versioned source, `cellId` and `view`: native pages use `{ kind: "page", docId, pageId }`, while files use `{ kind: "file", rootId, path }`. Source and output remain Notebook-owned, runs refresh the resolved result, and the Inspector can switch views, refresh, or open and focus the source cell. Missing sources leave a diagnostic reference that can recover after restoration; Use **▶** on a reference to run and persist the source result without leaving the canvas; moving, deleting, or undoing a reference never edits the Notebook. The left **Outline** navigates all headings, and Notebook shares `#` and `/` commands with Markdown pages for tables, formulas, tasks, note blocks and runnable code. A click on a formula selects it (double-click edits it) and `Ctrl/Cmd+C` copies the LaTeX. Notebook Markdown also supports the collapsible `:::note` block, inserted with **+ Note** or the floating **+** menu. Press **Ctrl/Cmd+Shift+Enter** in a Notebook to run all cells. The notebook remembers its scroll position when you switch tabs/pages or refresh, and the top refresh button reloads a `.hnb.md` viewer (and notebook pages) from disk in place instead of leaving the tab on the canvas.
 - Kernel sessions are scoped and disposable; interrupts escalate from cooperative cancel to restart.
 
 ### Custom page formats

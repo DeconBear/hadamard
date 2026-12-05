@@ -75,7 +75,7 @@ async function main() {
   ].filter(Boolean);
   const executablePath = executableCandidates.find(candidate => existsSync(candidate));
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const pageErrors = [];
   page = await context.newPage();
   page.setDefaultTimeout(timeout);
@@ -381,16 +381,25 @@ async function main() {
   assert('Caret leaves the formula', formulaCaret.inMath === false);
   await frame.locator('.hc-math-inline').first().click();
   await page.waitForTimeout(300);
-  assert('Clicking formula reopens editor', await frame.locator('.hc-formula-editor').count() > 0);
+  assert('Clicking a formula selects it instead of opening the editor', await frame.locator('.hc-formula-editor').count() === 0 && await frame.locator('.hc-math-selected').count() === 1);
+  await frame.locator('.hc-math-inline').first().dblclick();
+  await page.waitForTimeout(400);
+  assert('Double-clicking formula opens the editor', await frame.locator('.hc-formula-editor').count() > 0);
   await frame.locator('.hc-formula-input').fill('x^2 + y^2');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   assert('Existing formula can be edited', await frame.locator('.hc-math-inline').getAttribute('data-tex') === 'x^2 + y^2');
-  await frame.locator('.hc-math-inline').first().click();
+  await frame.locator('.hc-math-inline').first().dblclick();
   await frame.locator('.hc-formula-input').fill('cancel = true');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   assert('Escape cancels formula changes', await frame.locator('.hc-math-inline').first().getAttribute('data-tex') === 'x^2 + y^2');
+  await frame.locator('.hc-math-inline').first().click();
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Control+C');
+  await page.waitForTimeout(350);
+  const copiedFormula = await page.evaluate(() => navigator.clipboard.readText());
+  assert('Copying a selected formula yields LaTeX', copiedFormula.includes('$x^2 + y^2$'), copiedFormula);
   await frame.locator('body').click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nDistance /formula');
@@ -411,7 +420,7 @@ async function main() {
   await page.waitForTimeout(500);
   const bareSlashText = await frame.locator('body').innerText();
   assert('Bare slash command removes its trigger', bareSlashText.includes('Bare') && !bareSlashText.includes('Bare /'), bareSlashText.slice(-140));
-  await frame.locator('.hc-math-inline').last().click();
+  await frame.locator('.hc-math-inline').last().dblclick();
   await page.waitForTimeout(300);
   await page.waitForTimeout(1300);
   const savedMarkdownWhileEditorOpen = await page.evaluate(async () => {
@@ -490,7 +499,7 @@ async function main() {
     });
     console.log('Reload formula debug:', JSON.stringify(debug));
   }
-  await reloaded.locator('.hc-math-inline[data-tex="d = rt"]').click();
+  await reloaded.locator('.hc-math-inline[data-tex="d = rt"]').dblclick();
   await page.waitForTimeout(300);
   if (await reloaded.locator('.hc-formula-editor').count() === 0) {
     console.log('Formula click debug:', await reloaded.locator('body').evaluate(() => ({ editable: document.body.contentEditable, formulas: Array.from(document.querySelectorAll('.hc-math-inline')).map(item => item.outerHTML.slice(0, 400)) })));
@@ -512,7 +521,7 @@ async function main() {
     if (!saved.ok) throw new Error('Could not add display formula');
   });
   await page.waitForTimeout(800);
-  await reloaded.locator('.hc-math-block').click();
+  await reloaded.locator('.hc-math-block').dblclick();
   await page.waitForTimeout(250);
   assert('Display formula opens the same editor', await reloaded.locator('.hc-formula-input').inputValue() === '\\frac{d}{t}');
   await page.keyboard.press('Escape');

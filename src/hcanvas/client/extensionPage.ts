@@ -58,6 +58,18 @@ export function disposeExtensionPage(): void {
   document.body.classList.remove('extension-page-mode');
 }
 
+/**
+ * Force the next render to remount the extension page viewer.
+ *
+ * The top refresh button reloads the document from disk; page viewers such as
+ * notebooks keep their own mounted state, so they must be remounted to pick up
+ * the refreshed page data. Normal document updates (including the viewer's own
+ * autosave) intentionally keep the current mount (`pageKey` ignores page data).
+ */
+export function invalidateExtensionPage(): void {
+  mountedKey = '';
+}
+
 /** Render (or reuse) the viewer for the active extension page. */
 export function renderExtensionPage(page: HcPage): void {
   if (!deps) return;

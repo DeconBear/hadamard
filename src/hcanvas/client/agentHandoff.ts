@@ -2,7 +2,6 @@ import type { HcAgentAuditEntry } from './semanticActions.js';
 import { HcSelectionError, HC_SELECTION_EVENT, type HcSelectionContext, type HcSelectionInput } from '../agent/selectionTypes.js';
 import { canvasSelectionInput } from './selectionCapture.js';
 import type { HcanvasAgentBridge, HcanvasAgentBridgeDeps } from './agentBridge.js';
-import { agentTargetCli, agentTargetJson } from '../agent/targetTypes.js';
 import { agentTargetFromSelection } from './agentTargetResolver.js';
 import { setDialogBackgroundInert, trapDialogFocus } from './modalHost.js';
 
@@ -61,7 +60,7 @@ export function installAgentHandoff(deps: HcAgentHandoffDeps): () => void {
     backdrop.className = 'modal-backdrop agent-handoff-backdrop';
     backdrop.innerHTML = '<section class="modal agent-handoff" role="dialog" aria-modal="true" aria-labelledby="agentHandoffTitle">' +
       '<header class="modal-head"><div><span class="agent-handoff-kicker">SELECTION → AGENT</span><strong id="agentHandoffTitle">Send selection to Agent</strong><small>' + escapeHtml(target.document.title + ' / ' + target.page.title) + ' · revision ' + context.revision + '</small></div><button type="button" class="icon-btn" data-agent-close aria-label="Close Agent handoff">×</button></header>' +
-      '<div class="modal-body agent-handoff-body"><aside class="agent-selection-preview"><div class="agent-section-title">Shared selection <span>' + context.items.length + '</span></div><p>Only the selected items are available to this run.</p><div class="agent-selection-items">' + context.items.map(item => '<article><strong>' + escapeHtml(item.label) + '</strong><span>' + escapeHtml(item.type + ' · ' + item.view) + '</span><code>' + escapeHtml(item.id) + '</code></article>').join('') + '</div><div class="agent-selection-id"><span>Agent target</span><div class="agent-target-copy-actions"><button type="button" class="btn tiny" data-agent-copy-target>Copy target</button><button type="button" class="btn tiny" data-agent-copy-cli>Copy CLI command</button></div><details><summary>Temporary selection ID</summary><code data-agent-selection-id>' + escapeHtml(context.selectionId) + '</code><small>Valid only in this window · expires ' + escapeHtml(new Date(context.expiresAt).toLocaleString()) + '</small></details></div></aside>' +
+      '<div class="modal-body agent-handoff-body"><aside class="agent-selection-preview"><div class="agent-section-title">Shared selection <span>' + context.items.length + '</span></div><p>Only the selected items are available to this run.</p><div class="agent-selection-items">' + context.items.map(item => '<article><strong>' + escapeHtml(item.label) + '</strong><span>' + escapeHtml(item.type + ' · ' + item.view) + '</span><code>' + escapeHtml(item.id) + '</code></article>').join('') + '</div><div class="agent-selection-id"><details><summary>Temporary selection ID</summary><code data-agent-selection-id>' + escapeHtml(context.selectionId) + '</code><small>Valid only in this window · expires ' + escapeHtml(new Date(context.expiresAt).toLocaleString()) + '</small></details></div></aside>' +
       '<div class="agent-code-pane"><label for="agentCodeInput">Agent code <span>Runs in the isolated Hcanvas Worker</span></label><textarea id="agentCodeInput" spellcheck="false"></textarea><div class="agent-code-hint"><code>hc.selection.get()</code> returns this snapshot. Use <code>hc.ui</code> for semantic UI actions.</div><div class="agent-run-status" data-agent-status role="status">Ready. Nothing runs until you click Run code.</div><pre class="agent-run-result hidden" data-agent-result></pre><section class="agent-audit hidden" data-agent-audit><div class="agent-section-title">Action audit</div><ol></ol></section></div></div>' +
       '<footer class="modal-foot"><span class="agent-handoff-safety">Network and filesystem access are not available to model code.</span><button type="button" class="btn" data-agent-cancel disabled>Cancel run</button><button type="button" class="btn primary" data-agent-run>Run code</button></footer></section>';
     document.body.appendChild(backdrop);
@@ -110,12 +109,6 @@ export function installAgentHandoff(deps: HcAgentHandoffDeps): () => void {
     };
     runButton.addEventListener('click', () => { void run(); });
     cancelButton.addEventListener('click', () => activeAbort?.abort());
-    backdrop.querySelector('[data-agent-copy-target]')?.addEventListener('click', () => {
-      void navigator.clipboard?.writeText(agentTargetJson(target)).then(() => { status.textContent = 'Target JSON copied. It includes document, page, cell and window details, but no token.'; }).catch(() => notify('Could not access the clipboard. Select the target manually.'));
-    });
-    backdrop.querySelector('[data-agent-copy-cli]')?.addEventListener('click', () => {
-      void navigator.clipboard?.writeText(agentTargetCli(target, 'run')).then(() => { status.textContent = 'CLI command copied. Replace script.js with your code file.'; }).catch(() => notify('Could not access the clipboard. Select the command manually.'));
-    });
     backdrop.querySelectorAll('[data-agent-close]').forEach(button => button.addEventListener('click', close));
     backdrop.addEventListener('click', event => { if (event.target === backdrop) close(); });
     code.focus();

@@ -76,6 +76,11 @@ function mimeOutput(mime: string, value: unknown): HcStoredOutput | null {
     return null;
   }
   const id = '';
+  if (mime === 'video/mp4' || mime === 'video/webm' || mime === 'video/ogg') {
+    if (value.length > EXEC_OUTPUT_LIMITS.video) return null;
+    const url = value.startsWith('data:video/') ? value : 'data:' + mime + ';base64,' + value;
+    return { id, kind: 'video', mime: mime as 'video/mp4' | 'video/webm' | 'video/ogg', url };
+  }
   if (mime === 'image/png' || mime === 'image/jpeg' || mime === 'image/svg+xml') {
     if (value.length > 2 * 1024 * 1024) return null;
     const dataUrl = mime === 'image/svg+xml'
@@ -92,7 +97,7 @@ function mimeOutput(mime: string, value: unknown): HcStoredOutput | null {
 }
 
 function pickMime(data: Record<string, unknown>): HcStoredOutput | null {
-  const order = ['image/png', 'image/svg+xml', 'image/jpeg', 'text/html', 'application/json', 'text/latex', 'application/x-latex', 'text/markdown', 'text/plain'];
+  const order = ['video/mp4', 'video/webm', 'video/ogg', 'image/png', 'image/svg+xml', 'image/jpeg', 'text/html', 'application/json', 'text/latex', 'application/x-latex', 'text/markdown', 'text/plain'];
   for (const mime of order) {
     if (!(mime in data)) continue;
     const output = mimeOutput(mime, data[mime]);
@@ -105,10 +110,11 @@ export function eventsToStoredOutputs(events: KernelOutputEvent[]): HcStoredOutp
   const result: HcStoredOutput[] = [];
   let total = 0;
   let images = 0;
+  let videos = 0;
   let dropped = false;
   const push = (output: HcStoredOutput | null, bytes = 0): void => {
     if (!output) return;
-    if (total + bytes > 1024 * 1024) { dropped = true; return; }
+    if (total + bytes > EXEC_OUTPUT_LIMITS.total) { dropped = true; return; }
     total += bytes;
     result.push({ ...output, id: 'out_' + result.length + '_' + Math.random().toString(36).slice(2, 7) });
   };
@@ -128,8 +134,12 @@ export function eventsToStoredOutputs(events: KernelOutputEvent[]): HcStoredOutp
     }
     const output = pickMime(event.data);
     if (!output) continue;
-    if (output.kind === 'image') {
-      if (images >= 10) { dropped = true; continue; }
+    if (output.kind === 'video') {
+      if (videos >= EXEC_OUTPUT_LIMITS.videos) { dropped = true; continue; }
+      videos += 1;
+      push(output, output.url.length);
+    } else if (output.kind === 'image') {
+      if (images >= EXEC_OUTPUT_LIMITS.images) { dropped = true; continue; }
       images += 1;
       push(output, output.url.length);
     } else if (output.kind === 'html') push(output, output.html.length);

@@ -26,6 +26,8 @@ export interface HtmlPageSurfaceOptions {
 
 let activeResizeObserver: ResizeObserver | null = null;
 let activeResizeFrame = 0;
+/** Per-page reading position, so switching documents does not jump to the top. */
+const pageScrollMemory = new Map<string, number>();
 
 /** HTML pages own the whole workspace: no artboard, no canvas tool rail. */
 export function renderHtmlPageSurface(container: HTMLElement, page: HcPage, options: HtmlPageSurfaceOptions): void {
@@ -40,6 +42,24 @@ export function renderHtmlPageSurface(container: HTMLElement, page: HcPage, opti
   iframe.className = 'page-frame full' + (options.editing || options.richMarkdown ? ' editing' : '');
   iframe.setAttribute('sandbox', options.editing || options.richMarkdown ? 'allow-same-origin' : 'allow-scripts');
   iframe.setAttribute('title', page.name || 'HTML page');
+  const rememberedScroll = pageScrollMemory.get(page.id) || 0;
+  iframe.addEventListener('load', () => {
+    // Read-only HTML pages run in an opaque-origin sandbox, so their scroll
+    // position cannot be read; rich Markdown and editing frames are same-origin.
+    if (!options.editing && !options.richMarkdown) return;
+    const frameWindow = iframe.contentWindow;
+    if (!frameWindow) return;
+    const restore = (): void => { try { frameWindow.scrollTo(0, rememberedScroll); } catch { /* frame may be navigating */ } };
+    if (rememberedScroll > 0) {
+      restore();
+      requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
+    }
+    frameWindow.addEventListener('scroll', () => {
+      const top = frameWindow.scrollY;
+      if (top > 0) pageScrollMemory.set(page.id, top);
+      else pageScrollMemory.delete(page.id);
+    }, { passive: true });
+  });
   iframe.srcdoc = options.editing || options.richMarkdown ? (page.html || '') : previewHtmlDocument(page.html || '', page.id);
   if (options.richMarkdown) iframe.addEventListener('load', () => setupMarkdownRichEditing(iframe, page, options));
   else if (options.editing) iframe.addEventListener('load', () => options.onLoad?.(iframe));

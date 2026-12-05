@@ -38,14 +38,30 @@ import type { KernelOutputEvent } from './kernelManager.js';
 import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
-import { requestNotebookAgentHandoff } from './selectionCapture.js';
-import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
+import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js';
+import { createNoteBlock, installNoteInteractions } from './markdownNotes.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
 import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js'; import { syncNotebookRunButton } from './notebookRunButton.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
 export type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js'; export type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
 const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 1.8v8.4L10 6z"/></svg>'; const STOP = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/></svg>';
+
+/**
+ * Scroll positions survive a viewer remount (tab switch, page switch, refresh).
+ * The notebook is disposed and mounted again when the surrounding workspace tab
+ * changes; without this memory every return to the document jumped to the top.
+ */
+const notebookScrollMemory = new Map<string, number>();
+
+function notebookScrollKey(options: NotebookEditorOptions): string {
+  const scope = options.scope;
+  if (scope.kind === 'page') {
+    const docId = options.source?.document?.id || (options.source?.kind === 'page' ? options.source.docId : '') || '';
+    return 'page:' + docId + ':' + scope.key;
+  }
+  return 'file:' + scope.key;
+}
 
 export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEditorHandle {
   const { host, data } = options;
@@ -84,9 +100,10 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   const selectedDefault = defaultKernel(kernels, data.defaultKernelId);
   if (selectedDefault) data.defaultKernelId = selectedDefault.id;
 
+  const editableTitle = Boolean(options.onRename);
   host.innerHTML = '<div class="notebook-view">' +
     '<section class="nb-variable-panel collapsed" data-nb-variable-panel aria-label="Shared variables"><div class="nb-variable-bar"><button type="button" class="nb-variable-expand" data-nb-variable-expand aria-label="Expand variables" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><span class="nb-variable-summary">Inputs &amp; current values <span data-nb-variable-count></span></span><button type="button" class="nb-variable-popout" data-nb-variable-popout title="Pop out variables" aria-label="Pop out variables">↗</button></div><div class="nb-variable-body hidden" data-nb-variable-body></div></section>' +
-    '<header class="nb-toolbar"><div class="nb-toolbar-heading"><div class="nb-title"><strong>' + esc(options.title) + '</strong><small>' + esc(options.subtitle) + '</small></div>' +
+    '<header class="nb-toolbar"><div class="nb-toolbar-heading"><div class="nb-title"><strong class="nb-title-text" data-nb-title data-no-i18n' + (editableTitle ? ' contenteditable="true" role="textbox" tabindex="0" spellcheck="false" aria-label="Notebook title" title="Click to rename"' : '') + '>' + esc(options.title) + '</strong><small>' + esc(options.subtitle) + '</small></div>' +
     '<div class="nb-document-status"><span class="nb-save-status" data-nb-status data-tone="saved" title="Changes save automatically">Auto-save</span>' +
     '<button type="button" class="btn tiny nb-tool-icon nb-notebook-export" data-nb-export title="Export HTML" aria-label="Export HTML"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m-3-3 3 3 3-3M3 10v4h10v-4"/></svg></button></div></div>' +
     '<div class="nb-actions"><div class="nb-run-group">' +
@@ -95,12 +112,76 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     '<button type="button" class="btn tiny" data-nb-run-affected title="Run cells affected by source or variable changes" disabled>Run affected</button>' +
     '<select class="nb-kernel nb-run-scope" data-nb-run-scope aria-label="Run range" title="Run range"><option value="">Run range…</option><option value="above">Run above</option><option value="below">Run below</option><option value="changed">Run changed</option><option value="restart">Restart &amp; Run all</option></select></div></details></div>' +
     '<div class="nb-session-group"><button type="button" class="btn tiny" data-nb-restart title="Restart kernels; shared variables are preserved">Restart</button>' +
-    '<button type="button" class="btn tiny nb-task-toggle" data-nb-tasks aria-expanded="false" title="Show execution tasks"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h1.5m2.5 0h7M2.5 8h1.5m2.5 0h7M2.5 12h1.5m2.5 0h7"/></svg><span class="nb-task-label">Tasks</span><span class="nb-task-count" data-nb-task-count></span></button><button type="button" class="btn tiny nb-agent-handoff" data-nb-agent title="Send only selected cells to Agent">Agent ↗</button></div></div></header>' +
+    '<button type="button" class="btn tiny nb-task-toggle" data-nb-tasks aria-expanded="false" title="Show execution tasks"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h1.5m2.5 0h7M2.5 8h1.5m2.5 0h7M2.5 12h1.5m2.5 0h7"/></svg><span class="nb-task-label">Tasks</span><span class="nb-task-count" data-nb-task-count></span></button></div></div></header>' +
     '<section class="nb-task-panel hidden" data-nb-task-panel aria-label="Notebook executions"></section>' +
     '<main class="nb-cells" data-nb-cells></main>' +
-    '<footer class="nb-footer"><span title="Ctrl/Cmd+Shift+Enter run all · Ctrl+↑↓ move cell · click a formula or image to edit">Shift+Enter run · Ctrl/Cmd+Enter stay · Alt+Enter add code</span><button type="button" data-nb-add-code>+ Code</button><button type="button" data-nb-add-md>+ Markdown</button></footer>' +
+    '<footer class="nb-footer"><span title="Ctrl/Cmd+Shift+Enter run all · Ctrl+↑↓ move cell · click a formula to select, double-click to edit">Shift+Enter run · Ctrl/Cmd+Enter stay · Alt+Enter add code</span><button type="button" data-nb-add-code>+ Code</button><button type="button" data-nb-add-md>+ Markdown</button><button type="button" data-nb-add-note>+ Note</button></footer>' +
     '</div>';
   const cellsHost = host.querySelector<HTMLElement>('[data-nb-cells]')!;
+  const scrollKey = notebookScrollKey(options);
+  const titleElement = host.querySelector<HTMLElement>('[data-nb-title]');
+  let currentTitle = options.title;
+  if (titleElement && options.onRename) {
+    let titleSaving = false;
+    const normalizeTitle = (value: string): string => value.replace(/\s+/g, ' ').trim();
+    const restoreTitle = (): void => { titleElement.textContent = currentTitle; };
+    const selectWholeTitle = (): void => {
+      const range = document.createRange();
+      range.selectNodeContents(titleElement);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    };
+    titleElement.addEventListener('focus', selectWholeTitle);
+    titleElement.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); titleElement.blur(); }
+      else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        restoreTitle();
+        titleElement.blur();
+      }
+    });
+    titleElement.addEventListener('paste', event => {
+      event.preventDefault();
+      const text = normalizeTitle(event.clipboardData?.getData('text/plain') || '');
+      if (text) document.execCommand('insertText', false, text);
+    });
+    titleElement.addEventListener('blur', () => {
+      if (titleSaving) return;
+      const name = normalizeTitle(titleElement.textContent || '');
+      if (!name || name === currentTitle) { restoreTitle(); return; }
+      titleSaving = true;
+      titleElement.setAttribute('contenteditable', 'false');
+      void (async () => {
+        try {
+          const renamed = await options.onRename?.(name) === true;
+          if (renamed) {
+            currentTitle = name;
+            titleElement.textContent = name;
+            options.title = name;
+          } else {
+            restoreTitle();
+            options.toast('The notebook title could not be saved.', 'error');
+          }
+        } catch (error) {
+          restoreTitle();
+          options.toast(error instanceof Error ? error.message : String(error), 'error');
+        } finally {
+          titleSaving = false;
+          titleElement.setAttribute('contenteditable', 'true');
+        }
+      })();
+    });
+  }
+  const setTitle = (name: string): void => {
+    const next = name.replace(/\s+/g, ' ').trim();
+    if (!next) return;
+    currentTitle = next;
+    options.title = next;
+    if (titleElement && document.activeElement !== titleElement) titleElement.textContent = next;
+  };
   const variablePanel = host.querySelector<HTMLElement>('[data-nb-variable-panel]')!;
   const variableBody = host.querySelector<HTMLElement>('[data-nb-variable-body]')!;
   const taskPanel = host.querySelector<HTMLElement>('[data-nb-task-panel]')!;
@@ -420,6 +501,35 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     cell.source = source;
     touchMarkdown(id);
     markDirty();
+  };
+  const insertNoteBlock = (): void => {
+    const selection = window.getSelection();
+    const anchor = selection?.anchorNode;
+    const anchorElement = anchor?.nodeType === Node.ELEMENT_NODE ? anchor as Element : anchor?.parentElement || null;
+    let view = anchorElement?.closest<HTMLElement>('[data-nb-markdown-view]') || null;
+    if (!view) view = cellElement(activeCellId)?.querySelector<HTMLElement>('[data-nb-markdown-view]') || null;
+    if (!view) { insertCell(data.cells.length, 'markdown', ':::note\n\n:::\n'); return; }
+    if (view.querySelector('[data-nb-generated-placeholder]')) view.innerHTML = '';
+    const language = (document.documentElement.lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    const details = createNoteBlock(document, language);
+    let block: HTMLElement | null = anchorElement && view.contains(anchorElement) ? anchorElement as HTMLElement : null;
+    while (block && block.parentElement !== view) block = block.parentElement;
+    if (block && block.parentElement === view) block.after(details); else view.appendChild(details);
+    view.dispatchEvent(new Event('input', { bubbles: true }));
+    const id = view.dataset.nbMarkdownView || '';
+    touchMarkdown(id);
+    commitMarkdown(view);
+    view.focus({ preventScroll: true });
+    const paragraph = details.querySelector<HTMLElement>('.hc-note-body p') || details.querySelector<HTMLElement>('.hc-note-body');
+    if (paragraph) {
+      const range = document.createRange();
+      range.selectNodeContents(paragraph);
+      range.collapse(true);
+      const current = window.getSelection();
+      current?.removeAllRanges();
+      current?.addRange(range);
+    }
+    details.scrollIntoView({ block: 'nearest' });
   };
   const insertCell = (index: number, kind: 'code' | 'markdown', source = '', language?: ComputationLanguage): void => {
     const kernel = language ? kernelForLanguage(kernels, language) : defaultKernel(kernels, data.defaultKernelId);
@@ -748,7 +858,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     if (!section) return;
     selectCell(section.dataset.nbCell || '', event.ctrlKey || event.metaKey ? 'additive' : event.shiftKey ? 'range' : 'single');
   });
-  cellsHost.addEventListener('contextmenu', event => { const section = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-cell]'); if (!section || !options.source) return; event.preventDefault(); const id = section.dataset.nbCell || ''; if (!selectedCellIds.has(id)) selectCell(id); syncMarkdownSources(); try { const target = notebookContextTarget(data, options.source, options.source.document || null, options.source.activePage || null, options.source.windowSessionId || 'session_...', [...contextSelectionIds]); showContextCopyMenu(event.clientX, event.clientY, target, text => { void navigator.clipboard?.writeText(text).then(() => options.toast('Agent CLI target copied', 'success')).catch(() => options.toast('Could not access the clipboard', 'error')); }, options.source.workspace); } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); } });
+  cellsHost.addEventListener('contextmenu', event => { const section = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-cell]'); if (!section || !options.source) return; event.preventDefault(); const id = section.dataset.nbCell || ''; if (!selectedCellIds.has(id)) selectCell(id); syncMarkdownSources(); try { const target = notebookContextTarget(data, options.source, options.source.document || null, options.source.activePage || null, options.source.windowSessionId || 'session_...', [...contextSelectionIds]); showContextCopyMenu(event.clientX, event.clientY, target, text => { void navigator.clipboard?.writeText(text).then(() => options.toast('CLI command copied', 'success')).catch(() => options.toast('Could not access the clipboard', 'error')); }, options.source.workspace); } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); } });
   const disposeCellDragAndDrop = installNotebookCellDragAndDrop(cellsHost, {
     cell: id => data.cells.find(cell => cell.id === id),
     cellIndex: id => data.cells.findIndex(cell => cell.id === id),
@@ -809,12 +919,12 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     }
   });
   host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { if (hasActiveExecution()) void stopAll(); else void runAll(); });
-  host.querySelector('[data-nb-agent]')?.addEventListener('click', () => { syncMarkdownSources(); if (options.source) requestNotebookAgentHandoff(host, options.source, data.cells.filter(cell => selectedCellIds.has(cell.id))); });
   const disposeRunOptions = installNotebookRunOptions({ host, getActiveCellId: () => activeCellId, getCells: () => data.cells, runSelected, runAffected, runAll, restartKernels, runCell });
   host.querySelector('[data-nb-restart]')?.addEventListener('click', () => { void restartKernels(); });
   host.querySelector('[data-nb-export]')?.addEventListener('click', exportHtml);
   host.querySelector('[data-nb-add-code]')?.addEventListener('click', () => insertCell(data.cells.length, 'code'));
   host.querySelector('[data-nb-add-md]')?.addEventListener('click', () => insertCell(data.cells.length, 'markdown'));
+  host.querySelector('[data-nb-add-note]')?.addEventListener('click', insertNoteBlock);
   const exportVariables = (): void => {
     const url = URL.createObjectURL(new Blob([serializeVariablesJson(data.initialVariables || {})], { type: 'application/json' }));
     const anchor = document.createElement('a');
@@ -931,6 +1041,14 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     },
     toast: options.toast,
   });
+  const disposeNoteInteractions = installNoteInteractions(document, {
+    onChange: details => {
+      const view = details.closest<HTMLElement>('[data-nb-markdown-view]');
+      if (!view) return;
+      touchMarkdown(view.dataset.nbMarkdownView || '');
+      commitMarkdown(view);
+    },
+  });
   const onWindowMessage = (event: MessageEvent): void => {
     if (!event.data || event.data.hcOutputResize !== 1 || typeof event.data.height !== 'number') return;
     host.querySelectorAll<HTMLIFrameElement>('.exec-out-html').forEach(frame => {
@@ -953,20 +1071,35 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   };
   window.addEventListener('hcanvas:extensions-changed', onExtensionsChanged);
   renderVariables(); renderCells(); syncRunAllButton();
-  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels, insertFigure); const disposeFigures = installNotebookFigures({ host, data, request: options.request, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source, detail.blockIndex); markDirty(); renderCells(); return result; }, toast: options.toast });
+  const outline = installNotebookOutline(host, cellsHost); const disposeTyping = installNotebookTyping(cellsHost, options.scope.key, kernels, insertFigure);
+  const rememberedScroll = notebookScrollMemory.get(scrollKey);
+  if (!options.initialFocusCellId && rememberedScroll && rememberedScroll > 0) {
+    const scroller = host.querySelector<HTMLElement>('.notebook-view');
+    if (scroller) {
+      const applyScroll = (): void => { if (!disposed) scroller.scrollTop = rememberedScroll; };
+      applyScroll();
+      requestAnimationFrame(() => { applyScroll(); requestAnimationFrame(applyScroll); });
+    }
+  }
+  const disposeFigures = installNotebookFigures({ host, data, request: options.request, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source, detail.blockIndex); markDirty(); renderCells(); return result; }, toast: options.toast });
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {
     flush,
     runAll,
+    setTitle,
     dispose() {
       if (disposed) return;
+      const scroller = host.querySelector<HTMLElement>('.notebook-view');
+      if (scroller && scroller.scrollTop > 0) notebookScrollMemory.set(scrollKey, scroller.scrollTop);
+      else notebookScrollMemory.delete(scrollKey);
       host.querySelectorAll<HTMLElement>('[data-nb-markdown-view]').forEach(commitMarkdown);
       if (saveTimer) clearTimeout(saveTimer);
       const pendingSave = flush();
       disposed = true;
       cellsAbort?.abort();
       disposeRichEditing();
+      disposeNoteInteractions();
       disposeCellDragAndDrop();
       disposeBlockInserter(); outline.dispose(); disposeTyping(); disposeFigures(); disposeRunOptions();
       window.removeEventListener('message', onWindowMessage);

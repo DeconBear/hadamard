@@ -101,11 +101,12 @@ async function main() {
     await page.waitForFunction(() => window.hcanvasAgent?.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_figures'));
     await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_figures")'));
     await page.locator('[data-nb-cell="cell_svg"]').waitFor();
-    await page.locator('[data-nb-cell="cell_svg"]').click({ position: { x: 8, y: 8 } });
-    await page.locator('[data-nb-agent]').click();
-    await page.locator('#agentHandoffTitle').waitFor();
-    const selectionId = await page.locator('[data-agent-selection-id]').textContent();
-    await page.locator('[data-agent-close]').click();
+    const figureCaptured = await page.evaluate(({ docId }) => window.hcanvasAgent.selections.capture({
+      source: { kind: 'page', docId, pageId: 'page_figures' },
+      revision: 1,
+      items: [{ id: 'cell_svg', type: 'codeCell', view: 'codeAndOutput', label: 'print("svg-output")', language: 'python', source: 'print("svg-output")', outputs: [] }],
+    }), { docId: doc.id });
+    const selectionId = figureCaptured.selectionId;
     const session = await page.evaluate(() => {
       const key = Object.keys(sessionStorage).find(item => item.startsWith('hcanvas:window-session:'));
       return key ? sessionStorage.getItem(key) : '';

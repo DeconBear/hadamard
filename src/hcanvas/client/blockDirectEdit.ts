@@ -1,6 +1,7 @@
 import type { HcBlock, HcGradient, HcOp, HcPage } from '../types.js';
 import { gradientCss } from '../fill.js';
 import { openImageCutout } from './imageCutout.js';
+import { translatePhrase } from './i18n.js';
 import { curveGeometry, curveLocalToWorld, curvePathData, curveWorldToLocal, deleteCurveAnchor, nearestCurveSegment, splitCurvePoints } from '../curves.js';
 
 type ColorTarget = 'auto' | 'fill' | 'stroke' | 'text';
@@ -21,7 +22,8 @@ export interface BlockDirectEditOptions {
   copy(): void;
   paste(): void;
   remove(): void;
-  copyContext(blocks: HcBlock[]): void;
+  copyDocumentCli(blocks: HcBlock[]): void;
+  copyPageCli(blocks: HcBlock[]): void;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
@@ -121,7 +123,7 @@ function openMenu(x: number, y: number, blocks: HcBlock[], onAction: (action: st
     '<button type="button" data-hc-action="copy">Copy</button>' +
     '<button type="button" data-hc-action="paste">Paste</button>' +
     '<button type="button" data-hc-action="duplicate">Duplicate</button>' +
-    '<div class="hc-context-sep"></div><div class="hc-context-label">Agent</div><button type="button" data-hc-action="copy-context">Copy context</button>' +
+    '<div class="hc-context-sep"></div><div class="hc-context-label">Agent CLI</div><button type="button" data-hc-action="copy-doc-cli">' + translatePhrase('Copy document CLI') + '</button><button type="button" data-hc-action="copy-page-cli">' + translatePhrase('Copy page CLI') + '</button>' +
     '<div class="hc-context-sep"></div>' +
     '<button type="button" data-hc-action="forward">Bring forward</button>' +
     '<button type="button" data-hc-action="backward">Send backward</button>' +
@@ -526,7 +528,8 @@ function showBlockMenu(block: HcBlock, x: number, y: number, insertPoint?: { x: 
     if (action === 'duplicate') { context?.select([block.id], block.id); context?.duplicate(); return; }
     if (action === 'cut' || action === 'copy') { context?.select(blocks.map(item => item.id), block.id); if (action === 'cut') context?.cut(); else context?.copy(); return; }
     if (action === 'paste') { context?.paste(); return; }
-    if (action === 'copy-context') { context?.copyContext(blocks); return; }
+    if (action === 'copy-doc-cli') { context?.copyDocumentCli(blocks); return; }
+    if (action === 'copy-page-cli') { context?.copyPageCli(blocks); return; }
     if (action === 'delete') { context?.select(blocks.map(item => item.id), block.id); context?.remove(); return; }
     if (action === 'opacity') { openOpacityPopover(document.querySelector<HTMLElement>('#selOpacityBtn'), blocks); return; }
     if (action === 'cutout') { const image = blocks.find(item => item.type === 'image'); if (image) openImageCutoutFor(image); return; }

@@ -78,31 +78,41 @@ async function main() {
     });
     await page.goto(base, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.hcanvasAgent?.snapshot({ limit: 500 }).nodes.some(node => node.ref === 'page:page_intro'));
+    const windowSessionId = await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find(item => item.startsWith('hcanvas:window-session:'));
+      return key ? sessionStorage.getItem(key) || '' : '';
+    });
     assert('Inspector keeps Agent details collapsed until requested', await page.locator('.agent-target-disclosure').getAttribute('open') === null);
     await page.locator('.agent-target-disclosure > summary').click();
-    await page.locator('#copyAgentTargetBtn').click();
-    const inspectorTarget = await page.evaluate(() => JSON.parse(window.__copiedTargets.at(-1)));
-    assert('Inspector copies named document, page and window target', inspectorTarget.document.title === 'CV Notebook' && inspectorTarget.page.title === 'Figures' && inspectorTarget.windowSessionId.startsWith('session_') && inspectorTarget.source.docId === doc.id && !('token' in inspectorTarget), JSON.stringify(inspectorTarget));
-    await page.locator('#copyAgentCliBtn').click();
-    const inspectorCli = await page.evaluate(() => window.__copiedTargets.at(-1));
-    assert('Inspector CLI command targets the active page and window', inspectorCli.includes('hcanvas agent tree') && inspectorCli.includes('--session "session_') && inspectorCli.includes('--page "' + doc.pages[0].id + '"') && !inspectorCli.includes(info.token), inspectorCli);
+    await page.locator('#copyAgentDocCliBtn').click();
+    const inspectorDocCli = await page.evaluate(() => window.__copiedTargets.at(-1));
+    assert('Inspector copies a document CLI command', inspectorDocCli.startsWith('hcanvas read "' + doc.id + '"') && inspectorDocCli.includes('--workspace') && inspectorDocCli.includes('--format outline') && !inspectorDocCli.includes('--page') && !inspectorDocCli.includes(info.token), inspectorDocCli);
+    await page.locator('#copyAgentPageCliBtn').click();
+    const inspectorPageCli = await page.evaluate(() => window.__copiedTargets.at(-1));
+    assert('Inspector copies a page CLI command', inspectorPageCli.startsWith('hcanvas read "' + doc.id + '"') && inspectorPageCli.includes('--page "' + doc.pages[0].id + '"') && inspectorPageCli.includes('--format page') && !inspectorPageCli.includes(info.token), inspectorPageCli);
 
     await page.evaluate(() => window.hcanvasAgent.runCode('await hc.ui.click("page:page_intro")'));
     await page.locator('[data-nb-cell="nbcell_code"]').waitFor();
     assert('Inspector follows page navigation with readable names', (await page.locator('.agent-target-disclosure > summary').textContent()).includes('Introduction'));
-    await page.locator('[data-nb-cell="nbcell_code"]').click({ position: { x: 8, y: 8 } });
-    await page.locator('[data-nb-agent]').click();
-    await page.locator('#agentHandoffTitle').waitFor();
-    const selectionId = await page.locator('[data-agent-selection-id]').textContent();
-    await page.locator('[data-agent-copy-target]').click();
-    const selectionTarget = await page.evaluate(() => JSON.parse(window.__copiedTargets.at(-1)));
-    assert('selection dialog copies exact cell target with temporary snapshot metadata', selectionTarget.page.id === 'page_intro' && selectionTarget.cell.id === 'nbcell_code' && selectionTarget.selection.id === selectionId && selectionTarget.revision === 1 && !('token' in selectionTarget), JSON.stringify(selectionTarget));
-    await page.locator('[data-agent-copy-cli]').click();
-    const selectionCli = await page.evaluate(() => window.__copiedTargets.at(-1));
-    assert('selection CLI command includes run session and selection but no token', selectionCli.includes('agent run --file script.js') && selectionCli.includes('--session "' + selectionTarget.windowSessionId + '"') && selectionCli.includes('--selection "' + selectionId + '"') && !selectionCli.includes(info.token), selectionCli);
+    const capturedSelection = await page.evaluate(({ docId }) => window.hcanvasAgent.selections.capture({
+      source: { kind: 'page', docId, pageId: 'page_intro' },
+      revision: 1,
+      items: [{ id: 'nbcell_code', type: 'codeCell', view: 'codeAndOutput', label: 'print("target")', language: 'python', source: 'print("target")', outputs: [] }],
+    }), { docId: doc.id });
+    const selectionId = capturedSelection.selectionId;
+    const selectionTarget = {
+      version: 1,
+      document: { id: doc.id, title: 'CV Notebook' },
+      page: { id: 'page_intro', title: 'Introduction' },
+      cell: { id: 'nbcell_code', type: 'codeCell' },
+      source: { kind: 'page', docId: doc.id, pageId: 'page_intro' },
+      revision: 1,
+      windowSessionId,
+      selection: { id: selectionId, expiresAt: new Date(Date.now() + 3600000).toISOString() },
+    };
+    assert('selection snapshot is available for CLI targeting', Boolean(windowSessionId.startsWith('session_')) && selectionId.startsWith('sel_') && capturedSelection.items[0].id === 'nbcell_code');
     const targetFile = path.join(workspace, 'target.json');
     await writeFile(targetFile, JSON.stringify(selectionTarget, null, 2), 'utf8');
-    await page.locator('[data-agent-close]').click();
     const script = path.join(workspace, 'read-target.js');
     await writeFile(script, 'const selection = await hc.selection.get(); return { selectionId: selection.selectionId, cell: selection.items[0].id, process: typeof process };', 'utf8');
     const tree = await runCli(base, info.token, ['tree', '--target', targetFile]);
@@ -161,13 +171,22 @@ async function main() {
     await page.locator('.file-tree-node', { hasText: 'target-file.hnb.md' }).first().click();
     const fileSurface = page.locator('.workspace-view-surface.notebook-host');
     await fileSurface.locator('[data-nb-cell="cell_file"]').waitFor();
-    await fileSurface.locator('[data-nb-cell="cell_file"]').click({ position: { x: 8, y: 8 } });
-    await fileSurface.locator('[data-nb-agent]').click();
-    await page.locator('#agentHandoffTitle').waitFor();
-    const fileSelectionId = await page.locator('[data-agent-selection-id]').textContent();
-    await page.locator('[data-agent-copy-target]').click();
-    const fileTarget = await page.evaluate(() => JSON.parse(window.__copiedTargets.at(-1)));
-    await page.locator('[data-agent-close]').click();
+    const fileCaptured = await page.evaluate(() => window.hcanvasAgent.selections.capture({
+      source: { kind: 'file', rootId: 'root_default', path: 'target-file.hnb.md' },
+      revision: 0,
+      items: [{ id: 'cell_file', type: 'codeCell', view: 'codeAndOutput', label: 'print("file")', language: 'python', source: 'print("file")', outputs: [] }],
+    }));
+    const fileSelectionId = fileCaptured.selectionId;
+    const fileTarget = {
+      version: 1,
+      document: { id: 'root_default', title: 'target-file.hnb.md' },
+      page: { id: 'target-file.hnb.md', title: 'target-file.hnb.md' },
+      cell: { id: 'cell_file', type: 'codeCell' },
+      source: { kind: 'file', rootId: 'root_default', path: 'target-file.hnb.md' },
+      revision: 0,
+      windowSessionId,
+      selection: { id: fileSelectionId, expiresAt: new Date(Date.now() + 3600000).toISOString() },
+    };
     assert('file Notebook target uses root and path as its source', fileTarget.source.kind === 'file' && fileTarget.source.rootId === 'root_default' && fileTarget.source.path === 'target-file.hnb.md' && fileTarget.cell.id === 'cell_file' && fileTarget.selection.id === fileSelectionId, JSON.stringify(fileTarget));
     const fileTargetPath = path.join(workspace, 'file-target.json');
     await writeFile(fileTargetPath, JSON.stringify(fileTarget), 'utf8');

@@ -119,14 +119,28 @@ describe('HcFileService', () => {
     expect((await service.list(root.id)).some(entry => entry.name === 'notes')).toBe(false);
   });
 
-  it('rejects binary and oversized files', async () => {
+  it('rejects binary files but opens oversized text as preview metadata', async () => {
     const project = await tempDir();
     const service = new HcFileService(path.join(project, '.hcanvas'));
     await service.init();
     const root = service.listRoots()[0]!;
     await writeFile(path.join(project, 'bin.dat'), Buffer.from([0, 1, 2]));
     expect((await service.read(root.id, 'bin.dat')).binary).toBe(true);
+    // Files above the 4 MB inline-editor limit still open: metadata is returned
+    // and the UI streams the raw file (HTML preview), instead of failing the read.
     await writeFile(path.join(project, 'big.txt'), 'x'.repeat(5 * 1024 * 1024));
-    await expect(service.read(root.id, 'big.txt')).rejects.toThrow(/too large/);
+    const oversized = await service.read(root.id, 'big.txt');
+    expect(oversized.oversized).toBe(true);
+    expect(oversized.content).toBe('');
+    expect(oversized.preview).toBe('text');
+    expect(oversized.size).toBe(5 * 1024 * 1024);
+    expect(oversized.hash).toBeUndefined();
+    await writeFile(path.join(project, 'big.html'), '<!doctype html><p>' + 'y'.repeat(5 * 1024 * 1024) + '</p>');
+    const preview = await service.read(root.id, 'big.html');
+    expect(preview.oversized).toBe(true);
+    expect(preview.language).toBe('html');
+    const served = await service.serve(root.id, 'big.html');
+    expect(served.type).toContain('text/html');
+    await served.stream.destroy();
   });
 });

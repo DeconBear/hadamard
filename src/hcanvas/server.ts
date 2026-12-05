@@ -288,7 +288,8 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         return;
       }
       if (pathname === '/api/files/write' && req.method === 'POST') {
-        const body = await readBody(req);
+        // The inline edit limit is 4 MB of UTF-8; JSON escaping needs headroom.
+        const body = await readBody(req, 16 * 1024 * 1024);
         const expectedHash = typeof body.expectedHash === 'string' ? body.expectedHash : undefined;
         const expectedMtime = typeof body.expectedMtime === 'number' && Number.isFinite(body.expectedMtime) ? body.expectedMtime : undefined;
         const written = await files.write(String(body.root || ''), String(body.path || ''), String(body.content ?? ''), {

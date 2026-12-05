@@ -1,6 +1,7 @@
 import type { HcDocument, HcPage } from '../types.js';
 import type { HcSelectionSource } from '../agent/selectionTypes.js';
-import { agentTargetLocationCli, type HcAgentTarget } from '../agent/targetTypes.js';
+import { agentTargetLocationCli, documentCliCommand, pageCliCommand, type HcAgentTarget } from '../agent/targetTypes.js';
+import { translatePhrase } from './i18n.js';
 import { agentTargetForNotebook, agentTargetForPage } from './agentTargetResolver.js';
 import type { NotebookEditorData } from '../notebook/types.js';
 
@@ -10,15 +11,6 @@ export function notebookContextTarget(data: NotebookEditorData, source: HcSelect
   if (!first) throw new Error('Select at least one Notebook cell before copying context.');
   const target = agentTargetForNotebook(source, doc, activePage, session, source.kind === 'page' ? doc?.revision || 0 : 0);
   target.cell = { id: first.id, type: first.kind === 'code' ? 'codeCell' : 'markdownCell' };
-  return target;
-}
-
-export function canvasContextTarget(doc: HcDocument, page: HcPage, blockIds: string[], session: string): HcAgentTarget {
-  const selected = new Set(blockIds);
-  const first = (page.blocks || []).find(block => selected.has(block.id));
-  if (!first) throw new Error('Select at least one canvas block before copying context.');
-  const target = agentTargetForPage(doc, page, session);
-  target.block = { id: first.id, type: 'canvasBlock' };
   return target;
 }
 
@@ -32,9 +24,12 @@ export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget,
   const menu = document.createElement('div');
   menu.className = 'hc-context-menu context-copy-menu';
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', 'Agent context actions');
-  menu.innerHTML = '<div class="hc-context-head"></div><button type="button" role="menuitem" data-context-copy>Copy context</button>';
-  menu.querySelector('.hc-context-head')!.textContent = target.cell ? 'Notebook CLI target' : target.block ? 'Canvas CLI target' : 'Page CLI target';
+  menu.setAttribute('aria-label', 'Agent CLI actions');
+  const pageBacked = target.source?.kind !== 'file';
+  menu.innerHTML = '<div class="hc-context-head"></div>' + (pageBacked
+    ? '<button type="button" role="menuitem" data-context-doc>' + translatePhrase('Copy document CLI') + '</button><button type="button" role="menuitem" data-context-page>' + translatePhrase('Copy page CLI') + '</button>'
+    : '<button type="button" role="menuitem" data-context-copy>' + translatePhrase('Copy file CLI') + '</button>');
+  menu.querySelector('.hc-context-head')!.textContent = pageBacked ? 'Agent CLI' : translatePhrase('File notebook CLI');
   document.body.appendChild(menu);
   menu.style.left = Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8)) + 'px';
   menu.style.top = Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8)) + 'px';
@@ -51,7 +46,9 @@ export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget,
     event.stopPropagation();
     close(true);
   };
-  menu.querySelector('[data-context-copy]')!.addEventListener('click', () => { copy(agentTargetLocationCli(target, { workspace })); close(true); });
+  menu.querySelector('[data-context-doc]')?.addEventListener('click', () => { copy(documentCliCommand(target.document.id, { workspace })); close(true); });
+  menu.querySelector('[data-context-page]')?.addEventListener('click', () => { copy(pageCliCommand(target.document.id, target.page.id, { workspace })); close(true); });
+  menu.querySelector('[data-context-copy]')?.addEventListener('click', () => { copy(agentTargetLocationCli(target, { workspace })); close(true); });
   document.addEventListener('pointerdown', outside, true);
   document.addEventListener('keydown', keydown, true);
   menu.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();

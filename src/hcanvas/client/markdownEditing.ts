@@ -107,6 +107,16 @@ function childBlocks(element: HTMLElement): string {
   return Array.from(element.childNodes).map(blockMarkdown).filter(Boolean).join('\n\n');
 }
 
+/** Collapsible note blocks serialize back to the readable :::note fence. */
+function noteBlockMarkdown(details: HTMLElement): string {
+  const summary = details.querySelector<HTMLElement>(':scope > summary');
+  const titleNode = summary?.querySelector<HTMLElement>('.hc-note-title');
+  const title = (titleNode?.textContent || summary?.textContent || 'Note').replace(/\s+/g, ' ').trim() || 'Note';
+  const body = details.querySelector<HTMLElement>(':scope > .hc-note-body');
+  const content = body ? childBlocks(body) : '';
+  return ':::note' + (details.hasAttribute('open') ? '' : ' collapsed') + ' ' + title + (content.trim() ? '\n\n' + content : '') + '\n\n:::';
+}
+
 function blockMarkdown(node: Node): string {
   if (node.nodeType === Node.COMMENT_NODE) return commentMarkdown(node);
   if (node.nodeType === Node.TEXT_NODE) {
@@ -119,6 +129,7 @@ function blockMarkdown(node: Node): string {
   if (tag === 'script' || tag === 'style' || isTransientUi(element)) return '';
   if (element.classList.contains('hc-markdown-page')) return childBlocks(element);
   if (element.classList.contains('markdown-empty')) return '';
+  if (tag === 'details' && element.classList.contains('hc-note')) return noteBlockMarkdown(element);
   const tex = element.getAttribute('data-tex');
   if (tex) return element.classList.contains('hc-math-block') ? '$$' + tex + '$$' : '$' + tex + '$';
   if (/^h[1-6]$/.test(tag)) return '#'.repeat(Number(tag[1])) + ' ' + blockText(element);

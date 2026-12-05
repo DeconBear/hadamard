@@ -1,4 +1,5 @@
 import type { KernelDescriptor } from './kernelManager.js';
+import { createNoteBlock } from './markdownNotes.js';
 import { esc } from './utils.js';
 
 export interface NotebookBlockInserterOptions {
@@ -83,7 +84,7 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     if (!target) return;
     const rect = plus.getBoundingClientRect();
     menu.innerHTML = '<div class="nb-block-insert-group">Basic</div>' +
-      [['text', 'Text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['ul', 'Bullet list'], ['ol', 'Numbered list'], ['task', 'Task list'], ['quote', 'Quote'], ['code', 'Code block'], ['table', 'Table']].map(([id, label]) => '<button type="button" data-insert-block="' + id + '">' + label + '</button>').join('') +
+      [['text', 'Text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['ul', 'Bullet list'], ['ol', 'Numbered list'], ['task', 'Task list'], ['quote', 'Quote'], ['code', 'Code block'], ['table', 'Table'], ['note', 'Note block']].map(([id, label]) => '<button type="button" data-insert-block="' + id + '">' + label + '</button>').join('') +
       '<div class="nb-block-insert-group">Runnable code</div>' + options.kernels.map(kernel => '<button type="button" data-insert-kernel="' + esc(kernel.id) + '">' + esc(kernel.label || kernel.language || kernel.id) + '</button>').join('') +
       '<div class="nb-block-insert-group">Figures</div>' + [['svg', 'SVG diagram'], ['html', 'Interactive HTML'], ['canvas', 'Canvas drawing']].map(([id, label]) => '<button type="button" data-insert-figure="' + id + '">' + label + '</button>').join('');
     menu.style.left = Math.min(window.innerWidth - 238, rect.left) + 'px';
@@ -103,6 +104,16 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
   const insertMarkdown = (id: string): void => {
     if (!target) return;
     const { view, block } = target;
+    if (id === 'note') {
+      const language = (document.documentElement.lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+      const details = createNoteBlock(document, language);
+      block.replaceWith(details);
+      view.focus({ preventScroll: true });
+      view.dispatchEvent(new Event('input', { bubbles: true }));
+      placeCaret(details.querySelector<HTMLElement>('.hc-note-body') || details);
+      hide();
+      return;
+    }
     let replacement: HTMLElement;
     if (id === 'h1' || id === 'h2') replacement = document.createElement(id);
     else if (id === 'ul' || id === 'ol') replacement = document.createElement(id);

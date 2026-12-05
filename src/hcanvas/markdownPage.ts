@@ -15,6 +15,17 @@ const MARKDOWN_PAGE_CSS = [
   '.hc-markdown-page img{max-width:100%;height:auto;}.hc-markdown-page hr{border:0;border-top:1px solid #ded8cc;margin:2em 0;}',
   '.hc-markdown-page a{color:#5b4ac0;text-decoration:none;border-bottom:1px solid rgba(91,74,192,.3);}',
   '.hc-markdown-page .markdown-empty{color:#8a8173;font-style:italic;}',
+  '.hc-note{margin:18px 0;border:1px solid #e4dccf;border-radius:10px;background:#faf7ef;}',
+  '.hc-note>.hc-note-summary{display:flex;align-items:center;gap:7px;min-height:34px;padding:7px 12px;color:#6b5f74;font:600 12px/1.4 -apple-system,Segoe UI,Inter,sans-serif;cursor:pointer;list-style:none;user-select:none;}',
+  '.hc-note>.hc-note-summary::-webkit-details-marker{display:none;}',
+  '.hc-note>.hc-note-summary::marker{content:"";}',
+  '.hc-note-caret{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;flex:none;color:#8a7ab3;}',
+  '.hc-note-caret::before{content:"▸";display:block;font-size:10px;line-height:1;transition:transform .15s ease;}',
+  '.hc-note[open]>.hc-note-summary .hc-note-caret::before{transform:rotate(90deg);}',
+  '.hc-note-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+  '.hc-note-body{padding:2px 14px 10px;border-top:1px solid #ece5d9;color:#3f3a46;}',
+  '.hc-note-body>:first-child{margin-top:10px;}',
+  '.hc-note-empty{margin:10px 0 4px;color:#948a7d;font-size:12px;}',
 ].join('\n');
 
 /** Convert a Markdown document page into a standalone HTML page. */

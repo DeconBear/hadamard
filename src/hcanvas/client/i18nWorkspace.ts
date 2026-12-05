@@ -108,7 +108,7 @@ export const WORKSPACE_ZH: Record<string, string> = {
   '+ Code': '+ 代码',
   '+ Markdown': '+ Markdown',
   'Shift+Enter run · Ctrl/Cmd+Enter stay · Alt+Enter add code': 'Shift+Enter 运行 · Ctrl/Cmd+Enter 原地运行 · Alt+Enter 添加代码',
-  'Ctrl/Cmd+Shift+Enter run all · Ctrl+↑↓ move cell · click a formula or image to edit': 'Ctrl/Cmd+Shift+Enter 全部运行 · Ctrl+↑↓ 移动单元 · 点击公式或图片进行编辑',
+  'Ctrl/Cmd+Shift+Enter run all · Ctrl+↑↓ move cell · click a formula to select, double-click to edit': 'Ctrl/Cmd+Shift+Enter 全部运行 · Ctrl+↑↓ 移动单元 · 单击公式选中、双击编辑',
   'No cached Notebook outputs': '没有缓存的 Notebook 输出',
   'Output cache stats unavailable': '无法读取输出缓存统计',
   'Search this project': '搜索本项目',

@@ -2,6 +2,8 @@
 
 import { renderMathHtml } from '../markdown.js';
 import { MarkdownFormulaEditor } from './formulaEditor.js';
+import { installMathClipboard } from './mathClipboard.js';
+import { createNoteBlock, installNoteInteractions } from './markdownNotes.js';
 import { esc } from './utils.js';
 import { notebookFigurePosition } from './notebookFigurePosition.js';
 
@@ -26,13 +28,14 @@ const COMMANDS: Command[] = [
   { id: 'task', label: 'Task list', icon: '☑', group: 'Common' },
   { id: 'table', label: 'Table', icon: '▦', group: 'Common' },
   { id: 'highlight', label: 'Highlight', icon: '▮', group: 'Common' },
+  { id: 'note', label: 'Note block', icon: '▤', group: 'Common' },
   { id: 'formula', label: 'Formula', icon: 'fx', group: 'Common' },
 ];
 
 
 const COMMAND_ZH: Record<string, string> = {
   text: '文本', h1: '标题 1', h2: '标题 2', h3: '标题 3', ol: '有序列表', ul: '无序列表',
-  code: '代码块', quote: '引用', divider: '分割线', link: '链接', task: '任务列表', table: '表格', highlight: '高亮', formula: '公式',
+  code: '代码块', quote: '引用', divider: '分割线', link: '链接', task: '任务列表', table: '表格', highlight: '高亮', note: '笔记块', formula: '公式',
   'figure:svg': 'SVG 示意图', 'figure:html': '交互 HTML',
 };
 
@@ -98,7 +101,6 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   let activeEditable: HTMLElement | null = null;
   root.querySelectorAll<HTMLElement>('.hc-math-inline[data-tex], .hc-math-block[data-tex]').forEach(math => {
     math.contentEditable = 'false';
-    math.style.userSelect = 'none';
   });
   let menu: HTMLElement | null = null;
   let items: Command[] = [];
@@ -187,10 +189,9 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
       }
     }
     const math = doc.createElement('span');
-    math.className = 'hc-math-inline';
+    math.className = 'hc-math hc-math-inline';
     math.dataset.tex = 'E = mc^2';
     math.contentEditable = 'false';
-    math.style.userSelect = 'none';
     math.innerHTML = renderMathHtml(math.dataset.tex, false);
     const caretSpace = doc.createTextNode('\u200B');
     range.insertNode(caretSpace);
@@ -280,6 +281,14 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
         replaceBlock(block, p);
         const sel = doc.getSelection();
         if (sel) { const range = doc.createRange(); range.selectNodeContents(mark); sel.removeAllRanges(); sel.addRange(range); }
+        return;
+      }
+      case 'note': {
+        const details = createNoteBlock(doc, language);
+        block.replaceWith(details);
+        closeMenu();
+        placeCaret(details.querySelector<HTMLElement>('.hc-note-body') || details);
+        emit();
         return;
       }
       case 'formula': insertFormula(block, menuQuery); return;
@@ -406,28 +415,67 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     if (event.key === 'Escape') { event.preventDefault(); closeMenu(); return; }
   };
 
+  const clearMathSelection = (): void => {
+    doc.querySelectorAll('.hc-math-selected').forEach(node => node.classList.remove('hc-math-selected'));
+  };
+  const selectMath = (math: HTMLElement): void => {
+    clearMathSelection();
+    math.classList.add('hc-math-selected');
+    const selection = doc.getSelection();
+    if (!selection) return;
+    const range = doc.createRange();
+    range.selectNode(math);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+  const formulaAt = (event: Event): HTMLElement | null => {
+    const math = (event.target as Element)?.closest?.('.hc-math[data-tex]') as HTMLElement | null;
+    return math && root.contains(math) ? math : null;
+  };
   const onClick = (event: MouseEvent): void => {
-    const math = (event.target as Element)?.closest?.('.hc-math-inline[data-tex], .hc-math-block[data-tex]') as HTMLElement | null;
-    if (!math || !root.contains(math) || options.openFormula) return;
+    const math = formulaAt(event);
+    if (!math || options.openFormula) return;
     event.preventDefault();
     event.stopPropagation();
+    // Click selects the formula object; double-click opens the LaTeX editor.
+    if (!math.classList.contains('hc-math-selected')) selectMath(math);
+  };
+  const onDoubleClick = (event: MouseEvent): void => {
+    const math = formulaAt(event);
+    if (!math || options.openFormula) return;
+    event.preventDefault();
+    event.stopPropagation();
+    clearMathSelection();
     openFormula(math);
   };
-
   const onPointerdown = (event: PointerEvent): void => {
     if (menu && !menu.contains(event.target as Node)) closeMenu();
+    if (!(event.target as Element)?.closest?.('.hc-math')) clearMathSelection();
   };
-
+  const onSelectionChange = (): void => {
+    const selection = doc.getSelection();
+    if (!selection || selection.isCollapsed) clearMathSelection();
+  };
+  const disposeClipboard = options.openFormula ? null : installMathClipboard(doc);
+  // The notebook installs its own note interactions (it must commit through the
+  // notebook cell model); only standalone Markdown surfaces need this copy.
+  const disposeNotes = options.openFormula ? null : installNoteInteractions(doc, { onChange: () => emit() });
   doc.addEventListener('input', onInput);
   doc.addEventListener('keydown', onKeydown, true);
   doc.addEventListener('click', onClick);
+  doc.addEventListener('dblclick', onDoubleClick);
   doc.addEventListener('pointerdown', onPointerdown, true);
+  doc.addEventListener('selectionchange', onSelectionChange);
   parent.postMessage({ type: 'hcanvas:wysiwyg-ready', pageId }, '*');
   return () => {
     closeMenu();
+    disposeClipboard?.();
+    disposeNotes?.();
     doc.removeEventListener('input', onInput);
     doc.removeEventListener('keydown', onKeydown, true);
     doc.removeEventListener('click', onClick);
+    doc.removeEventListener('dblclick', onDoubleClick);
     doc.removeEventListener('pointerdown', onPointerdown, true);
+    doc.removeEventListener('selectionchange', onSelectionChange);
   };
 }

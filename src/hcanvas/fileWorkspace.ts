@@ -61,6 +61,8 @@ export interface HcFileContent {
   content: string;
   language: string;
   preview: HcFilePreview;
+  /** True when a text file exceeds the inline-edit limit; content is omitted but the file can still be previewed (HTML) or opened from disk. */
+  oversized?: boolean;
   /** Content hash for text files; used as an optimistic concurrency token. */
   hash?: string;
   /** File mtime in milliseconds at read time. */
@@ -88,8 +90,11 @@ function contentHash(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
+// Inline text editing is capped because the content is transported as JSON and
+// edited in CodeMirror. Viewing is not capped: HTML (and PDF) previews stream
+// the file from disk, so a 40 MB report opens without loading 40 MB into the editor.
 const MAX_EDITABLE = 4 * 1024 * 1024;
-const MAX_PREVIEW = 64 * 1024 * 1024;
+const MAX_PREVIEW = 512 * 1024 * 1024;
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.ico', '.bmp', '.avif']);
 const OFFICE_EXTENSIONS = new Set(['.doc', '.docx', '.odt', '.rtf', '.ppt', '.pptx', '.odp', '.xls', '.xlsx', '.ods']);
 // Hidden is a browser affordance, not a file-system rule: show dotfiles/dotfolders.
@@ -269,9 +274,9 @@ export class HcFileService {
     if (!info.isFile()) throw new HcValidationError('Not a file');
     const ext = path.extname(filePath).toLowerCase();
     const preview = previewFor(filePath);
-    if (info.size > MAX_PREVIEW) throw new HcValidationError('File is too large to preview (max 64 MB)');
-    if (preview === 'text' && info.size > MAX_EDITABLE) throw new HcValidationError('File is too large to edit (max 4 MB)');
-    const buffer = preview === 'text' ? await readFile(filePath) : Buffer.alloc(0);
+    if (info.size > MAX_PREVIEW) throw new HcValidationError('File is too large to preview (max 512 MB)');
+    const oversized = preview === 'text' && info.size > MAX_EDITABLE;
+    const buffer = preview === 'text' && !oversized ? await readFile(filePath) : Buffer.alloc(0);
     const binary = preview !== 'text' || buffer.includes(0);
     const resolvedPreview: HcFilePreview = preview === 'text' && binary ? 'binary' : preview;
     return {
@@ -280,10 +285,11 @@ export class HcFileService {
       ext,
       size: info.size,
       binary,
-      content: binary ? '' : buffer.toString('utf8'),
+      content: binary || oversized ? '' : buffer.toString('utf8'),
       language: preview === 'text' ? languageFor(filePath) : ext.replace(/^\./, '') || 'file',
       preview: resolvedPreview,
-      ...(binary ? {} : { hash: contentHash(buffer), mtime: info.mtimeMs }),
+      ...(oversized ? { oversized: true } : {}),
+      ...(binary || oversized ? {} : { hash: contentHash(buffer), mtime: info.mtimeMs }),
     };
   }
 

@@ -22,6 +22,8 @@ export interface NotebookEditorOptions {
   onAddToCanvas?(cellId: string): void;
   onCellChange?(cellId?: string): void;
   initialFocusCellId?: string;
+  /** Rename the backing page/file. Omit to render the title read-only. */
+  onRename?(name: string): Promise<boolean> | boolean;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
@@ -29,4 +31,6 @@ export interface NotebookEditorHandle {
   dispose(): void;
   flush(force?: boolean): Promise<void>;
   runAll(): Promise<void>;
+  /** Keep the toolbar title in sync when the page is renamed elsewhere (F2/Inspector). */
+  setTitle?(name: string): void;
 }

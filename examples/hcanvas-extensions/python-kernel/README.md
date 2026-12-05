@@ -29,6 +29,14 @@ completion and documentation tooltips. Captured figures are closed after their
 PNG is emitted. Formula popovers can also generate optional SymPy code; SymPy
 is required only when those generated cells are run.
 
+### Video outputs
+
+Use `display_video(path)` (or `hc_display_video(path)`) to show a local MP4,
+WebM or Ogg file directly in the cell output. Relative paths resolve against the
+kernel process working directory; absolute paths also work. The video is
+persisted as a workspace asset and survives reloads and HTML export. The inline
+limit is 12 MB per video.
+
 ## Files
 
 - `manifest.json` — kernel + sidecar declarations.

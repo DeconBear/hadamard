@@ -154,6 +154,32 @@ function locationJson(target: HcAgentTarget): string {
   return JSON.stringify(agentTargetLocation(target)).replace(/[$`%!]/gu, character => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'));
 }
 
+/**
+ * The two copyable CLI entry points used by the Inspector and sidebar menus.
+ *
+ * A document command prints the document outline; a page command prints that
+ * page (including Notebook cells or canvas blocks). Both carry --workspace so
+ * an agent running in any directory reconnects to the Hcanvas window that owns
+ * the item. They deliberately contain no service token or selection JSON.
+ */
+export function documentCliCommand(docId: string, options: { workspace?: string } = {}): string {
+  const route = options.workspace ? ' --workspace ' + quoted(options.workspace) : '';
+  return 'hcanvas read ' + quoted(docId) + route + ' --format outline --pretty';
+}
+
+export function pageCliCommand(docId: string, pageId: string, options: { workspace?: string } = {}): string {
+  const route = options.workspace ? ' --workspace ' + quoted(options.workspace) : '';
+  return 'hcanvas read ' + quoted(docId) + route + ' --page ' + quoted(pageId) + ' --format page --pretty';
+}
+
+export function agentTargetDocumentCli(target: HcAgentTarget, options: { workspace?: string } = {}): string {
+  return documentCliCommand(target.document.id, options);
+}
+
+export function agentTargetPageCli(target: HcAgentTarget, options: { workspace?: string } = {}): string {
+  return pageCliCommand(target.document.id, target.page.id, options);
+}
+
 export function agentTargetLocationCli(target: HcAgentTarget, options: { workspace?: string } = {}): string {
   const route = options.workspace ? ' --workspace ' + quoted(options.workspace) : '';
   return 'hcanvas agent tree' + route + ' --target ' + quoted(locationJson(target)) + ' --activate --pretty';

@@ -29,6 +29,24 @@ completion and documentation tooltips. Captured figures are closed after their
 PNG is emitted. Formula popovers can also generate optional SymPy code; SymPy
 is required only when those generated cells are run.
 
+### Video outputs
+
+Use `display_video(path)` (or `hc_display_video(path)`) to show a local MP4,
+WebM or Ogg file directly in the cell output:
+
+```python
+import subprocess
+subprocess.run(["manim", "-ql", "scene.py", "Demo"], check=True)
+display_video("media/videos/scene/480p15/Demo.mp4")
+```
+
+Relative paths resolve against the kernel process working directory; absolute
+paths also work. A Manim scene rendered in-process can pass
+`scene.renderer.file_writer.movie_file_path`. Videos are embedded as base64 and
+then persisted as workspace assets, so they survive reloads and appear in HTML
+export. The inline limit is 12 MB per video; render a shorter or lower-resolution
+clip for larger files.
+
 ## Files
 
 - `manifest.json` — kernel + sidecar declarations.

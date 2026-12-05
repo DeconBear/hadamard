@@ -287,6 +287,8 @@ export interface HcKernelLimits {
   maxStreamChunkBytes: number;
   /** Single MIME value cap (SPEC-8.4: 2 MB). */
   maxMimeValueBytes: number;
+  /** Video MIME value cap; base64 text length, not decoded bytes. */
+  maxVideoBytes: number;
   /** text/html cap (SPEC-8.4: 256 KB). */
   maxHtmlBytes: number;
   /** application/json cap (SPEC-8.4: 1 MB). */
@@ -304,9 +306,10 @@ export const KERNEL_LIMIT_DEFAULTS: Readonly<HcKernelLimits> = Object.freeze({
   interruptGraceMs: 3_000,
   sigintGraceMs: 5_000,
   killGraceMs: 5_000,
-  maxOutputBytes: 8 * 1024 * 1024,
+  maxOutputBytes: 24 * 1024 * 1024,
   maxStreamChunkBytes: 64 * 1024,
   maxMimeValueBytes: 2 * 1024 * 1024,
+  maxVideoBytes: 16 * 1024 * 1024,
   maxHtmlBytes: 256 * 1024,
   maxJsonBytes: 1024 * 1024,
   maxDisplays: 100,
@@ -323,6 +326,7 @@ export const KERNEL_LIMIT_CAPS: Readonly<HcKernelLimits> = Object.freeze({
   maxOutputBytes: 64 * 1024 * 1024,
   maxStreamChunkBytes: 256 * 1024,
   maxMimeValueBytes: 16 * 1024 * 1024,
+  maxVideoBytes: 32 * 1024 * 1024,
   maxHtmlBytes: 2 * 1024 * 1024,
   maxJsonBytes: 8 * 1024 * 1024,
   maxDisplays: 1_000,

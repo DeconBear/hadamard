@@ -1,7 +1,7 @@
 import type { HcDocument } from '../types.js';
 import type { NotebookEditorCell } from '../notebook/types.js';
 import { notebookReferenceFromData } from '../notebook/references.js';
-import { HC_SELECTION_EVENT, HcSelectionError, type HcSelectionInput, type HcSelectionItem, type HcSelectionSource } from '../agent/selectionTypes.js';
+import { HcSelectionError, type HcSelectionInput, type HcSelectionItem } from '../agent/selectionTypes.js';
 
 function label(source: string | undefined, fallback: string): string {
   return source?.split(/\r?\n/u).find(line => line.trim())?.trim().slice(0, 160) || fallback;
@@ -43,11 +43,4 @@ export function canvasSelectionInput(doc: HcDocument, pageId: string, blockIds: 
     revision: doc.revision,
     items: canvasSelectionItems(doc, pageId, blockIds),
   };
-}
-
-export function requestNotebookAgentHandoff(host: HTMLElement, source: HcSelectionSource, cells: NotebookEditorCell[]): void {
-  host.dispatchEvent(new CustomEvent<HcSelectionInput>(HC_SELECTION_EVENT, {
-    bubbles: true,
-    detail: { source, revision: 0, items: notebookSelectionItems(cells) },
-  }));
 }

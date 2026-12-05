@@ -26,8 +26,8 @@ const NOUN_ZH: Record<ListSelectionOptions['noun'], string> = { canvas: '画布'
 function actionLabel(action: 'delete' | 'duplicate', noun: ListSelectionOptions['noun'], count: number): string {
   const nounZh = NOUN_ZH[noun];
   if (getLanguage() === 'zh') {
-    const verb = action === 'delete' ? '删除' : '复制';
-    return count <= 1 ? verb + nounZh : verb + ' ' + count + ' 个' + nounZh;
+    if (action === 'duplicate') return count <= 1 ? '创建' + nounZh + '副本' : '创建 ' + count + ' 个' + nounZh + '副本';
+    return count <= 1 ? '删除' + nounZh : '删除 ' + count + ' 个' + nounZh;
   }
   const nounEn = noun + (count === 1 ? '' : 's');
   return (action === 'delete' ? 'Delete ' : 'Duplicate ') + (count === 1 ? nounEn : count + ' ' + nounEn);

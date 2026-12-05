@@ -86,6 +86,9 @@ if (!gotLock) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        // Chromium's built-in PDF viewer is exposed as a plugin. Enabling it
+        // gives PDF files the native continuous-scroll/zoom/search experience.
+        plugins: true,
       },
     });
     const entry: ProjectWindow = { window, server, workspace, project };
@@ -212,7 +215,7 @@ if (!gotLock) {
           icon: appIcon,
           show: false,
           autoHideMenuBar: true,
-          webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+          webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
         });
         const entry: ProjectWindow = { window, server, workspace: initialWorkspace, project: null };
         projectWindows.set(initialWorkspace, entry);

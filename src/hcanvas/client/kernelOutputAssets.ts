@@ -22,23 +22,28 @@ export async function persistKernelOutputAssets(
   if (!ref.sessionId || !ref.executionId) return outputs;
   const result: HcStoredOutput[] = [];
   for (const output of outputs) {
-    if (output.kind !== 'image' || output.assetId || output.mime === 'image/svg+xml') {
+    if ((output.kind !== 'image' && output.kind !== 'video') || output.assetId || (output.kind === 'image' && output.mime === 'image/svg+xml')) {
       result.push(output);
       continue;
     }
-    const match = /^data:(image\/(?:png|jpeg));base64,(.+)$/s.exec(output.url);
+    const match = /^data:((?:image\/(?:png|jpeg))|(?:video\/(?:mp4|webm|ogg)));base64,(.+)$/s.exec(output.url);
     if (!match) {
       result.push(output);
       continue;
     }
+    const mime = match[1];
+    const extension = mime === 'image/png' ? 'png'
+      : mime === 'image/jpeg' ? 'jpg'
+        : mime === 'video/mp4' ? 'mp4'
+          : mime === 'video/webm' ? 'webm' : 'ogv';
     try {
       const created = await deps.request<{ asset?: { id?: string; url?: string; mime?: string; size?: number } }>('/api/kernel-outputs', {
         method: 'POST',
         body: JSON.stringify({
           sessionId: ref.sessionId,
           executionId: ref.executionId,
-          mime: match[1],
-          name: 'kernel-output.' + (match[1] === 'image/png' ? 'png' : 'jpg'),
+          mime,
+          name: 'kernel-output.' + extension,
           base64: match[2],
         }),
       });
