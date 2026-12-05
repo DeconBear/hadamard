@@ -11,6 +11,7 @@ The format is based on Keep a Changelog, with automated updates from GitHub Rele
 - Add the standalone minimal **Hadamard Harness** product: a dedicated composition root and UI for one focused workspace task, with exactly six tools (Read/Glob/Grep/Edit/Write/Bash), AGENTS.md-only project context, real streaming provider calls, approval/stop, durable Task/Run/Event storage, restart recovery, and a review drawer for git diff, file checkpoints and host-run verification evidence
 - Add runtime workspace switching to the standalone Harness: native Electron folder picker, web/recent-workspace dialog, per-workspace task/run/checkpoint isolation, and a persisted recent-workspace index
 - Add a configured-model picker to the standalone Harness (default, min/medium/max tiers and fallback) with per-task model selection and model-aware run retry
+- Harden the standalone Harness local-only mode: restore the last recent workspace on launch, accept quoted and `~` folder paths, auto-migrate the earlier single-workspace data layout, use a consistent workspace dialog with a native Electron Browse action, and fix cancellation races while an approval is being finalized
 - Add the dedicated Electron shell and loopback-token HTTP UI launched by `hadamard-harness`; the existing full-suite `hadamard-gui --surface harness` module window remains available separately
 - Add Harness contract, tool-policy, approval, cancellation, checkpoint, restart-recovery and browser E2E coverage, plus `build:harness` and `test:harness:e2e` scripts
 

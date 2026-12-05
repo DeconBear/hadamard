@@ -13,17 +13,18 @@ const staticDir = process.env.HADAMARD_HARNESS_STATIC_DIR
 
 interface DesktopArgs {
   workdir: string;
+  workdirExplicit: boolean;
   port: number;
   dataDir?: string;
   permissionMode?: string;
 }
 
 function parseArgs(argv: readonly string[]): DesktopArgs {
-  const args: DesktopArgs = { workdir: process.cwd(), port: 0 };
+  const args: DesktopArgs = { workdir: process.cwd(), workdirExplicit: false, port: 0 };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     const next = (): string => argv[++index] ?? '';
-    if (arg === '--workdir' || arg === '-w') args.workdir = path.resolve(next());
+    if (arg === '--workdir' || arg === '-w') { args.workdir = path.resolve(next()); args.workdirExplicit = true; }
     else if (arg === '--port' || arg === '-p') args.port = Number(next()) || 0;
     else if (arg === '--data-dir') args.dataDir = path.resolve(next());
     else if (arg === '--permission-mode') args.permissionMode = next();
@@ -61,6 +62,7 @@ async function createWindow(): Promise<void> {
     workspace: args.workdir,
     port: args.port,
     staticDir,
+    preferRecentWorkspace: !args.workdirExplicit,
     ...(args.dataDir ? { dataDir: args.dataDir } : {}),
     ...(args.permissionMode === 'default' || args.permissionMode === 'acceptEdits' || args.permissionMode === 'bypassPermissions'
       ? { permissionMode: args.permissionMode }

@@ -8,6 +8,7 @@ import { createFakeHarnessProvider } from './fakeProvider.js';
 
 interface Args {
   workdir: string;
+  workdirExplicit: boolean;
   host: string;
   port: number;
   open: boolean;
@@ -18,11 +19,11 @@ interface Args {
 }
 
 function parseArgs(argv: readonly string[]): Args {
-  const args: Args = { workdir: process.cwd(), host: '127.0.0.1', port: 0, open: false, fakeProvider: false, help: false };
+  const args: Args = { workdir: process.cwd(), workdirExplicit: false, host: '127.0.0.1', port: 0, open: false, fakeProvider: false, help: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     const next = (): string => argv[++index] ?? '';
-    if (arg === '--workdir' || arg === '-w') args.workdir = path.resolve(next());
+    if (arg === '--workdir' || arg === '-w') { args.workdir = path.resolve(next()); args.workdirExplicit = true; }
     else if (arg === '--host') args.host = next();
     else if (arg === '--port' || arg === '-p') args.port = Number(next()) || 0;
     else if (arg === '--data-dir') args.dataDir = path.resolve(next());
@@ -77,8 +78,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       port: args.port,
       ...(args.dataDir ? { dataDir: args.dataDir } : {}),
       ...(permissionMode ? { permissionMode } : {}),
+      preferRecentWorkspace: !args.workdirExplicit,
       ...(args.fakeProvider || process.env.HADAMARD_HARNESS_FAKE_PROVIDER === '1'
-        ? { provider: createFakeHarnessProvider(), providerModel: 'fake-model' }
+        ? { provider: createFakeHarnessProvider(), providerModel: 'fake-model', providerModels: ['fake-model', 'fake-model-alt'] }
         : {}),
     });
     const urlWithToken = server.url + '?token=' + encodeURIComponent(server.token);

@@ -69,7 +69,7 @@ npx hadamard-harness --web --workdir <目录>
 
 ### 工作区选择
 
-点击左侧栏的 **Change** 打开另一个文件夹。桌面应用使用原生文件夹选择器；Web UI 也支持输入路径，并记住最近工作区。最近列表保存在 `~/.hadamard/harness/workspaces.json`。切换工作区会切换任务列表与 Agent 的工作目录；原工作区的任务仍保存在原目录下。
+点击左侧栏的 **Change** 打开另一个文件夹。对话框支持普通路径、带引号的 Windows 路径与 `~` 家目录路径；桌面端还提供原生 **Browse…** 文件夹选择器。最近工作区会被记住，并在下次本地启动（未显式传 `--workdir`）时自动恢复最后一个工作区。最近列表保存在 `~/.hadamard/harness/workspaces.json`。切换工作区会切换任务列表与 Agent 的工作目录；原工作区的任务仍保存在原目录下。
 
 ### 模型选择
 
@@ -77,11 +77,11 @@ npx hadamard-harness --web --workdir <目录>
 
 ### 存储位置
 
-每个工作区在 `~/.hadamard/harness/workspaces/<工作区哈希>/` 下拥有独立数据目录，包含 `harness.sqlite`、Checkpoints 与被截断命令输出的 Artifacts。工作区本身不会被当作数据库目录。最近工作区索引位于 `~/.hadamard/harness/workspaces.json`。测试时可使用 `--data-dir` 移动整个数据根。
+每个工作区在 `~/.hadamard/harness/workspaces/<工作区哈希>/` 下拥有独立数据目录，包含 `harness.sqlite`、Checkpoints 与被截断命令输出的 Artifacts。工作区本身不会被当作数据库目录。最近工作区索引位于 `~/.hadamard/harness/workspaces.json`。重新打开工作区时，旧版单工作区布局的数据会自动迁移。测试时可使用 `--data-dir` 移动整个数据根。
 
 ### 安全边界
 
-独立 Harness 面向可信本地工作：
+独立 Harness **仅支持本地模式**，没有云端执行模式；它面向可信本地工作：
 
 - HTTP 服务只绑定 `127.0.0.1`，每个 API 请求都需要随机会话 token。
 - 文件工具被限制在工作区内，路径逃逸会被拒绝。

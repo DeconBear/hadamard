@@ -30,6 +30,9 @@ export interface HarnessServerOptions {
   staticDir?: string;
   token?: string;
   permissionMode?: HarnessPermissionMode;
+  /** Open the last recent workspace on startup when no explicit workspace was requested. */
+  preferRecentWorkspace?: boolean;
+  providerModels?: string[];
   /** Test/embedding hook: deterministic model provider. */
   provider?: ModelProvider;
   providerModel?: string;
@@ -45,7 +48,9 @@ export async function startHarnessServer(options: HarnessServerOptions): Promise
     ...(options.dataDir ? { dataDir: options.dataDir } : {}),
     ...(options.provider ? { provider: options.provider } : {}),
     ...(options.providerModel ? { providerModel: options.providerModel } : {}),
+    ...(options.providerModels ? { providerModels: options.providerModels } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+    ...(options.preferRecentWorkspace ? { preferRecentWorkspace: true } : {}),
   });
   const initial = manager.state();
   const workspace = initial.workspace;

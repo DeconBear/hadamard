@@ -69,7 +69,7 @@ This prints one JSON line with `url`, `token` and `uiUrl`, then serves the same 
 
 ### Workspace selection
 
-Use **Change** in the left rail to open another folder. The desktop app uses a native folder dialog; the web UI also accepts a path and remembers recent workspaces. The recent list is stored in `~/.hadamard/harness/workspaces.json`. Switching workspaces changes the task list and the agent's working directory; existing tasks remain stored under their original workspace.
+Use **Change** in the left rail to open another folder. The dialog accepts a path, quoted Windows paths, and `~` home paths, and the desktop app also offers a native **Browse…** folder picker. Recent workspaces are remembered and the last one is restored on the next local launch when no explicit `--workdir` is given. The recent list is stored in `~/.hadamard/harness/workspaces.json`. Switching workspaces changes the task list and the agent's working directory; existing tasks remain stored under their original workspace.
 
 ### Model selection
 
@@ -77,11 +77,11 @@ The composer model picker lists the configured model and any configured `min` / 
 
 ### Storage
 
-Each workspace gets a data directory under `~/.hadamard/harness/workspaces/<workspace-hash>/` containing `harness.sqlite`, checkpoints and truncated-command artifacts. The workspace itself is never used as the database location. The recent-workspace index lives at `~/.hadamard/harness/workspaces.json`. Use `--data-dir` to move this root for isolated testing.
+Each workspace gets a data directory under `~/.hadamard/harness/workspaces/<workspace-hash>/` containing `harness.sqlite`, checkpoints and truncated-command artifacts. The workspace itself is never used as the database location. The recent-workspace index lives at `~/.hadamard/harness/workspaces.json`. Data from the earlier single-workspace layout is migrated automatically when a workspace is reopened. Use `--data-dir` to move this root for isolated testing.
 
 ### Security boundary
 
-The standalone Harness is designed for trusted local work:
+The standalone Harness is **local-only**; it has no cloud execution mode. It is designed for trusted local work:
 
 - The HTTP server binds to `127.0.0.1` and every API request requires a random per-session token.
 - File tools are constrained to the workspace; path escapes are rejected.

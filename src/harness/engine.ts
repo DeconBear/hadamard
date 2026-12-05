@@ -47,6 +47,7 @@ export interface HarnessEngineOptions {
   /** Test/embedding hook: use a deterministic provider instead of local settings. */
   provider?: ModelProvider;
   providerModel?: string;
+  providerModels?: string[];
 }
 
 export interface HarnessEngine {
@@ -64,7 +65,7 @@ export interface HarnessEngine {
 
 export async function createHarnessEngine(options: HarnessEngineOptions): Promise<HarnessEngine> {
   const model = options.provider
-    ? createHarnessModelFromProvider(options.provider, options.providerModel ?? 'fake-model')
+    ? createHarnessModelFromProvider(options.provider, options.providerModel ?? 'fake-model', options.providerModels ?? [])
     : await createHarnessModel({ workDir: options.workspace, model: options.model });
   const services = new RuntimeServices();
   services.register('sessions', { factory: () => new HarnessRuntimeSessionStore(options.storage) });

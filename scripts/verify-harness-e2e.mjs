@@ -210,7 +210,7 @@ async function main() {
   // Workspace and model selection in the shell.
   await secondPage.waitForTimeout(900);
   const modelOptions = await secondPage.locator('#modelSelect option').evaluateAll(options => options.map(option => option.value));
-  assert('Model picker exposes the configured model', modelOptions.includes('fake-model'), modelOptions.join(','));
+  assert('Model picker exposes configured models', modelOptions.includes('fake-model') && modelOptions.includes('fake-model-alt'), modelOptions.join(','));
 
   const secondWorkspace = path.join(workspace, 'second-project');
   await mkdir(secondWorkspace, { recursive: true });
@@ -221,10 +221,15 @@ async function main() {
   await secondPage.waitForFunction(() => document.querySelector('#taskCount')?.textContent?.trim() === '0');
   assert('Workspace picker switches to a new workspace', (await secondPage.locator('#taskCount').innerText()).trim() === '0');
 
+  await secondPage.locator('#modelSelect').selectOption('fake-model-alt');
   await secondPage.locator('#composerInput').fill('a task in the second workspace');
   await secondPage.locator('#sendBtn').click();
   await secondPage.waitForFunction(() => document.querySelector('#taskStatus')?.textContent?.includes('In review'));
   assert('Task created in the second workspace', (await secondPage.locator('#taskCount').innerText()).trim() === '1');
+  assert('Selected model is applied to the new task', (await secondPage.locator('#metaModel').innerText()).trim() === 'fake-model-alt', await secondPage.locator('#metaModel').innerText());
+  const workspaceBState = await (await fetch(secondBase + '/api/state', { headers: { 'x-harness-token': secondToken } })).json();
+  const workspaceBTask = workspaceBState.tasks.find(task => task.goal === 'a task in the second workspace');
+  assert('Selected model is persisted on the task', workspaceBTask?.model === 'fake-model-alt', JSON.stringify(workspaceBTask?.model));
   await secondPage.locator('#acceptBtn').click();
   await secondPage.waitForFunction(() => document.querySelector('#taskStatus')?.textContent?.includes('Completed'));
 

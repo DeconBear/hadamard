@@ -395,6 +395,7 @@ function collectDom() {
     workspaceInput: byId<HTMLInputElement>('workspaceInput'),
     workspaceBrowseBtn: byId<HTMLButtonElement>('workspaceBrowseBtn'),
     workspaceRecent: byId<HTMLDivElement>('workspaceRecent'),
+    workspaceWarning: byId<HTMLParagraphElement>('workspaceWarning'),
     workspaceError: byId<HTMLParagraphElement>('workspaceError'),
     workspaceCloseBtn: byId<HTMLButtonElement>('workspaceCloseBtn'),
     workspaceCancelBtn: byId<HTMLButtonElement>('workspaceCancelBtn'),
@@ -716,7 +717,7 @@ function renderWorkspaceRecent(): void {
     button.appendChild(make('small', '', workspace.path));
     button.addEventListener('click', () => {
       dom.workspaceInput.value = workspace.path;
-      void switchWorkspace(workspace.path);
+      dom.workspaceInput.focus();
     });
     dom.workspaceRecent.appendChild(button);
   }
@@ -739,6 +740,15 @@ function setWorkspaceError(message: string | null): void {
 function openWorkspaceModal(): void {
   workspaceModalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   dom.workspaceInput.value = harnessState?.workspace ?? '';
+  const activeTask = headerTask();
+  const activeStatus = activeTask ? asTaskStatus(activeTask.status) : null;
+  if (isTaskActive(activeStatus)) {
+    dom.workspaceWarning.textContent = 'A run is active in this workspace. Switching only hides it; it keeps running. Stop it first if you do not want that.';
+    dom.workspaceWarning.classList.remove('hidden');
+  } else {
+    dom.workspaceWarning.textContent = '';
+    dom.workspaceWarning.classList.add('hidden');
+  }
   setWorkspaceError(null);
   dom.workspaceOpenBtn.disabled = false;
   dom.workspaceCancelBtn.disabled = false;
@@ -758,17 +768,7 @@ function closeWorkspaceModal(): void {
   workspaceModalReturnFocus = null;
 }
 
-async function chooseWorkspace(): Promise<void> {
-  const picker = window.harnessDesktop?.pickWorkspace;
-  if (picker) {
-    try {
-      const selected = await picker();
-      if (selected) await switchWorkspace(selected);
-    } catch (error) {
-      showToast('Could not open the folder picker: ' + errorMessage(error), 'error');
-    }
-    return;
-  }
+function chooseWorkspace(): void {
   openWorkspaceModal();
 }
 

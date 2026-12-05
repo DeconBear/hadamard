@@ -52,7 +52,13 @@ export async function createHarnessModel(options: { workDir: string; model?: str
   };
 }
 
-export function createHarnessModelFromProvider(provider: ModelProvider, modelLabel: string): HarnessModelSelection {
+export function createHarnessModelFromProvider(provider: ModelProvider, modelLabel: string, extraModels: readonly string[] = []): HarnessModelSelection {
+  const models: HarnessModelOption[] = [];
+  for (const candidate of [modelLabel, ...extraModels]) {
+    const value = candidate.trim();
+    if (!value || models.some(item => item.model === value)) continue;
+    models.push({ model: value, label: value, provider: provider.id, ...(value === modelLabel ? { isDefault: true } : {}) });
+  }
   return {
     registry: new ModelRegistry([provider]),
     model: createModelRef(provider.id, modelLabel),
@@ -60,6 +66,6 @@ export function createHarnessModelFromProvider(provider: ModelProvider, modelLab
     providerLabel: provider.id,
     defaultModel: modelLabel,
     providerId: provider.id,
-    models: [{ model: modelLabel, label: modelLabel, provider: provider.id, isDefault: true }],
+    models,
   };
 }

@@ -69,6 +69,7 @@ function normalizeModel(value: unknown): string | undefined {
 
 export class HarnessTaskService {
   private readonly activeRuns = new Map<string, ActiveRun>();
+  private readonly cancelRequested = new Set<string>();
   private readonly listeners = new Set<HarnessEventListener>();
 
   constructor(private readonly options: HarnessTaskServiceOptions) {}
@@ -216,21 +217,32 @@ export class HarnessTaskService {
       this.updateTaskStatus(task, 'cancelled');
       return { ok: true };
     }
-    const active = this.activeRuns.get(task.currentRunId);
+    const run = this.options.storage.getRun(task.currentRunId);
+    if (!run) return { ok: true };
+    const active = this.activeRuns.get(run.id);
     if (active) {
-      active.handle.cancel('Cancelled by user.');
+      this.cancelRequested.add(run.id);
+      try { active.handle.cancel('Cancelled by user.'); } catch { /* already settled */ }
+      const current = this.options.storage.getRun(run.id);
+      if (current && (current.status === 'waiting_approval' || current.status === 'interrupted')) {
+        this.cancelRequested.delete(run.id);
+        this.finalizeCancelledRun(task, current);
+      }
       return { ok: true };
     }
-    const run = this.options.storage.getRun(task.currentRunId);
-    if (run && (run.status === 'waiting_approval' || run.status === 'interrupted' || run.status === 'running')) {
-      run.status = 'cancelled';
-      run.finishedAt = nowIso();
-      this.options.storage.updateRun(run);
-      this.options.storage.deleteRunState(run.id);
-      this.updateTaskStatus(task, 'cancelled');
-      this.emit(taskId, 'run.cancelled', { runId: run.id, reason: 'Cancelled by user.' }, run.id);
+    if (run.status === 'waiting_approval' || run.status === 'interrupted' || run.status === 'running') {
+      this.finalizeCancelledRun(task, run);
     }
     return { ok: true };
+  }
+
+  private finalizeCancelledRun(task: HarnessTask, run: HarnessRun): void {
+    run.status = 'cancelled';
+    run.finishedAt = nowIso();
+    this.options.storage.updateRun(run);
+    this.options.storage.deleteRunState(run.id);
+    this.updateTaskStatus(task, 'cancelled');
+    this.emit(task.id, 'run.cancelled', { runId: run.id, reason: 'Cancelled by user.' }, run.id);
   }
 
   async approve(taskId: string, interruptionId: string, outcome: 'approve' | 'reject', reason?: string): Promise<{ ok: true }> {
@@ -413,6 +425,10 @@ export class HarnessTaskService {
     const task = this.getTask(taskId);
     const run = this.options.storage.getRun(runId);
     if (!run) return;
+    if (this.cancelRequested.delete(runId)) {
+      this.finalizeCancelledRun(task, run);
+      return;
+    }
     run.usage = mapUsage(result.usage);
     if (result.status === 'interrupted') {
       const state = this.options.storage.loadRunState<SerializedRunState>(runId);

@@ -823,3 +823,13 @@ details[open] > .reasoning-summary::before { transform: rotate(90deg); }
 .workspace-recent button strong { font-size: 12px; font-weight: 600; }
 .workspace-recent button small { color: var(--text-faint); font-size: 10.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.workspace-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--amber-border);
+  border-radius: 6px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 11.5px;
+  line-height: 1.45;
+}

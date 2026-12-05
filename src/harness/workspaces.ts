@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 import { resolveHadamardHome } from '../config/hadamardHome.js';
@@ -36,7 +37,10 @@ export interface HarnessWorkspaceManagerOptions {
   dataDir?: string;
   provider?: ModelProvider;
   providerModel?: string;
+  providerModels?: string[];
   permissionMode?: HarnessPermissionMode;
+  /** Open the most recent workspace when it still exists instead of the supplied initial path. */
+  preferRecentWorkspace?: boolean;
 }
 
 export class HarnessWorkspaceManager {
@@ -58,6 +62,14 @@ export class HarnessWorkspaceManager {
     await mkdir(rootDir, { recursive: true });
     const manager = new HarnessWorkspaceManager(options, rootDir);
     await manager.loadRecent();
+    if (options.preferRecentWorkspace && manager.recent[0]) {
+      try {
+        await manager.openWorkspace(manager.recent[0].path, { create: false });
+        return manager;
+      } catch {
+        /* fall back to the explicit initial workspace below */
+      }
+    }
     await manager.openWorkspace(options.initialWorkspace, { create: true });
     return manager;
   }
@@ -136,6 +148,7 @@ export class HarnessWorkspaceManager {
     const dataDir = path.join(this.rootDir, 'workspaces', createHash('sha1').update(key).digest('hex').slice(0, 16));
     const artifactsDir = path.join(dataDir, 'artifacts');
     await mkdir(dataDir, { recursive: true });
+    await migrateLegacyWorkspaceData(this.rootDir, workspacePath, dataDir).catch(() => undefined);
     const storage = await HarnessStorage.open({ filePath: path.join(dataDir, 'harness.sqlite') });
     const journal = new HarnessFileJournal({ workspace: workspacePath, storageRoot: path.join(dataDir, 'checkpoints') });
     let engine: HarnessEngine;
@@ -147,6 +160,7 @@ export class HarnessWorkspaceManager {
         artifactsDir,
         ...(this.options.provider ? { provider: this.options.provider } : {}),
         ...(this.options.providerModel ? { providerModel: this.options.providerModel } : {}),
+        ...(this.options.providerModels ? { providerModels: this.options.providerModels } : {}),
       });
     } catch (error) {
       storage.close();
@@ -175,7 +189,7 @@ export class HarnessWorkspaceManager {
   }
 
   private async resolveWorkspacePath(input: string, create: boolean): Promise<string> {
-    const trimmed = String(input ?? '').trim();
+    const trimmed = expandWorkspaceInput(input);
     if (!trimmed) throw new Error('A workspace directory is required.');
     const absolute = path.resolve(trimmed);
     try {
@@ -237,6 +251,40 @@ export class HarnessWorkspaceManager {
 function workspaceKey(workspacePath: string): string {
   const resolved = path.resolve(workspacePath);
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function expandWorkspaceInput(input: string): string {
+  let value = String(input ?? '').trim();
+  if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+    value = value.slice(1, -1).trim();
+  }
+  if (value === '~') return os.homedir();
+  if (value.startsWith('~/') || value.startsWith('~\\')) return path.join(os.homedir(), value.slice(2));
+  return value;
+}
+
+/** Migrate the pre-workspace-manager single-workspace data directory (0.1 layout). */
+async function migrateLegacyWorkspaceData(rootDir: string, workspacePath: string, dataDir: string): Promise<void> {
+  try {
+    const info = await stat(path.join(dataDir, 'harness.sqlite'));
+    if (info.isFile()) return;
+  } catch { /* no new database yet */ }
+  const legacyKeys = [
+    createHash('sha1').update(path.resolve(workspacePath)).digest('hex').slice(0, 12),
+    createHash('sha1').update(workspaceKey(workspacePath)).digest('hex').slice(0, 12),
+  ];
+  for (const legacyKey of new Set(legacyKeys)) {
+    const legacyDir = path.join(rootDir, legacyKey);
+    try {
+      const legacyDatabase = await stat(path.join(legacyDir, 'harness.sqlite'));
+      if (!legacyDatabase.isFile()) continue;
+      const entries = await readdir(legacyDir);
+      for (const entry of entries) {
+        await cp(path.join(legacyDir, entry), path.join(dataDir, entry), { recursive: true, force: true });
+      }
+      return;
+    } catch { /* try the next legacy key */ }
+  }
 }
 
 async function realpathPortable(target: string): Promise<string> {

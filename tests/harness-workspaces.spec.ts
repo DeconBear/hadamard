@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { startHarnessServer, type HarnessServerHandle } from '../src/harness/server.js';
+import { HarnessWorkspaceManager } from '../src/harness/workspaces.js';
+import { HarnessStorage } from '../src/harness/storage.js';
 import { ScriptedProvider, textResponse } from './harness-test-support.js';
 
 const servers: HarnessServerHandle[] = [];
@@ -54,7 +57,7 @@ describe('Harness workspaces and models', () => {
     const switched = await (await fetch(server.url + 'api/workspaces/open', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ path: workspaceB }),
+      body: JSON.stringify({ path: '"' + workspaceB + '"' }),
     })).json();
     expect(switched.workspace).toBe(await realpathSafe(workspaceB));
     expect(switched.tasks).toEqual([]);
@@ -79,6 +82,73 @@ describe('Harness workspaces and models', () => {
       body: JSON.stringify({ path: workspaceB }),
     })).json();
     expect(backAgain.tasks.map((item: { id: string }) => item.id)).toContain(taskB.id);
+  });
+
+  it('migrates the pre-workspace-manager single-workspace data directory', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'harness-workspace-migrate-'));
+    dirs.push(root);
+    const workspace = path.join(root, 'project');
+    await mkdir(workspace, { recursive: true });
+    const legacyDir = path.join(root, createHash('sha1').update(workspace).digest('hex').slice(0, 12));
+    await mkdir(legacyDir, { recursive: true });
+    const legacy = await HarnessStorage.open({ filePath: path.join(legacyDir, 'harness.sqlite') });
+    const session = legacy.createSession({ id: 'session_legacy', title: 'legacy', workspace });
+    const at = new Date().toISOString();
+    legacy.createTask({
+      id: 'task_legacy',
+      sessionId: session.id,
+      title: 'legacy task',
+      goal: 'legacy task',
+      workspace,
+      permissionMode: 'default',
+      status: 'completed',
+      verification: { commands: [], required: false },
+      verificationStatus: 'not_required',
+      createdAt: at,
+      updatedAt: at,
+      model: 'legacy-model',
+    });
+    legacy.close();
+
+    const provider = new ScriptedProvider([textResponse('unused')]);
+    const manager = await HarnessWorkspaceManager.open({
+      initialWorkspace: workspace,
+      dataDir: root,
+      provider,
+      providerModel: 'fake-model',
+    });
+    expect(manager.state().tasks.map(task => task.id)).toContain('task_legacy');
+    await manager.close();
+  });
+
+  it('remembers the last workspace and reopens it on the next local launch', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'harness-workspace-recent-'));
+    dirs.push(root);
+    const workspaceA = path.join(root, 'a');
+    const workspaceB = path.join(root, 'b');
+    await mkdir(workspaceA, { recursive: true });
+    await mkdir(workspaceB, { recursive: true });
+    const provider = new ScriptedProvider([textResponse('unused')]);
+    const dataDir = path.join(root, 'data');
+    const first = await HarnessWorkspaceManager.open({
+      initialWorkspace: workspaceA,
+      dataDir,
+      provider,
+      providerModel: 'fake-model',
+    });
+    await first.openWorkspace(workspaceB);
+    await first.close();
+
+    const reopened = await HarnessWorkspaceManager.open({
+      initialWorkspace: workspaceA,
+      dataDir,
+      provider,
+      providerModel: 'fake-model',
+      preferRecentWorkspace: true,
+    });
+    expect(reopened.workspace).toBe(await realpathSafe(workspaceB));
+    expect(reopened.workspaces().length).toBeGreaterThanOrEqual(2);
+    await reopened.close();
   });
 });
 
