@@ -257,6 +257,11 @@ export function mountExecCell(host: HTMLElement, block: HcBlock, page: HcPage): 
   state.outputHost = outputHost;
   renderStored(outputHost, block);
   host.append(head, code, outputHost);
+  if (chosen && state.status === 'idle') {
+    // Warm the kernel while the page is being viewed so the first Run does not
+    // pay the process-start cost. Repeated blocks and pages dedupe in the manager.
+    void deps.kernelManager.ensure(chosen.id, { kind: 'document', key: deps.getDocId() }).catch(() => undefined);
+  }
 
   for (const node of [head, select, actions, outputHost, code] as HTMLElement[]) {
     node.addEventListener('pointerdown', event => event.stopPropagation());

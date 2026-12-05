@@ -333,7 +333,9 @@ export function createKernelManager(deps: KernelManagerDeps): KernelManager {
     if (disposed) throw new Error('Kernel manager has been disposed.');
     const sessionId = await ensure(kernelId, options.scope);
     const payload = { code, ...(options.cellId ? { cellId: options.cellId } : {}), ...(options.variables ? { variables: options.variables } : {}) };
-    const open = await waitForSse(1500);
+    // If the event stream is unavailable, fall back to the synchronous
+    // execute response quickly instead of making every Run wait 1.5 s.
+    const open = await waitForSse(600);
     if (disposed) throw new Error('Kernel manager has been disposed.');
     if (!open) {
       const result = await deps.request<{ execution?: { executionId?: string; status?: string; durationMs?: number; outputs?: { events?: Array<Record<string, unknown>> } } }>('/api/kernels/' + encodeURIComponent(sessionId) + '/execute', {

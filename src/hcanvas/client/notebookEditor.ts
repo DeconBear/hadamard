@@ -89,6 +89,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   let syncingEditor = false;
   let saveChain: Promise<void> = Promise.resolve();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let prewarmTimer: ReturnType<typeof setTimeout> | undefined;
 
   host.classList.add('notebook-host'); host.dataset.notebookKind = options.source?.kind || ''; host.dataset.notebookDoc = options.source?.kind === 'page' ? options.source.docId : ''; host.dataset.notebookPage = options.source?.kind === 'page' ? options.source.pageId : ''; host.dataset.notebookRoot = options.source?.kind === 'file' ? options.source.rootId : ''; host.dataset.notebookPath = options.source?.kind === 'file' ? options.source.path : '';
   normalizeNotebookVariableState(data);
@@ -920,6 +921,22 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   });
   host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { if (hasActiveExecution()) void stopAll(); else void runAll(); });
   const disposeRunOptions = installNotebookRunOptions({ host, getActiveCellId: () => activeCellId, getCells: () => data.cells, runSelected, runAffected, runAll, restartKernels, runCell });
+  // Start the first code cell's kernel while the Notebook is being read. The
+  // first Run then skips the ~0.8 s cold Python startup; the manager dedupes
+  // the ensure request if the user clicks Run immediately.
+  const prewarmKernel = (): void => {
+    if (disposed) return;
+    const cell = data.cells.find(item => item.kind === 'code' && item.executable !== false);
+    if (!cell) return;
+    const manager = options.getKernelManager();
+    if (!manager) return;
+    const kernel = kernels.find(item => item.id === cell.kernelId)
+      || kernels.find(item => item.language === cell.language || item.id === cell.language || (item.defaultFor || []).includes(cell.language || ''))
+      || kernels.find(item => item.id === data.defaultKernelId)
+      || kernels[0];
+    if (kernel) void manager.ensure(kernel.id, options.scope).catch(() => undefined);
+  };
+  prewarmTimer = setTimeout(prewarmKernel, 250);
   host.querySelector('[data-nb-restart]')?.addEventListener('click', () => { void restartKernels(); });
   host.querySelector('[data-nb-export]')?.addEventListener('click', exportHtml);
   host.querySelector('[data-nb-add-code]')?.addEventListener('click', () => insertCell(data.cells.length, 'code'));
@@ -1097,6 +1114,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       if (saveTimer) clearTimeout(saveTimer);
       const pendingSave = flush();
       disposed = true;
+      if (prewarmTimer) { clearTimeout(prewarmTimer); prewarmTimer = undefined; }
       cellsAbort?.abort();
       disposeRichEditing();
       disposeNoteInteractions();
