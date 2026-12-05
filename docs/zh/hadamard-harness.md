@@ -1,55 +1,123 @@
-# Hadamard Harness：安装与开发
+# Hadamard Harness：独立产品、安装与开发
 
-**Hadamard Harness** 是 Hadamard 系列中的工具之一，整个 Hadamard 围绕 LLM Harness 展开。Hadamard Harness 是面向工程和科研任务的探索性 agent harness：一套 TypeScript agent runtime，服务于软件交付、AI for Science（AI4S）流程、实验编排以及围绕这些工作的工具链——持久会话、工具、skills、memory、MCP、多 agent workflow，以及连接已安装 agent CLI 的 bridge。
+**Hadamard Harness** 是 Hadamard 系列中可独立运行的最小单 Agent 产品。它面向一次具体的工程任务：检查仓库、修改文件、运行验证、审查 Diff，并在进程重启后恢复运行。
 
-> **包名说明：** Hadamard harness 发布为 [`actoviq-agent-sdk`](https://www.npmjs.com/package/actoviq-agent-sdk)；独立画布产品单独发布为 [`hadamard-canvas`](https://www.npmjs.com/package/hadamard-canvas)。产品、仓库、CLI 与配置路径统一使用 **Hadamard**（[`hadamard-*`](https://github.com/DeconBear/hadamard)、`~/.hadamard`、`.hadamard/`）。
+> 同一个 npm 包仍然提供**完整的 Hadamard SDK 与交互式套件**（TUI、GUI、App Server、ACP）。独立 Harness 刻意只保留最小内核：不包含 Team、Workflow、MCP、Skill、Memory、Bridge、Hcanvas、子 Agent 或远程会话。
 
-独立画布产品有单独文档：[Hadamard Canvas（hcanvas）](./hadamard-canvas.md)。
+> **包名说明：** Hadamard Harness 属于 [`actoviq-agent-sdk`](https://www.npmjs.com/package/actoviq-agent-sdk)；独立画布产品单独发布为 [`hadamard-canvas`](https://www.npmjs.com/package/hadamard-canvas)。产品、仓库、CLI 与配置路径统一使用 **Hadamard**（[`hadamard-*`](https://github.com/DeconBear/hadamard)、`~/.hadamard`、`.hadamard/`）。
 
 ## 环境要求
 
 - Node.js 22.13+ 或 Node.js 24
-- 任意 Anthropic 兼容或 OpenAI 兼容的模型提供商
+- 在 `~/.hadamard/settings.json` 中配置任意 Anthropic 兼容或 OpenAI 兼容模型提供商
 
 ## 安装
 
-SDK 用法：
+SDK 或 CLI 用法：
 
 ```bash
-npm install actoviq-agent-sdk zod
+npm install actoviq-agent-sdk
 ```
 
-这会安装 `actoviq-agent-sdk`，供 `import ... from 'actoviq-agent-sdk'` 使用；命令行需要通过 `npx` 调用（如 `npx hadamard-tui`）。
-
-如果希望 `hadamard`、`actoviq`、`hadamard-tui`、`hadamard-gui` 直接出现在 `PATH` 上，请全局安装：
+全局安装后，`hadamard`、`hadamard-tui`、`hadamard-gui` 与 `hadamard-harness` 会出现在 `PATH` 中：
 
 ```bash
 npm install -g actoviq-agent-sdk
 ```
 
-将提供商配置放在 `~/.hadamard/settings.json`。任意 Anthropic 兼容或 OpenAI 兼容的提供商均可。
+提供商配置位于 `~/.hadamard/settings.json`。
 
-## 快速开始
+## 独立 Harness
 
-### SDK
+### 桌面模式
+
+```bash
+npx hadamard-harness [工作目录]
+```
+
+打开一个独立的 Electron 窗口，由仅绑定本机的 HTTP 服务提供后端。工作目录默认是当前目录。在仓库内构建后用以下命令启动：
+
+```bash
+npm run gui:harness
+```
+
+### Web / 无头模式
+
+```bash
+npx hadamard-harness --web --workdir <目录>
+```
+
+启动后输出一行 JSON，包含 `url`、`token` 与 `uiUrl`，并持续提供同一套 UI 直到进程退出。常用参数：
+
+- `--port <端口>` —— 固定本地端口（默认随机）
+- `--data-dir <目录>` —— 覆盖 Harness 持久化目录
+- `--permission-mode default|acceptEdits|bypassPermissions` —— 默认任务权限模式
+- `--fake-provider` —— 使用确定性 Provider，便于测试和 UI 开发
+
+### 最小内核包含什么
+
+- 一个本地工作区、一个专注的单 Agent 循环。
+- 恰好六个工具：`Read`、`Glob`、`Grep`、`Edit`、`Write`、`Bash`。
+- 仅注入 `AGENTS.md` 作为项目上下文；不注入 memory、skills、rules 或 workflow 图。
+- 通过已配置的 Hadamard 提供商进行真实流式模型调用。
+- 修改类工具需要审批；支持 Stop/取消；权限模式显式可选。
+- 用 SQLite 持久化 Session / Task / Run / Event，任务可跨页面刷新或进程重启。
+- 从持久化运行检查点恢复，包括待审批状态。
+- 审查抽屉提供 git diff、文件 Checkpoint、宿主验证证据与运行历史。
+- 最小任务型 UI 与 Electron 外壳；不会导入完整 Hadamard GUI。
+
+### 存储位置
+
+默认每个工作区在 `~/.hadamard/harness/<工作区哈希>/` 下拥有独立数据目录，包含 `harness.sqlite`、Checkpoints 与被截断命令输出的 Artifacts。工作区本身不会被当作数据库目录。测试时可使用 `--data-dir` 隔离数据。
+
+### 安全边界
+
+独立 Harness 面向可信本地工作：
+
+- HTTP 服务只绑定 `127.0.0.1`，每个 API 请求都需要随机会话 token。
+- 文件工具被限制在工作区内，路径逃逸会被拒绝。
+- 非只读 Bash 命令需要审批。Bash 以当前用户的操作系统权限运行，**不是**操作系统级沙箱；运行不可信代码时请使用一次性工作区。
+- 提供商凭据从常规 Hadamard 设置读取，不会暴露给浏览器 UI。
+
+### 验证命令
+
+创建任务时可以在“新建任务”对话框中可选地填写宿主验证命令（每行一条）。模型结束后，Harness 自己运行这些命令，并记录命令、退出码、耗时与输出尾部。任务以该验证结果进入审查；模型自己的完成声明不会被当作验证证据。
+
+## 开发与验证
+
+```bash
+npm run typecheck
+npx vitest run harness      # Harness 单元/集成测试
+npm run build               # 清理 + 编译 + UI bundle
+npm run build:harness       # 只重建 Harness UI bundle
+npm run test:harness:e2e    # Playwright E2E；需先 npm run build
+```
+
+Harness 源码位于 `src/harness/`，公共 API/领域契约位于 `src/harness/contracts.ts`。架构检查要求它与完整 GUI 以及 Team/Workflow/Bridge 等高级模块保持独立。
+
+## SDK 快速开始
+
+完整 Hadamard SDK 仍可用于自定义集成：
 
 ```ts
 import { createAgentSdk, loadDefaultHadamardSettings } from 'actoviq-agent-sdk';
 
-await loadDefaultHadamardSettings(); // 读取 ~/.hadamard/settings.json
+await loadDefaultHadamardSettings();
 const sdk = await createAgentSdk();
 
-const result = await sdk.run('什么是 CAS？');
+const result = await sdk.run('什么是 compare-and-swap？');
 console.log(result.text);
 
 await sdk.close();
 ```
 
-在仓库内运行同样的示例：
+在仓库内运行示例：
 
 ```bash
 npm run example:hadamard-quickstart
 ```
+
+## 完整交互式套件
 
 ### 终端 UI
 
@@ -57,7 +125,7 @@ npm run example:hadamard-quickstart
 npx hadamard-tui [工作目录]
 ```
 
-输入消息并回车，即可在 Claude Code 风格的终端 REPL 中与 agent 对话。输入 `/` 打开斜杠命令菜单（`/team`、`/bridge`、`/plan`、`/mcp`、`/doctor` 等）。常用参数：`--model`、`--permission-mode`、`--resume <会话ID>`、`--continue`。
+输入消息并回车，在 Claude Code 风格的终端 REPL 中与 Agent 对话。`/` 打开斜杠命令菜单（`/team`、`/bridge`、`/plan`、`/mcp`、`/doctor` 等）。常用参数：`--model`、`--permission-mode`、`--resume <会话ID>`、`--continue`。
 
 ### 桌面 GUI
 
@@ -65,17 +133,18 @@ npx hadamard-tui [工作目录]
 npx hadamard-gui [工作目录]
 ```
 
-打开 Electron 聊天窗口（仅绑定 localhost 服务）。可视化 Agent graph 编辑器仍在迭代中；生产工作流请优先使用已保存的 team 与 `/team`。
+打开完整 Electron 应用（项目、会话、Agent graph、Team、Workflow、Skills、Memory、MCP 等）。可视化 Agent graph 编辑器仍在迭代；生产工作流建议优先使用已保存的 Team 与 `/team`。
 
-## 启动界面与模块
+## 界面与模块
 
-Hadamard 也可以按模块单独启动：
+完整应用仍可通过既有模块界面启动只显示 Agent 的窗口：
 
 ```bash
-npx hadamard-harness [工作目录]               # 仅 agent 界面
-npx hadamard-gui --surface canvas [工作目录]  # Hadamard 套件内的仅画布界面
-# 或：npx hadamard-gui --surface harness|canvas [工作目录]
+npx hadamard-gui --surface harness [工作目录]
+npx hadamard-gui --surface canvas [工作目录]
 ```
+
+`npx hadamard-harness` 是上面描述的独立最小产品，不是完整套件的模块窗口。完整应用的 **Harness** / **Canvas** 模块在 **Settings → Personalization → Modules** 中配置。参见 [界面与模块](./surfaces-and-modules.md)。
 
 独立画布产品使用单独的包：
 
@@ -84,24 +153,10 @@ npm install -g hadamard-canvas
 hcanvas desktop --workspace <目录>
 ```
 
-主应用会组合所有已启用模块；在 **Settings → Personalization → Modules** 中配置 **Harness** / **Canvas**。详见 [Surface 与模块](./surfaces-and-modules.md)。
-
-> Hadamard 套件内的仅画布界面通过 `hadamard-gui --surface canvas` 启动；它不是独立的 **Hadamard Canvas** 产品。独立产品发布为单独的 `hadamard-canvas` npm 包，提供 `hcanvas` / `hadamard-canvas` 命令。参见 [Hadamard Canvas](./hadamard-canvas.md)。
-
-## 开发
-
-```bash
-npm run typecheck   # TypeScript 检查
-npm test            # Vitest 测试
-npm run build       # 清理 + 编译
-```
-
-仓库使用 `tests/source-architecture.spec.ts` 检查源码架构。完整教程从 [教程首页](./README.md) 开始。
-
 ## 文档
 
-- 文档站：https://deconbear.github.io/hadamard/
-- 独立 Hadamard Canvas：[Hadamard Canvas（hcanvas）](./hadamard-canvas.md)
-- 英文教程：[docs/en/README.md](../en/README.md) · 中文教程：[docs/zh/README.md](./README.md)
-- External CLI bridge 指南：[Bridge Runtime](./bridge-runtime.md)
-- 安全政策：[SECURITY.md](https://github.com/DeconBear/hadamard/blob/main/SECURITY.md)
+- 文档站点：https://deconbear.github.io/hadamard/
+- 独立 Hadamard Canvas：[Hadamard Canvas (hcanvas)](./hadamard-canvas.md)
+- 英文教程：[docs/en/README.md](./README.md) · 中文教程：[docs/zh/README.md](../zh/README.md)
+- 外部 CLI Bridge 指南：[Bridge runtime](./05-bridge-runtime.md)
+- 安全策略：[SECURITY.md](https://github.com/DeconBear/hadamard/blob/main/SECURITY.md)

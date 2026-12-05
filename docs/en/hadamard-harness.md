@@ -1,42 +1,108 @@
-# Hadamard Harness: Installation and Development
+# Hadamard Harness: Standalone Product, Installation and Development
 
-**Hadamard Harness** is one of the tools in the Hadamard family, which is built around LLM harnesses. Hadamard Harness is the experimental agent harness for engineering and research work: a TypeScript agent runtime for software delivery, AI-for-Science pipelines, experiment orchestration and the tooling around them — durable sessions, tools, skills, memory, MCP, multi-agent workflows and optional bridges to installed agent CLIs.
+**Hadamard Harness** is the minimal, independently runnable single-agent product in the Hadamard family. It is a focused workspace for delegating one concrete engineering task at a time: inspect a repository, change files, run verification, review a diff, and recover the run after a restart.
 
-> **Packages:** the Hadamard harness is published as [`actoviq-agent-sdk`](https://www.npmjs.com/package/actoviq-agent-sdk); the standalone canvas app is published separately as [`hadamard-canvas`](https://www.npmjs.com/package/hadamard-canvas). Product, repository, CLI and config paths use **Hadamard** ([`hadamard-*`](https://github.com/DeconBear/hadamard), `~/.hadamard`, `.hadamard/`).
+> The same npm package also ships the **complete Hadamard SDK and interactive suites** (TUI, GUI, App Server, ACP). The standalone Harness deliberately keeps only the minimum kernel: no Team, Workflow, MCP, Skill, Memory, Bridge, Hcanvas, subagents or remote sessions.
 
-The standalone canvas product is documented separately: [Hadamard Canvas (hcanvas)](./hadamard-canvas.md).
+> **Packages:** the Hadamard Harness is part of [`actoviq-agent-sdk`](https://www.npmjs.com/package/actoviq-agent-sdk); the standalone canvas app is published separately as [`hadamard-canvas`](https://www.npmjs.com/package/hadamard-canvas). Product, repository, CLI and config paths use **Hadamard** ([`hadamard-*`](https://github.com/DeconBear/hadamard), `~/.hadamard`, `.hadamard/`).
 
 ## Requirements
 
 - Node.js 22.13+ or Node.js 24
-- An Anthropic-compatible or OpenAI-compatible model provider
+- An Anthropic-compatible or OpenAI-compatible model provider configured in `~/.hadamard/settings.json`
 
 ## Install
 
-For SDK usage:
+For SDK or CLI usage:
 
 ```bash
-npm install actoviq-agent-sdk zod
+npm install actoviq-agent-sdk
 ```
 
-This installs the package for `import ... from 'actoviq-agent-sdk'`; its CLIs are then available through `npx` (for example `npx hadamard-tui`).
-
-Install globally to put `hadamard`, `actoviq`, `hadamard-tui` and `hadamard-gui` on your `PATH`:
+Install globally to put `hadamard`, `hadamard-tui`, `hadamard-gui` and `hadamard-harness` on your `PATH`:
 
 ```bash
 npm install -g actoviq-agent-sdk
 ```
 
-Put provider settings at `~/.hadamard/settings.json`. Any Anthropic-compatible or OpenAI-compatible provider works.
+Provider settings live at `~/.hadamard/settings.json`. Any Anthropic-compatible or OpenAI-compatible provider works.
 
-## Quick start
+## Standalone Harness
 
-### SDK
+### Desktop
+
+```bash
+npx hadamard-harness [work-dir]
+```
+
+Opens a dedicated Electron window backed by a loopback-only HTTP server. The workspace defaults to the current directory. Run it from the repository after `npm run build` with:
+
+```bash
+npm run gui:harness
+```
+
+### Web / headless mode
+
+```bash
+npx hadamard-harness --web --workdir <dir>
+```
+
+This prints one JSON line with `url`, `token` and `uiUrl`, then serves the same UI until interrupted. Useful flags:
+
+- `--port <port>` — bind a fixed local port (default: random)
+- `--data-dir <dir>` — override the Harness persistence directory
+- `--permission-mode default|acceptEdits|bypassPermissions` — default task permission mode
+- `--fake-provider` — deterministic provider for tests and UI development
+
+### What the minimal kernel includes
+
+- One local workspace and one focused agent loop.
+- Exactly six tools: `Read`, `Glob`, `Grep`, `Edit`, `Write` and `Bash`.
+- `AGENTS.md` as the only project-context injection. No memory, skills, rules or workflow graph.
+- Real streaming model calls through the configured Hadamard provider.
+- Approval for mutating tools, Stop/cancel, and an explicit permission mode.
+- Durable Session / Task / Run / Event state in SQLite, so a task survives a page reload or a process restart.
+- Restart recovery from the persisted run checkpoint, including a pending approval.
+- Review drawer with git diff, file checkpoints, host-run verification evidence, and run history.
+- A minimal task-oriented UI plus the Electron shell; the full Hadamard GUI is not imported.
+
+### Storage
+
+By default each workspace gets a data directory under `~/.hadamard/harness/<workspace-hash>/` containing `harness.sqlite`, checkpoints and truncated-command artifacts. The workspace itself is never used as the database location. Use `--data-dir` for isolated testing.
+
+### Security boundary
+
+The standalone Harness is designed for trusted local work:
+
+- The HTTP server binds to `127.0.0.1` and every API request requires a random per-session token.
+- File tools are constrained to the workspace; path escapes are rejected.
+- Non-read-only Bash commands require approval. Bash runs with the current user's OS privileges and is **not** OS-sandboxed, so use a disposable workspace when running untrusted code.
+- Provider credentials are read from the normal Hadamard settings store and are not exposed to the browser UI.
+
+### Verification commands
+
+A task can optionally define host verification commands (one per line in the New task dialog). After the model finishes, the Harness runs those commands itself and records the command, exit code, duration and output tail. The task is presented for review with the verification result; the model's own claim is never treated as verification.
+
+## Development and verification
+
+```bash
+npm run typecheck
+npx vitest run harness      # Harness unit/integration tests
+npm run build               # clean + compile + UI bundles
+npm run build:harness       # rebuild only the Harness UI bundle
+npm run test:harness:e2e    # Playwright E2E; run after npm run build
+```
+
+The Harness source lives in `src/harness/`; its public API/domain contract is in `src/harness/contracts.ts`. Architecture checks require it to stay independent from the full GUI and the advanced Team/Workflow/Bridge modules.
+
+## SDK quick start
+
+The complete Hadamard SDK remains available for custom integrations:
 
 ```ts
 import { createAgentSdk, loadDefaultHadamardSettings } from 'actoviq-agent-sdk';
 
-await loadDefaultHadamardSettings(); // reads ~/.hadamard/settings.json
+await loadDefaultHadamardSettings();
 const sdk = await createAgentSdk();
 
 const result = await sdk.run('What is compare-and-swap?');
@@ -45,11 +111,13 @@ console.log(result.text);
 await sdk.close();
 ```
 
-Run the same example from the repository with:
+Run the repository example with:
 
 ```bash
 npm run example:hadamard-quickstart
 ```
+
+## Complete interactive suites
 
 ### Terminal UI
 
@@ -65,17 +133,18 @@ Type a message and press Enter to chat with the agent in a Claude Code-style ter
 npx hadamard-gui [work-dir]
 ```
 
-Opens an Electron chat window backed by a localhost-only server. The visual Agent graph editor is still iterating; prefer saved teams and `/team` for production workflows.
+Opens the complete Electron app (projects, sessions, Agent graph, Team, Workflow, Skills, Memory, MCP and more). The visual Agent graph editor is still iterating; prefer saved teams and `/team` for production workflows.
 
 ## Surfaces and modules
 
-Hadamard can also be launched as a dedicated module window:
+The complete app can still launch a dedicated agent-only window through its existing module surface:
 
 ```bash
-npx hadamard-harness [work-dir]          # agent-only interface
-npx hadamard-gui --surface canvas [work-dir]  # canvas-only interface in the Hadamard suite
-# or: npx hadamard-gui --surface harness|canvas [work-dir]
+npx hadamard-gui --surface harness [work-dir]
+npx hadamard-gui --surface canvas [work-dir]
 ```
+
+`npx hadamard-harness` is the standalone minimal product described above, not the full-suite module window. Configure **Harness** / **Canvas** modules of the complete app under **Settings → Personalization → Modules**. See [Surfaces and modules](./surfaces-and-modules.md).
 
 The standalone canvas product has its own package:
 
@@ -83,20 +152,6 @@ The standalone canvas product has its own package:
 npm install -g hadamard-canvas
 hcanvas desktop --workspace <dir>
 ```
-
-The main app composes every enabled module; configure **Harness** / **Canvas** under **Settings → Personalization → Modules**. See [Surfaces and modules](./surfaces-and-modules.md).
-
-> The suite’s canvas-only surface is launched through `hadamard-gui --surface canvas`. It is not the standalone **Hadamard Canvas** product, which is published as the separate `hadamard-canvas` npm package and exposes `hcanvas` / `hadamard-canvas` commands. See [Hadamard Canvas](./hadamard-canvas.md).
-
-## Development
-
-```bash
-npm run typecheck   # TypeScript checks
-npm test            # Vitest suite
-npm run build       # clean + compile
-```
-
-The repository follows the source architecture checks in `tests/source-architecture.spec.ts`. For the full tutorial, start at [the guide](./README.md).
 
 ## Documentation
 

@@ -127,4 +127,4 @@ Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, an
 - [Hcanvas reference](./hadamard-canvas.md) — page types, blocks, CLI protocol, plugins and storage
 - [Extension authoring](./hcanvas-extensions.md) — npm package layout, version rules, trust and publishing
 - [Hcanvas on npm](https://www.npmjs.com/package/hadamard-canvas)
-- [Hadamard Harness](./hadamard-harness.md) — the agent runtime for engineering and research
+- [Hadamard Harness](./hadamard-harness.md) — the standalone minimal agent product and the complete agent runtime

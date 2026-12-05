@@ -180,6 +180,8 @@
   "scripts": {
     "clean": "node scripts/clean-dist.mjs",
     "build:hcanvas": "node scripts/build-hcanvas.mjs",
+    "build:harness": "node scripts/build-harness.mjs",
+    "test:harness:e2e": "node scripts/verify-harness-e2e.mjs",
     "build:gui-canvas": "node scripts/build-gui-canvas.mjs",
     "hcanvas": "node bin/hcanvas.js",
     "hcanvas:desktop": "node bin/hcanvas-desktop.js",
@@ -187,7 +189,7 @@
     "build:hcanvas:installer": "node scripts/build-hcanvas-installer.mjs --platform win nsis",
     "gui:canvas": "node bin/hadamard-canvas.js",
     "gui:harness": "node bin/hadamard-harness.js",
-    "build": "node scripts/generate-gui-icon.mjs && npm run clean && tsc -p tsconfig.build.json && npm run build:gui-canvas && npm run build:hcanvas",
+    "build": "node scripts/generate-gui-icon.mjs && npm run clean && tsc -p tsconfig.build.json && npm run build:gui-canvas && npm run build:hcanvas && npm run build:harness",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",

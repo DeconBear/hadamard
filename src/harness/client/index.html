@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+<title>Hadamard Harness</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+<noscript><div class="noscript">Hadamard Harness needs JavaScript enabled.</div></noscript>
+<div class="app" id="app">
+  <aside class="rail" aria-label="Workspace and tasks">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">H</span>
+      <span class="brand-copy"><strong>Hadamard Harness</strong><small>single-agent workspace</small></span>
+    </div>
+    <div class="workspace">
+      <div class="workspace-head">
+        <span class="label">Workspace</span>
+        <button class="icon-btn" id="copyWorkspaceBtn" type="button" title="Copy workspace path" aria-label="Copy workspace path">Copy</button>
+      </div>
+      <div class="workspace-path" id="workspacePath" title="">…</div>
+    </div>
+    <div class="rail-new">
+      <button class="btn primary block" id="newTaskBtn" type="button">+ New task</button>
+    </div>
+    <div class="task-list-head"><span>Tasks</span><span class="count" id="taskCount">0</span></div>
+    <div class="task-list" id="taskList" aria-label="Task list">
+      <div class="skeleton-list" id="taskSkeleton" aria-hidden="true">
+        <div class="skeleton sk-row"></div>
+        <div class="skeleton sk-row"></div>
+        <div class="skeleton sk-row"></div>
+      </div>
+    </div>
+    <div class="rail-empty hidden" id="taskListEmpty">No tasks yet.<br /><span>Create one to start a run.</span></div>
+    <div class="rail-foot">
+      <span class="rail-model" id="providerInfo" title="">…</span>
+      <span class="conn idle" id="connIndicator" role="status" aria-live="polite"><i></i><span>Idle</span></span>
+    </div>
+  </aside>
+
+  <section class="main" aria-label="Task execution">
+    <header class="topbar">
+      <div class="task-head">
+        <div class="task-title-row">
+          <h1 class="task-title" id="taskTitle">No task selected</h1>
+          <span class="pill hidden" id="taskStatus"></span>
+        </div>
+        <div class="task-meta" id="taskMeta">
+          <span id="metaModel">—</span><span class="meta-sep">·</span><span id="metaPermission">—</span><span class="meta-sep">·</span><span id="metaWorkspace">—</span>
+        </div>
+      </div>
+      <div class="top-actions" id="topActions">
+        <button class="btn hidden" id="resumeBtn" type="button" title="Resume the interrupted run">Resume</button>
+        <button class="btn hidden" id="retryBtn" type="button" title="Start a new attempt on this task">Retry</button>
+        <button class="btn primary hidden" id="acceptBtn" type="button" title="Accept this result and complete the task">Accept result</button>
+        <button class="btn" id="reviewBtn" type="button" aria-expanded="false" aria-controls="drawer" disabled>Review<span class="dot hidden" id="reviewDot" aria-hidden="true"></span></button>
+      </div>
+    </header>
+    <div class="banner hidden" id="banner" role="alert">
+      <span id="bannerText"></span>
+      <button class="btn tiny hidden" id="bannerAction" type="button">Retry</button>
+    </div>
+    <div class="timeline" id="timeline" aria-label="Task timeline">
+      <div class="timeline-items" id="timelineItems"></div>
+      <div class="empty-state" id="timelineEmpty">
+        <div class="empty-title" id="timelineEmptyTitle">Loading workspace…</div>
+        <div class="empty-hint" id="timelineEmptyHint">Connecting to the Harness server.</div>
+      </div>
+    </div>
+    <footer class="composer-wrap">
+      <div class="composer" id="composer">
+        <label class="sr-only" for="composerInput">Task message</label>
+        <textarea id="composerInput" rows="1" placeholder="Describe the task…" spellcheck="false"></textarea>
+        <div class="composer-actions">
+          <div class="composer-hints"><span id="composerHint">Ctrl/⌘+Enter to create a task and start a run</span></div>
+          <div class="composer-buttons">
+            <button class="btn danger hidden" id="stopBtn" type="button" title="Cancel the active run">Stop</button>
+            <button class="btn primary" id="sendBtn" type="button" title="Send (Ctrl/⌘+Enter)">Send</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <aside class="drawer hidden" id="drawer" role="dialog" aria-label="Result review">
+    <div class="drawer-head">
+      <div class="drawer-title-group">
+        <strong class="drawer-title" id="drawerTitle">Result</strong>
+        <span class="drawer-sub" id="drawerSub"></span>
+      </div>
+      <div class="drawer-head-actions">
+        <button class="icon-btn" id="drawerRefreshBtn" type="button" title="Refresh result data" aria-label="Refresh result data">↻</button>
+        <button class="icon-btn" id="drawerCloseBtn" type="button" title="Close review (Esc)" aria-label="Close review">✕</button>
+      </div>
+    </div>
+    <div class="drawer-tabs" id="drawerTabs" role="tablist" aria-label="Result sections">
+      <button class="drawer-tab active" type="button" data-tab="diff" role="tab" aria-selected="true">Diff</button>
+      <button class="drawer-tab" type="button" data-tab="checkpoints" role="tab" aria-selected="false">Checkpoints</button>
+      <button class="drawer-tab" type="button" data-tab="verification" role="tab" aria-selected="false">Verification</button>
+      <button class="drawer-tab" type="button" data-tab="runs" role="tab" aria-selected="false">Runs</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+</div>
+
+<div class="scrim hidden" id="modalScrim">
+  <form class="modal" id="newTaskForm" role="dialog" aria-modal="true" aria-labelledby="newTaskHeading">
+    <header class="modal-head">
+      <div><strong id="newTaskHeading">New task</strong><small>One goal. The agent runs with six tools.</small></div>
+      <button class="icon-btn" id="modalCloseBtn" type="button" aria-label="Close new task dialog">✕</button>
+    </header>
+    <div class="modal-body">
+      <div class="field">
+        <label class="field-label" for="goalInput">Goal</label>
+        <textarea id="goalInput" rows="4" placeholder="Describe the task…"></textarea>
+      </div>
+      <div class="field">
+        <label class="field-label" for="titleInput">Title <span class="optional">optional</span></label>
+        <input id="titleInput" type="text" autocomplete="off" placeholder="Short task title" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="commandsInput">Verification commands <span class="optional">optional</span></label>
+        <textarea id="commandsInput" rows="2" spellcheck="false" placeholder="One command per line, for example: npm test"></textarea>
+      </div>
+      <div class="field-row">
+        <label class="check-field"><input id="requiredInput" type="checkbox" /> <span>Verification required to accept</span></label>
+        <label class="field-inline"><span class="field-label">Permissions</span>
+          <select id="permissionSelect">
+            <option value="default">Default — ask before writes</option>
+            <option value="acceptEdits">Accept edits</option>
+            <option value="bypassPermissions">Bypass permissions</option>
+          </select>
+        </label>
+      </div>
+      <p class="modal-error hidden" id="modalError" role="alert"></p>
+    </div>
+    <footer class="modal-foot">
+      <button class="btn" id="modalCancelBtn" type="button">Cancel</button>
+      <button class="btn primary" id="modalCreateBtn" type="submit">Create &amp; start</button>
+    </footer>
+  </form>
+</div>
+
+<div class="toast-host" id="toastHost" aria-live="polite"></div>
+<script src="assets/app.js" defer></script>
+</body>
+</html>

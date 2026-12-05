@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, with automated updates from GitHub Rele
 
 ## Unreleased
 
+### Features
+
+- Add the standalone minimal **Hadamard Harness** product: a dedicated composition root and UI for one focused workspace task, with exactly six tools (Read/Glob/Grep/Edit/Write/Bash), AGENTS.md-only project context, real streaming provider calls, approval/stop, durable Task/Run/Event storage, restart recovery, and a review drawer for git diff, file checkpoints and host-run verification evidence
+- Add the dedicated Electron shell and loopback-token HTTP UI launched by `hadamard-harness`; the existing full-suite `hadamard-gui --surface harness` module window remains available separately
+- Add Harness contract, tool-policy, approval, cancellation, checkpoint, restart-recovery and browser E2E coverage, plus `build:harness` and `test:harness:e2e` scripts
+
 ## v0.4.22 - 2026-08-31
 
 ### Highlights

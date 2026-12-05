@@ -2,17 +2,19 @@
 
 Hadamard 的 GUI 不是不可拆分的单体：同一个本地运行时可以组合成不同的**启动界面（launch surface）**，可选**模块（module）**决定某个能力是否存在。
 
-## 三种启动方式
+## 启动方式
 
 | 命令 | Surface | 得到什么 |
 |---|---|---|
 | `npx hadamard-gui [work-dir]` | **full** | 主 Hadamard 应用：项目总览、会话、项目工作台，以及所有已启用模块。 |
-| `npx hadamard-harness [work-dir]` | **harness** | 只启动 agent 界面：会话、transcript、输入框、模型/权限控制；没有项目总览、工作台和画布。 |
-| `npx hadamard-canvas [work-dir]` | **canvas** | 只启动画布界面：Excalidraw 工作区、画布列表、Agent review 与校验面板；没有左侧导航、没有聊天。 |
+| `npx hadamard-gui --surface harness [work-dir]` | **harness** | 完整套件中的 agent-only 窗口：会话、transcript、输入框、模型/权限控制；没有项目总览、工作台和画布。 |
+| `npx hadamard-harness [work-dir]` | **standalone** | 独立的最小 Harness 产品：自有内核与 UI、六个工具、仅 AGENTS 上下文、可恢复任务。它不是完整套件的模块窗口。 |
+| `npx hadamard-gui --surface canvas [work-dir]` | **canvas** | 完整套件中的 canvas-only 窗口：Excalidraw 工作区、画布列表、Agent review 与校验面板；没有左侧导航、没有聊天。 |
+| `npx hadamard-canvas [work-dir]` | **standalone canvas** | 单独打包的 Hadamard Canvas 产品，拥有自己的后端与包。 |
 
-三者启动同一个仅监听 localhost 的后端，读取同一份项目、会话、设置和画布文档；变化的只是应用外壳。
+完整 GUI 及其 `--surface` 变体共享同一个仅监听 localhost 的后端、项目、会话、设置与画布文档；变化的只是应用外壳。独立 Harness 与独立 Canvas 产品各自拥有组合根与存储。参见 [Hadamard Harness](./hadamard-harness.md) 与 [Hadamard Canvas](./hadamard-canvas.md)。
 
-等价的参数/环境变量写法：
+完整应用的等价参数/环境变量写法：
 
 ```bash
 npx hadamard-gui --surface harness [work-dir]
@@ -49,7 +51,10 @@ HADAMARD_GUI_SURFACE=canvas npx hadamard-gui [work-dir]
 ## 示例
 
 ```bash
-# 只启动 agent 界面，类似标准 coding agent
+# 完整套件的 agent-only 窗口（共享完整应用后端）
+hadamard-gui --surface harness ~/work/my-project
+
+# 独立最小 Harness 产品（自有内核与 UI）
 hadamard-harness ~/work/my-project
 
 # 只启动画布，全屏 Excalidraw + Agent review
@@ -61,6 +66,7 @@ hadamard-gui ~/work/my-project
 
 ## 同一份数据，不同的外壳
 
-- 会话、项目、记忆、issues、画布都在共享的 Hadamard data root / 项目 `.hadamard` 目录中。
-- 在 canvas-only 中创建的画布，在完整应用中立即可见，反之亦然。
-- agent 工具只在所属模块激活处注册：canvas-only 窗口没有聊天循环，harness-only 窗口没有画布工具。
+- 完整应用的会话、项目、记忆、issues、画布都在共享的 Hadamard data root / 项目 `.hadamard` 目录中。
+- 在完整套件的 canvas-only 窗口中创建的画布，在完整应用中立即可见，反之亦然。
+- agent 工具只在所属模块激活处注册：完整套件的 canvas-only 窗口没有聊天循环，完整套件的 harness-only 窗口没有画布工具。
+- 独立 Harness 在 `~/.hadamard/harness/<工作区哈希>/` 下保存自己的任务、运行与 Checkpoint，不共享完整应用的会话列表。独立 Canvas 包管理自己的工作区数据。

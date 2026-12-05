@@ -127,4 +127,4 @@ hcanvas doctor
 - [Hcanvas 完整参考](./hadamard-canvas.md)——页面类型、块、CLI 协议、插件与存储
 - [扩展开发](./hcanvas-extensions.md)——npm 包结构、版本规则、信任与发布
 - [npm 上的 Hcanvas](https://www.npmjs.com/package/hadamard-canvas)
-- [Hadamard Harness](./hadamard-harness.md)——面向工程和科研的 agent runtime
+- [Hadamard Harness](./hadamard-harness.md)——独立最小 Agent 产品与完整 agent runtime

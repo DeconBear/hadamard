@@ -10,7 +10,7 @@
 
 **Hadamard Canvas (Hcanvas)** is a local-first, AI-native canvas for engineering and research work. It is the standalone canvas product in the Hadamard repository: one document model for humans and agents, a desktop app, and a small CLI/HTTP surface that agents can read and patch directly.
 
-Hadamard is a family of tools built around LLM harnesses: **Hadamard Harness** provides the agent runtime, workflows and bridges for engineering and research, while **Hadamard Canvas** is the standalone visual workspace. Other complementary tools can sit alongside them. Install and development notes for the harness have moved to [docs/en/hadamard-harness.md](./docs/en/hadamard-harness.md).
+Hadamard is a family of tools built around LLM harnesses: **Hadamard Harness** provides an independent minimal single-agent product plus the complete agent runtime, workflows and bridges, while **Hadamard Canvas** is the standalone visual workspace. Other complementary tools can sit alongside them. Install and development notes for the harness have moved to [docs/en/hadamard-harness.md](./docs/en/hadamard-harness.md).
 
 <p align="center">
   <img src="./docs/assets/screenshots/hcanvas-canvas.png" alt="Hadamard Canvas — Canvas page with Markdown, HTML, code and shape blocks, page inspector, and agent plugin surfaces" width="100%">
@@ -145,9 +145,19 @@ Each project keeps its data in .hcanvas/ inside the project folder.
 
 ## Hadamard Harness
 
-**Hadamard Harness** is the experimental agent harness in the Hadamard family: a TypeScript runtime with durable sessions, tools, skills, memory, MCP, multi-agent workflows, a bridge to installed agent CLIs (Claude Code, Codex, Cursor, Pi, CodeWhale, Reasonix, Crush), and terminal/desktop surfaces.
+**Hadamard Harness** has two related surfaces:
 
-It is intentionally exploratory — APIs and surfaces are still moving. Hcanvas is one of the tools in the same family; if you are looking for the runtime layer, SDK, TUI or desktop harness, start here:
+- **Standalone minimal Harness** — an independent single-agent product launched by `hadamard-harness`: six tools (Read/Glob/Grep/Edit/Write/Bash), AGENTS.md-only context, approvals, stop/cancel, durable Task/Run recovery, diff/checkpoints/verification review, and a minimal Electron/web UI. It deliberately excludes Team, Workflow, MCP, Skills, Memory, Bridge and subagents.
+- **Complete Hadamard SDK and suites** — the same npm package still ships the full TypeScript runtime, TUI, desktop GUI, App Server, ACP, advanced modules and optional bridges for engineering and research.
+
+Start the standalone product from the repository after `npm run build`:
+
+```bash
+npm run gui:harness
+# or headless: npx hadamard-harness --web --workdir <dir>
+```
+
+The complete runtime and desktop suite remain exploratory — APIs and surfaces are still moving. Hcanvas is one of the tools in the same family; if you are looking for the full runtime layer, SDK, TUI or desktop suite, start here:
 
 - [Hadamard harness: installation and development](./docs/en/hadamard-harness.md)
 - [Hadamard harness 中文文档](./docs/zh/hadamard-harness.md)
