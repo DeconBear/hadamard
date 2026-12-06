@@ -352,6 +352,8 @@ Object.assign(zh, {
   'Preview': '预览',
   'Source': '源码',
   'Save preview': '保存预览',
+  'Download page': '下载页面',
+  'Check the Hcanvas download page when the desktop app starts.': '桌面应用启动时检查 Hcanvas 下载页。',
   'Generated output · read-only source': '生成结果 · 源码只读',
   'SVG source · save to replace this image': 'SVG 源码 · 保存后替换当前图片',
   'No inline preview for this file type': '此文件类型不支持内嵌预览',

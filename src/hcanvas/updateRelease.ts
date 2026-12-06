@@ -75,7 +75,94 @@ export function selectHcanvasRelease(releases: readonly GithubRelease[], current
   return best;
 }
 
-export async function fetchHcanvasRelease(currentVersion: string, channel: HcanvasUpdateChannel, fetchImpl: typeof fetch = fetch): Promise<HcanvasReleaseInfo | null> {
+export const HCANVAS_UPDATE_PAGE = 'https://www.deconbear.cn/hcanvas/#download';
+export const HCANVAS_SITE_LATEST = 'https://www.deconbear.cn/hcanvas/latest.json';
+
+export interface HcanvasSiteDownload {
+  id?: string;
+  os?: string;
+  label?: string;
+  file?: string;
+  url?: string;
+  version?: string;
+  size?: number;
+  mirror?: boolean;
+}
+
+export interface HcanvasSiteLatest {
+  tag?: string;
+  version?: string;
+  name?: string;
+  publishedAt?: string;
+  htmlUrl?: string;
+  downloads?: HcanvasSiteDownload[];
+  notes?: string;
+  /** Optional site-owned generic update feed (must contain latest.yml). */
+  feedBase?: string;
+}
+
+function githubFeedBase(tag: string): string {
+  return 'https://github.com/DeconBear/hadamard/releases/download/' + encodeURIComponent(tag);
+}
+
+function declaredFeedBase(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href.replace(/\/$/u, '') : null;
+  } catch {
+    return null;
+  }
+}
+
+function feedBaseFromDownloads(downloads: readonly HcanvasSiteDownload[], tag: string): string {
+  const bases = new Set<string>();
+  for (const download of downloads) {
+    if (typeof download.url !== 'string') continue;
+    try {
+      const url = new URL(download.url);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+      bases.add(new URL('.', url).href.replace(/\/$/u, ''));
+    } catch {
+      // Ignore malformed download links and use the canonical GitHub feed.
+    }
+  }
+  return bases.size === 1 ? [...bases][0]! : githubFeedBase(tag);
+}
+
+/** Parse the site-owned latest.json used by https://www.deconbear.cn/hcanvas/#download. */
+export function releaseInfoFromSite(payload: unknown): HcanvasReleaseInfo | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const data = payload as HcanvasSiteLatest;
+  const version = typeof data.version === 'string' ? data.version.trim().replace(/^v/iu, '') : '';
+  const tag = typeof data.tag === 'string' && data.tag.trim() ? data.tag.trim() : 'hcanvas-v' + version;
+  if (!tag.startsWith('hcanvas-v') || !parseVersion(version)) return null;
+  const downloads = Array.isArray(data.downloads) ? data.downloads.filter(item => item && typeof item === 'object') : [];
+  const name = typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'Hcanvas ' + version;
+  return {
+    version,
+    tag,
+    name,
+    notes: typeof data.notes === 'string' ? data.notes.slice(0, 8000) : name,
+    url: HCANVAS_UPDATE_PAGE,
+    publishedAt: typeof data.publishedAt === 'string' ? data.publishedAt : '',
+    prerelease: false,
+    feedBase: declaredFeedBase(data.feedBase) ?? feedBaseFromDownloads(downloads, tag),
+  };
+}
+
+async function fetchSiteRelease(fetchImpl: typeof fetch): Promise<HcanvasReleaseInfo> {
+  const response = await fetchImpl(HCANVAS_SITE_LATEST + '?t=' + Date.now(), {
+    headers: { accept: 'application/json', 'user-agent': 'hcanvas-updater' },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Hcanvas download page request failed: HTTP ' + response.status);
+  const release = releaseInfoFromSite(await response.json());
+  if (!release) throw new Error('Hcanvas download page returned an invalid version manifest.');
+  return release;
+}
+
+async function fetchGithubRelease(currentVersion: string, channel: HcanvasUpdateChannel, fetchImpl: typeof fetch): Promise<HcanvasReleaseInfo | null> {
   const response = await fetchImpl('https://api.github.com/repos/DeconBear/hadamard/releases?per_page=30', {
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'hcanvas-updater' },
   });
@@ -83,4 +170,21 @@ export async function fetchHcanvasRelease(currentVersion: string, channel: Hcanv
   const payload = await response.json() as unknown;
   if (!Array.isArray(payload)) throw new Error('GitHub Releases response was not an array');
   return selectHcanvasRelease(payload as GithubRelease[], currentVersion, channel);
+}
+
+/**
+ * Stable checks read the download page manifest first; GitHub Releases is the
+ * fallback when the site is unavailable. Preview builds still use GitHub because
+ * latest.json represents the current stable release.
+ */
+export async function fetchHcanvasRelease(currentVersion: string, channel: HcanvasUpdateChannel, fetchImpl: typeof fetch = fetch): Promise<HcanvasReleaseInfo | null> {
+  if (channel === 'stable') {
+    try {
+      const release = await fetchSiteRelease(fetchImpl);
+      return compareVersions(release.version, currentVersion) > 0 ? release : null;
+    } catch {
+      // Fall through to GitHub Releases so an unavailable website does not break updates.
+    }
+  }
+  return fetchGithubRelease(currentVersion, channel, fetchImpl);
 }

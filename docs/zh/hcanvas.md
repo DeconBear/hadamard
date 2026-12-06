@@ -104,7 +104,7 @@ hcanvas doctor
 - **通用**：界面语言（English/中文）与数据位置。修改数据位置后仍需重启桌面版。
 - **外观**：界面样式——**暖纸**、**纯净**、**青瓷**或**暗夜**；选择后立即应用并保存。
 - **Notebook**：新建 Notebook 页面的默认内核、`.hnb.md` 本地输出缓存预算，并可清理缓存输出。
-- **更新**：立即检查更新、启动时自动检查、自动下载以及 stable/preview 通道。自动安装仅桌面安装包支持；CLI 用户通过安装包或 npm 更新。
+- **更新**：立即检查更新、启动时自动检查、自动下载以及 stable/preview 通道。Stable 通道从站点清单 `https://www.deconbear.cn/hcanvas/latest.json` 读取版本，站点不可用时回退到 GitHub Releases；**Download page** 打开站点下载页。自动安装仅桌面安装包支持。自动下载优先使用清单里可选的 `feedBase`，否则从清单的下载链接推导 feed；当前页面链接到 GitHub Release 资产，若要让自动更新完全走本站，请在站点托管对应的 `latest.yml` 与安装包，并可在清单中声明 `feedBase`。CLI 用户通过安装包或 npm 更新。
 
 `hcanvas doctor` 会读取同一套运行时设置，并显示运行时来自配置路径还是自动检测。
 ## Notebook

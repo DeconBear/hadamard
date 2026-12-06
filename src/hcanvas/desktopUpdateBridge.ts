@@ -39,7 +39,10 @@ export function installDesktopUpdates(options: DesktopUpdateBridgeOptions): Desk
   options.ipcMain.handle('hcanvas:download-update', () => controller.download());
   options.ipcMain.handle('hcanvas:install-update', () => controller.install());
   options.ipcMain.handle('hcanvas:open-update-release', (_event, url: unknown) => {
-    if (typeof url !== 'string' || !/^https:\/\/github\.com\/DeconBear\/hadamard\/releases\//u.test(url)) return false;
+    if (typeof url !== 'string') return false;
+    const githubRelease = /^https:\/\/github\.com\/DeconBear\/hadamard\/releases\//u.test(url);
+    const downloadPage = /^https:\/\/(?:www\.)?deconbear\.cn\/hcanvas\/?(?:[?#].*)?$/u.test(url);
+    if (!githubRelease && !downloadPage) return false;
     void options.shell.openExternal(url);
     return true;
   });

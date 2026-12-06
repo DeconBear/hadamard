@@ -104,7 +104,7 @@ Open **Project Hub → Settings** in the desktop app. The dialog stores preferen
 - **General**: interface language (English/中文) and the data location. Changing the data location still requires a desktop restart.
 - **Appearance**: interface style — **Warm paper**, **Porcelain**, **Sage** or **Midnight**; the choice is applied and saved immediately.
 - **Notebook**: default kernel for new Notebook pages and the local output-cache budget for `.hnb.md` files; clear cached outputs from the same panel.
-- **Updates**: check for updates now, auto-check on startup, auto-download, and the stable/preview channel. Automatic install is available in packaged desktop builds; CLI users update through their installer or npm.
+- **Updates**: check for updates now, auto-check on startup, auto-download, and the stable/preview channel. Stable checks read the site manifest at `https://www.deconbear.cn/hcanvas/latest.json` and fall back to GitHub Releases if the site is unavailable; **Download page** opens the site. Automatic install is available in packaged desktop builds. Auto-download uses a site-owned `feedBase` when the manifest declares one, otherwise it derives the feed from the manifest's download URLs. The current page links to GitHub release assets, so host the matching `latest.yml` and installers on the site (optionally declaring `feedBase`) to serve automatic updates entirely from the site. CLI users update through their installer or npm.
 
 `hcanvas doctor` reads the same runtime settings and reports whether each runtime came from a configured path or auto-detection.
 ## Notebooks
