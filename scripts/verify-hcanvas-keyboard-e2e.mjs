@@ -49,7 +49,7 @@ try {
     return !node.getAttribute('aria-label') && !(id && document.getElementById(id)?.textContent);
   }).map(node => node.id || node.outerHTML.slice(0, 100)));
   assert('Inspector fields expose accessible labels', unnamed.length === 0, JSON.stringify(unnamed));
-  assert('Document panel tabs expose tab semantics', await page.locator('.tabs [role="tab"]').count() === 4 && await page.locator('#inspectorTab').getAttribute('aria-selected') === 'true');
+  assert('Document panel tabs expose tab semantics', await page.locator('.tabs [role="tab"]').count() === 5 && await page.locator('#inspectorTab').getAttribute('aria-selected') === 'true');
   await page.locator('#inspectorTab').focus();
   await page.keyboard.press('ArrowRight');
   assert('ArrowRight activates Layers', await page.locator('#layersTab').getAttribute('aria-selected') === 'true' && await page.locator('#layersPanel').isVisible());
