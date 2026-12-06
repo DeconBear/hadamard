@@ -9,6 +9,10 @@
 - Render agent-authored `**bold**` / `*italic*` prose directly and accept fenced Markdown blocks as Markdown cells.
 - Match the Notebook plus menu to the slash menu's two-column icon layout, and center display formulas (`$$…$$` / inserted formula blocks).
 
+### Tabs
+
+- Right-click any top tab for **Close tab**, **Close all tabs**, and **Close other tabs**. Dirty file tabs are saved before closing.
+
 ## v0.1.22 - 2026-12-06
 
 ### Deletion and refresh reliability

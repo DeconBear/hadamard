@@ -33,6 +33,7 @@ import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { showFileConflictBanner } from './fileConflictUi.js';
 import { fileConflictFromError, writeFileWithVersion } from './fileSaveVersion.js';
 import { WorkspaceViewLifecycle } from './workspaceViewLifecycle.js';
+import { openTabContextMenu } from './tabContextMenu.js';
 
 interface FileRoot { id: string; name: string; path: string; }
 interface FileEntry { name: string; path: string; type: 'file' | 'directory'; ext?: string; size?: number; }
@@ -241,6 +242,58 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   options.viewport.appendChild(noTabs);
   const showNoTabs = (): void => { noTabs.classList.remove('hidden'); };
   const hideNoTabs = (): void => { noTabs.classList.add('hidden'); };
+  let closeTabContextMenu: (() => void) | null = null;
+
+  const tabIds = (): string[] => [
+    ...canvasTabs.map(tab => tab.id),
+    ...tabs.map(tab => tab.id),
+    ...Array.from(viewTabs.keys(), id => 'view:' + id),
+  ];
+  const hasTab = (id: string): boolean => tabIds().includes(id);
+
+  async function closeTabById(id: string): Promise<void> {
+    if (id.startsWith('canvas:')) { closeCanvasTab(id); return; }
+    if (id.startsWith('view:')) {
+      if (activeId === id) { try { await flushActiveView(); } catch { /* the viewer reports its own save failures */ } }
+      closeViewTab(id.slice('view:'.length));
+      return;
+    }
+    if (tabs.some(tab => tab.id === id)) await closeTab(id);
+  }
+
+  function activateTabById(id: string): void {
+    if (id.startsWith('canvas:')) {
+      const tab = canvasTabs.find(item => item.id === id);
+      if (tab) activateCanvasTab(tab);
+      return;
+    }
+    if (id.startsWith('view:')) {
+      const tab = viewTabs.get(id.slice('view:'.length));
+      if (tab) activateViewTab(tab);
+      return;
+    }
+    if (tabs.some(tab => tab.id === id)) void activateFile(id);
+  }
+
+  async function closeManyTabs(exceptId?: string): Promise<void> {
+    for (const id of tabIds()) {
+      if (id === exceptId || !hasTab(id)) continue;
+      try { await closeTabById(id); } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); }
+    }
+    if (exceptId && hasTab(exceptId)) activateTabById(exceptId);
+  }
+
+  function openTabMenu(event: MouseEvent, targetId: string): void {
+    closeTabContextMenu?.();
+    closeTabContextMenu = openTabContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      canCloseOthers: tabIds().length > 1,
+      onCloseCurrent: () => { void closeTabById(targetId); },
+      onCloseAll: () => { void closeManyTabs(); },
+      onCloseOthers: () => { void closeManyTabs(targetId); },
+    });
+  }
 
   function bindTabClose(tab: HTMLElement, close: HTMLButtonElement, onClose: () => void): void {
     close.addEventListener('click', event => { event.stopPropagation(); onClose(); });
@@ -264,6 +317,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
         activateCanvasTab(tab);
       });
       bindTabClose(wrapper, wrapper.querySelector<HTMLButtonElement>('.tab-close')!, () => closeCanvasTab(tab.id));
+      wrapper.addEventListener('contextmenu', event => { event.preventDefault(); event.stopPropagation(); openTabMenu(event, tab.id); });
       tabRoot.appendChild(wrapper);
     }
     for (const tab of tabs) {
@@ -276,6 +330,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
         void activateFile(tab.id);
       });
       bindTabClose(wrapper, wrapper.querySelector<HTMLButtonElement>('.tab-close')!, () => { void closeTab(tab.id); });
+      wrapper.addEventListener('contextmenu', event => { event.preventDefault(); event.stopPropagation(); openTabMenu(event, tab.id); });
       tabRoot.appendChild(wrapper);
     }
     for (const tab of viewTabs.values()) {
@@ -290,6 +345,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
         activateViewTab(tab);
       });
       bindTabClose(wrapper, wrapper.querySelector<HTMLButtonElement>('.tab-close')!, () => closeViewTab(tab.id));
+      wrapper.addEventListener('contextmenu', event => { event.preventDefault(); event.stopPropagation(); openTabMenu(event, viewId); });
       tabRoot.appendChild(wrapper);
     }
   }
