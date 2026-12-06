@@ -188,8 +188,23 @@ export function parseNotebook(text: string): ParsedNotebook {
     }
     const open = fenceOpen(line);
     if (open) {
+      const info = parseFenceInfo(open.info, executeAll);
+      const language = info.language.toLowerCase();
+      if (language === 'markdown' || language === 'md') {
+        // Agents commonly wrap prose in a ```markdown fence. Hcanvas Notebooks
+        // already use plain Markdown for prose, so treat that fence as a
+        // Markdown cell instead of displaying the asterisks inside a code cell.
+        flushMarkdown();
+        let end = index + 1;
+        while (end < lines.length && !isFenceClose(lines[end]!, open.char, open.length)) end += 1;
+        const body = lines.slice(index + 1, end).join('\n').trim();
+        if (body) cells.push({ kind: 'markdown', source: body });
+        if (end >= lines.length) warnings.push('Unclosed Markdown fence at end of file.');
+        index = end;
+        continue;
+      }
       flushMarkdown();
-      fence = { char: open.char, length: open.length, info: parseFenceInfo(open.info, executeAll) };
+      fence = { char: open.char, length: open.length, info };
       codeLines = [];
       continue;
     }

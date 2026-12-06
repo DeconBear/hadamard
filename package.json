@@ -296,7 +296,8 @@
     "test:hcanvas:delete-tabs:e2e": "node scripts/verify-hcanvas-delete-open-tabs-e2e.mjs",
     "test:hcanvas:delete-kernel:e2e": "node scripts/verify-hcanvas-delete-kernel-e2e.mjs",
     "test:hcanvas:refresh:e2e": "node scripts/verify-hcanvas-refresh-e2e.mjs",
-    "test:hcanvas:empty-workspace:e2e": "node scripts/verify-hcanvas-empty-workspace-e2e.mjs"
+    "test:hcanvas:empty-workspace:e2e": "node scripts/verify-hcanvas-empty-workspace-e2e.mjs",
+    "test:hcanvas:notebook-formatting:e2e": "node scripts/verify-hcanvas-notebook-formatting-e2e.mjs"
   },
   "keywords": [
     "agent",

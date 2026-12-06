@@ -65,6 +65,15 @@ export function normalizeNotebookPageData(raw: unknown, kernels: KernelDescripto
       if (!item || typeof item !== 'object') continue;
       const cell = item as Record<string, unknown>;
       if (cell.kind !== 'code' && cell.kind !== 'markdown') continue;
+      const cellLanguage = typeof cell.language === 'string' ? cell.language.toLowerCase() : '';
+      if (cell.kind === 'code' && (cellLanguage === 'markdown' || cellLanguage === 'md')) {
+        cells.push({
+          id: typeof cell.id === 'string' && cell.id ? cell.id : genId('nbcell'),
+          kind: 'markdown',
+          source: typeof cell.source === 'string' ? cell.source : '',
+        });
+        continue;
+      }
       cells.push({
         id: typeof cell.id === 'string' && cell.id ? cell.id : genId('nbcell'),
         kind: cell.kind,
@@ -111,8 +120,8 @@ export async function loadPreferredKernel(request: <T = Record<string, unknown>>
 export function createNotebookPageDefinition(kernels: KernelDescriptor[], name = 'Notebook', preferredKernel = ''): HcPage {
   const defaultKernelId = pickDefaultKernel(kernels, preferredKernel);
   const instructions = getLanguage() === 'zh'
-    ? '行首 **+** 与输入 **/** 打开同一套命令；单击公式可选中、双击可编辑；SVG 图片右上角可切换渲染/源码，图片和视频可拖拽调整大小。代码按 **Shift+Enter** 运行；通过 **Variables** 在 Python、Octave 和 C++ 之间共享变量。'
-    : 'The **+** menu at the start of a line and `/` open the same commands; click a formula to select it and double-click to edit; SVG images have a Source toggle, and images/videos can be resized by dragging. Run code with **Shift+Enter**; share variables between Python, Octave and C++ using **Variables**.';
+    ? '行首 **+** 与输入 **/** 打开同一套命令；选中文字后按 **Ctrl/Cmd+B** 加粗、**Ctrl/Cmd+I** 斜体。单击公式可选中、双击可编辑；SVG 图片右上角可切换渲染/源码，图片和视频可拖拽调整大小。代码按 **Shift+Enter** 运行；通过 **Variables** 在 Python、Octave 和 C++ 之间共享变量。'
+    : 'The **+** menu at the start of a line and `/` open the same commands; select text and press **Ctrl/Cmd+B** for bold or **Ctrl/Cmd+I** for italic; click a formula to select it and double-click to edit; SVG images have a Source toggle, and images/videos can be resized by dragging. Run code with **Shift+Enter**; share variables between Python, Octave and C++ using **Variables**.';
   const data: NotebookPageData = {
     version: 1,
     variables: {},

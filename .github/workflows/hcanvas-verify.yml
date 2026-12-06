@@ -60,6 +60,8 @@ jobs:
         run: npm run test:hcanvas:e2e
       - name: Run Notebook interaction E2E
         run: npm run test:hcanvas:notebook:e2e
+      - name: Run Notebook bold/italic E2E
+        run: npm run test:hcanvas:notebook-formatting:e2e
       - name: Run Notebook canvas links E2E
         run: npm run test:hcanvas:notebook:links:e2e
       - name: Run Notebook multi-window stress E2E

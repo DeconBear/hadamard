@@ -35,8 +35,12 @@ export function renderNotebookCodeCell(data: NotebookEditorData, kernels: Kernel
     '<div class="nb-code-input" data-nb-code="' + esc(cell.id) + '"></div><div class="nb-output' + (cell.stale ? ' nb-output-stale' : '') + '" data-nb-output></div></div></section>';
 }
 
+export function renderNotebookMarkdownPreview(source: string): string {
+  return source.trim() ? sanitizeMarkdownHtml(renderMarkdownHtml(source)) : '<p class="nb-md-placeholder" data-nb-generated-placeholder="true">Write Markdown, $E=mc^2$, or paste an image URL…</p>';
+}
+
 export function renderNotebookMarkdownCell(cell: NotebookEditorCell, index: number, cellCount: number): string {
-  const preview = cell.source.trim() ? sanitizeMarkdownHtml(renderMarkdownHtml(cell.source)) : '<p class="nb-md-placeholder" data-nb-generated-placeholder="true">Write Markdown, $E=mc^2$, or paste an image URL…</p>';
+  const preview = renderNotebookMarkdownPreview(cell.source);
   return '<section class="nb-cell nb-markdown" data-nb-cell="' + esc(cell.id) + '" data-nb-rendered-source="' + esc(cell.source) + '" tabindex="0" aria-label="Markdown cell"><div class="nb-markdown-rail"><span class="nb-cell-drag" draggable="true" data-nb-drag="' + esc(cell.id) + '" title="Drag to reorder or drop between Markdown paragraphs">⋮⋮</span><span>MD</span></div>' +
     '<div class="nb-markdown-body" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Markdown cell" data-nb-markdown-view="' + esc(cell.id) + '">' + preview + '</div>' +
     '<div class="nb-markdown-hover-actions"><button type="button" class="nb-icon-btn" title="Add code below" data-nb-insert-code="' + esc(cell.id) + '">+</button><button type="button" class="nb-icon-btn" title="Move up" data-nb-up="' + esc(cell.id) + '"' + (index === 0 ? ' disabled' : '') + '>↑</button><button type="button" class="nb-icon-btn" title="Move down" data-nb-down="' + esc(cell.id) + '"' + (index === cellCount - 1 ? ' disabled' : '') + '>↓</button><button type="button" class="nb-icon-btn danger" title="Delete cell" data-nb-delete="' + esc(cell.id) + '">×</button></div></section>';

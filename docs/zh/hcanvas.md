@@ -109,7 +109,7 @@ hcanvas doctor
 `hcanvas doctor` 会读取同一套运行时设置，并显示运行时来自配置路径还是自动检测。
 ## Notebook
 
-从 **Pages** 新建 Notebook 页面，或从 **Files** 打开 `.hnb.md` 文件。Markdown 在连续文档中直接编辑，代码单元通过已启用的内核扩展执行。内核补全会随输入出现，也可用 **Ctrl+Space** 触发；按 **Tab** 接受选中的补全项。变量区分**初始值**与**当前值**：Initialize / Run all 应用初始值，普通运行发布当前值；共享变量可在 Python、C++、GNU Octave 内核之间流转。
+从 **Pages** 新建 Notebook 页面，或从 **Files** 打开 `.hnb.md` 文件。Markdown 在连续文档中直接编辑；选中文字按 **Ctrl/Cmd+B** / **Ctrl/Cmd+I** 加粗 / 斜体。输入或粘贴 `**粗体**` / `*斜体*` 后，单元格失焦时会转换为富文本。Agent 写入的正文可以直接是 Markdown，也可以放在 Markdown 代码围栏中；两者都会按 Markdown 渲染。代码单元通过已启用的内核扩展执行。内核补全会随输入出现，也可用 **Ctrl+Space** 触发；按 **Tab** 接受选中的补全项。变量区分**初始值**与**当前值**：Initialize / Run all 应用初始值，普通运行发布当前值；共享变量可在 Python、C++、GNU Octave 内核之间流转。
 
 代码单元头部的 **Add to canvas** 可将完整单元、仅源码或仅输出引用到 Canvas/Infinite 页面，也可新建 Infinite 页面。画布保存的是源 Notebook 与单元 ID 的引用，不是内容副本；重新运行源单元后，引用会读取最新结果。通过引用右上角的 **↗** 或 Inspector 的 **Open source cell** 可打开并定位源单元。源文件、页面或单元缺失时，引用会保留并显示诊断，恢复来源后可再次刷新。引用右上角的 **▶** 可直接运行源单元并写回结果，无需离开当前画布。Notebook 左侧的 **Outline** 可展开全部标题并点击导航；正文支持 `#` 快捷标题和 `/` 指令（包括表格、公式与可运行代码）。Notebook 中按 **Ctrl/Cmd+Shift+Enter** 运行全部单元。
 

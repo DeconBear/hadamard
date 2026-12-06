@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { notebookCellKey, notebookCodeCells, parseFrontmatter, parseNotebook, serializeNotebook } from '../src/hcanvas/notebook/format.js';
 import { resolveNotebookVariableState } from '../src/hcanvas/client/notebookViewer.js';
+import { normalizeNotebookPageData } from '../src/hcanvas/client/notebookPage.js';
 
 const F = String.fromCharCode(96).repeat(3);
 
@@ -87,6 +88,36 @@ describe('notebook format', () => {
     expect(parsed.cells[1]).toMatchObject({ kind: 'code', language: 'python', exec: true, source: 'print("hello")' });
     expect(parsed.cells[2]).toMatchObject({ kind: 'markdown', source: 'more text' });
     expect(notebookCodeCells(parsed)).toHaveLength(1);
+  });
+
+  it('treats markdown fences as rendered Markdown cells for agent-authored prose', () => {
+    const text = source([
+      F + 'markdown',
+      '**第一步：简正模展开。**',
+      F,
+      '',
+      'plain paragraph',
+      '',
+    ]);
+    const parsed = parseNotebook(text);
+    expect(parsed.cells).toEqual([
+      { kind: 'markdown', source: '**第一步：简正模展开。**' },
+      { kind: 'markdown', source: 'plain paragraph' },
+    ]);
+    expect(notebookCodeCells(parsed)).toHaveLength(0);
+  });
+
+  it('normalizes native markdown-labelled code cells into Markdown', () => {
+    const data = normalizeNotebookPageData({
+      cells: [
+        { id: 'cell_md', kind: 'code', language: 'markdown', source: '**bold**' },
+        { id: 'cell_py', kind: 'code', language: 'python', source: 'print(1)' },
+      ],
+    }, []);
+    expect(data.cells).toEqual([
+      { id: 'cell_md', kind: 'markdown', source: '**bold**' },
+      expect.objectContaining({ id: 'cell_py', kind: 'code', source: 'print(1)' }),
+    ]);
   });
 
   it('supports hc-cell ids and non-executable fences', () => {

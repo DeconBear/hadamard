@@ -19,6 +19,45 @@ interface RichEditingOptions {
 
 let activePopover: (() => void) | null = null;
 
+const MARKDOWN_SHORTCUTS: Array<{ pattern: RegExp; tag: 'strong' | 'em'; delimiter: number }> = [
+  { pattern: /(?<!\\)\*\*(?=\S)(.+?)(?<=\S)\*\*/gu, tag: 'strong', delimiter: 2 },
+  { pattern: /(?<!\\)(?<!\*)\*(?!\*)(?=\S)(.+?)(?<=\S)\*(?!\*)/gu, tag: 'em', delimiter: 1 },
+];
+
+function markdownShortcutTarget(node: Text): boolean {
+  const parent = node.parentElement;
+  if (!parent) return false;
+  return !parent.closest('code, pre, textarea, input, script, style, .hc-math, .nb-figure, .hc-note-summary');
+}
+
+/** Turn typed Markdown emphasis into the same DOM the rich editor uses for Ctrl+B/I. */
+export function normalizeNotebookMarkdownShorthand(view: HTMLElement): void {
+  const doc = view.ownerDocument;
+  for (const { pattern, tag, delimiter } of MARKDOWN_SHORTCUTS) {
+    const walker = doc.createTreeWalker(view, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      if (node.data && markdownShortcutTarget(node)) nodes.push(node);
+    }
+    for (const node of nodes) {
+      let current: Text | null = node;
+      while (current) {
+        const match = pattern.exec(current.data);
+        pattern.lastIndex = 0;
+        if (!match || match.index === undefined) break;
+        const full = match[0];
+        const after = current.splitText(match.index);
+        const tail = after.splitText(full.length);
+        const element = doc.createElement(tag);
+        element.textContent = full.slice(delimiter, full.length - delimiter);
+        after.replaceWith(element);
+        current = tail;
+      }
+    }
+  }
+}
+
 export function prepareNotebookMarkdown(view: HTMLElement): void {
   view.querySelectorAll<HTMLElement>('.hc-math').forEach(math => {
     math.contentEditable = 'false';
@@ -526,6 +565,26 @@ export function installNotebookRichEditing(options: RichEditingOptions): () => v
     }
   };
   const keydown = (event: KeyboardEvent): void => {
+    if (event.isComposing || event.defaultPrevented) return;
+    const view = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-markdown-view]');
+    const modifier = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (view && modifier && !event.altKey && !event.shiftKey && (key === 'b' || key === 'i')) {
+      const selection = doc.getSelection();
+      if (!selection || selection.rangeCount === 0) return;
+      const range = selection.getRangeAt(0);
+      if (!view.contains(range.commonAncestorContainer)) return;
+      let blocked = false;
+      for (const node of Array.from(view.querySelectorAll('img, .hc-math, .nb-figure, input, .hc-note-summary'))) {
+        if (range.intersectsNode(node)) { blocked = true; break; }
+      }
+      if (blocked) return;
+      event.preventDefault();
+      doc.execCommand('styleWithCSS', false, 'false');
+      doc.execCommand(key === 'b' ? 'bold' : 'italic', false);
+      view.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: key === 'b' ? 'formatBold' : 'formatItalic' }));
+      return;
+    }
     if (event.key !== 'Enter' || !(event.target as Element | null)?.matches('.hc-math, .nb-markdown-body img, .exec-out-image')) return;
     activate(event, true);
   };

@@ -1,7 +1,6 @@
 import type { EditorView } from 'codemirror';
 import { Transaction } from '@codemirror/state';
 import { renderStoredOutputsHtml } from '../execOutputs.js';
-import { renderMarkdownHtml } from '../markdown.js';
 import type { ComputationLanguage } from '../notebook/latexCompute.js';
 import { affectedCellIds } from '../notebook/cellDependencies.js';
 import { moveCodeCellToMarkdown } from '../notebook/cellMove.js';
@@ -9,7 +8,7 @@ import { installNotebookCellDragAndDrop } from './notebookCellDragAndDrop.js';
 import { installNotebookVariableDock } from './notebookVariableDock.js';
 import { installNotebookBlockInserter } from './notebookBlockInserter.js';
 import { insertNotebookCodeInMarkdown } from './notebookCodeInsertion.js';
-import { renderNotebookCodeCell, renderNotebookMarkdownCell, renderNotebookKernelOptions } from './notebookCellMarkup.js';
+import { renderNotebookCodeCell, renderNotebookMarkdownCell, renderNotebookMarkdownPreview, renderNotebookKernelOptions } from './notebookCellMarkup.js';
 import { MANAGE_NOTEBOOK_KERNELS } from './notebookKernelChoices.js';
 import { installNotebookOutline } from './notebookOutline.js';
 import { installNotebookTyping } from './notebookTyping.js';
@@ -40,7 +39,7 @@ import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js';
 import { createNoteBlock, installNoteInteractions } from './markdownNotes.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
-import { installNotebookRichEditing, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js'; import { syncNotebookRunButton } from './notebookRunButton.js';
+import { installNotebookRichEditing, normalizeNotebookMarkdownShorthand, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js'; import { syncNotebookRunButton } from './notebookRunButton.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
 
 export type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js'; export type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
@@ -665,10 +664,17 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     view.addEventListener('change', event => {
       if ((event.target as Element | null)?.matches('input[type="checkbox"]')) { touchMarkdown(cell.id); markDirty(); }
     }, { signal });
-    view.addEventListener('blur', () => {
+    view.addEventListener('blur', event => {
       changeCellId = '';
+      normalizeNotebookMarkdownShorthand(view);
       commitMarkdown(view);
-      if (!cell.source.trim()) view.innerHTML = '<p class="nb-md-placeholder" data-nb-generated-placeholder="true">Write Markdown, $E=mc^2$, or paste an image URL…</p>';
+      const nextFocus = event.relatedTarget as Node | null;
+      if (nextFocus && view.contains(nextFocus)) return;
+      if (!view.isConnected) return;
+      view.innerHTML = renderNotebookMarkdownPreview(cell.source);
+      prepareNotebookMarkdown(view);
+      const section = view.closest<HTMLElement>('[data-nb-cell]');
+      if (section) section.dataset.nbRenderedSource = cell.source;
     }, { signal });
     view.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); view.blur(); focusCell(cell.id); }
@@ -722,7 +728,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
         } else if (forceMarkdown || section.dataset.nbRenderedSource !== cell.source) {
           const view = section.querySelector<HTMLElement>('[data-nb-markdown-view]');
           if (view) {
-            view.innerHTML = cell.source.trim() ? sanitizeMarkdownHtml(renderMarkdownHtml(cell.source)) : '<p class="nb-md-placeholder" data-nb-generated-placeholder="true">Write Markdown, $E=mc^2$, or paste an image URL…</p>';
+            view.innerHTML = renderNotebookMarkdownPreview(cell.source);
             prepareNotebookMarkdown(view);
           }
           section.dataset.nbRenderedSource = cell.source;

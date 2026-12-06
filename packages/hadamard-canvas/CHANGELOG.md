@@ -1,5 +1,13 @@
 # Hcanvas Changelog
 
+## Unreleased
+
+### Notebook formatting
+
+- Add **Ctrl/Cmd+B** and **Ctrl/Cmd+I** bold/italic shortcuts for Markdown cells.
+- Convert typed or pasted `**bold**` / `*italic*` into rich text when the cell loses focus, and persist it as Markdown.
+- Render agent-authored `**bold**` / `*italic*` prose directly and accept fenced Markdown blocks as Markdown cells.
+
 ## v0.1.22 - 2026-12-06
 
 ### Deletion and refresh reliability
