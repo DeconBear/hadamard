@@ -1,6 +1,6 @@
 # Hcanvas Changelog
 
-## Unreleased
+## v0.1.23 - 2026-12-07
 
 ### Notebook formatting
 
@@ -42,6 +42,10 @@
 - Force the bundled Python kernel to the Agg matplotlib backend so `plt.show()` returns immediately while figures are captured as outputs instead of waiting for a GUI window.
 - Configure CJK font fallbacks for Matplotlib labels, capture figures explicitly shown from existing/new figures, suppress the non-interactive show warning, and report figure-capture failures as stderr output.
 - Raise the per-extension sidecar process cap from 2 to 6 and release idle kernel processes after 5 minutes, so several open Notebook pages do not hit the process limit. Outputs and variables remain persisted for the next run.
+
+### Verification
+
+- Full Hcanvas browser gate: 127/127. Hcanvas units: 558. Proposal and annotation E2E, Notebook interactions, Figure deletion, package and TypeScript checks pass.
 
 ## v0.1.22 - 2026-12-06
 
