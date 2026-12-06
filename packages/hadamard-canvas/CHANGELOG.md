@@ -1,5 +1,20 @@
 # Hcanvas Changelog
 
+## v0.1.22 - 2026-12-06
+
+### Deletion and refresh reliability
+
+- Close stale page/document tabs when another window, the CLI or an Agent deletes them; fall back to a remaining page/document instead of leaving a 404 surface.
+- Stop kernels owned by deleted pages/files/documents through per-scope cleanup. Normal tab close keeps kernels alive so background Notebook tasks can still replay.
+- Detect clean files deleted on disk through `/api/files/stat` and close their tabs; keep dirty editor tabs so unsaved work can be saved as a copy.
+- Harden Refresh: flush/remount file and custom viewers, reload the active document, drop externally deleted pages, recover when the active document was deleted, and preserve active file/viewer focus.
+- Keep an intentionally empty workspace empty across server restarts (no demo reseed), and serialize document deletion with in-flight writes so an autosave cannot resurrect a deleted document.
+
+### Verification
+
+- Add deletion, refresh and empty-workspace restart E2E suites to the Hcanvas browser gate.
+- Cover file stat, kernel scope cleanup and store restart behavior with unit tests.
+
 ## v0.1.21 - 2026-12-06
 
 ### Updates

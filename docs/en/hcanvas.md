@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.21</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.22</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -117,8 +117,9 @@ Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, an
 
 If another window, the CLI or an Agent deletes an open page, file or document, Hcanvas removes the affected tabs, falls back to a remaining page/document, and stops kernels owned by the deleted page or file. A clean file tab deleted on disk closes within a few seconds; a dirty editor tab stays open so you can save a copy. Deleting the last document leaves the workspace intentionally empty, and a server restart does not recreate the demo document. The top **Refresh** button flushes and remounts file/custom viewers, reloads the active canvas document, drops pages deleted elsewhere, and switches to the next document if the current one is gone.
 
-## What's new in 0.1.21
+## What's new in 0.1.22
 
+- **Deletion and refresh safety** — deleting an open page, file or document now closes stale tabs, falls back to remaining content and stops kernels owned by the deleted content. Refresh reloads files and custom viewers, reconciles externally deleted pages, and recovers when the active document was deleted. An intentionally empty workspace stays empty after a server restart.
 - **Site update source** — stable update checks now read `https://www.deconbear.cn/hcanvas/latest.json` first and fall back to GitHub Releases only when the site is unavailable. **Download page** opens the site; automatic downloads follow the manifest's site feed or download-link base.
 - **Notebook media** — SVG images open a **Source** editor instead of the Image URL / Alt / Width dialog, and every Markdown image plus code-output image/video can be resized by dragging. Widths persist across reloads; native video outputs, the Python `display_video` helper and offline HTML assets are included.
 - **Unified commands and Canvas drawing** — **+** and **/** now expose the same command list and order. **+** gains Heading 3, divider, link, highlight and formula; **/** gains `/canvas`. Canvas drawings capture every block and scroll to the inserted Figure at its original blank line.

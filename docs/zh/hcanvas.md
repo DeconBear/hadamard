@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.21</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.22</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -117,8 +117,9 @@ hcanvas doctor
 
 当另一个窗口、CLI 或 Agent 删除正在打开的页面、文件或文档时，Hcanvas 会移除对应标签页、切换到剩余页面/文档，并停止被删除页面或文件拥有的内核。磁盘上被删掉的干净文件标签会在几秒内自动关闭；有未保存修改的编辑器标签会保留，便于另存副本。删除最后一个文档后工作区会保持为空，服务重启也不会重新生成示例文档。顶栏 **刷新** 会保存并重新挂载文件/自定义 viewer、重载当前画布文档，丢弃已在别处删除的页面；当前文档被删除时切换到下一个文档。
 
-## 0.1.21 新功能
+## 0.1.22 新功能
 
+- **删除与刷新可靠性** — 删除正在打开的页面、文件或文档时，会关闭失效标签、切换到剩余内容，并停止被删除内容拥有的内核。刷新会重载文件和自定义 viewer、清理已在别处删除的页面，并在当前文档被删除时恢复；主动删空的工作区在服务重启后仍保持为空。
 - **站点更新源** — stable 更新检查优先读取 `https://www.deconbear.cn/hcanvas/latest.json`，站点不可用时才回退 GitHub Releases；**Download page** 打开站点下载页，自动下载跟随清单的站点 feed 或下载链接目录。
 - **Notebook 媒体** — SVG 图片改为右上角 **Source** 编辑器，不再弹出 Image URL / Alt / Width 对话框；所有 Markdown 图片和代码输出图片/视频都支持拖拽缩放，尺寸在刷新后保持。原生视频输出、Python `display_video` 和离线 HTML 资源一并提供。
 - **统一命令与画布绘图** — **+** 与 **/** 使用同一套命令和顺序；**+** 新增标题 3、分割线、链接、高亮和公式，**/** 新增 `/canvas`。画布绘图会捕获全部对象，并自动滚动到插入在原空白行的 Figure。
