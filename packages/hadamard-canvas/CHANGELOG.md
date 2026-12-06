@@ -10,6 +10,7 @@
 ### Cloud-synced workspaces
 
 - Delete a document by unlinking `docs/<docId>.json` directly instead of renaming it to a temporary path first. A rename can be seen by cloud-sync clients as a move, leaving the original remote file alive; direct unlink plus stale `.tmp`/`.deleted` cleanup makes the local removal unambiguous.
+- Adapt deletion per platform without shelling out to del/rm: Windows clears the read-only bit and retries sharing violations, macOS clears the user-immutable flag and retries, and Linux retries `unlink`. Expand sync-root detection for macOS `Library/CloudStorage`, WPS Drive, pCloud and MEGA.
 - Warn in the delete confirmation when the workspace is inside a known sync root, and explain that a sync provider may still restore its own cloud copy; a provider-side delete may require pausing sync, excluding the workspace, or deleting it in the cloud drive.
 
 ## v0.1.23 - 2026-12-07

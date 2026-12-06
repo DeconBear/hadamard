@@ -17,13 +17,25 @@ export function projectWorkspaceDir(projectDir: string): string {
 export function cloudSyncFolder(root: string): string | null {
   const normalized = path.resolve(root).replace(/\\/g, '/');
   if (/\/Library\/Mobile Documents\/com~apple~CloudDocs(?:\/|$)/i.test(normalized)) return 'iCloud Drive';
+  const cloudStorage = /\/Library\/CloudStorage\/(OneDrive[^/]*|GoogleDrive[^/]*|Dropbox|Box|pCloud|MEGA)(?:\/|$)/i.exec(normalized);
+  if (cloudStorage) {
+    const provider = cloudStorage[1]!.toLowerCase();
+    if (provider.startsWith('onedrive')) return 'OneDrive';
+    if (provider.startsWith('googledrive')) return 'Google Drive';
+    if (provider === 'dropbox') return 'Dropbox';
+    if (provider === 'pcloud') return 'pCloud';
+    if (provider === 'mega') return 'MEGA';
+    return 'Box Sync';
+  }
   const segments = normalized.split('/').filter(Boolean);
   const matches: Array<[RegExp, string]> = [
     [/^WPS(?:\s*Cloud(?:\s*Files?)?|\s*Drive|云盘|网盘)?$/i, 'WPS Cloud Drive'],
     [/^WPSCloud$/i, 'WPS Cloud Drive'],
+    [/^WPSDrive$/i, 'WPS Cloud Drive'],
     [/^OneDrive(?:\s*-\s*.+)?$/i, 'OneDrive'],
     [/^Dropbox$/i, 'Dropbox'],
     [/^Google\s*Drive$/i, 'Google Drive'],
+    [/^GoogleDrive$/i, 'Google Drive'],
     [/^iCloud\s*Drive$/i, 'iCloud Drive'],
     [/^(?:Nutstore|坚果云)$/i, 'Nutstore'],
     [/^(?:BaiduNetdisk|百度网盘)$/i, 'Baidu Netdisk'],
@@ -31,7 +43,9 @@ export function cloudSyncFolder(root: string): string | null {
     [/^(?:WeDrive|微云)$/i, 'WeDrive'],
     [/^(?:Nextcloud|ownCloud)$/i, 'Nextcloud/ownCloud'],
     [/^Synology\s*Drive$/i, 'Synology Drive'],
-    [/^Box\s*Sync$/i, 'Box Sync'],
+    [/^Box(?:\s*Sync)?$/i, 'Box Sync'],
+    [/^pCloud(?:Drive)?$/i, 'pCloud'],
+    [/^(?:MEGAsync|MEGA)$/i, 'MEGA'],
   ];
   for (const segment of segments) {
     for (const [pattern, label] of matches) if (pattern.test(segment)) return label;

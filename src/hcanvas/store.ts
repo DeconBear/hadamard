@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/p
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { summarizeHistoryOps } from './historySummary.js';
+import { HcFileDeleteError, deleteFileDurably } from './fileDeletion.js';
 import { pageContentToken } from './pageVersion.js';
 
 import { excalidrawSceneToNativePage } from './sceneBridge.js';
@@ -801,13 +802,13 @@ export class HcStore {
       const file = this.docPath(docId);
       // Unlink the document path directly. Renaming to a temporary name first
       // can be observed by cloud-sync clients as a move, leaving the original
-      // remote file alive and allowing it to be downloaded again.
-      await rm(file, { force: true, maxRetries: 8, retryDelay: 80 });
+      // remote file alive and allowing it to be downloaded again. The helper
+      // handles Windows/macOS lock quirks and verifies that the path is gone.
       try {
-        await stat(file);
-        throw new HcValidationError('The document file could not be deleted (it may be locked by a sync client): ' + file);
+        await deleteFileDurably(file);
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        if (error instanceof HcFileDeleteError) throw new HcValidationError(error.message);
+        throw error;
       }
       await this.cleanupDocArtifacts(docId);
       await rm(this.revisionDir(docId), { recursive: true, force: true, maxRetries: 6, retryDelay: 80 }).catch(() => undefined);

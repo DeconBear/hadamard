@@ -37,6 +37,9 @@ describe('hcanvas project workspace', () => {
     expect(cloudSyncFolder('C:/Users/me/WPS Cloud/hcanvas')).toBe('WPS Cloud Drive');
     expect(cloudSyncFolder('C:/Users/me/WPS云盘/hcanvas')).toBe('WPS Cloud Drive');
     expect(cloudSyncFolder('C:/Users/me/OneDrive - Acme/hcanvas')).toBe('OneDrive');
+    expect(cloudSyncFolder('C:/Users/me/WPSDrive/hcanvas')).toBe('WPS Cloud Drive');
+    expect(cloudSyncFolder('/Users/me/Library/CloudStorage/OneDrive-Acme/hcanvas')).toBe('OneDrive');
+    expect(cloudSyncFolder('/Users/me/Library/CloudStorage/GoogleDrive-me@gmail.com/hcanvas')).toBe('Google Drive');
     expect(cloudSyncFolder('/Users/me/Library/Mobile Documents/com~apple~CloudDocs/hcanvas')).toBe('iCloud Drive');
     expect(cloudSyncFolder('/Users/me/Dropbox/hcanvas')).toBe('Dropbox');
     expect(cloudSyncFolder('/Users/me/Projects/hcanvas')).toBeNull();
