@@ -503,7 +503,10 @@ async function main() {
     await page.keyboard.type('#### Shared Markdown heading');
     await page.locator('.nb-markdown-body h4', { hasText: 'Shared Markdown heading' }).waitFor();
     assert('Notebook # shortcut creates a fourth-level heading', true);
-    await page.locator('[data-nb-outline-toggle]').click();
+    const sharedOutline = page.locator('.nb-outline');
+    if (await sharedOutline.evaluate(element => element.classList.contains('collapsed'))) {
+      await page.locator('[data-nb-outline-toggle]').click();
+    }
     await page.locator('[data-nb-heading]', { hasText: 'Shared Markdown heading' }).waitFor();
     assert('new Markdown heading appears in the outline without saving or reload', true);
     await page.locator('[data-nb-outline-toggle]').click();
