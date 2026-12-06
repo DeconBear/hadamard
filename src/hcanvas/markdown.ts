@@ -3,7 +3,7 @@ import katex from 'katex';
 
 function renderLatexHtml(tex: string, displayMode: boolean): string {
   try {
-    return katex.renderToString(tex, { displayMode, throwOnError: false, output: 'mathml', strict: 'ignore' });
+    return katex.renderToString(tex, { displayMode, throwOnError: false, output: 'htmlAndMathml', strict: 'ignore' });
   } catch {
     return '<code class="hc-math-error">' + String(tex).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</code>';
   }

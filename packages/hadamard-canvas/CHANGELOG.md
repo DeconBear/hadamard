@@ -13,6 +13,11 @@
 
 - Right-click any top tab for **Close tab**, **Close all tabs**, and **Close other tabs**. Dirty file tabs are saved before closing.
 
+### Formulas
+
+- Render formulas with KaTeX HTML alongside MathML and ship the KaTeX stylesheet/fonts with Hcanvas. Matrix and `\left( … \right)` delimiters now stretch correctly instead of appearing as small bare parentheses.
+- Include KaTeX CSS in standalone HTML/PDF exports so exported formulas retain their layout offline.
+
 ### Notebook blocks
 
 - Add a visible Delete control, right-click **Delete Figure**, and Delete/Backspace support for selected SVG, HTML and Canvas Figures. Figure deletion removes the Markdown source and participates in Notebook undo.

@@ -34,5 +34,5 @@ const MARKDOWN_PAGE_CSS = [
 export function markdownPageHtml(markdown: string, page?: Pick<HcPage, 'background'>): string {
   const background = page?.background || '#ffffff';
   const body = markdown.trim() ? renderMarkdownHtml(markdown) : '<p class="markdown-empty">Start writing this Markdown document…</p>';
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + MARKDOWN_PAGE_CSS.replace(/background:#ffffff;/g, 'background:' + background + ';') + '</style></head><body style="background:' + background + '"><article class="hc-markdown-page">' + body + '</article></body></html>';
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/katex/katex.css"><style>' + MARKDOWN_PAGE_CSS.replace(/background:#ffffff;/g, 'background:' + background + ';') + '</style></head><body style="background:' + background + '"><article class="hc-markdown-page">' + body + '</article></body></html>';
 }

@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -18,6 +19,12 @@ import { bundledFontFaceCss, pptxSafeFont } from './fontAssets.js';
 import type { HcBlock, HcDocument, HcPage } from './types.js';
 
 const execFileAsync = promisify(execFile);
+let cachedKatexCss = '';
+function katexExportCss(): string {
+  if (cachedKatexCss) return cachedKatexCss;
+  try { cachedKatexCss = readFileSync(createRequire(import.meta.url).resolve('katex/dist/katex.min.css'), 'utf8'); } catch { cachedKatexCss = ''; }
+  return cachedKatexCss;
+}
 
 export type HcExportFormat = 'html' | 'pdf' | 'png' | 'pptx' | 'pptx-editable' | 'docx';
 
@@ -121,7 +128,7 @@ export function buildStandalonePageHtml(doc: HcDocument, pageInput: HcPage): str
   const page = exportPage(pageInput);
   if (page.mode === 'html') {
     const source = page.html || '<!doctype html><html><body></body></html>';
-    const printCss = '<style data-hc-fonts>' + bundledFontFaceCss() + '</style><style data-hc-export>html,body{margin:0;padding:0;} @page{size:' + page.width + 'px ' + page.height + 'px;margin:0;} .hc-page{width:' + page.width + 'px;height:' + page.height + 'px;overflow:hidden;}</style>';
+    const printCss = '<style data-hc-fonts>' + bundledFontFaceCss() + '</style><style data-hc-katex>' + katexExportCss() + '</style><style data-hc-export>html,body{margin:0;padding:0;} @page{size:' + page.width + 'px ' + page.height + 'px;margin:0;} .hc-page{width:' + page.width + 'px;height:' + page.height + 'px;overflow:hidden;}</style>';
     if (/<\/head>/i.test(source)) return source.replace(/<\/head>/i, printCss + '</head>');
     if (/<html[^>]*>/i.test(source)) return source.replace(/<html([^>]*)>/i, '<html$1><head>' + printCss + '</head>');
     return '<!doctype html><html><head>' + printCss + '</head><body>' + source + '</body></html>';
@@ -132,6 +139,7 @@ export function buildStandalonePageHtml(doc: HcDocument, pageInput: HcPage): str
 export function exportCss(): string {
   return [
     bundledFontFaceCss(),
+    katexExportCss(),
     '*{box-sizing:border-box}',
     'html,body{margin:0;padding:0;background:#f3f1ec;}',
     '.hc-doc{display:flex;flex-direction:column;align-items:center;gap:24px;padding:24px;background:#f3f1ec;}',
