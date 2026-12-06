@@ -940,8 +940,16 @@ function bindStaticActions(): void {
     button: el<HTMLButtonElement>('refreshWorkspaceBtn'), editing: () => Boolean(state.sourceModalOpen || state.editing),
     request: api, flush: () => markdownPages.flush(), loadMasters, enqueue: enqueueMutation,
     apply: async (context: Record<string, unknown> & { active?: { docId?: string; pageId?: string }; docs?: DocSummary[]; presence?: PresenceEntry[] }) => {
+      const previousDoc = state.doc;
       state.context = context; state.docs = context.docs || []; state.presence = context.presence || [];
       const activeId = context.active?.docId || state.docs[0]?.id || null;
+      const previousDeleted = Boolean(previousDoc && !state.docs.some(doc => doc.id === previousDoc.id));
+      if (previousDeleted && previousDoc) {
+        disposeExtensionPage();
+        stopPageScopes(previousDoc.pages);
+        void kernelManager?.stopScope({ kind: 'document', key: previousDoc.id });
+        fileBrowser?.removeDocumentTabs(previousDoc.id);
+      }
       if (!activeId) { state.doc = null; state.activePageId = null; state.activeBlockId = null; renderAll(); return null; }
       invalidateExtensionPage();
       await openDoc(activeId, context.active?.docId === activeId ? context.active.pageId : state.activePageId || undefined, false); await fileBrowser?.refreshWorkspace();
