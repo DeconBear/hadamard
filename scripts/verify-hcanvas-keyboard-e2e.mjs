@@ -80,7 +80,8 @@ try {
   assert('Insert tool menu is rendered and hit-testable', insertMenuProbe.menu.width > 0 && insertMenuProbe.hit, JSON.stringify(insertMenuProbe));
   const markdownButtonBox = await page.locator('[data-block="markdown"]').boundingBox();
   assert('Insert menu button has a visible box', Boolean(markdownButtonBox && markdownButtonBox.width > 0 && markdownButtonBox.height > 0), JSON.stringify(markdownButtonBox));
-  await page.mouse.click(markdownButtonBox.x + markdownButtonBox.width / 2, markdownButtonBox.y + markdownButtonBox.height / 2);
+  await page.locator('[data-block="markdown"]').click();
+  await page.waitForFunction(() => document.querySelector('[data-block="markdown"]')?.classList.contains('placing') && !document.querySelector('#insertTools')?.hasAttribute('open'), undefined, { timeout: 5_000 });
   assert('Insert group activates Markdown placement and closes', await page.locator('#insertTools').getAttribute('open') === null && await page.locator('[data-block="markdown"]').evaluate(button => button.classList.contains('placing')));
   await page.keyboard.press('Escape');
   assert('Layout and advanced canvas actions are separated', await page.locator('#autoLayoutSelect option[value="theme-neon"]').count() === 0 && await page.locator('#canvasAdvancedSelect option[value="theme-neon"]').count() === 1);

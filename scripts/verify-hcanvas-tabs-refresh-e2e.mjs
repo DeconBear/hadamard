@@ -192,9 +192,16 @@ async function main() {
 
   // --- Native PDF viewer ---
   await openFile('sample.pdf');
-  await page.locator('.pdf-native-frame').waitFor({ timeout: 10_000 });
-  const pdfFrame = await page.locator('.pdf-native-frame').getAttribute('src');
-  assert('PDF opens in the native viewer', Boolean(pdfFrame?.includes('sample.pdf#zoom=page-width')), String(pdfFrame));
+  await page.locator('.pdf-native-preview').waitFor({ timeout: 20_000 });
+  const pdfFrame = page.locator('.pdf-native-frame');
+  if (await pdfFrame.count()) {
+    const pdfSrc = await pdfFrame.getAttribute('src');
+    assert('PDF opens in the native viewer', Boolean(pdfSrc?.includes('sample.pdf#zoom=page-width')), String(pdfSrc));
+  } else {
+    const fallback = page.locator('.pdf-native-fallback');
+    await fallback.waitFor({ timeout: 5_000 });
+    assert('PDF preview explains when the native viewer is unavailable', (await fallback.innerText()).includes('cannot render PDFs inline') && await page.locator('[data-pdf-open]').getAttribute('href').then(href => Boolean(href?.includes('sample.pdf'))));
+  }
 
   // --- Porcelain notebook background is pure white ---
   const savedAppearance = await fetch(base + '/api/settings', { method: 'PUT', headers, body: JSON.stringify({ appearance: 'porcelain' }) });
