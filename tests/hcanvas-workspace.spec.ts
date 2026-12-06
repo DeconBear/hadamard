@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { initWorkspace, projectWorkspaceDir, workspaceInfo } from '../src/hcanvas/workspace.js';
+import { cloudSyncFolder, initWorkspace, projectWorkspaceDir, workspaceInfo } from '../src/hcanvas/workspace.js';
 import { listProjects, registerProject, removeProject } from '../src/hcanvas/projectRegistry.js';
 
 const roots: string[] = [];
@@ -33,6 +33,15 @@ describe('hcanvas project workspace', () => {
     }
   });
 
+  it('detects common cloud-sync workspace roots', () => {
+    expect(cloudSyncFolder('C:/Users/me/WPS Cloud/hcanvas')).toBe('WPS Cloud Drive');
+    expect(cloudSyncFolder('C:/Users/me/WPS云盘/hcanvas')).toBe('WPS Cloud Drive');
+    expect(cloudSyncFolder('C:/Users/me/OneDrive - Acme/hcanvas')).toBe('OneDrive');
+    expect(cloudSyncFolder('/Users/me/Library/Mobile Documents/com~apple~CloudDocs/hcanvas')).toBe('iCloud Drive');
+    expect(cloudSyncFolder('/Users/me/Dropbox/hcanvas')).toBe('Dropbox');
+    expect(cloudSyncFolder('/Users/me/Projects/hcanvas')).toBeNull();
+  });
+
   it('initializes .hcanvas with docs, exports, workspace metadata and CLI guide', async () => {
     const project = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-project-'));
     roots.push(project);
@@ -41,6 +50,7 @@ describe('hcanvas project workspace', () => {
     expect(info.workspace).toBe(workspace);
     expect(info.project).toBe(project);
     expect((await stat(path.join(workspace, 'docs'))).isDirectory()).toBe(true);
+    expect((await stat(path.join(workspace, 'deleted'))).isDirectory()).toBe(true);
     expect((await stat(path.join(workspace, 'exports'))).isDirectory()).toBe(true);
     const guide = await readFile(info.guidePath, 'utf8');
     expect(guide).toContain('hcanvas context --json');

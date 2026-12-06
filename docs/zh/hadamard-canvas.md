@@ -94,6 +94,7 @@ node bin/hcanvas-desktop.js --workspace plan/hcanvas-demo
 
 ```
 <workspace>/docs/<docId>.json     # 文档模型（pages、blocks、HTML）
+<workspace>/deleted/<docId>.json  # 删除标记；防止同步盘把文档恢复出来
 <workspace>/state.json            # 当前文档/页面/选中块、agent sessions
 <workspace>/daemon.json           # 服务 URL + token
 <workspace>/exports/              # HTML/PDF/PNG 导出
@@ -445,6 +446,7 @@ hcanvas desktop --project ~/projects/my-deck
   CLI.md          # 生成的 CLI 操作指南
   workspace.json  # 项目标识 / schema
   docs/           # 文档
+  deleted/        # 删除标记（防止同步盘恢复已删文档）
   exports/        # 导出文件
   .gitignore      # daemon.json + exports/
 ```
@@ -457,12 +459,15 @@ hcanvas desktop --project ~/projects/my-deck
 
 ```
 <workspace>/docs/<docId>.json   # 文档：pages、html/blocks/scene、history、proposals
+<workspace>/deleted/<docId>.json # 删除标记；隐藏同步盘恢复的副本
 <workspace>/state.json         # 当前 canvas/page 与 agent sessions
 <workspace>/masters.json        # 可复用页面母版
 <workspace>/history/<docId>/   # revision 快照（最多最近 120 个）
 <workspace>/daemon.json         # 本地服务 URL + token
 <workspace>/exports/            # HTML/PDF/PNG/PPTX/DOCX 输出
 ```
+
+删除文档时，Hcanvas 会先写入 `deleted/<docId>.json`，再删除文档 JSON 和 revision 历史。这个删除标记优先于文件存在：如果同步盘之后把 `docs/<docId>.json` 恢复回来，该文档仍会在 Hcanvas、CLI 与 API 中保持不可见，也不能被读取或写入。因此把工作区放在 WPS 云盘、OneDrive、Dropbox 等同步目录时，请保留删除标记。Hcanvas 无法强制云盘删除远端副本；要彻底清除云端副本，请暂停同步、将工作区排除出同步目录，或在云盘里删除。删除确认框会在检测到常见同步目录时提示。
 
 文档使用 JSON schema `hadamard-canvas/1`：HTML 页把完整源码存在 `page.html`；Canvas/Infinite 页存 `page.blocks`。未选择项目时，桌面应用回退到配置的数据目录（默认 `~/.hcanvas`）；`--workspace <dir>` 仍可直接指定 store 根目录，推荐使用项目化模式 `--project <dir>`。
 

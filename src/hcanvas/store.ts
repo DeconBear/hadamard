@@ -472,6 +472,7 @@ export function applyOpsToDocument(doc: HcDocument, ops: HcOp[]): HcDocument {
 export class HcStore {
   readonly docsDir: string;
   readonly exportsDir: string;
+  readonly deletedDir: string;
   readonly statePath: string;
   readonly mastersPath: string;
   readonly historyDir: string;
@@ -486,6 +487,7 @@ export class HcStore {
   constructor(public readonly root: string) {
     this.docsDir = path.join(root, 'docs');
     this.exportsDir = path.join(root, 'exports');
+    this.deletedDir = path.join(root, 'deleted');
     this.statePath = path.join(root, 'state.json');
     this.mastersPath = path.join(root, 'masters.json');
     this.historyDir = path.join(root, 'history');
@@ -494,6 +496,7 @@ export class HcStore {
   async init(): Promise<void> {
     await mkdir(this.docsDir, { recursive: true });
     await mkdir(this.exportsDir, { recursive: true });
+    await mkdir(this.deletedDir, { recursive: true });
     await mkdir(this.historyDir, { recursive: true });
     let initializedBefore = false;
     try {
@@ -534,6 +537,34 @@ export class HcStore {
   private docPath(docId: string): string {
     if (!/^doc_[A-Za-z0-9]+$/.test(docId)) throw new HcNotFoundError('Invalid document id: ' + docId);
     return path.join(this.docsDir, docId + '.json');
+  }
+
+  private deletedPath(docId: string): string {
+    if (!/^doc_[A-Za-z0-9]+$/.test(docId)) throw new HcNotFoundError('Invalid document id: ' + docId);
+    return path.join(this.deletedDir, docId + '.json');
+  }
+
+  private async deletedDocIds(): Promise<Set<string>> {
+    const entries = await readdir(this.deletedDir).catch(() => [] as string[]);
+    return new Set(entries.filter(entry => /^doc_[A-Za-z0-9]+\.json$/.test(entry)).map(entry => entry.slice(0, -5)));
+  }
+
+  private async isDeleted(docId: string): Promise<boolean> {
+    try { await stat(this.deletedPath(docId)); return true; } catch { return false; }
+  }
+
+  private async writeDeletionMarker(doc: HcDocument): Promise<void> {
+    await mkdir(this.deletedDir, { recursive: true });
+    const marker = this.deletedPath(doc.id);
+    const temp = marker + '.' + randomUUID() + '.tmp';
+    await writeFile(temp, JSON.stringify({
+      schema: 'hadamard-canvas-deletion/1',
+      docId: doc.id,
+      title: doc.title,
+      revision: doc.revision,
+      deletedAt: nowIso(),
+    }, null, 2), 'utf8');
+    try { await rename(temp, marker); } catch (error) { await rm(temp, { force: true }); throw error; }
   }
 
   private async saveState(): Promise<void> {
@@ -609,12 +640,13 @@ export class HcStore {
 
   async listDocs(): Promise<HcDocSummary[]> {
     const entries = await readdir(this.docsDir).catch(() => [] as string[]);
+    const deleted = await this.deletedDocIds();
     const summaries: HcDocSummary[] = [];
     for (const entry of entries) {
       if (!entry.endsWith('.json')) continue;
       try {
         const doc = JSON.parse(await readFile(path.join(this.docsDir, entry), 'utf8')) as HcDocument;
-        if (doc.schema !== HCANVAS_SCHEMA) continue;
+        if (doc.schema !== HCANVAS_SCHEMA || deleted.has(doc.id)) continue;
         summaries.push({
           id: doc.id, title: doc.title, revision: doc.revision, pages: doc.pages.length,
           updatedAt: doc.updatedAt,
@@ -626,6 +658,7 @@ export class HcStore {
   }
 
   async readDoc(docId: string): Promise<HcDocument> {
+    if (await this.isDeleted(docId)) throw new HcNotFoundError('Document not found: ' + docId);
     try {
       const raw = await readFile(this.docPath(docId), 'utf8');
       const doc = JSON.parse(raw) as HcDocument;
@@ -638,6 +671,7 @@ export class HcStore {
   }
 
   async saveDocument(doc: HcDocument): Promise<void> {
+    if (await this.isDeleted(doc.id)) throw new HcNotFoundError('Document not found: ' + doc.id);
     const file = this.docPath(doc.id);
     const temp = file + '.' + randomUUID() + '.tmp';
     const payload = JSON.stringify(doc, null, 2);
@@ -774,9 +808,18 @@ export class HcStore {
 
   async deleteDoc(docId: string): Promise<void> {
     await this.withLock(docId, async () => {
+      const doc = await this.readDoc(docId);
       const file = this.docPath(docId);
       const temp = file + '.deleted.' + randomUUID();
       await rename(file, temp);
+      try {
+        await this.writeDeletionMarker(doc);
+      } catch (error) {
+        // If the marker cannot be persisted, put the document back rather than
+        // half-deleting it and losing the only copy.
+        await rename(temp, file).catch(() => undefined);
+        throw error;
+      }
       await rm(temp, { force: true });
       await rm(this.revisionDir(docId), { recursive: true, force: true });
       const docs = await this.listDocs();

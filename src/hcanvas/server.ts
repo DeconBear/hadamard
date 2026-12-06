@@ -16,7 +16,7 @@ import {
 } from './store.js';
 import type { HcBlock, HcDocument, HcOp, HcPage, HcPagePreset } from './types.js';
 import { resolveLlmConfig, runAgentChat, type AgentChatMessage } from './agentChat.js';
-import { workspaceInfo } from './workspace.js';
+import { cloudSyncFolder, workspaceInfo } from './workspace.js';
 import { discoverPlugins, readPluginSource, setPluginEnabled } from './pluginLoader.js';
 import { installPluginManifest, listGallerySamples, uninstallProjectPlugin } from './pluginGallery.js';
 import { blockAgentSummary } from './builtinBlocks.js';
@@ -241,6 +241,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         const boot = {
           token,
           workspace: options.workspace,
+          syncHint: cloudSyncFolder(options.workspace),
           mode: 'standalone',
           version: HCANVAS_VERSION,
           language: readHcanvasLanguageSync(),

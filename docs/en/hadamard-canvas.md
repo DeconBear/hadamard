@@ -107,6 +107,7 @@ The workspace stores documents, state and exports:
 
 ```
 <workspace>/docs/<docId>.json     # document model (pages, blocks, HTML)
+<workspace>/deleted/<docId>.json  # deletion marker; hides cloud-sync restores
 <workspace>/state.json            # active document/page/block and agent sessions
 <workspace>/daemon.json           # URL + token for the running local service
 <workspace>/exports/              # HTML/PDF/PNG output
@@ -558,6 +559,7 @@ The **Projects** button opens a full-screen project manager page backed by the g
   CLI.md          # generated CLI guide
   workspace.json  # project identity / schema
   docs/           # documents
+  deleted/        # deletion markers (keep cloud-sync restores hidden)
   exports/        # exported files
   .gitignore      # daemon.json + exports/
 ```
@@ -570,12 +572,15 @@ A workspace (usually `<project>/.hcanvas`) is a plain directory:
 
 ```
 <workspace>/docs/<docId>.json   # document: pages, html/blocks/scene, history, proposals
+<workspace>/deleted/<docId>.json # deletion marker; hides a sync-client restore
 <workspace>/state.json         # active canvas/page and agent sessions
 <workspace>/masters.json        # reusable page masters
 <workspace>/history/<docId>/   # revision snapshots (most recent 120)
 <workspace>/daemon.json         # local URL + token for the running service
 <workspace>/exports/            # HTML/PDF/PNG/PPTX/DOCX outputs
 ```
+
+Deleting a document writes `deleted/<docId>.json` before removing its JSON and revision history. Hcanvas treats that marker as authoritative, so if a cloud-sync client later restores `docs/<docId>.json`, the document remains hidden and cannot be read or written through the CLI or API. This protects workspaces under WPS Cloud, OneDrive, Dropbox and similar sync roots; keep the marker file in the workspace. Hcanvas cannot force a sync provider to remove its remote copy, so pause sync, exclude the workspace, or delete the cloud copy there when you need a provider-side deletion. The delete confirmation warns when a known sync root is detected.
 
 Documents use the JSON schema `hadamard-canvas/1`. HTML pages store their full source in `page.html`; canvas/infinite pages store `page.blocks`. Without a project, the desktop app falls back to the configured data location (`~/.hcanvas` by default); `--workspace <dir>` still addresses a store root directly. `--project <dir>` is the recommended project-scoped mode.
 

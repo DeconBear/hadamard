@@ -13,6 +13,32 @@ export function projectWorkspaceDir(projectDir: string): string {
   return path.join(path.resolve(projectDir), '.hcanvas');
 }
 
+/** Detect common desktop sync roots so deletion can explain cloud-restore risk. */
+export function cloudSyncFolder(root: string): string | null {
+  const normalized = path.resolve(root).replace(/\\/g, '/');
+  if (/\/Library\/Mobile Documents\/com~apple~CloudDocs(?:\/|$)/i.test(normalized)) return 'iCloud Drive';
+  const segments = normalized.split('/').filter(Boolean);
+  const matches: Array<[RegExp, string]> = [
+    [/^WPS(?:\s*Cloud(?:\s*Files?)?|\s*Drive|云盘|网盘)?$/i, 'WPS Cloud Drive'],
+    [/^WPSCloud$/i, 'WPS Cloud Drive'],
+    [/^OneDrive(?:\s*-\s*.+)?$/i, 'OneDrive'],
+    [/^Dropbox$/i, 'Dropbox'],
+    [/^Google\s*Drive$/i, 'Google Drive'],
+    [/^iCloud\s*Drive$/i, 'iCloud Drive'],
+    [/^(?:Nutstore|坚果云)$/i, 'Nutstore'],
+    [/^(?:BaiduNetdisk|百度网盘)$/i, 'Baidu Netdisk'],
+    [/^(?:Aliyun\s*Drive|阿里云盘)$/i, 'Aliyun Drive'],
+    [/^(?:WeDrive|微云)$/i, 'WeDrive'],
+    [/^(?:Nextcloud|ownCloud)$/i, 'Nextcloud/ownCloud'],
+    [/^Synology\s*Drive$/i, 'Synology Drive'],
+    [/^Box\s*Sync$/i, 'Box Sync'],
+  ];
+  for (const segment of segments) {
+    for (const [pattern, label] of matches) if (pattern.test(segment)) return label;
+  }
+  return null;
+}
+
 export function workspaceGuide(workspace: string, project: string | null): string {
   const example = project ? path.basename(project).replace(/[^A-Za-z0-9_-]+/g, '-') : 'my-canvas';
   return '# Hadamard Canvas · CLI guide\n' +
@@ -21,6 +47,7 @@ export function workspaceGuide(workspace: string, project: string | null): strin
     '\nThis directory is the complete hcanvas workspace. Keep it with the project or back it up as-is.\n\n' +
     '## Layout\n\n' +
     '- docs/<docId>.json — documents (JSON schema hadamard-canvas/1)\n' +
+    '- deleted/<docId>.json — deletion markers that keep cloud-sync restores hidden\n' +
     '- state.json — active document/page and agent sessions\n' +
     '- masters.json — reusable page masters\n' +
     '- daemon.json — local service URL + token (machine-local)\n' +
@@ -51,6 +78,7 @@ export async function initWorkspace(root: string, project?: string | null): Prom
   const projectPath = project ? path.resolve(project) : workspace.endsWith(path.sep + '.hcanvas') ? path.dirname(workspace) : null;
   await mkdir(workspace, { recursive: true });
   await mkdir(path.join(workspace, 'docs'), { recursive: true });
+  await mkdir(path.join(workspace, 'deleted'), { recursive: true });
   await mkdir(path.join(workspace, 'exports'), { recursive: true });
   const infoPath = path.join(workspace, 'workspace.json');
   if (!existsSync(infoPath)) {

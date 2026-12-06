@@ -98,7 +98,7 @@ import { refreshWorkspace } from './workspaceRefresh.js';
 import { esc, genId, toHex } from './utils.js';
 import { applyHcanvasAppearance } from './appearance.js';
 import type { HcanvasAppearance } from '../appearance.js';
-interface BootConfig { token: string; workspace: string; mode?: string; version?: string; language?: 'en' | 'zh'; appearance?: HcanvasAppearance; }
+interface BootConfig { token: string; workspace: string; syncHint?: string | null; mode?: string; version?: string; language?: 'en' | 'zh'; appearance?: HcanvasAppearance; }
 interface DocSummary { id: string; title: string; revision: number; pages: number; updatedAt: string; pendingProposals: number; }
 interface PresenceEntry { id: string; actor: string; docId: string; docTitle: string; pageId?: string; pageName: string; selection?: string[]; createdAt: string; updatedAt: string; stale: boolean; }
 interface MasterSummary { id: string; name: string; mode: string; width: number; height: number; background?: string; createdAt: string; html?: string; blocks?: HcBlock[]; }
@@ -363,7 +363,12 @@ async function deleteDocs(ids: string[]): Promise<void> {
   if (!unique.length) return;
   const activeId = state.doc?.id;
   const wasActive = Boolean(activeId && unique.includes(activeId));
-  const ok = await confirmDialog(unique.length === 1 ? 'Delete this canvas?' : 'Delete ' + unique.length + ' canvases?');
+  const syncWarning = boot.syncHint
+    ? (getLanguage() === 'zh'
+      ? '此工作区位于 ' + boot.syncHint + ' 同步目录中。同步盘可能恢复已删除的文档；Hcanvas 会保留删除标记并隐藏恢复的副本。要彻底删除云端副本，请暂停同步或在云盘中删除。'
+      : 'This workspace is inside ' + boot.syncHint + '. The sync client may restore deleted documents; Hcanvas keeps a deletion marker and hides restored copies. To remove the cloud copy, pause sync or delete it in the cloud drive.')
+    : '';
+  const ok = await confirmDialog((unique.length === 1 ? 'Delete this canvas?' : 'Delete ' + unique.length + ' canvases?') + (syncWarning ? ' ' + syncWarning : ''));
   if (!ok) return;
   try {
     for (const docId of unique) await api('/api/docs/' + encodeURIComponent(docId), { method: 'DELETE' });

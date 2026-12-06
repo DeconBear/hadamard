@@ -32,6 +32,21 @@ describe('hcanvas store', () => {
 
 
 
+  it('keeps a deleted document hidden when a sync client restores its file', async () => {
+    const store = await makeStore();
+    const doc = await store.readDoc((await store.listDocs())[0]!.id);
+    const raw = JSON.stringify(doc, null, 2);
+    await store.deleteDoc(doc.id);
+    // Simulate WPS Cloud/OneDrive restoring the file after the local deletion.
+    await writeFile(path.join(store.root, 'docs', doc.id + '.json'), raw, 'utf8');
+    expect(await store.listDocs()).toEqual([]);
+    await expect(store.readDoc(doc.id)).rejects.toThrow(/not found/i);
+    const restarted = new HcStore(store.root);
+    await restarted.init();
+    expect(await restarted.listDocs()).toEqual([]);
+    expect(await restarted.ensureActiveDoc()).toBeNull();
+  });
+
   it('keeps an intentionally empty workspace empty after restart', async () => {
     const store = await makeStore();
     for (const doc of await store.listDocs()) await store.deleteDoc(doc.id);

@@ -1,5 +1,12 @@
 # Hcanvas Changelog
 
+## Unreleased
+
+### Cloud-synced workspaces
+
+- Write a per-document `deleted/<docId>.json` tombstone before removing the document. If WPS Cloud, OneDrive, Dropbox or another sync client restores `docs/<docId>.json`, Hcanvas keeps the document hidden and returns not-found through the CLI and API instead of resurrecting it.
+- Warn in the delete confirmation when the workspace is inside a known sync root, and explain that removing the provider-side copy may require pausing sync or deleting it in the cloud drive.
+
 ## v0.1.23 - 2026-12-07
 
 ### Notebook formatting
