@@ -144,8 +144,13 @@ async function main() {
     await page.locator('[data-nb-cell="nbcell_code"]').click({ button: 'right', position: { x: 12, y: 12 } });
     const cellMenu = page.locator('.context-copy-menu');
     await cellMenu.waitFor();
-    assert('notebook cell menu has exactly the two CLI commands', await cellMenu.getByText('Copy document CLI', { exact: true }).count() === 1 && await cellMenu.getByText('Copy page CLI', { exact: true }).count() === 1 && await cellMenu.getByText('Copy context', { exact: true }).count() === 0);
-    await cellMenu.getByText('Copy page CLI', { exact: true }).click();
+    assert('notebook cell menu exposes cell context plus document/page CLI', await cellMenu.getByText('Copy cell context CLI', { exact: true }).count() === 1 && await cellMenu.getByText('Copy document CLI', { exact: true }).count() === 1 && await cellMenu.getByText('Copy page CLI', { exact: true }).count() === 1 && await cellMenu.getByText('Copy context', { exact: true }).count() === 0);
+    await cellMenu.getByText('Copy cell context CLI', { exact: true }).click();
+    const cellContext = await copied();
+    assert('copied cell context targets the selected Notebook cell', cellContext.includes('hcanvas agent tree') && cellContext.includes('nbcell_code') && cellContext.includes('--target'), cellContext);
+    await page.locator('[data-nb-cell="nbcell_code"]').click({ button: 'right', position: { x: 12, y: 12 } });
+    await page.locator('.context-copy-menu').waitFor();
+    await page.locator('.context-copy-menu').getByText('Copy page CLI', { exact: true }).click();
     const cellCommand = await copied();
     assertPageCommand(cellCommand, doc.id, 'page_intro');
     const cellRead = await runCopiedCli(cellCommand);
@@ -157,7 +162,7 @@ async function main() {
     await page.locator('[data-nb-cell="nbcell_code"]').click({ button: 'right', position: { x: 12, y: 12 } });
     const selectionMenu = page.locator('.context-copy-menu');
     await selectionMenu.waitFor();
-    assert('Notebook multi-selection menu keeps the two page-scoped commands', await selectionMenu.getByText('Copy document CLI', { exact: true }).count() === 1 && await selectionMenu.getByText('Copy page CLI', { exact: true }).count() === 1);
+    assert('Notebook multi-selection menu keeps cell context and page commands', await selectionMenu.getByText('Copy cell context CLI', { exact: true }).count() === 1 && await selectionMenu.getByText('Copy document CLI', { exact: true }).count() === 1 && await selectionMenu.getByText('Copy page CLI', { exact: true }).count() === 1);
     await selectionMenu.getByText('Copy page CLI', { exact: true }).click();
     const selectionCommand = await copied();
     assertPageCommand(selectionCommand, doc.id, 'page_intro');

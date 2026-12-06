@@ -68,6 +68,8 @@ jobs:
         run: npm run test:hcanvas:notebook:stress:e2e
       - name: Run semantic Agent Bridge E2E
         run: npm run test:hcanvas:agent-bridge:e2e
+      - name: Run Agent CLI context copy E2E
+        run: npm run test:hcanvas:context:e2e
       - name: Run Notebook execution/edit E2E
         run: npm run test:hcanvas:notebook:execute-edit:e2e
       - name: Run extension E2E

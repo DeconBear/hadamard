@@ -31,6 +31,10 @@ EXEC_QUEUE = queue.Queue()
 CURRENT = {"executionId": ""}
 NAMESPACE = {}
 
+# Hcanvas captures figures after each cell; never let pyplot.show() wait for a
+# GUI window that the embedded kernel cannot display.
+os.environ['MPLBACKEND'] = 'Agg'
+
 
 def send(message):
     body = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode("utf-8")

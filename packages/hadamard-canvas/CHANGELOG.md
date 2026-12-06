@@ -17,6 +17,14 @@
 
 - Reuse decoded image elements for Image blocks and Markdown images across page switches, and serve asset bytes as immutable cached content so switching pages does not reload images.
 
+### Agent CLI
+
+- Right-click a Notebook cell to copy a cell-scoped `hcanvas agent tree --target ...` context command, alongside the existing document and page commands.
+
+### Kernels
+
+- Force the bundled Python kernel to the Agg matplotlib backend so `plt.show()` returns immediately while figures are captured as outputs instead of waiting for a GUI window.
+
 ## v0.1.22 - 2026-12-06
 
 ### Deletion and refresh reliability

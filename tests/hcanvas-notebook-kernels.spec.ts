@@ -168,11 +168,11 @@ describe('real notebook kernel variables', () => {
     } finally { client.close(); }
   }, 40_000);
 
-  it.skipIf(!matplotlibAvailable)('closes captured figures after emitting their images', async () => {
+  it.skipIf(!matplotlibAvailable)('does not block on plt.show() and closes captured figures after emitting their images', async () => {
     const client = new KernelClient('python', ['-u', pythonKernel]);
     try {
       await client.initialize();
-      const plotted = await client.execute('import matplotlib.pyplot as plt\nplt.plot([1, 2, 3])\nprint(plt.get_fignums())', {});
+      const plotted = await client.execute('import matplotlib.pyplot as plt\nplt.plot([1, 2, 3])\nplt.show()\nprint(plt.get_fignums())', {});
       expect(plotted.result.status).toBe('ok');
       expect(JSON.stringify(plotted.events)).toContain('image/png');
       const remaining = await client.execute('import matplotlib.pyplot as plt\nprint(plt.get_fignums())', {});

@@ -46,7 +46,10 @@
           }
         ],
         "idleTimeoutMs": 1800000,
-        "outputChannel": "Python Kernel"
+        "outputChannel": "Python Kernel",
+        "env": {
+          "MPLBACKEND": "Agg"
+        }
       }
     ],
     "kernels": [

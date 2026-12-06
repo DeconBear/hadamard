@@ -26,7 +26,10 @@ export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget,
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', 'Agent CLI actions');
   const pageBacked = target.source?.kind !== 'file';
-  menu.innerHTML = '<div class="hc-context-head"></div>' + (pageBacked
+  const cellButton = target.cell
+    ? '<button type="button" role="menuitem" data-context-cell>' + translatePhrase('Copy cell context CLI') + '</button>'
+    : '';
+  menu.innerHTML = '<div class="hc-context-head"></div>' + cellButton + (pageBacked
     ? '<button type="button" role="menuitem" data-context-doc>' + translatePhrase('Copy document CLI') + '</button><button type="button" role="menuitem" data-context-page>' + translatePhrase('Copy page CLI') + '</button>'
     : '<button type="button" role="menuitem" data-context-copy>' + translatePhrase('Copy file CLI') + '</button>');
   menu.querySelector('.hc-context-head')!.textContent = pageBacked ? 'Agent CLI' : translatePhrase('File notebook CLI');
@@ -46,6 +49,7 @@ export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget,
     event.stopPropagation();
     close(true);
   };
+  menu.querySelector('[data-context-cell]')?.addEventListener('click', () => { copy(agentTargetLocationCli(target, { workspace })); close(true); });
   menu.querySelector('[data-context-doc]')?.addEventListener('click', () => { copy(documentCliCommand(target.document.id, { workspace })); close(true); });
   menu.querySelector('[data-context-page]')?.addEventListener('click', () => { copy(pageCliCommand(target.document.id, target.page.id, { workspace })); close(true); });
   menu.querySelector('[data-context-copy]')?.addEventListener('click', () => { copy(agentTargetLocationCli(target, { workspace })); close(true); });

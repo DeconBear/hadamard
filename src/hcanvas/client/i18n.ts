@@ -724,6 +724,7 @@ Object.assign(zh, {
   'CLI command copied': '已复制 CLI 命令',
   'Copied document CLI command': '已复制文档 CLI 命令',
   'Copied page CLI command': '已复制页面 CLI 命令',
+  'Copy cell context CLI': '复制单元上下文 CLI 命令',
   'Copy document CLI': '复制文档 CLI 命令',
   'Copy page CLI': '复制页面 CLI 命令',
   'Copy file CLI': '复制文件 CLI 命令',
