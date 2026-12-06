@@ -268,7 +268,7 @@ Figure 位于连续 Markdown 正文中，**不会形成新的可执行单元**�
 
 - **SVG**：经过静态元素白名单清理，移除脚本、事件和外部资源；可下载 SVG 或 PNG。
 - **HTML**：在 opaque-origin 沙箱 iframe 中运行，禁止网络、父 DOM、弹窗和顶层导航，适合滑块、动画和原理演示。
-- **Canvas**：跳转到真实 Infinite 画布绘图，选择对象后点击 **Insert into Notebook**。Notebook 只显示静态 SVG 快照，不常驻完整画布。双击 Figure 可返回源对象，修改并多选后点击 **Update Notebook figure**，同一 Figure 会获得新 revision 和快照，不会重复插入。源页面缺失时保留旧快照并显示诊断。
+- **Canvas**：跳转到临时 Infinite 画布绘图，画布上的全部对象会自动捕获；点击 **Insert into Notebook** 后，快照会插回原来的空白行。Notebook 只显示静态 SVG 快照，不常驻完整画布。双击 Figure 可返回源对象，修改并多选后点击 **Update Notebook figure**，同一 Figure 会获得新 revision 和快照，不会重复插入。源页面缺失时保留旧快照并显示诊断。
 
 静态 Canvas 快照适用于形状、箭头、文本、自由绘制、简单代码和 Markdown 内容；复杂 HTML、图片和插件对象使用只读占位表示，不会在 Notebook 中执行。
 

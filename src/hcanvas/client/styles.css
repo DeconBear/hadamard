@@ -2086,6 +2086,9 @@ body.nb-media-resizing { cursor:nwse-resize; user-select:none; }
 .canvas-figure-draft .btn { flex:0 0 auto; }
 
 /* Figure source blocks */
+
+@keyframes nb-figure-reveal-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(96,75,151,0); } 35% { box-shadow:0 0 0 4px rgba(96,75,151,.22); } }
+.nb-figure-reveal { animation: nb-figure-reveal-pulse 1.4s ease; }
 .nb-figure-tabs { display:flex; gap:2px; width:max-content; margin:0 0 12px auto; padding:3px; border-radius:8px; background:#f3eff6; }
 .nb-figure-tabs button { min-width:58px; padding:4px 9px; border:0; border-radius:5px; background:transparent; color:#83758e; font:600 10px/1.4 Inter,sans-serif; cursor:pointer; }
 .nb-figure-tabs button:hover { color:#58436f; }

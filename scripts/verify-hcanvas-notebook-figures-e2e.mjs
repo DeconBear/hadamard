@@ -325,14 +325,21 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.mouse.move(620, 430, { steps: 16 });
     await page.mouse.up();
     await page.locator('.block-wrap .block-hit').first().waitFor();
-    assert('Notebook opens the real canvas for manual drawing', await page.locator('.canvas-figure-draft').textContent().then(text => text.includes('1 block')));
+    await page.mouse.move(540, 470);
+    await page.mouse.down();
+    await page.mouse.move(660, 520, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll('.block-wrap').length >= 2);
+    assert('Notebook opens the real canvas for manual drawing', await page.locator('.canvas-figure-draft').textContent().then(text => text.includes('2 blocks') && text.includes('all blocks included')));
     await page.locator('[data-canvas-figure-save]').click();
     await page.locator('.nb-figure-canvas').waitFor();
     assert('Canvas drawing returns to the original blank-line position', await figurePrecedesText(page.locator('.nb-figure-canvas'), 'Canvas after marker'));
     const canvasFigureId = await page.locator('.nb-figure-canvas').getAttribute('data-figure-id');
     const firstCanvasSrc = await page.locator('.nb-figure-canvas').getAttribute('data-figure-src');
     const firstRevision = Number(await page.locator('.nb-figure-canvas').getAttribute('data-figure-revision'));
+    const firstCanvasSvg = await page.evaluate(async src => (await fetch(src)).text(), firstCanvasSrc);
     assert('manual drawing returns as a static Canvas Figure', Boolean(canvasFigureId) && firstCanvasSrc.includes('/api/assets/raw/') && await page.locator('.nb-figure-canvas iframe').count() === 0);
+    assert('all drawn strokes are captured without manual selection', (firstCanvasSvg.match(/<path/gu) || []).length >= 2, firstCanvasSvg.slice(0, 400));
 
     await page.locator('.nb-figure-canvas').dblclick();
     await page.locator('.canvas-figure-draft').waitFor();

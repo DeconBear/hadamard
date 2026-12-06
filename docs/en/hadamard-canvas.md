@@ -359,7 +359,7 @@ Figures live inside continuous Markdown and **do not create executable cell boun
 
 - **SVG**: sanitized through a static-element allowlist that removes scripts, event handlers and external resources. Download as SVG or PNG.
 - **HTML**: runs in an opaque-origin sandboxed iframe without network, parent DOM, popup or top-navigation capabilities, suitable for sliders, animations and interactive explanations.
-- **Canvas**: draw on a real Infinite page, select objects and click **Insert into Notebook**. The Notebook displays a static SVG snapshot rather than a live canvas instance. Double-click a Figure to return to its source, then select multiple objects and click **Update Notebook figure** to refresh the same Figure and revision without duplication. A missing source page preserves the saved snapshot and reports a diagnostic.
+- **Canvas**: draw on the temporary Infinite page; every block on that page is captured automatically, then click **Insert into Notebook** to place the snapshot at the original blank line. The Notebook displays a static SVG snapshot rather than a live canvas instance. Double-click a Figure to return to its source, then select multiple objects and click **Update Notebook figure** to refresh the same Figure and revision without duplication. A missing source page preserves the saved snapshot and reports a diagnostic.
 
 Static Canvas snapshots support shapes, arrows, text, freehand strokes, simple code and Markdown. Complex HTML, image and plugin blocks use read-only placeholders and do not execute in the Notebook.
 
