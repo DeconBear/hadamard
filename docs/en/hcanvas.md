@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.20</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.21</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -104,7 +104,7 @@ Open **Project Hub → Settings** in the desktop app. The dialog stores preferen
 - **General**: interface language (English/中文) and the data location. Changing the data location still requires a desktop restart.
 - **Appearance**: interface style — **Warm paper**, **Porcelain**, **Sage** or **Midnight**; the choice is applied and saved immediately.
 - **Notebook**: default kernel for new Notebook pages and the local output-cache budget for `.hnb.md` files; clear cached outputs from the same panel.
-- **Updates**: check for updates now, auto-check on startup, auto-download, and the stable/preview channel. Stable checks read the site manifest at `https://www.deconbear.cn/hcanvas/latest.json` and fall back to GitHub Releases if the site is unavailable; **Download page** opens the site. Automatic install is available in packaged desktop builds. Auto-download uses a site-owned `feedBase` when the manifest declares one, otherwise it derives the feed from the manifest's download URLs. The current page links to GitHub release assets, so host the matching `latest.yml` and installers on the site (optionally declaring `feedBase`) to serve automatic updates entirely from the site. CLI users update through their installer or npm.
+- **Updates**: check for updates now, auto-check on startup, auto-download, and the stable/preview channel. Stable checks read the site manifest at `https://www.deconbear.cn/hcanvas/latest.json` first, fall back to GitHub Releases if the site is unavailable, and also check GitHub once when the site still advertises the running version (catching a stale manifest); **Download page** opens the site. Automatic install is available in packaged desktop builds. Auto-download uses a site-owned `feedBase` when the manifest declares one, otherwise it derives the feed from the manifest's download URLs. The current page links to GitHub release assets, so host the matching `latest.yml` and installers on the site (optionally declaring `feedBase`) to serve automatic updates entirely from the site. CLI users update through their installer or npm.
 
 `hcanvas doctor` reads the same runtime settings and reports whether each runtime came from a configured path or auto-detection.
 ## Notebooks
@@ -115,8 +115,9 @@ Use **Add to canvas** in a code cell header to reference the whole cell, source 
 
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
 
-## What's new in 0.1.20
+## What's new in 0.1.21
 
+- **Site update source** — stable update checks now read `https://www.deconbear.cn/hcanvas/latest.json` first and fall back to GitHub Releases only when the site is unavailable. **Download page** opens the site; automatic downloads follow the manifest's site feed or download-link base.
 - **Notebook media** — SVG images open a **Source** editor instead of the Image URL / Alt / Width dialog, and every Markdown image plus code-output image/video can be resized by dragging. Widths persist across reloads; native video outputs, the Python `display_video` helper and offline HTML assets are included.
 - **Unified commands and Canvas drawing** — **+** and **/** now expose the same command list and order. **+** gains Heading 3, divider, link, highlight and formula; **/** gains `/canvas`. Canvas drawings capture every block and scroll to the inserted Figure at its original blank line.
 - **Notebook polish** — inline title editing, a solid Porcelain background, collapsible note blocks, raw-LaTeX formula copy, direct formula selection, kernel prewarming and a shorter SSE-ready fallback.

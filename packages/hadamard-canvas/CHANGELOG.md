@@ -1,5 +1,18 @@
 # Hcanvas Changelog
 
+## v0.1.21 - 2026-12-06
+
+### Updates
+
+- Stable desktop update checks now read the site-owned manifest at `https://www.deconbear.cn/hcanvas/latest.json` first; GitHub Releases is used only when the site is unavailable or returns an invalid manifest.
+- If the site manifest still advertises the running version, the updater checks GitHub once as a stale-cache safety net. The **Download page** action opens `https://www.deconbear.cn/hcanvas/#download`. Preview builds continue to use GitHub Releases because the site manifest represents the stable release.
+- Automatic downloads use an optional site `feedBase` from the manifest, otherwise the common directory of its download links. The current site links to GitHub installers, so mirror installers plus `latest.yml` and declare `feedBase` to serve automatic updates entirely from the site.
+
+### Verification
+
+- Add unit coverage for site manifest parsing, site feed bases, site-first stable checks, unavailable-site fallback, current-version handling and the preview channel.
+- Typecheck, Settings E2E, full build and a live check against the deployed manifest passed.
+
 ## v0.1.20 - 2026-12-06
 
 ### Notebook media

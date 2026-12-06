@@ -181,7 +181,19 @@ export async function fetchHcanvasRelease(currentVersion: string, channel: Hcanv
   if (channel === 'stable') {
     try {
       const release = await fetchSiteRelease(fetchImpl);
-      return compareVersions(release.version, currentVersion) > 0 ? release : null;
+      const comparison = compareVersions(release.version, currentVersion);
+      if (comparison > 0) return release;
+      // If the site still advertises the running version, check GitHub as a
+      // safety net so a newly published release is not hidden by a stale cache.
+      if (comparison === 0) {
+        try {
+          const github = await fetchGithubRelease(currentVersion, channel, fetchImpl);
+          return github && compareVersions(github.version, currentVersion) > 0 ? github : null;
+        } catch {
+          return null;
+        }
+      }
+      return null;
     } catch {
       // Fall through to GitHub Releases so an unavailable website does not break updates.
     }

@@ -34,20 +34,20 @@ hcanvas desktop --workspace <dir> [--port 4319]
 
 ```bash
 npm run build:hcanvas:desktop
-# dist_electron/canvas/Hadamard-Canvas-0.1.20-portable.exe
+# dist_electron/canvas/Hadamard-Canvas-0.1.21-portable.exe
 ```
 
 需要独立工作区时显式传路径：
 
 ```powershell
-.\Hadamard-Canvas-0.1.20-portable.exe --workspace C:\Users\me\hcanvas --port 4319
+.\Hadamard-Canvas-0.1.21-portable.exe --workspace C:\Users\me\hcanvas --port 4319
 ```
 
 改为构建 Windows 安装包：
 
 ```bash
 npm run build:hcanvas:installer
-# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.20.exe
+# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.21.exe
 ```
 
 安装包是标准 NSIS 向导：可选择安装目录、创建开始菜单与桌面快捷方式、自带卸载器，无需 system-wide 安装。
@@ -56,23 +56,23 @@ npm run build:hcanvas:installer
 
 ```bash
 npm run build:hcanvas:mac
-# dist_electron/canvas/Hadamard-Canvas-0.1.20-<arch>.dmg
-# dist_electron/canvas/Hadamard-Canvas-0.1.20-<arch>.zip
+# dist_electron/canvas/Hadamard-Canvas-0.1.21-<arch>.dmg
+# dist_electron/canvas/Hadamard-Canvas-0.1.21-<arch>.zip
 ```
 
 在 Linux 上构建 Linux 包（x64 的 AppImage 和 DEB）：
 
 ```bash
 npm run build:hcanvas:linux
-# dist_electron/canvas/Hadamard-Canvas-0.1.20-x86_64.AppImage
-# dist_electron/canvas/Hadamard-Canvas-0.1.20-amd64.deb
+# dist_electron/canvas/Hadamard-Canvas-0.1.21-x86_64.AppImage
+# dist_electron/canvas/Hadamard-Canvas-0.1.21-amd64.deb
 ```
 
 ## 发布（维护者）
 
 - **actoviq-agent-sdk**：推送 `v<version>` tag 后，`Publish GitHub Release` 创建 Release，`publish-npm.yml` 随后自动发布到 npm。
 - **hadamard-canvas**：更新 `hcanvas.version.json` 并推送 `hcanvas-v<version>` tag，`Publish Hcanvas` 构建安装包；成功后 `publish-hcanvas-npm.yml` 自动构建并发布 npm 包。
-- **客户端更新源**：桌面更新检查优先读取站点 stable 清单 `https://www.deconbear.cn/hcanvas/latest.json`，站点不可用时回退 GitHub Releases；**Download page** 打开 `https://www.deconbear.cn/hcanvas/#download`。自动下载优先使用清单里可选的 `feedBase`，否则由下载链接推导 generic feed；当前链接指向 GitHub Release 资产，若要让自动更新完全走本站，需要在站点镜像安装包并提供对应的 `latest.yml`，可在清单中声明 `feedBase`。
+- **客户端更新源**：桌面更新检查优先读取站点 stable 清单 `https://www.deconbear.cn/hcanvas/latest.json`，站点不可用时回退 GitHub Releases；若清单仍停留在当前运行版本，会再检查一次 GitHub，避免缓存未同步时漏掉新版本；**Download page** 打开 `https://www.deconbear.cn/hcanvas/#download`。自动下载优先使用清单里可选的 `feedBase`，否则由下载链接推导 generic feed；当前链接指向 GitHub Release 资产，若要让自动更新完全走本站，需要在站点镜像安装包并提供对应的 `latest.yml`，可在清单中声明 `feedBase`。
 - 两个工作流都使用 **npm trusted publishing (OIDC)**，不需要 `NPM_TOKEN` secret。首次配置在 npmjs.com 的包设置中完成：**Settings → Trusted Publishing → GitHub Actions**，owner `DeconBear`、repository `hadamard`，workflow 分别填 `publish-npm.yml` / `publish-hcanvas-npm.yml`，environment 留空。
 - npm 版本一旦发布不能覆盖；发布前先递增 `package.json` / `hcanvas.version.json` 的 version。工作流会跳过已发布的版本，也可在 Actions 页面用 `workflow_dispatch` 手动指定 tag。
 

@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.20</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.21</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -104,7 +104,7 @@ hcanvas doctor
 - **通用**：界面语言（English/中文）与数据位置。修改数据位置后仍需重启桌面版。
 - **外观**：界面样式——**暖纸**、**纯净**、**青瓷**或**暗夜**；选择后立即应用并保存。
 - **Notebook**：新建 Notebook 页面的默认内核、`.hnb.md` 本地输出缓存预算，并可清理缓存输出。
-- **更新**：立即检查更新、启动时自动检查、自动下载以及 stable/preview 通道。Stable 通道从站点清单 `https://www.deconbear.cn/hcanvas/latest.json` 读取版本，站点不可用时回退到 GitHub Releases；**Download page** 打开站点下载页。自动安装仅桌面安装包支持。自动下载优先使用清单里可选的 `feedBase`，否则从清单的下载链接推导 feed；当前页面链接到 GitHub Release 资产，若要让自动更新完全走本站，请在站点托管对应的 `latest.yml` 与安装包，并可在清单中声明 `feedBase`。CLI 用户通过安装包或 npm 更新。
+- **更新**：立即检查更新、启动时自动检查、自动下载以及 stable/preview 通道。Stable 通道优先从站点清单 `https://www.deconbear.cn/hcanvas/latest.json` 读取版本，站点不可用时回退到 GitHub Releases；若清单仍停留在当前运行版本，会再检查一次 GitHub 以捕获尚未同步的发布；**Download page** 打开站点下载页。自动安装仅桌面安装包支持。自动下载优先使用清单里可选的 `feedBase`，否则从清单的下载链接推导 feed；当前页面链接到 GitHub Release 资产，若要让自动更新完全走本站，请在站点托管对应的 `latest.yml` 与安装包，并可在清单中声明 `feedBase`。CLI 用户通过安装包或 npm 更新。
 
 `hcanvas doctor` 会读取同一套运行时设置，并显示运行时来自配置路径还是自动检测。
 ## Notebook
@@ -115,8 +115,9 @@ hcanvas doctor
 
 `.hnb.md` 的输出缓存在本地 Hcanvas 配置中，Notebook 页面的输出保存在原生文档中。HTML 导出会内联当前可见输出（包括图片资源），可以在 Hcanvas 之外打开。不导入或导出 Jupyter `.ipynb` 文件。
 
-## 0.1.20 新功能
+## 0.1.21 新功能
 
+- **站点更新源** — stable 更新检查优先读取 `https://www.deconbear.cn/hcanvas/latest.json`，站点不可用时才回退 GitHub Releases；**Download page** 打开站点下载页，自动下载跟随清单的站点 feed 或下载链接目录。
 - **Notebook 媒体** — SVG 图片改为右上角 **Source** 编辑器，不再弹出 Image URL / Alt / Width 对话框；所有 Markdown 图片和代码输出图片/视频都支持拖拽缩放，尺寸在刷新后保持。原生视频输出、Python `display_video` 和离线 HTML 资源一并提供。
 - **统一命令与画布绘图** — **+** 与 **/** 使用同一套命令和顺序；**+** 新增标题 3、分割线、链接、高亮和公式，**/** 新增 `/canvas`。画布绘图会捕获全部对象，并自动滚动到插入在原空白行的 Figure。
 - **Notebook 细节** — 标题就地编辑、纯净主题的纯白背景、可折叠笔记块、公式原始 LaTeX 复制、公式直接选中、内核预热和更短的 SSE 回退。

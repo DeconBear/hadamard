@@ -113,14 +113,18 @@ describe('Hcanvas release updates', () => {
     expect(calls.some(url => url.startsWith('https://api.github.com/'))).toBe(true);
   });
 
-  it('does not fall through to GitHub when the site is current', async () => {
+  it('checks GitHub when the site still advertises the running version', async () => {
     const calls: string[] = [];
     const fakeFetch = (async (input: RequestInfo | URL) => {
-      calls.push(String(input));
-      return new Response(JSON.stringify(siteLatest('0.1.20')), { status: 200 });
+      const url = String(input);
+      calls.push(url);
+      if (url.startsWith(HCANVAS_SITE_LATEST)) return new Response(JSON.stringify(siteLatest('0.1.20')), { status: 200 });
+      return new Response(JSON.stringify([release('hcanvas-v0.1.21')]), { status: 200 });
     }) as unknown as typeof fetch;
-    expect(await fetchHcanvasRelease('0.1.20', 'stable', fakeFetch)).toBeNull();
-    expect(calls).toHaveLength(1);
+    const info = await fetchHcanvasRelease('0.1.20', 'stable', fakeFetch);
+    expect(info?.version).toBe('0.1.21');
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('api.github.com');
   });
 
   it('keeps preview channel on GitHub releases', async () => {
