@@ -6,47 +6,10 @@ import { installMathClipboard } from './mathClipboard.js';
 import { createNoteBlock, installNoteInteractions } from './markdownNotes.js';
 import { esc } from './utils.js';
 import { notebookFigurePosition } from './notebookFigurePosition.js';
-
-interface Command {
-  id: string;
-  label: string;
-  icon: string;
-  group: 'Basic' | 'Common';
-}
-
-const COMMANDS: Command[] = [
-  { id: 'text', label: 'Text', icon: 'T', group: 'Basic' },
-  { id: 'h1', label: 'Heading 1', icon: 'H1', group: 'Basic' },
-  { id: 'h2', label: 'Heading 2', icon: 'H2', group: 'Basic' },
-  { id: 'h3', label: 'Heading 3', icon: 'H3', group: 'Basic' },
-  { id: 'ol', label: 'Numbered list', icon: '1.', group: 'Basic' },
-  { id: 'ul', label: 'Bullet list', icon: '•', group: 'Basic' },
-  { id: 'code', label: 'Code block', icon: '</>', group: 'Basic' },
-  { id: 'quote', label: 'Quote', icon: '❝', group: 'Basic' },
-  { id: 'divider', label: 'Divider', icon: '—', group: 'Basic' },
-  { id: 'link', label: 'Link', icon: '↗', group: 'Basic' },
-  { id: 'task', label: 'Task list', icon: '☑', group: 'Common' },
-  { id: 'table', label: 'Table', icon: '▦', group: 'Common' },
-  { id: 'highlight', label: 'Highlight', icon: '▮', group: 'Common' },
-  { id: 'note', label: 'Note block', icon: '▤', group: 'Common' },
-  { id: 'formula', label: 'Formula', icon: 'fx', group: 'Common' },
-];
-
-
-const COMMAND_ZH: Record<string, string> = {
-  text: '文本', h1: '标题 1', h2: '标题 2', h3: '标题 3', ol: '有序列表', ul: '无序列表',
-  code: '代码块', quote: '引用', divider: '分割线', link: '链接', task: '任务列表', table: '表格', highlight: '高亮', note: '笔记块', formula: '公式',
-  'figure:svg': 'SVG 示意图', 'figure:html': '交互 HTML',
-};
-
-function commandLabel(command: Command, language: 'en' | 'zh'): string {
-  return language === 'zh' ? (COMMAND_ZH[command.id] || command.label) : command.label;
-}
-
-function groupLabel(group: string, language: 'en' | 'zh'): string {
-  if (language !== 'zh') return group;
-  return group === 'Basic' ? '基础' : group === 'Common' ? '常用' : group;
-}
+import {
+  NOTEBOOK_BLOCK_COMMANDS, NOTEBOOK_FIGURE_COMMANDS, notebookCommandLabel, notebookCommandMatches,
+  notebookGroupLabel, runnableNotebookCommands, type NotebookCommand,
+} from './notebookCommands.js';
 
 const STYLE_ID = 'hc-wysiwyg-style';
 
@@ -91,7 +54,7 @@ export interface MarkdownWysiwygOptions {
   editableSelector?: string;
   openFormula?(math: HTMLElement): void;
   runnableKernels?(): Array<{ id: string; label: string }>;
-  insertFigure?(kind: 'svg' | 'html', targetCellId?: string, blockIndex?: number): void;
+  insertFigure?(kind: 'svg' | 'html' | 'canvas', targetCellId?: string, blockIndex?: number): void;
   insertRunnable?(kernelId: string, block: HTMLElement): void;
 }
 
@@ -103,7 +66,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     math.contentEditable = 'false';
   });
   let menu: HTMLElement | null = null;
-  let items: Command[] = [];
+  let items: NotebookCommand[] = [];
   let activeIndex = 0;
   let slashBlock: HTMLElement | null = null;
   let menuQuery = '';
@@ -210,7 +173,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
       removeSlashTrigger(block, menuQuery);
       const view = block.closest<HTMLElement>('[data-nb-markdown-view]');
       const position = view ? notebookFigurePosition(view, block) : null;
-      options.insertFigure(id.slice('figure:'.length) as 'svg' | 'html', position?.targetCellId || view?.dataset.nbMarkdownView, position?.blockIndex);
+      options.insertFigure(id.slice('figure:'.length) as 'svg' | 'html' | 'canvas', position?.targetCellId || view?.dataset.nbMarkdownView, position?.blockIndex);
       closeMenu();
       return;
     }
@@ -298,14 +261,12 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   function renderMenu(query: string): void {
     if (!menu) return;
     const normalized = query.trim().toLowerCase();
-    const availableCommands: Command[] = [...COMMANDS,
-      ...(options.insertFigure ? [
-        { id: 'figure:svg', label: 'SVG diagram', icon: '◇', group: 'Common' as const },
-        { id: 'figure:html', label: 'Interactive HTML', icon: '▣', group: 'Common' as const },
-      ] : []),
-      ...(options.runnableKernels?.() || []).map(kernel => ({ id: 'runnable:' + kernel.id, label: 'Runnable ' + kernel.label, icon: '▶', group: 'Common' as const })),
+    const availableCommands: NotebookCommand[] = [
+      ...NOTEBOOK_BLOCK_COMMANDS,
+      ...(options.insertFigure ? NOTEBOOK_FIGURE_COMMANDS : []),
+      ...(options.runnableKernels ? runnableNotebookCommands(options.runnableKernels()) : []),
     ];
-    items = availableCommands.filter(command => !normalized || commandLabel(command, language).toLowerCase().includes(normalized) || command.label.toLowerCase().includes(normalized) || command.id.startsWith(normalized));
+    items = availableCommands.filter(command => notebookCommandMatches(command, normalized));
     if (!items.length) {
       menu.innerHTML = '<div class="hc-slash-empty">' + (language === 'zh' ? '没有匹配的命令' : 'No matching commands') + '</div>';
       return;
@@ -316,10 +277,10 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     for (let index = 0; index < items.length; index += 1) {
       const command = items[index]!;
       if (command.group !== lastGroup) {
-        html += '<div class="hc-slash-group">' + groupLabel(command.group, language) + '</div>';
+        html += '<div class="hc-slash-group">' + notebookGroupLabel(command.group, language) + '</div>';
         lastGroup = command.group;
       }
-      const label = commandLabel(command, language);
+      const label = notebookCommandLabel(command, language);
       html += '<button type="button" class="hc-slash-item' + (index === activeIndex ? ' active' : '') + '" data-command="' + esc(command.id) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"><span class="hc-slash-icon">' + esc(command.icon) + '</span><span class="hc-slash-label">' + esc(label) + '</span></button>';
     }
     html += '<div class="hc-slash-hint">' + (language === 'zh' ? '方向键选择 · Enter 插入 · Esc 关闭' : 'Arrow keys to navigate · Enter to insert · Esc to close') + '</div>';

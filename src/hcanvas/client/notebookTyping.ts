@@ -2,7 +2,7 @@ import type { KernelDescriptor } from './kernelManager.js';
 import { attachMarkdownWysiwyg } from './markdownWysiwyg.js';
 import { getLanguage } from './i18n.js';
 
-export function installNotebookTyping(root: HTMLElement, scopeKey: string, kernels: KernelDescriptor[], insertFigure?: (kind: 'svg' | 'html', targetCellId?: string, blockIndex?: number) => void): () => void {
+export function installNotebookTyping(root: HTMLElement, scopeKey: string, kernels: KernelDescriptor[], insertFigure?: (kind: 'svg' | 'html' | 'canvas', targetCellId?: string, blockIndex?: number) => void): () => void {
   return attachMarkdownWysiwyg(document, scopeKey, getLanguage(), {
     root,
     editableSelector: '[data-nb-markdown-view]',

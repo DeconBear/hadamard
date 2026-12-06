@@ -1915,7 +1915,7 @@ body.nb-media-resizing { cursor:nwse-resize; user-select:none; }
 
 .nb-block-insert-plus { position:fixed; z-index:10080; display:grid; place-items:center; width:22px; height:22px; padding:0; border:1px solid #ddd8e3; border-radius:6px; background:#fff; color:#766b85; box-shadow:0 2px 6px rgba(41,33,54,.07); font:16px/1 Inter,sans-serif; cursor:pointer; }
 .nb-block-insert-plus:hover { border-color:#c4b5da; background:#f6f2fb; color:#624b99; }
-.nb-block-insert-menu { position:fixed; z-index:10081; box-sizing:border-box; width:228px; max-height:320px; overflow:auto; padding:6px; border:1px solid #ded7e5; border-radius:10px; background:#fff; box-shadow:0 14px 36px rgba(40,31,55,.16); }
+.nb-block-insert-menu { position:fixed; z-index:10081; box-sizing:border-box; width:228px; max-height:420px; overflow:auto; padding:6px; border:1px solid #ded7e5; border-radius:10px; background:#fff; box-shadow:0 14px 36px rgba(40,31,55,.16); }
 .nb-block-insert-group { padding:6px 7px 4px; color:#9a8da7; font:8px Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; }
 .nb-block-insert-menu button { display:block; width:100%; padding:6px 8px; border:0; border-radius:6px; background:transparent; color:#554a62; font:11px Inter,sans-serif; text-align:left; cursor:pointer; }
 .nb-block-insert-menu button:hover, .nb-block-insert-menu button:focus { background:#f0eaf8; color:#5e4694; outline:none; }

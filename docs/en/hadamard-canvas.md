@@ -349,7 +349,9 @@ The older **Copy target**, **Copy Agent target**, **Copy page/canvas ID** and **
 
 #### Notebook Figures
 
-Use **+ → Figures** on a blank line to insert **SVG diagram**, **Interactive HTML** or **Canvas drawing**, or type `/svg` or `/html` in continuous Markdown. SVG opens in **Preview** by default; click **Source** inside the block when you want to edit it. **Insert as figure** beside a code output explicitly promotes an SVG/HTML output into the document. Ordinary execution only updates outputs and never rewrites Markdown.
+The **+** menu on a blank line and the `/` menu in Markdown expose the same commands in the same order and with the same behavior; `/` is the shortcut for opening the **+** menu at the caret. Basic blocks, formulas, SVG/HTML/Canvas Figures and installed kernels all appear in both entry points.
+
+Use **+ → Figures** on a blank line to insert **SVG diagram**, **Interactive HTML** or **Canvas drawing**, or type `/svg`, `/html` or `/canvas` in continuous Markdown. SVG opens in **Preview** by default; click **Source** inside the block when you want to edit it. **Insert as figure** beside a code output explicitly promotes an SVG/HTML output into the document. Ordinary execution only updates outputs and never rewrites Markdown.
 
 Every Figure block has **Preview / Source** tabs. Edit SVG or HTML source directly inside the block, then use **Save preview** to update the same Figure or **Cancel** to discard changes. The source textarea is runtime-only and is never written into the Markdown document.
 

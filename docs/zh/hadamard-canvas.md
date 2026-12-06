@@ -258,7 +258,9 @@ Inspector 的 **Agent target** 只保留两个复制操作：
 
 #### Notebook 插图（Figure）
 
-空白行行首的 **+ → Figures** 可插入 **SVG diagram**、**Interactive HTML** 或 **Canvas drawing**；在连续 Markdown 正文中也可输入 `/svg` 或 `/html` 插入对应块。SVG 默认显示 **Preview**，需要修改时点击块内的 **Source**。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
+空白行行首的 **+** 与在 Markdown 中输入 `/` 打开同一套命令，顺序和行为一致；`/` 可以理解为在当前光标位置打开 **+** 菜单的快捷键。基础块、公式、SVG/HTML/Canvas Figure 和已安装的 kernel 都同时出现在两个入口。
+
+空白行行首的 **+ → Figures** 可插入 **SVG diagram**、**Interactive HTML** 或 **Canvas drawing**；在连续 Markdown 正文中也可输入 `/svg`、`/html` 或 `/canvas` 插入对应块。SVG 默认显示 **Preview**，需要修改时点击块内的 **Source**。代码输出旁的 **Insert as figure** 可显式把 SVG/HTML 输出提升为正文插图；普通执行只更新输出，不会改写 Markdown。
 
 Figure 块顶部提供 **Preview / Source** 标签。SVG 和 HTML 源码直接在块内编辑，**Save preview** 保存并刷新同一个 Figure，**Cancel** 放弃修改；源码 textarea 只是运行时编辑器，不会混入 Markdown 文件。
 

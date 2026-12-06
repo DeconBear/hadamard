@@ -853,6 +853,9 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   cellsHost.addEventListener('pointerdown', event => {
     if (event.button === 2) { const section = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-cell]'); if (section && !selectedCellIds.has(section.dataset.nbCell || '')) selectCell(section.dataset.nbCell || ''); contextSelectionIds = new Set(selectedCellIds); } if ((event.target as Element | null)?.closest('.cm-content, .nb-markdown-body, [contenteditable="true"]')) commandMode = false;
   });
+  cellsHost.addEventListener('focusin', event => {
+    if ((event.target as Element | null)?.closest('.cm-content, .nb-markdown-body, [contenteditable="true"]')) commandMode = false;
+  });
   cellsHost.addEventListener('click', event => {
     if ((event.target as Element | null)?.closest('button, select, input, textarea, a, .cm-content, .nb-markdown-body, [contenteditable="true"]')) return;
     const section = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-cell]');

@@ -1,4 +1,7 @@
 import type { KernelDescriptor } from './kernelManager.js';
+import { renderMathHtml } from '../markdown.js';
+import { getLanguage } from './i18n.js';
+import { NOTEBOOK_BLOCK_COMMANDS, NOTEBOOK_FIGURE_COMMANDS, notebookCommandLabel, notebookGroupLabel, runnableNotebookCommands } from './notebookCommands.js';
 import { createNoteBlock } from './markdownNotes.js';
 import { esc } from './utils.js';
 
@@ -83,12 +86,26 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
   plus.addEventListener('click', () => {
     if (!target) return;
     const rect = plus.getBoundingClientRect();
-    menu.innerHTML = '<div class="nb-block-insert-group">Basic</div>' +
-      [['text', 'Text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['ul', 'Bullet list'], ['ol', 'Numbered list'], ['task', 'Task list'], ['quote', 'Quote'], ['code', 'Code block'], ['table', 'Table'], ['note', 'Note block']].map(([id, label]) => '<button type="button" data-insert-block="' + id + '">' + label + '</button>').join('') +
-      '<div class="nb-block-insert-group">Runnable code</div>' + options.kernels.map(kernel => '<button type="button" data-insert-kernel="' + esc(kernel.id) + '">' + esc(kernel.label || kernel.language || kernel.id) + '</button>').join('') +
-      '<div class="nb-block-insert-group">Figures</div>' + [['svg', 'SVG diagram'], ['html', 'Interactive HTML'], ['canvas', 'Canvas drawing']].map(([id, label]) => '<button type="button" data-insert-figure="' + id + '">' + label + '</button>').join('');
-    menu.style.left = Math.min(window.innerWidth - 238, rect.left) + 'px';
-    menu.style.top = Math.min(window.innerHeight - 330, rect.bottom + 5) + 'px';
+    const language = getLanguage();
+    const runnable = runnableNotebookCommands(options.kernels.map(kernel => ({ id: kernel.id, label: kernel.label || kernel.language || kernel.id })));
+    let html = '';
+    for (const group of ['Basic', 'Figures', 'Runnable'] as const) {
+      const commands = group === 'Basic' ? NOTEBOOK_BLOCK_COMMANDS : group === 'Figures' ? NOTEBOOK_FIGURE_COMMANDS : runnable;
+      if (!commands.length) continue;
+      html += '<div class="nb-block-insert-group">' + esc(notebookGroupLabel(group, language)) + '</div>';
+      for (const command of commands) {
+        const label = notebookCommandLabel(command, language);
+        const data = group === 'Figures'
+          ? 'data-insert-figure="' + esc(command.id.slice('figure:'.length)) + '"'
+          : group === 'Runnable'
+            ? 'data-insert-kernel="' + esc(command.id.slice('runnable:'.length)) + '"'
+            : 'data-insert-block="' + esc(command.id) + '"';
+        html += '<button type="button" ' + data + '>' + esc(label) + '</button>';
+      }
+    }
+    menu.innerHTML = html;
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - 238, rect.left)) + 'px';
+    menu.style.top = Math.max(8, Math.min(window.innerHeight - 430, rect.bottom + 5)) + 'px';
     menu.classList.remove('hidden');
   });
 
@@ -105,8 +122,7 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     if (!target) return;
     const { view, block } = target;
     if (id === 'note') {
-      const language = (document.documentElement.lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
-      const details = createNoteBlock(document, language);
+      const details = createNoteBlock(document, getLanguage());
       block.replaceWith(details);
       view.focus({ preventScroll: true });
       view.dispatchEvent(new Event('input', { bubbles: true }));
@@ -114,8 +130,61 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
       hide();
       return;
     }
+    if (id === 'formula') {
+      const paragraph = document.createElement('p');
+      const math = document.createElement('span');
+      math.className = 'hc-math hc-math-inline';
+      math.dataset.tex = 'E = mc^2';
+      math.contentEditable = 'false';
+      math.innerHTML = renderMathHtml(math.dataset.tex, false);
+      paragraph.appendChild(math);
+      block.replaceWith(paragraph);
+      view.dispatchEvent(new Event('input', { bubbles: true }));
+      math.dispatchEvent(new CustomEvent('hcanvas:notebook-formula-open', { bubbles: true }));
+      hide();
+      return;
+    }
+    if (id === 'divider') {
+      const hr = document.createElement('hr');
+      const after = document.createElement('p');
+      after.appendChild(document.createElement('br'));
+      block.replaceWith(hr, after);
+      view.dispatchEvent(new Event('input', { bubbles: true }));
+      placeCaret(after);
+      hide();
+      return;
+    }
+    if (id === 'link') {
+      const paragraph = document.createElement('p');
+      const link = document.createElement('a');
+      link.href = 'https://example.com';
+      link.textContent = 'link text';
+      paragraph.appendChild(link);
+      block.replaceWith(paragraph);
+      view.dispatchEvent(new Event('input', { bubbles: true }));
+      placeCaret(paragraph);
+      hide();
+      return;
+    }
+    if (id === 'highlight') {
+      const paragraph = document.createElement('p');
+      const mark = document.createElement('mark');
+      mark.textContent = 'Highlight';
+      paragraph.appendChild(mark);
+      block.replaceWith(paragraph);
+      view.dispatchEvent(new Event('input', { bubbles: true }));
+      const selection = window.getSelection();
+      if (selection) {
+        const range = document.createRange();
+        range.selectNodeContents(mark);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      hide();
+      return;
+    }
     let replacement: HTMLElement;
-    if (id === 'h1' || id === 'h2') replacement = document.createElement(id);
+    if (id === 'h1' || id === 'h2' || id === 'h3') replacement = document.createElement(id);
     else if (id === 'ul' || id === 'ol') replacement = document.createElement(id);
     else if (id === 'quote') replacement = document.createElement('blockquote');
     else if (id === 'code') replacement = document.createElement('pre');
