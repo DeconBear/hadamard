@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.23</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.24</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -119,15 +119,15 @@ Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, an
 
 If another window, the CLI or an Agent deletes an open page, file or document, Hcanvas removes the affected tabs, falls back to a remaining page/document, and stops kernels owned by the deleted page or file. A clean file tab deleted on disk closes within a few seconds; a dirty editor tab stays open so you can save a copy. Deleting the last document leaves the workspace intentionally empty, and a server restart does not recreate the demo document. The top **Refresh** button flushes and remounts file/custom viewers, reloads the active canvas document, drops pages deleted elsewhere, and switches to the next document if the current one is gone. Right-click any open tab to close it, close all tabs, or close every other tab. Page images stay decoded in memory when switching between pages, so returning to a page does not reload them. Deleting a document unlinks its JSON file directly instead of renaming it first, so a cloud-sync client sees a real removal; Hcanvas also cleans up stale save/delete temporary files from `docs/`. A sync provider can still restore its own cloud copy, so when Hcanvas detects a known sync folder (WPS Cloud, OneDrive, Dropbox, iCloud Drive, …), the delete confirmation explains how to remove the cloud copy as well.
 
-## What's new in 0.1.23
+## What's new in 0.1.24
 
-- **Proposal preview and feedback** — every proposal now shows a readable operation summary, a **Preview** modal with before/after page and Notebook changes, and a feedback thread the Agent can read and act on.
-- **Document annotations** — use the **Notes** panel for whole-document or page-targeted annotations; open notes flow into `hcanvas context` and the annotations CLI.
-- **Reliable Notebook deletion** — SVG, HTML and Canvas Figures gain a visible delete control, right-click deletion and Delete/Backspace support; Notebook cells gain `Delete cell`, and canvas tools no longer steal clicks from File, Notebook or extension surfaces.
-- **Notebook authoring** — bold/italic shortcuts, matching **+** / **slash** menus, centered display formulas, raw-LaTeX formula copy, and a cleaner document flow.
-- **Formula rendering** — KaTeX HTML plus bundled fonts render matrices and stretchy delimiters correctly, including in standalone exports.
-- **Faster page switching** — decoded images and asset bytes are reused across page switches; right-click tabs for close/close-all/close-others.
-- **Kernel and Agent context** — Agg matplotlib capture, CJK font fallbacks, six-kernel sidecar headroom with five-minute idle release, and cell-scoped CLI context commands.
+- **Concurrent editor safety** — page-content tokens prevent an old Notebook, Markdown or source-editor buffer from overwriting newer CLI/Agent changes; stale saves return a 409 and the page reloads.
+- **Direct document deletion** — documents are unlinked directly rather than renamed to a temporary path first, avoiding the cloud-sync "move" signature that could restore the original file.
+- **Platform deletion adapter** — Windows read-only/sharing locks, macOS immutable flags and Linux unlink retries are handled natively; common WPS, OneDrive, iCloud, Dropbox, pCloud and MEGA roots are detected.
+- **Cleanup and migration** — startup removes stale tmp/deleted files and the short-lived pre-release tombstone directory without leaving deletion markers in the workspace.
+- **Cloud warning** — the delete confirmation explains when a sync provider may still restore its own remote copy and how to exclude the workspace.
+
+This release builds on 0.1.23's proposal previews and annotations, reliable Notebook cell/Figure deletion, and KaTeX matrix rendering.
 
 ## Keep exploring
 

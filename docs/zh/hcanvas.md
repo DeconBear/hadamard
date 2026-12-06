@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.23</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.24</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -119,15 +119,15 @@ hcanvas doctor
 
 当另一个窗口、CLI 或 Agent 删除正在打开的页面、文件或文档时，Hcanvas 会移除对应标签页、切换到剩余页面/文档，并停止被删除页面或文件拥有的内核。磁盘上被删掉的干净文件标签会在几秒内自动关闭；有未保存修改的编辑器标签会保留，便于另存副本。删除最后一个文档后工作区会保持为空，服务重启也不会重新生成示例文档。顶栏 **刷新** 会保存并重新挂载文件/自定义 viewer、重载当前画布文档，丢弃已在别处删除的页面；当前文档被删除时切换到下一个文档。右键任意打开的标签页，可以关闭当前标签页、关闭所有标签页，或关闭其他标签页。页面图片在切换页面时会保留已解码的图片元素，返回页面时不会重新加载。删除文档会直接 unlink 文档 JSON，而不是先重命名，避免同步盘把删除识别成移动；Hcanvas 也会清理 `docs/` 里遗留的保存/删除临时文件。云盘仍可能恢复自己的云端副本，因此检测到常见同步目录（WPS 云盘、OneDrive、Dropbox、iCloud Drive 等）时，删除确认会说明如何同时清除云端副本。
 
-## 0.1.23 新功能
+## 0.1.24 新功能
 
-- **提案预览与反馈** — 提案卡片显示可读的操作摘要，**预览** 展示页面和 Notebook 修改前后内容，反馈线程可直接被 Agent 读取并据此修改。
-- **全文注释** — **注释** 面板支持全文或页面级注释；未解决注释进入 `hcanvas context`，并可通过 annotations CLI 管理。
-- **可靠的 Notebook 删除** — SVG、HTML、画布 Figure 增加可见删除按钮、右键删除和 Delete/Backspace；Notebook 单元支持右键 `删除单元`，画布工具不再抢占文件、Notebook 或扩展页面的点击。
-- **Notebook 编辑体验** — 加粗/斜体快捷键、**+** 与斜杠菜单对齐、独立公式居中、原始 LaTeX 复制，以及更顺滑的文档流。
-- **公式渲染** — KaTeX HTML 和内置字体正确渲染矩阵与可伸缩括号，独立 HTML/PDF 导出也保持布局。
-- **更快切页** — 页面图片和资源字节跨页复用；右键标签页可关闭、全部关闭或关闭其他。
-- **内核与 Agent 上下文** — Agg matplotlib 捕获、CJK 字体回退、6 个 sidecar 内核余量并空闲 5 分钟后释放，以及单元级 CLI 上下文命令。
+- **并发编辑保护** — 页面内容 token 阻止旧的 Notebook、Markdown 或源码编辑器覆盖 CLI/Agent 的新修改；过期保存返回 409 并重新加载页面。
+- **直接删除文档** — 不再先重命名到临时路径，直接 unlink 文档 JSON，避免同步盘把删除识别成“移动”后恢复原文件。
+- **跨平台删除适配** — Windows 只读/共享锁、macOS immutable 标志和 Linux unlink 重试均使用原生处理；可识别 WPS、OneDrive、iCloud、Dropbox、pCloud、MEGA 等常见同步目录。
+- **清理与迁移** — 启动时清理遗留的 tmp/deleted 文件，并迁移未发布版本的 tombstone 目录，不在工作区留下删除标记。
+- **云盘提示** — 删除确认会说明同步盘可能恢复远端副本，以及如何将工作区排除出同步目录。
+
+本版本建立在 0.1.23 的提案预览与注释、Notebook 单元/Figure 删除和 KaTeX 矩阵渲染之上。
 
 ## 继续探索
 
