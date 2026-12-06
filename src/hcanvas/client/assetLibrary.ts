@@ -1,4 +1,5 @@
 import { installListSelection } from './listSelection.js';
+import { cachedImageElement } from './imageElementCache.js';
 
 export interface HcAssetView {
   id: string;
@@ -135,10 +136,13 @@ export function installAssetLibrary(options: AssetLibraryOptions): void {
       row.draggable = true;
       row.dataset.assetId = asset.id;
       row.title = asset.name + ' · ' + formatBytes(asset.size) + ' · Click to select · double-click to preview';
-      const thumb = isImage(asset)
-        ? '<img src="' + escapeHtml(asset.url) + '" alt="" loading="lazy">'
-        : '<span class="asset-file-icon">' + escapeHtml((asset.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()) + '</span>';
+      const thumb = isImage(asset) ? '' : '<span class="asset-file-icon">' + escapeHtml((asset.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()) + '</span>';
       row.innerHTML = '<div class="asset-thumb">' + thumb + '</div><div class="asset-copy"><strong>' + escapeHtml(asset.name) + '</strong><small>' + formatBytes(asset.size) + '</small></div><button type="button" class="btn tiny asset-insert" title="Insert into current page">Insert</button><button type="button" class="icon-btn asset-delete" title="Delete asset">×</button>';
+      if (isImage(asset)) {
+        const image = cachedImageElement('asset-thumb:' + asset.id + ':' + asset.url, asset.url, '');
+        image.loading = 'lazy';
+        row.querySelector('.asset-thumb')?.appendChild(image);
+      }
       row.addEventListener('dragstart', event => {
         event.dataTransfer?.setData('application/x-hcanvas-asset', JSON.stringify(asset));
         if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';

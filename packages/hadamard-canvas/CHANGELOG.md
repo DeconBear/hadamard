@@ -13,6 +13,10 @@
 
 - Right-click any top tab for **Close tab**, **Close all tabs**, and **Close other tabs**. Dirty file tabs are saved before closing.
 
+### Images
+
+- Reuse decoded image elements for Image blocks and Markdown images across page switches, and serve asset bytes as immutable cached content so switching pages does not reload images.
+
 ## v0.1.22 - 2026-12-06
 
 ### Deletion and refresh reliability

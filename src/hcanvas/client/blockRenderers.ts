@@ -6,6 +6,7 @@ import { vectorSvgMarkup } from '../vector.js';
 import { pluginBlockMarkup, pluginFallbackMarkup, pluginIframeDocument } from './pluginBlocks.js';
 import { renderStoredOutputsHtml } from '../execOutputs.js';
 import { esc } from './utils.js';
+import { cachedImageElement } from './imageElementCache.js';
 import type { HcBlock, HcPage } from '../types.js';
 
 export interface ClientBlockRenderContext {
@@ -14,6 +15,7 @@ export interface ClientBlockRenderContext {
   setupHtmlEditing(iframe: HTMLIFrameElement, pageId: string, blockId?: string): void;
   execCell?(host: HTMLElement, block: HcBlock, page: HcPage): void;
   notebookReference?(host: HTMLElement, block: HcBlock): void;
+  imageCacheScope?: string;
 }
 
 export interface ClientBlockDefinition {
@@ -44,7 +46,7 @@ function renderText(block: HcBlock): HTMLElement {
   return text;
 }
 
-function renderMarkdown(block: HcBlock): HTMLElement {
+function renderMarkdown(block: HcBlock, page: HcPage, context: ClientBlockRenderContext): HTMLElement {
   const md = document.createElement('div');
   md.className = 'block-md';
   md.style.background = String(block.style?.fill || '#ffffff');
@@ -52,6 +54,16 @@ function renderMarkdown(block: HcBlock): HTMLElement {
   md.style.borderRadius = String(block.style?.radius || 16) + 'px';
   md.style.border = '1px solid #e7e0d2';
   md.innerHTML = renderMarkdownHtml(block.markdown || '');
+  const scope = context.imageCacheScope || 'canvas';
+  Array.from(md.querySelectorAll<HTMLImageElement>('img[src]')).forEach((image, index) => {
+    const cached = cachedImageElement(scope + ':' + page.id + ':' + block.id + ':md:' + index + ':' + image.src, image.src, image.alt);
+    for (const attribute of ['width', 'height', 'title', 'class', 'style']) {
+      const value = image.getAttribute(attribute);
+      if (value === null) cached.removeAttribute(attribute);
+      else cached.setAttribute(attribute, value);
+    }
+    image.replaceWith(cached);
+  });
   return md;
 }
 
@@ -64,13 +76,15 @@ function renderCode(block: HcBlock): HTMLElement {
   return code;
 }
 
-function renderImage(block: HcBlock): HTMLElement {
+function renderImage(block: HcBlock, page: HcPage, context: ClientBlockRenderContext): HTMLElement {
   const img = document.createElement('div');
   img.className = 'block-image';
   img.style.borderRadius = String(block.style?.radius || 14) + 'px';
   img.style.overflow = 'hidden';
-  if (block.src) img.innerHTML = '<img src="' + esc(block.src) + '" alt="' + esc(block.alt || '') + '" />';
-  else img.innerHTML = '<div style="display:grid;place-items:center;height:100%;background:#f1eee7;color:#8a8276;font-size:12px">Image block — set a URL in Inspector</div>';
+  if (block.src) {
+    const key = (context.imageCacheScope || 'canvas') + ':' + page.id + ':' + block.id + ':' + block.src;
+    img.appendChild(cachedImageElement(key, block.src, block.alt || ''));
+  } else img.innerHTML = '<div style="display:grid;place-items:center;height:100%;background:#f1eee7;color:#8a8276;font-size:12px">Image block — set a URL in Inspector</div>';
   return img;
 }
 
@@ -166,11 +180,11 @@ function renderPlugin(block: HcBlock): HTMLElement {
 const definitions: ClientBlockDefinition[] = [
   { type: 'html', render: renderHtml },
   { type: 'text', render: block => renderText(block) },
-  { type: 'markdown', render: block => renderMarkdown(block) },
+  { type: 'markdown', render: (block, page, context) => renderMarkdown(block, page, context) },
   { type: 'code', render: block => renderCode(block) },
   { type: 'exec', render: renderExec },
   { type: 'notebook-ref', render: (block, _page, context) => renderNotebookReference(block, context) },
-  { type: 'image', render: block => renderImage(block) },
+  { type: 'image', render: (block, page, context) => renderImage(block, page, context) },
   { type: 'math', render: block => renderMath(block) },
   { type: 'curve', render: block => renderCurve(block) },
   { type: 'arc', render: block => renderArc(block) },

@@ -2124,7 +2124,7 @@ function renderCanvasPage(container: HTMLElement, page: HcPage): void {
     const editing = state.editing?.pageId === page.id && state.editing?.blockId === block.id;
     const content = document.createElement('div');
     content.className = 'block-content';
-    content.appendChild(renderCanvasBlockContent(block, page, { editing, wrapHtml: wrapBlockHtml, setupHtmlEditing, execCell: (host, bloc, pg) => mountExecCell(host, bloc, pg), notebookReference: (host, block) => notebookReferences.mount(host, block) }));
+    content.appendChild(renderCanvasBlockContent(block, page, { editing, wrapHtml: wrapBlockHtml, setupHtmlEditing, execCell: (host, bloc, pg) => mountExecCell(host, bloc, pg), notebookReference: (host, block) => notebookReferences.mount(host, block), imageCacheScope: 'artboard' }));
     wrap.appendChild(content);
     if (!editing) {
       const hit = document.createElement('div');
@@ -2144,7 +2144,7 @@ function previewBlockStyle(blockId: string, stylePatch: Record<string, unknown>)
   const content = wrap?.querySelector<HTMLElement>('.block-content');
   if (!block || !content) return;
   const preview = { ...block, style: { ...(block.style || {}), ...stylePatch } };
-  content.replaceChildren(renderCanvasBlockContent(preview, page, { editing: false, wrapHtml: wrapBlockHtml, setupHtmlEditing, execCell: (host, bloc, pg) => mountExecCell(host, bloc, pg), notebookReference: (host, block) => notebookReferences.mount(host, block) }));
+  content.replaceChildren(renderCanvasBlockContent(preview, page, { editing: false, wrapHtml: wrapBlockHtml, setupHtmlEditing, execCell: (host, bloc, pg) => mountExecCell(host, bloc, pg), notebookReference: (host, block) => notebookReferences.mount(host, block), imageCacheScope: 'preview' }));
 }
 function previewPageBackground(color: string): void {
   const page = activePage();

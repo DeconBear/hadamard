@@ -352,8 +352,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         res.writeHead(200, {
           'content-type': served.type,
           'content-length': served.size,
-          'cache-control': 'public, max-age=3600',
-          'set-cookie': 'hc_assets_token=' + assets.urlToken + '; Path=/api/assets/raw/; SameSite=Lax',
+          'cache-control': 'public, max-age=31536000, immutable',
         });
         served.stream.pipe(res);
         return;

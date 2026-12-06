@@ -298,7 +298,8 @@
     "test:hcanvas:refresh:e2e": "node scripts/verify-hcanvas-refresh-e2e.mjs",
     "test:hcanvas:empty-workspace:e2e": "node scripts/verify-hcanvas-empty-workspace-e2e.mjs",
     "test:hcanvas:notebook-formatting:e2e": "node scripts/verify-hcanvas-notebook-formatting-e2e.mjs",
-    "test:hcanvas:tab-menu:e2e": "node scripts/verify-hcanvas-tab-context-menu-e2e.mjs"
+    "test:hcanvas:tab-menu:e2e": "node scripts/verify-hcanvas-tab-context-menu-e2e.mjs",
+    "test:hcanvas:image-cache:e2e": "node scripts/verify-hcanvas-image-cache-e2e.mjs"
   },
   "keywords": [
     "agent",
