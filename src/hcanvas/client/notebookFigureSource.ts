@@ -5,6 +5,7 @@ import type { HcNotebookFigure } from '../notebook/figures.js';
 import { upsertNotebookFigureMarkdown } from '../notebook/figures.js';
 import { insertNotebookFigureMarkdownAtBlock } from '../notebook/figurePlacement.js';
 import { upsertNotebookFigure, type NotebookFigureRequest } from './notebookFigures.js';
+import { pageContentToken } from '../pageVersion.js';
 
 async function writePageFigure(figure: HcNotebookFigure, targetCellId: string | undefined, request: NotebookFigureRequest, blockIndex?: number): Promise<{ targetCellId: string }> {
   if (figure.notebook?.kind !== 'page') throw new Error('Figure Notebook source is missing.');
@@ -13,11 +14,12 @@ async function writePageFigure(figure: HcNotebookFigure, targetCellId: string | 
   const doc = result.doc;
   const page = doc.pages.find(item => item.id === source.pageId);
   if (!page || page.extension?.format !== 'hadamard-notebook') throw new Error('The source Notebook page no longer exists.');
+  const pageToken = pageContentToken(page);
   const data = page.extension.data as NotebookEditorData;
   const target = upsertNotebookFigure(data, figure, targetCellId, source, blockIndex);
   await request('/api/docs/' + encodeURIComponent(doc.id) + '/apply', {
     method: 'POST',
-    body: JSON.stringify({ baseRevision: doc.revision, actor: 'human', source: 'notebook-figure', ops: [{ op: 'update_page', pageId: page.id, patch: { extension: { format: 'hadamard-notebook', data } } }] }),
+    body: JSON.stringify({ baseRevision: doc.revision, basePageTokens: { [page.id]: pageToken }, actor: 'human', source: 'notebook-figure', ops: [{ op: 'update_page', pageId: page.id, patch: { extension: { format: 'hadamard-notebook', data } } }] }),
   });
   return target;
 }

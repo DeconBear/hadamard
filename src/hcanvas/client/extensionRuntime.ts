@@ -27,6 +27,8 @@ export interface ExtensionRuntimeOptions {
   getWorkspaceRootId?(): string;
   /** Persist extension-page data through the host document op pipeline. */
   applyPageData?(pageId: string, data: unknown, basePageToken?: string): Promise<boolean | number>;
+  /** Refresh the page token after a successful extension-page write. */
+  getPageToken?(pageId: string): string;
 }
 
 export interface ExtensionRuntime {
@@ -151,6 +153,7 @@ export function installExtensionRuntime(options: ExtensionRuntimeOptions): Exten
             const extension = patch.extension && typeof patch.extension === 'object' ? patch.extension as Record<string, unknown> : undefined;
             if (!extension || !('data' in extension)) continue;
             const applied = await options.applyPageData(pageContext.pageId, extension.data, pageContext.pageToken);
+            if (applied) pageContext.pageToken = options.getPageToken?.(pageContext.pageId) || pageContext.pageToken;
             if (typeof applied === 'number') revision = applied;
             changed = Boolean(applied) || changed;
           }

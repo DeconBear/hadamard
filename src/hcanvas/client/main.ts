@@ -212,6 +212,7 @@ const state: UiState = {
   presenting: false, presentIndex: 0, sourceModalOpen: false,
   tool: 'select', showGrid: true, snap: true, spaceHeld: false, pendingInsert: null, pendingShape: null,
 };
+const pageTokenFor = (pageId: string): string => { const page = state.doc?.pages.find(item => item.id === pageId); return page ? pageContentToken(page) : ''; };
 const saveExtensionPageData = createExtensionPageDataWriter({ getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: (ops, options) => applyOps(ops, { refreshArtboard: false, ...options }) });
 const notebookReferences = createNotebookReferenceController({
@@ -887,6 +888,7 @@ function bindStaticActions(): void {
     getLanguage: () => boot.language === 'zh' ? 'zh' : 'en',
     getWorkspaceRootId: () => 'root_default',
     applyPageData: saveExtensionPageData,
+    getPageToken: pageTokenFor,
   });
   installCommandPalette({
     openModal: html => openModal(html),
@@ -913,7 +915,7 @@ function bindStaticActions(): void {
     request: api, getKernelManager: () => kernelManager, getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution), getKernelChoices: listNotebookKernelChoices,
     manageKernels: () => { void openExtensionManager({ request: api, openModal, closeModal, confirm: confirmDialog, toast }); }, getDocumentId: () => state.doc?.id || '', getDocument: () => state.doc, windowSessionId, workspace: boot.workspace, addToCanvas: notebookReferences.addToCanvas, notifyCellChange: notebookReferences.notifyCellChange, consumeFocusCell: notebookReferences.consumeFocusCell,
     savePageData: saveExtensionPageData,
-    getPageToken: pageId => { const page = state.doc?.pages.find(item => item.id === pageId); return page ? pageContentToken(page) : ''; },
+    getPageToken: pageTokenFor,
     renamePage: async (pageId, name) => {
       const trimmed = name.trim();
       if (!trimmed || !state.doc?.pages.some(page => page.id === pageId)) return false;

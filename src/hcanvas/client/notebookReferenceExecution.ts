@@ -1,4 +1,5 @@
 import type { HcDocument } from '../types.js';
+import { pageContentToken } from '../pageVersion.js';
 import type { NotebookCellReference, NotebookSource } from '../notebook/references.js';
 import type { NotebookVariables } from '../notebook/variables.js';
 import { parseNotebook, serializeNotebook } from '../notebook/format.js';
@@ -52,6 +53,7 @@ async function persistNativePage(reference: NotebookCellReference & { source: Ex
     const result = await deps.request<{ doc: HcDocument }>('/api/docs/' + encodeURIComponent(reference.source.docId));
     const page = result.doc.pages.find(item => item.id === reference.source.pageId);
     if (!page || page.extension?.format !== 'hadamard-notebook') throw new Error('The source Notebook page no longer exists.');
+    const pageToken = pageContentToken(page);
     const data = normalizeNotebookPageData(page.extension.data, deps.getKernels());
     const cell = data.cells.find(item => item.id === reference.cellId);
     if (!cell) throw new Error('The source Notebook cell no longer exists: ' + reference.cellId);
@@ -62,7 +64,7 @@ async function persistNativePage(reference: NotebookCellReference & { source: Ex
     try {
       await deps.request('/api/docs/' + encodeURIComponent(reference.source.docId) + '/apply', {
         method: 'POST',
-        body: JSON.stringify({ ops: [{ op: 'update_page', pageId: page.id, patch: { extension: { format: 'hadamard-notebook', data } } }], baseRevision: result.doc.revision, actor: 'notebook-reference' }),
+        body: JSON.stringify({ ops: [{ op: 'update_page', pageId: page.id, patch: { extension: { format: 'hadamard-notebook', data } } }], baseRevision: result.doc.revision, basePageTokens: { [page.id]: pageToken }, actor: 'notebook-reference' }),
       });
       return;
     } catch (error) {
