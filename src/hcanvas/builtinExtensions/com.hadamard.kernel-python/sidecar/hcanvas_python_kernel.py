@@ -153,6 +153,67 @@ def loaded_pyplot():
     return module
 
 
+
+DISPLAYED_FIGURES = set()
+PLOT_HINT = re.compile(r"\b(?:matplotlib|pyplot|pylab|seaborn|plt)\b|\.plot\s*\(")
+
+
+def configure_plotting():
+    """Configure matplotlib lazily, only for cells that use plotting."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg", force=True)
+        from matplotlib import font_manager
+        available = {entry.name for entry in font_manager.fontManager.ttflist}
+        candidates = [
+            "Microsoft YaHei", "Microsoft YaHei UI", "SimHei", "SimSun",
+            "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC",
+            "Source Han Sans SC", "WenQuanYi Micro Hei", "Arial Unicode MS",
+        ]
+        fonts = [name for name in candidates if name in available]
+        if fonts:
+            matplotlib.rcParams["font.family"] = "sans-serif"
+            matplotlib.rcParams["font.sans-serif"] = fonts + ["DejaVu Sans"]
+        matplotlib.rcParams["axes.unicode_minus"] = False
+        import matplotlib.pyplot as pyplot
+        if not getattr(pyplot, "_hcanvas_show_hook", False):
+            original_show = pyplot.show
+
+            def hcanvas_show(*args, **kwargs):
+                try:
+                    DISPLAYED_FIGURES.update(pyplot.get_fignums())
+                except Exception:
+                    pass
+                if str(matplotlib.get_backend()).lower() == "agg":
+                    return None
+                return original_show(*args, **kwargs)
+
+            pyplot.show = hcanvas_show
+            pyplot._hcanvas_show_hook = True
+        from matplotlib.figure import Figure
+        if not getattr(Figure, "_hcanvas_show_hook", False):
+            original_figure_show = Figure.show
+
+            def hcanvas_figure_show(self, *args, **kwargs):
+                try:
+                    DISPLAYED_FIGURES.add(int(self.number))
+                except Exception:
+                    pass
+                if str(matplotlib.get_backend()).lower() == "agg":
+                    return None
+                return original_figure_show(self, *args, **kwargs)
+
+            Figure.show = hcanvas_figure_show
+            Figure._hcanvas_show_hook = True
+    except Exception:
+        return
+
+
+def prepare_plotting(code):
+    if PLOT_HINT.search(code or ""):
+        configure_plotting()
+
+
 def figure_numbers():
     pyplot = loaded_pyplot()
     if pyplot is None:
@@ -166,10 +227,15 @@ def figure_numbers():
 def flush_figures(execution_id, before):
     pyplot = loaded_pyplot()
     if pyplot is None:
+        DISPLAYED_FIGURES.clear()
         return
     try:
         after = set(pyplot.get_fignums())
-        for number in sorted(after - before):
+        numbers = (after - before) | DISPLAYED_FIGURES
+        DISPLAYED_FIGURES.clear()
+        for number in sorted(numbers):
+            if number not in after:
+                continue
             try:
                 figure = pyplot.figure(number)
                 buffer = io.BytesIO()
@@ -179,7 +245,12 @@ def flush_figures(execution_id, before):
                     "executionId": execution_id,
                     "data": {"text/plain": "<Figure>", "image/png": encoded},
                 })
-            except Exception:
+            except Exception as error:
+                notify("kernel/stream", {
+                    "executionId": execution_id,
+                    "name": "stderr",
+                    "text": "Could not capture matplotlib figure: " + str(error) + "\n",
+                })
                 continue
             finally:
                 try:
@@ -462,6 +533,7 @@ def run_execution(request_id, params, namespace):
     old_stdout, old_stderr, old_stdin = sys.stdout, sys.stderr, sys.stdin
     output = OutputStream("stdout")
     errors = OutputStream("stderr")
+    prepare_plotting(code)
     before = figure_numbers()
     INTERRUPT.clear()
     try:

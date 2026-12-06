@@ -45,7 +45,7 @@
             "method": "kernel/shutdown"
           }
         ],
-        "idleTimeoutMs": 1800000,
+        "idleTimeoutMs": 300000,
         "outputChannel": "Python Kernel",
         "env": {
           "MPLBACKEND": "Agg"

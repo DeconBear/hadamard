@@ -41,7 +41,7 @@
             "method": "kernel/shutdown"
           }
         ],
-        "idleTimeoutMs": 600000,
+        "idleTimeoutMs": 300000,
         "outputChannel": "C++ Kernel"
       }
     ],

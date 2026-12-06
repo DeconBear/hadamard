@@ -181,6 +181,18 @@ describe('real notebook kernel variables', () => {
     } finally { client.close(); }
   }, 40_000);
 
+  it.skipIf(!matplotlibAvailable)('renders CJK figure labels without missing-glyph warnings on Windows', async () => {
+    const client = new KernelClient('python', ['-u', pythonKernel]);
+    try {
+      await client.initialize();
+      const execution = await client.execute('import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.title("真空")\nplt.show()', {});
+      expect(execution.result.status, JSON.stringify(execution.events)).toBe('ok');
+      expect(JSON.stringify(execution.events)).toContain('image/png');
+      expect(JSON.stringify(execution.events)).not.toContain('non-interactive');
+      if (process.platform === 'win32') expect(JSON.stringify(execution.events)).not.toContain('missing from current font');
+    } finally { client.close(); }
+  }, 40_000);
+
   it.skipIf(!cppAvailable)('reads portable variables in C++ and publishes updated values', async () => {
     const client = new KernelClient(process.execPath, [cppKernel]);
     try {
