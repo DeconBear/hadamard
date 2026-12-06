@@ -37,7 +37,7 @@ import type { KernelOutputEvent } from './kernelManager.js';
 import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
-import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js';
+import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { removeNotebookFigureMarkdown } from '../notebook/figures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js';
 import { createNoteBlock, installNoteInteractions } from './markdownNotes.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
 import { installNotebookRichEditing, normalizeNotebookMarkdownShorthand, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js'; import { syncNotebookRunButton } from './notebookRunButton.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
@@ -664,11 +664,14 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     view.addEventListener('change', event => {
       if ((event.target as Element | null)?.matches('input[type="checkbox"]')) { touchMarkdown(cell.id); markDirty(); }
     }, { signal });
+    let pointerInsideView = false;
+    view.addEventListener('pointerdown', () => { pointerInsideView = true; setTimeout(() => { pointerInsideView = false; }, 0); }, { signal });
     view.addEventListener('blur', event => {
       changeCellId = '';
       normalizeNotebookMarkdownShorthand(view);
       commitMarkdown(view);
-      const nextFocus = event.relatedTarget as Node | null;
+      if (pointerInsideView) return;
+      const nextFocus = (event.relatedTarget as Node | null) || document.activeElement;
       if (nextFocus && view.contains(nextFocus)) return;
       if (!view.isConnected) return;
       view.innerHTML = renderNotebookMarkdownPreview(cell.source);
@@ -868,7 +871,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     if (!section) return;
     selectCell(section.dataset.nbCell || '', event.ctrlKey || event.metaKey ? 'additive' : event.shiftKey ? 'range' : 'single');
   });
-  cellsHost.addEventListener('contextmenu', event => { const section = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-cell]'); if (!section || !options.source) return; event.preventDefault(); const id = section.dataset.nbCell || ''; if (!selectedCellIds.has(id)) selectCell(id); syncMarkdownSources(); try { const target = notebookContextTarget(data, options.source, options.source.document || null, options.source.activePage || null, options.source.windowSessionId || 'session_...', [...contextSelectionIds]); showContextCopyMenu(event.clientX, event.clientY, target, text => { void navigator.clipboard?.writeText(text).then(() => options.toast('CLI command copied', 'success')).catch(() => options.toast('Could not access the clipboard', 'error')); }, options.source.workspace); } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); } });
+  cellsHost.addEventListener('contextmenu', event => { const section = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-cell]'); if (!section || !options.source) return; event.preventDefault(); const id = section.dataset.nbCell || ''; if (!selectedCellIds.has(id)) selectCell(id); syncMarkdownSources(); try { const target = notebookContextTarget(data, options.source, options.source.document || null, options.source.activePage || null, options.source.windowSessionId || 'session_...', [...contextSelectionIds]); showContextCopyMenu(event.clientX, event.clientY, target, text => { void navigator.clipboard?.writeText(text).then(() => options.toast('CLI command copied', 'success')).catch(() => options.toast('Could not access the clipboard', 'error')); }, options.source.workspace, () => deleteCells([...contextSelectionIds])); } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); } });
   const disposeCellDragAndDrop = installNotebookCellDragAndDrop(cellsHost, {
     cell: id => data.cells.find(cell => cell.id === id),
     cellIndex: id => data.cells.findIndex(cell => cell.id === id),
@@ -1118,7 +1121,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       requestAnimationFrame(() => { applyScroll(); requestAnimationFrame(applyScroll); });
     }
   }
-  const disposeFigures = installNotebookFigures({ host, data, request: options.request, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source, detail.blockIndex); markDirty(); renderCells(); return result; }, toast: options.toast });
+  const disposeFigures = installNotebookFigures({ host, data, request: options.request, onInsert: detail => { if (disposed || !host.isConnected || !host.getClientRects().length || !sameFigureNotebook(detail.figure.notebook, options.source)) return null; syncMarkdownSources(); pushUndo(); const result = upsertNotebookFigure(data, detail.figure, detail.targetCellId, options.source, detail.blockIndex); markDirty(); renderCells(); return result; }, onDelete: figure => { if (disposed) return false; syncMarkdownSources(); const cell = data.cells.find(item => item.id === figure.notebookCellId) || data.cells.find(item => item.kind === 'markdown' && item.source.includes('data-figure-id="' + figure.id + '"')); if (!cell) return false; const source = removeNotebookFigureMarkdown(cell.source, figure.id); if (source === cell.source) return false; pushUndo(); cell.source = source; touchMarkdown(cell.id); markDirty(); renderCells(); return true; }, toast: options.toast });
   if (options.initialFocusCellId) requestAnimationFrame(() => { if (!disposed) focusCell(options.initialFocusCellId || ''); });
 
   return {

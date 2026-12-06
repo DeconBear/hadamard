@@ -13,6 +13,12 @@
 
 - Right-click any top tab for **Close tab**, **Close all tabs**, and **Close other tabs**. Dirty file tabs are saved before closing.
 
+### Notebook blocks
+
+- Add a visible Delete control, right-click **Delete Figure**, and Delete/Backspace support for selected SVG, HTML and Canvas Figures. Figure deletion removes the Markdown source and participates in Notebook undo.
+- Add **Delete cell** to the Notebook cell right-click menu alongside the Agent CLI copy actions.
+- Prevent canvas pan/draw/erase/marquee pointer capture from swallowing clicks on controls inside File, Notebook, extension and HTML page surfaces.
+
 ### Images
 
 - Reuse decoded image elements for Image blocks and Markdown images across page switches, and serve asset bytes as immutable cached content so switching pages does not reload images.

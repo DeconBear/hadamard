@@ -201,6 +201,8 @@ interface InstallNotebookFiguresOptions {
   data: NotebookEditorData;
   request: NotebookFigureRequest;
   onInsert(detail: HcFigureInsertRequest): { targetCellId: string } | null;
+  onDelete?(figure: HcNotebookFigure): boolean;
+  confirm?(message: string): Promise<boolean>;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
@@ -276,6 +278,60 @@ async function saveFigureSource(element: HTMLElement, options: Pick<InstallNoteb
 export function installNotebookFigures(options: InstallNotebookFiguresOptions): () => void {
   let menu: HTMLElement | null = null;
   const closeMenu = (): void => { menu?.remove(); menu = null; };
+  let selectedFigure: HTMLElement | null = null;
+  const selectFigure = (element: HTMLElement): void => {
+    if (selectedFigure && selectedFigure !== element) selectedFigure.removeAttribute('data-figure-selected');
+    selectedFigure = element;
+    element.setAttribute('data-figure-selected', 'true');
+    element.focus({ preventScroll: true });
+  };
+  const clearFigureSelection = (): void => {
+    selectedFigure?.removeAttribute('data-figure-selected');
+    selectedFigure = null;
+  };
+  const deleteFigure = async (element: HTMLElement): Promise<void> => {
+    const figure = figuresModule.notebookFigureFromElement(element);
+    if (options.confirm && !(await options.confirm('Delete this Figure?'))) return;
+    if (options.onDelete && options.onDelete(figure) === false) { options.toast('Could not delete this Figure.', 'error'); return; }
+    if (!options.onDelete) { options.toast('This Figure cannot be deleted here.', 'error'); return; }
+    clearFigureSelection();
+    closeMenu();
+    options.toast('Figure deleted.', 'success');
+  };
+  const openFigureMenu = (element: HTMLElement, x?: number, y?: number): void => {
+    closeMenu();
+    selectFigure(element);
+    const kind = element.dataset.figureKind;
+    const id = element.dataset.figureId;
+    menu = document.createElement('div');
+    menu.className = 'nb-figure-menu';
+    menu.innerHTML = '<strong>' + (kind === 'html' ? 'Interactive Figure' : kind === 'canvas' ? 'Canvas Figure' : 'SVG Figure') + '</strong>' +
+      (kind === 'canvas' ? '<button type="button" data-figure-action="edit">Edit in Hcanvas</button>' : '') +
+      '<button type="button" data-figure-action="download">Download ' + (kind === 'html' ? 'HTML' : 'SVG') + '</button>' +
+      (kind !== 'html' ? '<button type="button" data-figure-action="png">Download PNG</button>' : '') +
+      '<button type="button" class="danger" data-figure-action="delete">Delete Figure</button>';
+    document.body.appendChild(menu);
+    const rect = element.getBoundingClientRect();
+    const left = x ?? rect.left;
+    const top = y ?? rect.bottom + 6;
+    menu.style.left = Math.max(8, Math.min(left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(top, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+    menu.addEventListener('click', actionEvent => {
+      const action = (actionEvent.target as Element).closest<HTMLElement>('[data-figure-action]')?.dataset.figureAction;
+      if (!action) return;
+      const current = options.host.querySelector<HTMLElement>('[data-figure-id="' + CSS.escape(id || '') + '"]');
+      if (!current) { closeMenu(); return; }
+      if (action === 'delete') { closeMenu(); void deleteFigure(current); return; }
+      if (action === 'edit') {
+        current.dispatchEvent(new CustomEvent(HC_NOTEBOOK_FIGURE_EDIT_EVENT, { bubbles: true, detail: { element: current } }));
+      } else if (action === 'download') {
+        void readTextAsset(current.dataset.figureSrc || '').then(text => downloadText((id || 'figure') + (kind === 'html' ? '.html' : '.svg'), text, kind === 'html' ? 'text/html' : 'image/svg+xml')).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error'));
+      } else if (action === 'png') {
+        void downloadNotebookFigurePng(figuresModule.notebookFigureFromElement(current)).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error'));
+      }
+      closeMenu();
+    });
+  };
   const onInsert = (event: Event): void => {
     const detail = (event as CustomEvent<HcFigureInsertRequest>).detail;
     if (!detail?.figure) return;
@@ -316,39 +372,41 @@ export function installNotebookFigures(options: InstallNotebookFiguresOptions): 
       }).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error')).finally(() => outputButton.removeAttribute('disabled'));
       return;
     }
+    const deleteButton = target?.closest<HTMLElement>('[data-figure-delete]');
+    if (deleteButton && figureElement) {
+      event.preventDefault();
+      event.stopPropagation();
+      void deleteFigure(figureElement);
+      return;
+    }
     const element = target?.closest<HTMLElement>('.nb-figure[data-figure-id]');
-    if (!element || !options.host.contains(element)) { closeMenu(); return; }
+    if (!element || !options.host.contains(element)) { clearFigureSelection(); closeMenu(); return; }
     if (target?.closest('.nb-figure-runtime')) return;
     event.preventDefault();
     event.stopPropagation();
-    closeMenu();
-    const kind = element.dataset.figureKind;
-    const id = element.dataset.figureId;
-    menu = document.createElement('div');
-    menu.className = 'nb-figure-menu';
-    menu.innerHTML = '<strong>' + (kind === 'html' ? 'Interactive Figure' : kind === 'canvas' ? 'Canvas Figure' : 'SVG Figure') + '</strong>' +
-      (kind === 'canvas' ? '<button type="button" data-figure-action="edit">Edit in Hcanvas</button>' : '') +
-      '<button type="button" data-figure-action="download">Download ' + (kind === 'html' ? 'HTML' : 'SVG') + '</button>' +
-      (kind !== 'html' ? '<button type="button" data-figure-action="png">Download PNG</button>' : '');
-    document.body.appendChild(menu);
-    const rect = element.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
-    menu.style.top = Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - menu.offsetHeight - 8)) + 'px';
-    menu.addEventListener('click', actionEvent => {
-      const action = (actionEvent.target as Element).closest<HTMLElement>('[data-figure-action]')?.dataset.figureAction;
-      if (!action) return;
-      const current = options.host.querySelector<HTMLElement>('[data-figure-id="' + CSS.escape(id || '') + '"]');
-      if (!current) { closeMenu(); return; }
-      if (action === 'edit') {
-        current.dispatchEvent(new CustomEvent(HC_NOTEBOOK_FIGURE_EDIT_EVENT, { bubbles: true, detail: { element: current } }));
-      } else if (action === 'download') {
-        void readTextAsset(current.dataset.figureSrc || '').then(text => downloadText((id || 'figure') + (kind === 'html' ? '.html' : '.svg'), text, kind === 'html' ? 'text/html' : 'image/svg+xml')).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error'));
-      } else if (action === 'png') {
-        const { notebookFigureFromElement } = figuresModule;
-        void downloadNotebookFigurePng(notebookFigureFromElement(current)).catch(error => options.toast(error instanceof Error ? error.message : String(error), 'error'));
-      }
-      closeMenu();
-    });
+    openFigureMenu(element);
+  };
+
+  const onContextMenu = (event: MouseEvent): void => {
+    const figure = (event.target as Element | null)?.closest<HTMLElement>('.nb-figure[data-figure-id]');
+    if (!figure || !options.host.contains(figure)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openFigureMenu(figure, event.clientX, event.clientY);
+  };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+    if (!selectedFigure || !selectedFigure.isConnected) return;
+    if ((event.target as Element | null)?.closest('input, textarea, button, select, [contenteditable="true"]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void deleteFigure(selectedFigure);
+  };
+  const onPointerDown = (event: PointerEvent): void => {
+    const target = event.target as Element | null;
+    const figure = target?.closest<HTMLElement>('.nb-figure[data-figure-id]');
+    if (figure && !target?.closest('button, a, input, select, textarea, .nb-figure-runtime')) selectFigure(figure);
+    else if (!menu?.contains(target as Node)) clearFigureSelection();
   };
   const onDoubleClick = (event: MouseEvent): void => {
     const figure = (event.target as Element | null)?.closest<HTMLElement>('.nb-figure[data-figure-kind="canvas"]');
@@ -357,9 +415,21 @@ export function installNotebookFigures(options: InstallNotebookFiguresOptions): 
     figure.dispatchEvent(new CustomEvent(HC_NOTEBOOK_FIGURE_EDIT_EVENT, { bubbles: true, detail: { element: figure } }));
   };
   document.addEventListener(HC_NOTEBOOK_FIGURE_INSERT_EVENT, onInsert);
+  document.addEventListener('pointerdown', onPointerDown, true);
   options.host.addEventListener('click', onClick);
   options.host.addEventListener('dblclick', onDoubleClick);
-  return () => { closeMenu(); document.removeEventListener(HC_NOTEBOOK_FIGURE_INSERT_EVENT, onInsert); options.host.removeEventListener('click', onClick); options.host.removeEventListener('dblclick', onDoubleClick); };
+  options.host.addEventListener('contextmenu', onContextMenu, true);
+  options.host.addEventListener('keydown', onKeyDown);
+  return () => {
+    closeMenu();
+    clearFigureSelection();
+    document.removeEventListener(HC_NOTEBOOK_FIGURE_INSERT_EVENT, onInsert);
+    document.removeEventListener('pointerdown', onPointerDown, true);
+    options.host.removeEventListener('click', onClick);
+    options.host.removeEventListener('dblclick', onDoubleClick);
+    options.host.removeEventListener('contextmenu', onContextMenu, true);
+    options.host.removeEventListener('keydown', onKeyDown);
+  };
 }
 
 import * as figuresModule from '../notebook/figures.js';

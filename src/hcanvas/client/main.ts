@@ -1114,7 +1114,7 @@ function bindStaticActions(): void {
   };
   viewport.addEventListener('pointerdown', event => {
     if (!state.pendingInsert || event.button !== 0) return;
-    if ((event.target as Element).closest('.tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle')) return;
+    if ((event.target as Element).closest('.workspace-view-surface, .file-surface, .workspace-no-tabs, .extension-page-surface, .html-page-surface, .tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle')) return;
     event.preventDefault();
     event.stopPropagation();
     const type = state.pendingInsert;
@@ -1130,7 +1130,7 @@ function bindStaticActions(): void {
   }, { capture: true });
   viewport.addEventListener('pointerdown', event => {
     const targetElement = event.target as Element;
-    if (targetElement.closest('.tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle')) return;
+    if (targetElement.closest('.workspace-view-surface, .file-surface, .workspace-no-tabs, .extension-page-surface, .html-page-surface, .tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle')) return;
     if (event.button === 1) {
       event.preventDefault();
       beginPan(event);
@@ -1144,7 +1144,7 @@ function bindStaticActions(): void {
   viewport.addEventListener('pointerdown', event => {
     if (event.button !== 0 || state.tool !== 'select' || state.spaceHeld || state.editing) return;
     const target = event.target as Element;
-    if (target.closest('.tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle, .block-wrap, .extension-page-surface, .workspace-view-surface')) return;
+    if (target.closest('.workspace-view-surface, .file-surface, .workspace-no-tabs, .extension-page-surface, .html-page-surface, .tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle, .block-wrap, .extension-page-surface')) return;
     event.preventDefault();
     beginMarquee(event);
   });
@@ -1153,11 +1153,11 @@ function bindStaticActions(): void {
     mode: activePage()?.mode || '',
     pan: (deltaX, deltaY) => { state.panX += deltaX; state.panY += deltaY; scheduleStageTransform(); },
     zoomAt: (factor, clientX, clientY) => setZoomAt(factor, clientX, clientY),
-  }), '.extension-page-surface, .workspace-view-surface, .tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle');
+  }), '.extension-page-surface, .workspace-view-surface, .file-surface, .workspace-no-tabs, .extension-page-surface, .html-page-surface, .tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle');
   viewport.addEventListener('pointerdown', event => {
     if (event.button !== 0 || state.tool !== 'eraser') return;
     if (activePage()?.mode !== 'infinite' || state.editing) return;
-    if ((event.target as Element).closest('.tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle')) return;
+    if ((event.target as Element).closest('.workspace-view-surface, .file-surface, .workspace-no-tabs, .extension-page-surface, .html-page-surface, .tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle')) return;
     event.preventDefault();
     event.stopPropagation();
     beginErase(event);
@@ -1167,7 +1167,7 @@ function bindStaticActions(): void {
   viewport.addEventListener('pointerdown', event => {
     if (event.button !== 0 || (state.tool !== 'pen' && state.tool !== 'arrow')) return;
     if (activePage()?.mode !== 'infinite' || state.editing) return;
-    if ((event.target as Element).closest('.tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle')) return;
+    if ((event.target as Element).closest('.workspace-view-surface, .file-surface, .workspace-no-tabs, .extension-page-surface, .html-page-surface, .tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle')) return;
     event.preventDefault();
     event.stopPropagation();
     beginVectorDraw(event);

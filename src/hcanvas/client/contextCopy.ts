@@ -18,7 +18,7 @@ export function pageContextTarget(doc: HcDocument, page: HcPage, session: string
   return agentTargetForPage(doc, page, session);
 }
 
-export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget, copy: (text: string) => void, workspace?: string): void {
+export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget, copy: (text: string) => void, workspace?: string, onDelete?: () => void): void {
   const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   document.querySelectorAll('.context-copy-menu').forEach(node => node.remove());
   const menu = document.createElement('div');
@@ -31,7 +31,8 @@ export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget,
     : '';
   menu.innerHTML = '<div class="hc-context-head"></div>' + cellButton + (pageBacked
     ? '<button type="button" role="menuitem" data-context-doc>' + translatePhrase('Copy document CLI') + '</button><button type="button" role="menuitem" data-context-page>' + translatePhrase('Copy page CLI') + '</button>'
-    : '<button type="button" role="menuitem" data-context-copy>' + translatePhrase('Copy file CLI') + '</button>');
+    : '<button type="button" role="menuitem" data-context-copy>' + translatePhrase('Copy file CLI') + '</button>') +
+    (onDelete ? '<div class="hc-context-sep"></div><button type="button" role="menuitem" class="danger" data-context-delete>' + translatePhrase('Delete cell') + '</button>' : '');
   menu.querySelector('.hc-context-head')!.textContent = pageBacked ? 'Agent CLI' : translatePhrase('File notebook CLI');
   document.body.appendChild(menu);
   menu.style.left = Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8)) + 'px';
@@ -53,6 +54,7 @@ export function showContextCopyMenu(x: number, y: number, target: HcAgentTarget,
   menu.querySelector('[data-context-doc]')?.addEventListener('click', () => { copy(documentCliCommand(target.document.id, { workspace })); close(true); });
   menu.querySelector('[data-context-page]')?.addEventListener('click', () => { copy(pageCliCommand(target.document.id, target.page.id, { workspace })); close(true); });
   menu.querySelector('[data-context-copy]')?.addEventListener('click', () => { copy(agentTargetLocationCli(target, { workspace })); close(true); });
+  menu.querySelector('[data-context-delete]')?.addEventListener('click', () => { close(); onDelete?.(); });
   document.addEventListener('pointerdown', outside, true);
   document.addEventListener('keydown', keydown, true);
   menu.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();

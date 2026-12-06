@@ -76,8 +76,14 @@ export function notebookFigureMarkup(figure: HcNotebookFigure): string {
   const preview = figure.kind === 'html'
     ? '<div class="nb-figure-mount" aria-label="' + escapeHtml(figure.alt || figure.caption || 'Interactive figure') + '"></div>'
     : '<div class="nb-figure-mount"><img class="nb-figure-image" src="' + escapeHtml(figure.src) + '" alt="' + escapeHtml(figure.alt || figure.caption || 'Figure') + '"' + (figure.width ? ' width="' + Math.round(figure.width) + '"' : '') + ' loading="lazy" decoding="async"></div>';
-  const tabs = '<nav class="nb-figure-tabs" contenteditable="false" aria-label="Figure view"><button type="button" data-figure-tab="preview" aria-selected="true">Preview</button><button type="button" data-figure-tab="source">Source</button></nav>';
-  return '<figure class="nb-figure nb-figure-' + figure.kind + '" contenteditable="false" ' + attributes(figure) + '>' + tabs + preview + '<figcaption>' + caption + '</figcaption></figure>';
+  const tabs = '<nav class="nb-figure-tabs" contenteditable="false" aria-label="Figure view"><button type="button" data-figure-tab="preview" aria-selected="true">Preview</button><button type="button" data-figure-tab="source">Source</button><button type="button" class="nb-figure-delete" data-figure-delete title="Delete Figure" aria-label="Delete Figure">×</button></nav>';
+  return '<figure class="nb-figure nb-figure-' + figure.kind + '" contenteditable="false" tabindex="0" ' + attributes(figure) + '>' + tabs + preview + '<figcaption>' + caption + '</figcaption></figure>';
+}
+
+export function removeNotebookFigureMarkdown(source: string, figureId: string): string {
+  const id = String(figureId).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const pattern = new RegExp('<figure\\b(?=[^>]*\\bdata-figure-id="' + id + '")[^>]*>[\\s\\S]*?<\\/figure>', 'iu');
+  return source.replace(pattern, '').replace(/\n{3,}/gu, '\n\n').trimEnd();
 }
 
 export function upsertNotebookFigureMarkdown(source: string, figure: HcNotebookFigure): string {

@@ -19,8 +19,8 @@ const ALLOWED_TAGS = new Set([
 ]);
 const DROP_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'svg', 'math', 'canvas', 'audio', 'video', 'source', 'track']);
 const KEEP_ATTRS = new Set(['class', 'title', 'alt', 'width', 'height', 'colspan', 'rowspan', 'start', 'type', 'checked', 'disabled', 'open', 'href', 'src', 'data-tex', 'data-display', 'data-hc-note', 'contenteditable',
-  'data-figure-id', 'data-figure-kind', 'data-figure-src', 'data-figure-source', 'data-figure-revision', 'data-figure-doc', 'data-figure-page', 'data-figure-cell', 'data-figure-output', 'data-figure-blocks', 'data-figure-width',
-  'data-notebook-kind', 'data-notebook-doc', 'data-notebook-page', 'data-notebook-root', 'data-notebook-path', 'data-notebook-cell', 'data-figure-tab', 'data-output-id', 'data-output-mime', 'aria-label', 'aria-selected', 'aria-expanded']);
+  'data-figure-id', 'data-figure-kind', 'data-figure-src', 'data-figure-source', 'data-figure-revision', 'data-figure-doc', 'data-figure-page', 'data-figure-cell', 'data-figure-output', 'data-figure-blocks', 'data-figure-width', 'data-figure-delete',
+  'data-notebook-kind', 'data-notebook-doc', 'data-notebook-page', 'data-notebook-root', 'data-notebook-path', 'data-notebook-cell', 'data-figure-tab', 'data-output-id', 'data-output-mime', 'aria-label', 'aria-selected', 'aria-expanded', 'tabindex']);
 
 function safeUrl(value: string, image: boolean): string | null {
   const url = value.trim();

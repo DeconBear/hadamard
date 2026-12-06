@@ -414,6 +414,28 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.waitForTimeout(1000);
     const agentFileContent = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
     assert('manual and Agent Canvas figures coexist in the Markdown file', (agentFileContent.match(/data-figure-kind="canvas"/gu) || []).length === 2 && agentFileContent.includes('Agent Canvas figure'), agentFileContent);
+
+    await page.locator('.workspace-tab.view-tab', { hasText: 'figures.hnb.md' }).click();
+    await fileSurface.locator('[data-nb-cell="cell_file_code"]').waitFor({ state: 'visible' });
+    await page.waitForTimeout(400);
+    const figureCountBeforeDelete = (agentFileContent.match(/data-figure-kind="canvas"/gu) || []).length;
+    await fileSurface.locator('.nb-figure-canvas').first().locator('[data-figure-delete]').click();
+    await page.waitForTimeout(1400);
+    const afterFirstDelete = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
+    assert('Figure delete button removes one figure from the Markdown source', (afterFirstDelete.match(/data-figure-kind="canvas"/gu) || []).length === figureCountBeforeDelete - 1, afterFirstDelete.slice(-700));
+    await page.locator('.workspace-tab.view-tab', { hasText: 'figures.hnb.md' }).click();
+    await fileSurface.locator('.nb-figure-canvas').first().waitFor();
+    await fileSurface.locator('.nb-figure-canvas').first().click({ button: 'right' });
+    await page.locator('.nb-figure-menu [data-figure-action="delete"]').click();
+    await page.waitForTimeout(1400);
+    const afterFigureDelete = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
+    assert('right-click Figure delete removes the remaining figure and Markdown source', !afterFigureDelete.includes('data-figure-kind="canvas"'), afterFigureDelete.slice(-300));
+    await page.locator('.workspace-tab.view-tab', { hasText: 'figures.hnb.md' }).click();
+    await fileSurface.locator('[data-nb-cell="cell_file_code"]').click({ button: 'right', position: { x: 12, y: 12 } });
+    await page.locator('.context-copy-menu [data-context-delete]').click();
+    await page.waitForTimeout(1400);
+    const afterCellDelete = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
+    assert('Notebook cell right-click delete removes the cell', !afterCellDelete.includes('cell_file_code'), afterCellDelete);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
     console.log('Notebook Figure SVG/HTML/Canvas/Agent/offline E2E passed');
   } finally {
