@@ -495,8 +495,10 @@ export class HcStore {
     await mkdir(this.docsDir, { recursive: true });
     await mkdir(this.exportsDir, { recursive: true });
     await mkdir(this.historyDir, { recursive: true });
+    let initializedBefore = false;
     try {
       const parsed = JSON.parse(await readFile(this.statePath, 'utf8')) as Partial<HcStateFile>;
+      initializedBefore = true;
       if (parsed.active) this.state.active = { ...this.state.active, ...parsed.active };
       if (parsed.sessions) this.state.sessions = parsed.sessions;
     } catch { /* first run */ }
@@ -506,11 +508,18 @@ export class HcStore {
     } catch { /* first run */ }
     const docs = await this.listDocs();
     if (docs.length === 0) {
-      const demo = createDemoDocument();
-      await this.saveDocument(demo);
-      await this.saveRevisionSnapshot(demo);
-      this.state.active = { docId: demo.id, pageId: demo.pages[0]!.id, blockId: null, actor: 'human', updatedAt: nowIso() };
-      await this.saveState();
+      if (initializedBefore) {
+        // Deleting the last document leaves an intentionally empty workspace.
+        // Do not resurrect the demo document when the server restarts.
+        this.state.active = { docId: null, pageId: null, blockId: null, actor: 'human', updatedAt: nowIso() };
+        await this.saveState();
+      } else {
+        const demo = createDemoDocument();
+        await this.saveDocument(demo);
+        await this.saveRevisionSnapshot(demo);
+        this.state.active = { docId: demo.id, pageId: demo.pages[0]!.id, blockId: null, actor: 'human', updatedAt: nowIso() };
+        await this.saveState();
+      }
     } else {
       const activeExists = this.state.active.docId && docs.some(doc => doc.id === this.state.active.docId);
       if (!activeExists) {
@@ -764,19 +773,21 @@ export class HcStore {
   }
 
   async deleteDoc(docId: string): Promise<void> {
-    const file = this.docPath(docId);
-    const temp = file + '.deleted.' + randomUUID();
-    await rename(file, temp);
-    await rm(temp, { force: true });
-    await rm(this.revisionDir(docId), { recursive: true, force: true });
-    const docs = await this.listDocs();
-    if (this.state.active.docId === docId) {
-      const next = docs[0];
-      const nextDoc = next ? await this.readDoc(next.id) : null;
-      this.state.active = { docId: nextDoc?.id ?? null, pageId: nextDoc?.pages[0]?.id ?? null, blockId: null, actor: 'human', updatedAt: nowIso() };
-      await this.saveState();
-    }
-    this.emit({ type: 'doc.deleted', docId });
+    await this.withLock(docId, async () => {
+      const file = this.docPath(docId);
+      const temp = file + '.deleted.' + randomUUID();
+      await rename(file, temp);
+      await rm(temp, { force: true });
+      await rm(this.revisionDir(docId), { recursive: true, force: true });
+      const docs = await this.listDocs();
+      if (this.state.active.docId === docId) {
+        const next = docs[0];
+        const nextDoc = next ? await this.readDoc(next.id) : null;
+        this.state.active = { docId: nextDoc?.id ?? null, pageId: nextDoc?.pages[0]?.id ?? null, blockId: null, actor: 'human', updatedAt: nowIso() };
+        await this.saveState();
+      }
+      this.emit({ type: 'doc.deleted', docId });
+    });
   }
 
   async updateTitle(docId: string, title: string, source?: string): Promise<HcDocument> {

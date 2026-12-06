@@ -32,6 +32,15 @@ describe('hcanvas store', () => {
 
 
 
+  it('keeps an intentionally empty workspace empty after restart', async () => {
+    const store = await makeStore();
+    for (const doc of await store.listDocs()) await store.deleteDoc(doc.id);
+    expect(await store.listDocs()).toEqual([]);
+    const reopened = new HcStore(store.root);
+    await reopened.init();
+    expect(await reopened.listDocs()).toEqual([]);
+  });
+
   it('duplicates a document with fresh identity and no source history', async () => {
     const store = await makeStore();
     const source = await store.createDoc({ title: 'Original canvas' });

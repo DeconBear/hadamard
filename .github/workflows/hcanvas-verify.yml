@@ -98,6 +98,8 @@ jobs:
         run: npm run test:hcanvas:delete-kernel:e2e
       - name: Run document refresh E2E
         run: npm run test:hcanvas:refresh:e2e
+      - name: Run empty workspace restart E2E
+        run: npm run test:hcanvas:empty-workspace:e2e
       - name: Build packaged Hcanvas
         run: npm run build:hcanvas:package
       - name: Run installed-package Notebook E2E
