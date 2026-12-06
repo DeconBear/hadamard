@@ -1,6 +1,6 @@
 
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 const root = process.cwd();
@@ -32,14 +32,12 @@ const docs = (await server.api('/api/docs')).body.docs;
 console.log('initial docs', docs.map(d => d.id));
 const bootHtml = await (await fetch(server.url)).text();
 if (!bootHtml.includes('"syncHint":"WPS Cloud Drive"')) throw new Error('WPS Cloud workspace was not detected in boot');
-const restored = await readFile(path.join(workspace, 'docs', docs[0].id + '.json'), 'utf8');
 for (const doc of docs) console.log('delete', (await server.api('/api/docs/' + doc.id, { method: 'DELETE' })).status);
-await writeFile(path.join(workspace, 'docs', docs[0].id + '.json'), restored, 'utf8');
-const afterRestore = await server.api('/api/docs');
-const restoredRead = await server.api('/api/docs/' + docs[0].id);
-console.log('after simulated cloud restore', afterRestore.body.docs.length, 'read', restoredRead.status);
-if (afterRestore.body.docs.length !== 0 || restoredRead.status !== 404) throw new Error('cloud-restored document became visible');
-console.log('after delete', afterRestore.body.docs.length);
+const afterDelete = await server.api('/api/docs');
+const deletedRead = await server.api('/api/docs/' + docs[0].id);
+const leftovers = (await readdir(path.join(workspace, 'docs'))).filter(entry => entry.endsWith('.json') || entry.includes('.tmp') || entry.includes('.deleted'));
+console.log('after delete', afterDelete.body.docs.length, 'read', deletedRead.status, 'leftovers', leftovers);
+if (afterDelete.body.docs.length !== 0 || deletedRead.status !== 404 || leftovers.length !== 0) throw new Error('document files or temporary artifacts remained after delete');
 server.p.kill();
 await new Promise(r => setTimeout(r, 1000));
 server = await start(port + 1);

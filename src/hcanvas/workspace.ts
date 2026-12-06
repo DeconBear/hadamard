@@ -47,7 +47,6 @@ export function workspaceGuide(workspace: string, project: string | null): strin
     '\nThis directory is the complete hcanvas workspace. Keep it with the project or back it up as-is.\n\n' +
     '## Layout\n\n' +
     '- docs/<docId>.json — documents (JSON schema hadamard-canvas/1)\n' +
-    '- deleted/<docId>.json — deletion markers that keep cloud-sync restores hidden\n' +
     '- state.json — active document/page and agent sessions\n' +
     '- masters.json — reusable page masters\n' +
     '- daemon.json — local service URL + token (machine-local)\n' +
@@ -78,7 +77,6 @@ export async function initWorkspace(root: string, project?: string | null): Prom
   const projectPath = project ? path.resolve(project) : workspace.endsWith(path.sep + '.hcanvas') ? path.dirname(workspace) : null;
   await mkdir(workspace, { recursive: true });
   await mkdir(path.join(workspace, 'docs'), { recursive: true });
-  await mkdir(path.join(workspace, 'deleted'), { recursive: true });
   await mkdir(path.join(workspace, 'exports'), { recursive: true });
   const infoPath = path.join(workspace, 'workspace.json');
   if (!existsSync(infoPath)) {

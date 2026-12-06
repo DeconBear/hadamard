@@ -50,7 +50,6 @@ describe('hcanvas project workspace', () => {
     expect(info.workspace).toBe(workspace);
     expect(info.project).toBe(project);
     expect((await stat(path.join(workspace, 'docs'))).isDirectory()).toBe(true);
-    expect((await stat(path.join(workspace, 'deleted'))).isDirectory()).toBe(true);
     expect((await stat(path.join(workspace, 'exports'))).isDirectory()).toBe(true);
     const guide = await readFile(info.guidePath, 'utf8');
     expect(guide).toContain('hcanvas context --json');

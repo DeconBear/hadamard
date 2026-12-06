@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -33,19 +33,35 @@ describe('hcanvas store', () => {
 
 
 
-  it('keeps a deleted document hidden when a sync client restores its file', async () => {
+  it('unlinks the document path directly and leaves no temp artifacts', async () => {
     const store = await makeStore();
     const doc = await store.readDoc((await store.listDocs())[0]!.id);
-    const raw = JSON.stringify(doc, null, 2);
+    const file = path.join(store.docsDir, doc.id + '.json');
     await store.deleteDoc(doc.id);
-    // Simulate WPS Cloud/OneDrive restoring the file after the local deletion.
-    await writeFile(path.join(store.root, 'docs', doc.id + '.json'), raw, 'utf8');
+    await expect(stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    const leftovers = (await readdir(store.docsDir)).filter(entry => entry.includes('.tmp') || entry.includes('.deleted'));
+    expect(leftovers).toEqual([]);
     expect(await store.listDocs()).toEqual([]);
     await expect(store.readDoc(doc.id)).rejects.toThrow(/not found/i);
+    await expect(store.applyOps(doc.id, { baseRevision: doc.revision, ops: [{ op: 'update_page', pageId: doc.pages[0]!.id, patch: { name: 'Resurrected' } }] })).rejects.toThrow(/not found/i);
+    await expect(stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
     const restarted = new HcStore(store.root);
     await restarted.init();
     expect(await restarted.listDocs()).toEqual([]);
     expect(await restarted.ensureActiveDoc()).toBeNull();
+  });
+
+  it('cleans stale temp files and the legacy tombstone directory on startup', async () => {
+    const store = await makeStore();
+    await writeFile(path.join(store.docsDir, 'doc_stale.json.00000000-0000-0000-0000-000000000000.tmp'), '{}', 'utf8');
+    await writeFile(path.join(store.docsDir, 'doc_stale.json.deleted.00000000-0000-0000-0000-000000000000'), '{}', 'utf8');
+    await mkdir(path.join(store.root, 'deleted'), { recursive: true });
+    await writeFile(path.join(store.root, 'deleted', 'doc_stale.json'), '{}', 'utf8');
+    const restarted = new HcStore(store.root);
+    await restarted.init();
+    const entries = await readdir(restarted.docsDir);
+    expect(entries.some(entry => entry.includes('.tmp') || entry.includes('.deleted'))).toBe(false);
+    await expect(stat(path.join(restarted.root, 'deleted'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('keeps an intentionally empty workspace empty after restart', async () => {

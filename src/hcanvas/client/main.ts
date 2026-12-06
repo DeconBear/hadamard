@@ -367,8 +367,8 @@ async function deleteDocs(ids: string[]): Promise<void> {
   const wasActive = Boolean(activeId && unique.includes(activeId));
   const syncWarning = boot.syncHint
     ? (getLanguage() === 'zh'
-      ? '此工作区位于 ' + boot.syncHint + ' 同步目录中。同步盘可能恢复已删除的文档；Hcanvas 会保留删除标记并隐藏恢复的副本。要彻底删除云端副本，请暂停同步或在云盘中删除。'
-      : 'This workspace is inside ' + boot.syncHint + '. The sync client may restore deleted documents; Hcanvas keeps a deletion marker and hides restored copies. To remove the cloud copy, pause sync or delete it in the cloud drive.')
+      ? '此工作区位于 ' + boot.syncHint + ' 同步目录中。Hcanvas 会直接删除本地文件，但同步盘仍可能从云端恢复已删除的文档。要彻底删除云端副本，请暂停同步、将工作区排除出同步目录，或在云盘中删除。'
+      : 'This workspace is inside ' + boot.syncHint + '. Hcanvas unlinks the local file directly, but the sync client may still restore a cloud copy. To remove it completely, pause sync, exclude the workspace, or delete it in the cloud drive.')
     : '';
   const ok = await confirmDialog((unique.length === 1 ? 'Delete this canvas?' : 'Delete ' + unique.length + ' canvases?') + (syncWarning ? ' ' + syncWarning : ''));
   if (!ok) return;

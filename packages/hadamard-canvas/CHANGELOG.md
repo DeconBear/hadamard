@@ -9,8 +9,8 @@
 
 ### Cloud-synced workspaces
 
-- Write a per-document `deleted/<docId>.json` tombstone before removing the document. If WPS Cloud, OneDrive, Dropbox or another sync client restores `docs/<docId>.json`, Hcanvas keeps the document hidden and returns not-found through the CLI and API instead of resurrecting it.
-- Warn in the delete confirmation when the workspace is inside a known sync root, and explain that removing the provider-side copy may require pausing sync or deleting it in the cloud drive.
+- Delete a document by unlinking `docs/<docId>.json` directly instead of renaming it to a temporary path first. A rename can be seen by cloud-sync clients as a move, leaving the original remote file alive; direct unlink plus stale `.tmp`/`.deleted` cleanup makes the local removal unambiguous.
+- Warn in the delete confirmation when the workspace is inside a known sync root, and explain that a sync provider may still restore its own cloud copy; a provider-side delete may require pausing sync, excluding the workspace, or deleting it in the cloud drive.
 
 ## v0.1.23 - 2026-12-07
 
