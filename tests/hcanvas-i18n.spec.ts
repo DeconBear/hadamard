@@ -37,12 +37,14 @@ describe('hcanvas i18n', () => {
     expect(translatePhrase('Delete component "Header"?')).toBe('删除组件“Header”？');
     let page = createNotebookPageDefinition([]);
     let data = page.extension?.data as { cells: Array<{ source: string }> };
-    expect(data.cells[0]?.source).toContain('在 Markdown 中单击公式可选中、双击可编辑');
+    expect(data.cells[0]?.source).toContain('行首 **+** 与输入 **/** 打开同一套命令');
+    expect(data.cells[0]?.source).toContain('单击公式可选中、双击可编辑');
     setLanguage('en');
     expect(translatePhrase('Run options')).toBe('Run options');
     page = createNotebookPageDefinition([]);
     data = page.extension?.data as { cells: Array<{ source: string }> };
-    expect(data.cells[0]?.source).toContain('Click a formula in Markdown to select it');
-    expect(data.cells[0]?.source).not.toContain('在 Markdown 中');
+    expect(data.cells[0]?.source).toContain('The **+** menu at the start of a line and `/` open the same commands');
+    expect(data.cells[0]?.source).toContain('click a formula to select it');
+    expect(data.cells[0]?.source).not.toContain('行首 **+**');
   });
 });

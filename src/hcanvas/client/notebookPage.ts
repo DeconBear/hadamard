@@ -112,7 +112,7 @@ export function createNotebookPageDefinition(kernels: KernelDescriptor[], name =
   const defaultKernelId = pickDefaultKernel(kernels, preferredKernel);
   const instructions = getLanguage() === 'zh'
     ? '行首 **+** 与输入 **/** 打开同一套命令；单击公式可选中、双击可编辑；SVG 图片右上角可切换渲染/源码，图片和视频可拖拽调整大小。代码按 **Shift+Enter** 运行；通过 **Variables** 在 Python、Octave 和 C++ 之间共享变量。'
-    : 'Click a formula in Markdown to select it, double-click it to edit; click an image to edit it. Run code with **Shift+Enter**; share variables between Python, Octave and C++ using **Variables**.';
+    : 'The **+** menu at the start of a line and `/` open the same commands; click a formula to select it and double-click to edit; SVG images have a Source toggle, and images/videos can be resized by dragging. Run code with **Shift+Enter**; share variables between Python, Octave and C++ using **Variables**.';
   const data: NotebookPageData = {
     version: 1,
     variables: {},
