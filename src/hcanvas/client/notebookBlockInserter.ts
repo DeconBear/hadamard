@@ -100,11 +100,11 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
           : group === 'Runnable'
             ? 'data-insert-kernel="' + esc(command.id.slice('runnable:'.length)) + '"'
             : 'data-insert-block="' + esc(command.id) + '"';
-        html += '<button type="button" ' + data + '>' + esc(label) + '</button>';
+        html += '<button type="button" ' + data + '><span class="nb-block-insert-icon">' + esc(command.icon) + '</span><span class="nb-block-insert-label">' + esc(label) + '</span></button>';
       }
     }
     menu.innerHTML = html;
-    menu.style.left = Math.max(8, Math.min(window.innerWidth - 238, rect.left)) + 'px';
+    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 344)) + 'px';
     menu.style.top = Math.max(8, Math.min(window.innerHeight - 430, rect.bottom + 5)) + 'px';
     menu.classList.remove('hidden');
   });
@@ -131,16 +131,18 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
       return;
     }
     if (id === 'formula') {
-      const paragraph = document.createElement('p');
-      const math = document.createElement('span');
-      math.className = 'hc-math hc-math-inline';
+      const math = document.createElement('div');
+      math.className = 'hc-math hc-math-block';
+      math.dataset.display = 'true';
       math.dataset.tex = 'E = mc^2';
       math.contentEditable = 'false';
-      math.innerHTML = renderMathHtml(math.dataset.tex, false);
-      paragraph.appendChild(math);
-      block.replaceWith(paragraph);
+      math.innerHTML = renderMathHtml(math.dataset.tex, true);
+      const after = document.createElement('p');
+      after.appendChild(document.createElement('br'));
+      block.replaceWith(math, after);
       view.dispatchEvent(new Event('input', { bubbles: true }));
       math.dispatchEvent(new CustomEvent('hcanvas:notebook-formula-open', { bubbles: true }));
+      placeCaret(after);
       hide();
       return;
     }

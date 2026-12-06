@@ -151,17 +151,30 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
         range.deleteContents();
       }
     }
-    const math = doc.createElement('span');
-    math.className = 'hc-math hc-math-inline';
+    const standalone = !block.textContent?.trim() && !block.querySelector('img, table, pre, hr, input, .hc-math, .hc-note');
+    const display = standalone;
+    const math = doc.createElement(display ? 'div' : 'span');
+    math.className = 'hc-math ' + (display ? 'hc-math-block' : 'hc-math-inline');
+    if (display) math.dataset.display = 'true';
     math.dataset.tex = 'E = mc^2';
     math.contentEditable = 'false';
-    math.innerHTML = renderMathHtml(math.dataset.tex, false);
-    const caretSpace = doc.createTextNode('\u200B');
-    range.insertNode(caretSpace);
-    range.insertNode(math);
-    range.setStartAfter(caretSpace);
-    range.collapse(true);
-    if (selection) { selection.removeAllRanges(); selection.addRange(range); }
+    math.innerHTML = renderMathHtml(math.dataset.tex, display);
+    if (display) {
+      const after = doc.createElement('p');
+      after.appendChild(doc.createElement('br'));
+      block.replaceWith(math, after);
+      const caret = doc.createRange();
+      caret.selectNodeContents(after);
+      caret.collapse(false);
+      if (selection) { selection.removeAllRanges(); selection.addRange(caret); }
+    } else {
+      const caretSpace = doc.createTextNode('\u200B');
+      range.insertNode(caretSpace);
+      range.insertNode(math);
+      range.setStartAfter(caretSpace);
+      range.collapse(true);
+      if (selection) { selection.removeAllRanges(); selection.addRange(range); }
+    }
     emit();
     openFormula(math);
   };

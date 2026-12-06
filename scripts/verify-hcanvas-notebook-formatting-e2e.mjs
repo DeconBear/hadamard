@@ -34,7 +34,7 @@ const assert = (name, condition, detail = '') => {
   console.log((condition ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
   if (!condition) throw new Error(name + ': ' + detail);
 };
-const source = '# Formatting\n\n**第一步：简正模展开。**\n\n```markdown\n**Fenced step。**\n```\n\nBold target\n\nItalic target\n';
+const source = '# Formatting\n\n**第一步：简正模展开。**\n\n```markdown\n**Fenced step。**\n```\n\n$$\nE = mc^2\n$$\n\nBold target\n\nItalic target\n';
 await api('/api/files/create', { method: 'POST', body: JSON.stringify({ root: 'root_default', path: 'formatting.hnb.md', kind: 'file' }) });
 await api('/api/files/write', { method: 'POST', body: JSON.stringify({ root: 'root_default', path: 'formatting.hnb.md', content: source }) });
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
@@ -77,6 +77,18 @@ const initialBold = await view.locator('strong, b').filter({ hasText: '第一步
 const fencedBold = await tab.locator('[data-nb-markdown-view] strong, [data-nb-markdown-view] b').filter({ hasText: 'Fenced step。' }).count();
 const literalBold = (await tab.locator('.nb-markdown-body').allInnerTexts()).join('\n').includes('**');
 assert('Agent-authored **bold** Markdown renders as bold without literal asterisks', initialBold === 1 && fencedBold === 1 && literalBold === false, JSON.stringify({ initialBold, fencedBold, literalBold }));
+const formulaLayout = await tab.evaluate(() => {
+  const block = document.querySelector('.nb-markdown-body .hc-math-block');
+  const view = block?.closest('.nb-markdown-body');
+  if (!block || !view) return null;
+  const b = block.getBoundingClientRect();
+  const v = view.getBoundingClientRect();
+  const style = getComputedStyle(view);
+  const contentLeft = v.left + parseFloat(style.paddingLeft || '0');
+  const contentRight = v.right - parseFloat(style.paddingRight || '0');
+  return { left: b.left - contentLeft, right: contentRight - b.right, width: b.width, contentWidth: contentRight - contentLeft };
+});
+assert('display formula is centered in the Markdown body', Boolean(formulaLayout) && Math.abs(formulaLayout.left - formulaLayout.right) < 4 && formulaLayout.width < formulaLayout.contentWidth, JSON.stringify(formulaLayout));
 await selectText('Bold target');
 await tab.keyboard.press('Control+B');
 await tab.waitForTimeout(300);

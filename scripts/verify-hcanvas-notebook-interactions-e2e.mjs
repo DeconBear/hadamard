@@ -476,6 +476,12 @@ async function main() {
     await layoutView.evaluate(view => { const paragraph = document.createElement('p'); paragraph.appendChild(document.createElement('br')); view.appendChild(paragraph); view.dispatchEvent(new Event('input', { bubbles: true })); });
     await layoutView.locator('p').last().hover();
     await page.locator('.nb-block-insert-plus').click();
+    const plusLayout = await page.locator('.nb-block-insert-menu').evaluate(menu => ({
+      columns: getComputedStyle(menu).gridTemplateColumns.split(' ').filter(Boolean).length,
+      width: menu.getBoundingClientRect().width,
+      icons: menu.querySelectorAll('.nb-block-insert-icon').length,
+    }));
+    assert('plus menu matches the slash menu two-column icon layout', plusLayout.columns === 2 && plusLayout.icons >= 10 && plusLayout.width >= 320, JSON.stringify(plusLayout));
     await page.locator('[data-insert-kernel="python"]').click();
     await page.waitForFunction(() => document.querySelectorAll('.nb-code').length === 2);
     const insertedCode = page.locator('.nb-code.nb-cell-active');

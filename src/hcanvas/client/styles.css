@@ -798,7 +798,7 @@ body.sidebar-resizing { cursor: col-resize !important; user-select: none; }
 .block-math .katex-display { margin: 0; }
 .hc-math { user-select: text; -webkit-user-select: text; }
 .hc-math.hc-math-selected { background: #e9e3ff; box-shadow: 0 0 0 2px rgba(109,91,208,.28); border-radius: 4px; }
-.hc-math-block { overflow-x: auto; }
+.hc-math-block { display: block; box-sizing: border-box; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; overflow-x: auto; text-align: center; }
 .hc-math-inline { display: inline-block; vertical-align: middle; }
 
 #viewport.tool-curve, #viewport.tool-curve * { cursor: crosshair !important; }
@@ -1665,7 +1665,7 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .nb-markdown-hover-actions { top:3px; right:0; }
 .nb-markdown-body .hc-math { display:inline-block; max-width:100%; border-radius:4px; cursor:pointer; user-select:text; -webkit-user-select:text; transition:background .12s ease; }
 .nb-markdown-body .hc-math.hc-math-selected { background:#e9e3ff; box-shadow:0 0 0 2px rgba(109,91,208,.28); }
-.nb-markdown-body .hc-math-block { display:block; width:max-content; padding:5px 8px; }
+.nb-markdown-body .hc-math-block { display:block; width:fit-content; max-width:100%; margin-left:auto; margin-right:auto; padding:5px 8px; text-align:center; }
 .nb-markdown-body .hc-math:hover, .nb-markdown-body .hc-math:focus { background:#ede8f8; outline:1px solid #d7cdef; }
 .nb-markdown-body img { height:auto; cursor:pointer; }
 .nb-markdown-body img:hover, .nb-markdown-body img:focus { outline:2px solid #c0b1e7; outline-offset:3px; }
@@ -1915,10 +1915,13 @@ body.nb-media-resizing { cursor:nwse-resize; user-select:none; }
 
 .nb-block-insert-plus { position:fixed; z-index:10080; display:grid; place-items:center; width:22px; height:22px; padding:0; border:1px solid #ddd8e3; border-radius:6px; background:#fff; color:#766b85; box-shadow:0 2px 6px rgba(41,33,54,.07); font:16px/1 Inter,sans-serif; cursor:pointer; }
 .nb-block-insert-plus:hover { border-color:#c4b5da; background:#f6f2fb; color:#624b99; }
-.nb-block-insert-menu { position:fixed; z-index:10081; box-sizing:border-box; width:228px; max-height:420px; overflow:auto; padding:6px; border:1px solid #ded7e5; border-radius:10px; background:#fff; box-shadow:0 14px 36px rgba(40,31,55,.16); }
-.nb-block-insert-group { padding:6px 7px 4px; color:#9a8da7; font:8px Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; }
-.nb-block-insert-menu button { display:block; width:100%; padding:6px 8px; border:0; border-radius:6px; background:transparent; color:#554a62; font:11px Inter,sans-serif; text-align:left; cursor:pointer; }
-.nb-block-insert-menu button:hover, .nb-block-insert-menu button:focus { background:#f0eaf8; color:#5e4694; outline:none; }
+.nb-block-insert-menu { position:fixed; z-index:10081; box-sizing:border-box; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px; width:336px; max-width:calc(100vw - 16px); max-height:420px; overflow-x:hidden; overflow-y:auto; padding:8px; border:1px solid #ded7e5; border-radius:10px; background:#fff; box-shadow:0 14px 36px rgba(40,31,55,.16); }
+.nb-block-insert-group { grid-column:1/-1; padding:8px 8px 4px; color:#948a9c; font:600 9px Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+.nb-block-insert-menu button { display:flex; align-items:center; gap:8px; box-sizing:border-box; min-width:0; min-height:34px; padding:5px 7px; border:0; border-radius:7px; background:transparent; color:#554a62; font:11px Inter,sans-serif; text-align:left; cursor:pointer; }
+.nb-block-insert-icon { width:23px; height:23px; flex:0 0 23px; display:grid; place-items:center; border-radius:6px; background:#f4f1f7; color:#766888; font:600 10px/1 ui-monospace,Consolas,monospace; }
+.nb-block-insert-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nb-block-insert-menu button:hover, .nb-block-insert-menu button:focus { background:#f0ebf8; color:#59459a; outline:none; }
+.nb-block-insert-menu button:hover .nb-block-insert-icon, .nb-block-insert-menu button:focus .nb-block-insert-icon { background:#e5ddf3; color:#5d47a0; }
 .nb-block-insert-plus.hidden, .nb-block-insert-menu.hidden { display:none; }
 
 .nb-variable-panel { margin-top:2px; margin-bottom:4px; }

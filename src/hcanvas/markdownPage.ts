@@ -14,6 +14,8 @@ const MARKDOWN_PAGE_CSS = [
   '.hc-markdown-page table{border-collapse:collapse;width:100%;margin:1.2em 0;font-family:Inter,sans-serif;font-size:.9em;}.hc-markdown-page th,.hc-markdown-page td{border:1px solid #ded8cc;padding:8px 10px;text-align:left;}.hc-markdown-page th{background:#f8f4ed;}',
   '.hc-markdown-page img{max-width:100%;height:auto;}.hc-markdown-page hr{border:0;border-top:1px solid #ded8cc;margin:2em 0;}',
   '.hc-markdown-page a{color:#5b4ac0;text-decoration:none;border-bottom:1px solid rgba(91,74,192,.3);}',
+  '.hc-markdown-page .hc-math-block{display:block;width:fit-content;max-width:100%;margin:1.2em auto;overflow-x:auto;text-align:center;}',
+  '.hc-markdown-page .hc-math-inline{display:inline-block;vertical-align:middle;}',
   '.hc-markdown-page .markdown-empty{color:#8a8173;font-style:italic;}',
   '.hc-note{margin:18px 0;border:1px solid #e4dccf;border-radius:10px;background:#faf7ef;}',
   '.hc-note>.hc-note-summary{display:flex;align-items:center;gap:7px;min-height:34px;padding:7px 12px;color:#6b5f74;font:600 12px/1.4 -apple-system,Segoe UI,Inter,sans-serif;cursor:pointer;list-style:none;user-select:none;}',

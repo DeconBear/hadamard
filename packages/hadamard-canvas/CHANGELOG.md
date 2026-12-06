@@ -7,6 +7,7 @@
 - Add **Ctrl/Cmd+B** and **Ctrl/Cmd+I** bold/italic shortcuts for Markdown cells.
 - Convert typed or pasted `**bold**` / `*italic*` into rich text when the cell loses focus, and persist it as Markdown.
 - Render agent-authored `**bold**` / `*italic*` prose directly and accept fenced Markdown blocks as Markdown cells.
+- Match the Notebook plus menu to the slash menu's two-column icon layout, and center display formulas (`$$…$$` / inserted formula blocks).
 
 ## v0.1.22 - 2026-12-06
 
