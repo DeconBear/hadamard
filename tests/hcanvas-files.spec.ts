@@ -56,6 +56,9 @@ describe('HcFileService', () => {
     await service.write(root.id, 'note.md', '# new');
     expect(await readFile(path.join(project, 'note.md'), 'utf8')).toBe('# new');
     expect((await service.read(root.id, 'note.md')).content).toBe('# new');
+    expect(await service.stat(root.id, 'note.md')).toMatchObject({ exists: true, type: 'file' });
+    await rm(path.join(project, 'note.md'));
+    expect(await service.stat(root.id, 'note.md')).toEqual({ exists: false });
   });
 
   it('reports a missing file with the shared not-found error', async () => {

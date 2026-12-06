@@ -367,6 +367,8 @@ export function installExtensionRuntime(options: ExtensionRuntimeOptions): Exten
       id: 'ext-file:' + input.rootId + ':' + input.path,
       title: input.name,
       icon: match.format.label ? match.format.label.slice(0, 2) : 'EXT',
+      rootId: input.rootId,
+      path: input.path,
       mount: host => mountFileViewer(input, match, host),
     });
     return true;

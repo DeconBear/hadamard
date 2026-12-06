@@ -281,6 +281,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         json(res, 200, { ok: true, entries: await files.list(rootId, relative) });
         return;
       }
+      if (pathname === '/api/files/stat' && req.method === 'GET') { json(res, 200, { ok: true, ...await files.stat(url.searchParams.get('root') || '', url.searchParams.get('path') || '') }); return; }
       if (pathname === '/api/files/read' && req.method === 'GET') {
         const rootId = url.searchParams.get('root') || '';
         const relative = url.searchParams.get('path') || '';

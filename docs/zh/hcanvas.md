@@ -115,6 +115,8 @@ hcanvas doctor
 
 `.hnb.md` 的输出缓存在本地 Hcanvas 配置中，Notebook 页面的输出保存在原生文档中。HTML 导出会内联当前可见输出（包括图片资源），可以在 Hcanvas 之外打开。不导入或导出 Jupyter `.ipynb` 文件。
 
+当另一个窗口、CLI 或 Agent 删除正在打开的页面、文件或文档时，Hcanvas 会移除对应标签页、切换到剩余页面/文档，并停止被删除页面或文件拥有的内核。磁盘上被删掉的干净文件标签会在几秒内自动关闭；有未保存修改的编辑器标签会保留，便于另存副本。
+
 ## 0.1.21 新功能
 
 - **站点更新源** — stable 更新检查优先读取 `https://www.deconbear.cn/hcanvas/latest.json`，站点不可用时才回退 GitHub Releases；**Download page** 打开站点下载页，自动下载跟随清单的站点 feed 或下载链接目录。

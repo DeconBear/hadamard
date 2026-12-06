@@ -115,6 +115,8 @@ Use **Add to canvas** in a code cell header to reference the whole cell, source 
 
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
 
+If another window, the CLI or an Agent deletes an open page, file or document, Hcanvas removes the affected tabs, falls back to a remaining page/document, and stops kernels owned by the deleted page or file. A clean file tab deleted on disk closes within a few seconds; a dirty editor tab stays open so you can save a copy.
+
 ## What's new in 0.1.21
 
 - **Site update source** — stable update checks now read `https://www.deconbear.cn/hcanvas/latest.json` first and fall back to GitHub Releases only when the site is unavailable. **Download page** opens the site; automatic downloads follow the manifest's site feed or download-link base.

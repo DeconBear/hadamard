@@ -267,6 +267,18 @@ export class HcFileService {
     return result.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'directory' ? -1 : 1));
   }
 
+  async stat(rootId: string, relative: string): Promise<{ exists: boolean; type?: 'file' | 'directory'; size?: number; mtime?: number }> {
+    const root = this.root(rootId);
+    try {
+      const filePath = await this.resolveExisting(root, relative);
+      const info = await stat(filePath);
+      return { exists: true, type: info.isDirectory() ? 'directory' : 'file', size: info.size, mtime: info.mtimeMs };
+    } catch (error) {
+      if (error instanceof HcNotFoundError) return { exists: false };
+      throw error;
+    }
+  }
+
   async read(rootId: string, relative: string): Promise<HcFileContent> {
     const root = this.root(rootId);
     const filePath = await this.resolveExisting(root, relative);

@@ -160,6 +160,37 @@ describe('kernel client event ordering', () => {
     expect(statuses).toContain('running');
   }, 10_000);
 
+
+  it('stops only the kernel sessions owned by a closed page/file scope', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const deleted: string[] = [];
+    const manager = createKernelManager({
+      token: () => 'test',
+      request: async <T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T> => {
+        if (pathname === '/api/kernels/ensure') {
+          const body = JSON.parse(String(init?.body || '{}')) as { scope?: { key?: string } };
+          return { session: { sessionId: 'ks_' + (body.scope?.key || 'unknown') } } as T;
+        }
+        if (init?.method === 'DELETE' && pathname.startsWith('/api/kernels/')) {
+          deleted.push(pathname.slice('/api/kernels/'.length));
+          return {} as T;
+        }
+        throw new Error('Unexpected request: ' + pathname);
+      },
+    });
+    managers.push(manager);
+    const page = { kind: 'page' as const, key: 'p_close' };
+    const file = { kind: 'file' as const, key: 'root_default:close.hnb.md' };
+    expect(await manager.ensure('python', page)).toBe('ks_p_close');
+    expect(await manager.ensure('python', file)).toBe('ks_root_default:close.hnb.md');
+    await manager.stopScope(page);
+    expect(deleted).toEqual(['ks_p_close']);
+    expect(manager.sessionOf('python', page)).toBeNull();
+    expect(manager.sessionOf('python', file)).toBe('ks_root_default:close.hnb.md');
+    await manager.stopScope(file);
+    expect(deleted).toEqual(['ks_p_close', 'ks_root_default%3Aclose.hnb.md']);
+  });
+
   it('does not poll execution lookups while the SSE stream is healthy', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);
     let lookups = 0;

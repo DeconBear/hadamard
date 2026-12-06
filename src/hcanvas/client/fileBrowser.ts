@@ -58,6 +58,8 @@ interface FileTab {
   hash?: string;
   mtime?: number;
   conflict?: FileConflict;
+  /** The backing file disappeared on disk; never repeatedly toast for it. */
+  missing?: boolean;
   fontSize: number;
   editor?: EditorView;
 }
@@ -66,6 +68,8 @@ export interface WorkspaceViewTab {
   id: string;
   title: string;
   icon?: string;
+  rootId?: string;
+  path?: string;
   mount(host: HTMLElement): void | { flush?(): Promise<void> | void; dispose?(): void };
 }
 
@@ -82,6 +86,10 @@ export interface FileBrowserOptions {
   onShowCanvas(): void;
   /** Return true when an extension viewer took over opening this file. */
   resolveCustomViewer?(input: { rootId: string; path: string; name: string; ext: string }): boolean;
+  /** Stop kernels owned by a closed page tab. */
+  onCanvasTabClosed?(docId: string, pageId: string): void;
+  /** Stop kernels owned by a closed/deleted file tab or custom file viewer. */
+  onFileClosed?(rootId: string, path: string): void;
 }
 
 export interface FileBrowserController {
@@ -91,6 +99,12 @@ export interface FileBrowserController {
   closeViewTab(id: string): void;
   flushActiveView(): Promise<void>;
   refreshWorkspace(): Promise<void>;
+  /** Drop page tabs that no longer exist in a refreshed document. */
+  reconcileCanvasTabs(docId: string, pageIds: readonly string[]): void;
+  /** Drop every tab owned by a document removed by a local or Agent delete. */
+  removeDocumentTabs(docId: string): void;
+  /** Close clean tabs whose files were deleted outside Hcanvas. */
+  checkOpenFiles(): Promise<void>;
 }
 
 const KEYWORDS: Record<string, string[]> = {
@@ -310,10 +324,11 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
 
   async function flushActiveView(): Promise<void> { if (activeId.startsWith('view:')) await viewLifecycle.flush(activeId.slice('view:'.length)); }
 
-  function closeViewTab(id: string): void {
+  function closeViewTab(id: string, stopKernel = false): void {
     const tab = viewTabs.get(id);
     if (!tab) return;
     viewLifecycle.dispose(id);
+    if (stopKernel && tab.rootId && tab.path) options.onFileClosed?.(tab.rootId, tab.path);
     viewTabs.delete(id);
     if (activeId !== 'view:' + id) { renderTabs(); return; }
     surface?.remove();
@@ -398,17 +413,14 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     renderSurface(tab);
   }
 
-  async function closeTab(id: string): Promise<void> {
+  function removeFileTab(id: string, stopKernel = false): void {
     const tab = tabs.find(item => item.id === id);
     if (!tab) return;
-    if (activeId === id) flushRichMarkdown(tab);
-    if (tab.dirty) {
-      const saved = await saveTab(tab);
-      if (!saved) return;
-    }
     clearAutoSave(tab);
     tab.editor?.destroy();
+    tab.editor = undefined;
     tabs = tabs.filter(item => item.id !== id);
+    if (stopKernel) options.onFileClosed?.(tab.rootId, tab.path);
     if (activeId !== id) { renderTabs(); return; }
     activeId = tabs[0]?.id || canvasTabs[0]?.id || '';
     if (!activeId) {
@@ -426,11 +438,97 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       const canvas = canvasTabs.find(item => item.id === activeId);
       if (canvas) activateCanvasTab(canvas);
       else renderTabs();
-    } else await activateFile(activeId);
+    } else void activateFile(activeId);
+  }
+
+  async function closeTab(id: string): Promise<void> {
+    const tab = tabs.find(item => item.id === id);
+    if (!tab) return;
+    if (activeId === id) flushRichMarkdown(tab);
+    if (tab.dirty) {
+      const saved = await saveTab(tab);
+      if (!saved) return;
+    }
+    removeFileTab(id);
+  }
+
+
+  function reconcileCanvasTabs(docId: string, pageIds: readonly string[]): void {
+    const allowed = new Set(pageIds);
+    const removed = canvasTabs.filter(tab => tab.docId === docId && !allowed.has(tab.pageId));
+    if (!removed.length) return;
+    const removedIds = new Set(removed.map(tab => tab.id));
+    canvasTabs = canvasTabs.filter(tab => !removedIds.has(tab.id));
+    for (const tab of removed) options.onCanvasTabClosed?.(tab.docId, tab.pageId);
+    const activeRemoved = removedIds.has(activeId);
+    if (activeRemoved) {
+      activeId = '';
+      surface?.remove();
+      surface = null;
+      document.body.classList.remove('file-browser-mode', 'workspace-view-mode');
+    }
+    renderTabs();
+    if (activeRemoved) showNoTabs();
+  }
+
+  function removeDocumentTabs(docId: string): void {
+    const removed = canvasTabs.filter(tab => tab.docId === docId);
+    const removedIds = new Set(removed.map(tab => tab.id));
+    canvasTabs = canvasTabs.filter(tab => tab.docId !== docId);
+    for (const tab of removed) options.onCanvasTabClosed?.(tab.docId, tab.pageId);
+    const removedViews = [...viewTabs.values()].filter(tab => tab.docId === docId);
+    for (const tab of removedViews) closeViewTab(tab.id);
+    if (!removedIds.has(activeId)) { renderTabs(); return; }
+    activeId = '';
+    surface?.remove();
+    surface = null;
+    document.body.classList.remove('file-browser-mode', 'workspace-view-mode');
+    const nextView = [...viewTabs.values()][0];
+    if (nextView) { activateViewTab(nextView); return; }
+    if (tabs[0]) { void activateFile(tabs[0].id); return; }
+    renderTabs();
+    showNoTabs();
+    options.onShowCanvas();
+  }
+
+  let checkingOpenFiles = false;
+  async function checkOpenFiles(): Promise<void> {
+    if (checkingOpenFiles) return;
+    checkingOpenFiles = true;
+    try {
+      for (const tab of [...tabs]) {
+        try {
+          const result = await options.request<{ exists?: boolean }>('/api/files/stat?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path));
+          if (result.exists !== false) { tab.missing = false; continue; }
+          if (tab.dirty) {
+            if (!tab.missing) options.toast('File deleted on disk: ' + tab.name + '. Save the tab to recreate it.', 'info');
+            tab.missing = true;
+            continue;
+          }
+          removeFileTab(tab.id, true);
+          options.toast('File deleted on disk; closed ' + tab.name + '.', 'info');
+        } catch {
+          // The server may be restarting; keep the tab and retry on the next focus.
+        }
+      }
+      for (const view of [...viewTabs.values()]) {
+        if (!view.rootId || !view.path) continue;
+        try {
+          const result = await options.request<{ exists?: boolean }>('/api/files/stat?root=' + encodeURIComponent(view.rootId) + '&path=' + encodeURIComponent(view.path));
+          if (result.exists === false) {
+            closeViewTab(view.id, true);
+            options.toast('File deleted on disk; closed ' + view.title + '.', 'info');
+          }
+        } catch { /* retry later */ }
+      }
+    } finally {
+      checkingOpenFiles = false;
+    }
   }
 
   async function refreshWorkspace(): Promise<void> {
     await loadRoots();
+    await checkOpenFiles();
     if (activeId.startsWith('view:')) {
       // Custom viewers (for example .hnb.md notebooks) keep their own mounted
       // state. Flush pending edits, then remount so they re-read the file from
@@ -777,6 +875,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
 
   async function refreshFiles(showToast = false): Promise<void> {
     await loadRoots();
+    await checkOpenFiles();
     if (showToast) options.toast('Files refreshed', 'success');
   }
 
@@ -788,7 +887,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     const active = document.activeElement as HTMLElement | null;
     if (active && panel.contains(active) && active.matches('input, textarea, [contenteditable="true"]')) return;
     if (focusRefreshTimer) clearTimeout(focusRefreshTimer);
-    focusRefreshTimer = setTimeout(() => { focusRefreshTimer = undefined; void loadRoots(); }, 250);
+    focusRefreshTimer = setTimeout(() => { focusRefreshTimer = undefined; void loadRoots(); void checkOpenFiles(); }, 250);
   }
 
   function fileContextMenu(event: MouseEvent, rootId: string, relative: string, type: 'file' | 'directory', rootName: string): void {
@@ -877,6 +976,9 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     if (!window.confirm('Delete "' + relative + '" from disk?')) return;
     try {
       await options.request('/api/files/delete', { method: 'POST', body: JSON.stringify({ root: rootId, path: relative }) });
+      const prefix = relative + '/';
+      for (const tab of [...tabs].filter(item => item.rootId === rootId && (item.path === relative || item.path.startsWith(prefix)))) removeFileTab(tab.id, true);
+      for (const view of [...viewTabs.values()].filter(item => item.rootId === rootId && item.path && (item.path === relative || item.path.startsWith(prefix)))) closeViewTab(view.id, true);
       await refreshTree();
       options.toast('Deleted', 'success');
     } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); }
@@ -1063,10 +1165,19 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   });
   renderTabs();
   void loadRoots();
+  const missingFileTimer = window.setInterval(() => { if (!document.hidden) void checkOpenFiles(); }, 5000);
+  const onWindowFocus = (): void => { void checkOpenFiles(); };
+  const onVisibility = (): void => { if (!document.hidden) void checkOpenFiles(); };
+  window.addEventListener('focus', onWindowFocus);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', () => { clearInterval(missingFileTimer); window.removeEventListener('focus', onWindowFocus); document.removeEventListener('visibilitychange', onVisibility); }, { once: true });
   return {
     syncCanvasTab(docId: string, pageId: string, label: string): void {
       syncCanvasTab(docId, pageId, label);
     },
+    reconcileCanvasTabs(docId: string, pageIds: readonly string[]): void { reconcileCanvasTabs(docId, pageIds); },
+    removeDocumentTabs(docId: string): void { removeDocumentTabs(docId); },
+    checkOpenFiles(): Promise<void> { return checkOpenFiles(); },
     openViewTab(tab: WorkspaceViewTab): void {
       openViewTab(tab);
     },

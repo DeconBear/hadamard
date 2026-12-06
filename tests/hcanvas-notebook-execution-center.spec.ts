@@ -26,6 +26,7 @@ function manager(handle: KernelExecutionHandle): KernelManager {
     inspect: vi.fn(async () => ({})),
     interrupt: vi.fn(async () => undefined),
     restart: vi.fn(async () => undefined),
+    stopScope: vi.fn(async () => undefined),
     stopAll: vi.fn(async () => undefined),
     dispose: vi.fn(),
     sessionOf: vi.fn(() => 'ks_1'),

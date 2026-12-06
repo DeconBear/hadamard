@@ -92,6 +92,10 @@ jobs:
         run: npm run test:hcanvas:desktop:e2e
       - name: Run Refresh and tab E2E
         run: npm run test:hcanvas:tabs:e2e
+      - name: Run deleted open tab E2E
+        run: npm run test:hcanvas:delete-tabs:e2e
+      - name: Run deleted Notebook kernel E2E
+        run: npm run test:hcanvas:delete-kernel:e2e
       - name: Build packaged Hcanvas
         run: npm run build:hcanvas:package
       - name: Run installed-package Notebook E2E

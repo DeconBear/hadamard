@@ -80,6 +80,8 @@ export interface KernelManager {
   inspect(kernelId: string, scope: KernelScope, code: string, cursorPos: number, variables?: NotebookVariables): Promise<KernelInspection>;
   interrupt(handle: KernelExecutionHandle): Promise<void>;
   restart(kernelId: string, scope: KernelScope): Promise<void>;
+  /** Stop every kernel session owned by a closed page/file/document scope. */
+  stopScope(scope: KernelScope): Promise<void>;
   stopAll(): Promise<void>;
   dispose(): void;
   sessionOf(kernelId: string, scope: KernelScope): string | null;
@@ -433,6 +435,29 @@ export function createKernelManager(deps: KernelManagerDeps): KernelManager {
     await deps.request('/api/kernels/' + encodeURIComponent(sessionId) + '/restart', { method: 'POST', body: JSON.stringify({}) });
   };
 
+  const stopScope = async (scope: KernelScope): Promise<void> => {
+    const suffix = '|' + scopeKey(scope);
+    const sessionIds = new Set<string>();
+    for (const [key, sessionId] of [...sessions]) {
+      if (!key.endsWith(suffix)) continue;
+      sessions.delete(key);
+      sessionIds.add(sessionId);
+    }
+    for (const [key, pendingEnsure] of [...ensuring]) {
+      if (!key.endsWith(suffix)) continue;
+      ensuring.delete(key);
+      void pendingEnsure.then(sessionId => {
+        if (!sessions.has(key)) void deps.request('/api/kernels/' + encodeURIComponent(sessionId), { method: 'DELETE' }).catch(() => undefined);
+      }).catch(() => undefined);
+    }
+    for (const entry of [...pending.values()]) {
+      if (sessionIds.has(entry.sessionId)) settle(entry, { status: 'aborted', error: { ename: 'KernelScopeClosed', evalue: 'The page or file owning this execution was closed.', traceback: [] } });
+    }
+    for (const sessionId of sessionIds) {
+      await deps.request('/api/kernels/' + encodeURIComponent(sessionId), { method: 'DELETE' }).catch(() => undefined);
+    }
+  };
+
   const stopAll = async (): Promise<void> => {
     for (const sessionId of new Set(sessions.values())) {
       await deps.request('/api/kernels/' + encodeURIComponent(sessionId), { method: 'DELETE' }).catch(() => undefined);
@@ -452,5 +477,5 @@ export function createKernelManager(deps: KernelManagerDeps): KernelManager {
   };
 
   connect(false);
-  return { ensure, execute, complete, inspect, interrupt: handle => handle.cancel(), restart, stopAll, dispose, sessionOf: (kernelId, scope) => sessions.get(kernelId + '|' + scopeKey(scope)) || null };
+  return { ensure, execute, complete, inspect, interrupt: handle => handle.cancel(), restart, stopScope, stopAll, dispose, sessionOf: (kernelId, scope) => sessions.get(kernelId + '|' + scopeKey(scope)) || null };
 }

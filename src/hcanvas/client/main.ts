@@ -387,9 +387,22 @@ async function loadMasters(): Promise<void> {
     state.masters = result.masters || [];
   } catch { /* masters are optional */ }
 }
+function stopPageScopes(pages: readonly HcPage[]): void {
+  for (const page of pages) void kernelManager?.stopScope({ kind: 'page', key: page.id });
+}
+
+function reconcileDocumentPages(previous: HcDocument | null, next: HcDocument): void {
+  if (previous && previous.id === next.id) {
+    const remaining = new Set(next.pages.map(page => page.id));
+    stopPageScopes(previous.pages.filter(page => !remaining.has(page.id)));
+  }
+  fileBrowser?.reconcileCanvasTabs(next.id, next.pages.map(page => page.id));
+}
+
 async function openDoc(docId: string, pageId?: string, reopenTab = true): Promise<void> {
   await flushExtensionPage();
   const result = await api<{ doc: HcDocument }>('/api/docs/' + docId);
+  const previousDoc = state.doc;
   state.doc = result.doc;
   state.activePageId = pageId && result.doc.pages.some(page => page.id === pageId) ? pageId : result.doc.pages[0]?.id || null;
   state.activeBlockId = null;
@@ -403,6 +416,7 @@ async function openDoc(docId: string, pageId?: string, reopenTab = true): Promis
   state.fittedPageId = null;
   undoStack = [];
   redoStack = [];
+  reconcileDocumentPages(previousDoc, result.doc);
   patchDocSummary(result.doc);
   renderAll();
   notifyCanvasTab(reopenTab);
@@ -852,6 +866,8 @@ function bindStaticActions(): void {
     onShowCanvas: () => { renderArtboard(); },
     openCanvas: (docId, pageId) => { void openDoc(docId, pageId); },
     resolveCustomViewer: input => extensionRuntime?.resolveCustomViewer(input) ?? false,
+    onCanvasTabClosed: (_docId, pageId) => { void kernelManager?.stopScope({ kind: 'page', key: pageId }); },
+    onFileClosed: (rootId, filePath) => { void kernelManager?.stopScope({ kind: 'file', key: rootId + ':' + filePath }); },
   });
   extensionRuntime = installExtensionRuntime({
     request: api,
@@ -2453,11 +2469,13 @@ async function applyOpsNow(ops: HcOp[], options: ApplyOptions = {}): Promise<HcD
   try {
     const finalOps = augmentBindingOps(augmentFrameLayoutOps(state.doc, augmentTextAutoHeightOps(state.doc, ops)));
     const historyInverse = options.recordHistory !== false && options.silent !== true && !applyingHistory ? invertOps(finalOps, options.historyBase || state.doc) : null;
+    const previousDoc = state.doc;
     const result = await api<{ doc: HcDocument }>('/api/docs/' + state.doc.id + '/apply', {
       method: 'POST',
       body: JSON.stringify({ ops: finalOps, baseRevision: state.doc.revision, actor: options.actor || 'human', source: clientId }),
     });
     state.doc = result.doc;
+    reconcileDocumentPages(previousDoc, result.doc);
     if (historyInverse) {
       undoStack.push(historyInverse);
       if (undoStack.length > 60) undoStack.shift();
@@ -2508,8 +2526,10 @@ async function applyOpsNow(ops: HcOp[], options: ApplyOptions = {}): Promise<HcD
   }
 }
 function adoptLatestDoc(latest: HcDocument, refreshArtboard: boolean): void {
+  const previousDoc = state.doc;
   state.doc = latest;
   if (state.activePageId && !latest.pages.some(page => page.id === state.activePageId)) state.activePageId = latest.pages[0]?.id || null;
+  if (previousDoc) reconcileDocumentPages(previousDoc, latest);
   patchDocSummary(latest);
   renderTop();
   renderDocs();
@@ -2521,19 +2541,74 @@ function adoptLatestDoc(latest: HcDocument, refreshArtboard: boolean): void {
   if (state.tab === 'inspector') renderInspector();
   else if (state.tab === 'layers') renderLayersPanel();
 }
+let deletedDocInFlight = '';
+async function handleDeletedDocument(docId: string): Promise<void> {
+  if (deletedDocInFlight === docId) return;
+  if (state.doc?.id !== docId) {
+    fileBrowser?.removeDocumentTabs(docId);
+    state.docs = state.docs.filter(doc => doc.id !== docId);
+    renderDocs();
+    return;
+  }
+  deletedDocInFlight = docId;
+  if (state.sourceModalOpen) { closeModal(); state.sourceModalOpen = false; }
+  if (state.presenting) closePresent();
+  const deletedPages = [...state.doc.pages];
+  try { await flushExtensionPage(); } catch { /* the document is already gone */ }
+  disposeExtensionPage();
+  stopPageScopes(deletedPages);
+  void kernelManager?.stopScope({ kind: 'document', key: docId });
+  state.doc = null;
+  state.activePageId = null;
+  state.activeBlockId = null;
+  state.selectedBlockIds = [];
+  state.selectedHtmlId = null;
+  state.iframeDoc = null;
+  state.iframeElement = null;
+  state.editing = null;
+  state.fittedPageId = null;
+  state.docs = state.docs.filter(doc => doc.id !== docId);
+  undoStack = [];
+  redoStack = [];
+  fileBrowser?.removeDocumentTabs(docId);
+  try {
+    const context = await api<Record<string, unknown> & { active?: { docId?: string; pageId?: string }; docs?: DocSummary[]; presence?: PresenceEntry[] }>('/api/state');
+    state.context = context;
+    state.docs = context.docs || [];
+    state.presence = context.presence || [];
+    const nextId = context.active?.docId || state.docs[0]?.id;
+    if (nextId) await openDoc(nextId, context.active?.pageId, false);
+    else renderAll();
+    toast('The document was deleted. Open tabs for it were closed.', 'info');
+  } catch (error) {
+    renderAll();
+    toast(error instanceof Error ? error.message : String(error), 'error');
+  } finally {
+    deletedDocInFlight = '';
+  }
+}
+
 async function reloadActiveDoc(): Promise<void> {
   if (!state.doc) return;
   const docId = state.doc.id;
   const pageId = state.activePageId || undefined;
-  if (state.sourceModalOpen || state.editing) {
-    const result = await api<{ doc: HcDocument }>('/api/docs/' + docId);
-    if (state.doc?.id !== docId || result.doc.revision < state.doc.revision) return;
-    adoptLatestDoc(result.doc, state.sourceModalOpen);
-    setSaveStatus('Synced · editor kept open', 'saved');
-    return;
+  try {
+    if (state.sourceModalOpen || state.editing) {
+      const result = await api<{ doc: HcDocument }>('/api/docs/' + docId);
+      if (state.doc?.id !== docId || result.doc.revision < state.doc.revision) return;
+      adoptLatestDoc(result.doc, state.sourceModalOpen);
+      setSaveStatus('Synced · editor kept open', 'saved');
+      return;
+    }
+    await openDoc(docId, pageId, false);
+    setSaveStatus('Reloaded', 'idle');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404 && state.doc?.id === docId) {
+      await handleDeletedDocument(docId);
+      return;
+    }
+    throw error;
   }
-  await openDoc(docId, pageId, false);
-  setSaveStatus('Reloaded', 'idle');
 }
 async function settleRemoteChange(): Promise<void> {
   if (!remoteReloadTimer) return;
@@ -3093,6 +3168,9 @@ function connectEvents(): void {
             await reloadActiveDoc();
           }).catch(error => { setSaveStatus('Reload failed', 'error'); toast(error instanceof Error ? error.message : String(error), 'error'); });
         }, 120);
+      }
+      if (payload.type === 'doc.deleted' && typeof payload.docId === 'string') {
+        void handleDeletedDocument(payload.docId);
       }
       if (payload.type === 'session.changed') {
         if (presenceRefreshTimer) clearTimeout(presenceRefreshTimer);
