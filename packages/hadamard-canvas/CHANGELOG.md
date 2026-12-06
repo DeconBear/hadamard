@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Concurrent editors
+
+- Add page-content tokens to page-replacing writes. Notebook, Markdown and HTML/Markdown source editors now send the token of the page they loaded; a stale buffer is rejected with a 409 conflict even when the document revision has already advanced, so an old in-memory page can no longer overwrite CLI/Agent changes.
+- Remount extension pages when the document is reloaded externally, and guard re-entrant reloads triggered by a conflicting editor flush.
+
 ### Cloud-synced workspaces
 
 - Write a per-document `deleted/<docId>.json` tombstone before removing the document. If WPS Cloud, OneDrive, Dropbox or another sync client restores `docs/<docId>.json`, Hcanvas keeps the document hidden and returns not-found through the CLI and API instead of resurrecting it.

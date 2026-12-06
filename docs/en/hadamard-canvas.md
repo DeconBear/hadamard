@@ -457,7 +457,7 @@ Addressing rules:
 3. unique document in the workspace;
 4. otherwise the CLI returns candidates and the agent should ask, never guess for writes.
 
-Writes are revision-checked with `--base-revision`. A stale revision fails with exit code `2` and the latest revision. Agent sessions can be bound to a document/page/selection with `HCANVAS_SESSION`; the service records active context for `hcanvas context`.
+Writes are revision-checked with `--base-revision`. A stale revision fails with exit code `2` and the latest revision. Page-replacing writes from the UI also carry a content token for the page they were based on, so an editor that still holds an older Notebook/Markdown page cannot overwrite a newer CLI/Agent edit even after the shell has adopted a newer document revision. Agent sessions can be bound to a document/page/selection with `HCANVAS_SESSION`; the service records active context for `hcanvas context`.
 
 Use the Page Inspector's **Canvas ID** / **Page ID** copy buttons, or right-click a canvas/page in the sidebar, when telling an agent which document or page to edit.
 

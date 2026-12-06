@@ -96,6 +96,7 @@ import { SHORTCUTS_MODAL_HTML } from './shortcuts.js';
 import { installNotebookTableActions } from './notebookTableActions.js';
 import { refreshWorkspace } from './workspaceRefresh.js';
 import { esc, genId, toHex } from './utils.js';
+import { pageContentToken } from '../pageVersion.js';
 import { applyHcanvasAppearance } from './appearance.js';
 import type { HcanvasAppearance } from '../appearance.js';
 interface BootConfig { token: string; workspace: string; syncHint?: string | null; mode?: string; version?: string; language?: 'en' | 'zh'; appearance?: HcanvasAppearance; }
@@ -189,6 +190,7 @@ const pageItemCache = new Map<string, PageItemCache>();
 const htmlCursorCache = new Map<string, { left: number; top: number }>();
 let htmlCursorCacheKey = '';
 let remoteReloadTimer: ReturnType<typeof setTimeout> | undefined;
+let reloadingDoc = false;
 let pendingRemoteDocId = '';
 let pendingRemoteRevision = 0;
 let presenceRefreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -211,7 +213,7 @@ const state: UiState = {
   tool: 'select', showGrid: true, snap: true, spaceHeld: false, pendingInsert: null, pendingShape: null,
 };
 const saveExtensionPageData = createExtensionPageDataWriter({ getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
-  applyOps: ops => applyOps(ops, { refreshArtboard: false }) });
+  applyOps: (ops, options) => applyOps(ops, { refreshArtboard: false, ...options }) });
 const notebookReferences = createNotebookReferenceController({
   request: api, getKernelManager: () => kernelManager, getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution),
   getDocument: () => state.doc, getActivePageId: () => state.activePageId, newId: genId,
@@ -222,7 +224,7 @@ const notebookReferences = createNotebookReferenceController({
 const markdownPages = new MarkdownPageController({
   getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: (ops, options) => applyOps(ops, options),
-  openSource: page => showMarkdownPageEditor({ page, openCodeModal, applyOps: (ops, options) => applyOps(ops, options) }),
+  openSource: page => showMarkdownPageEditor({ page, pageToken: pageContentToken(page), openCodeModal, applyOps: (ops, options) => applyOps(ops, options) }),
 });
 const htmlSelectionEditor = createHtmlSelectionEditor({
   getIframe: () => state.iframeElement || document.querySelector<HTMLIFrameElement>('.html-page-surface iframe'),
@@ -413,6 +415,7 @@ async function openDoc(docId: string, pageId?: string, reopenTab = true): Promis
   const previousDoc = state.doc;
   state.doc = result.doc;
   state.activePageId = pageId && result.doc.pages.some(page => page.id === pageId) ? pageId : result.doc.pages[0]?.id || null;
+  if (result.doc.pages.find(page => page.id === state.activePageId)?.mode === 'extension') invalidateExtensionPage();
   state.activeBlockId = null;
   state.selectedBlockIds = [];
   state.pendingInsert = null;
@@ -910,6 +913,7 @@ function bindStaticActions(): void {
     request: api, getKernelManager: () => kernelManager, getKernels: () => extensionContributions<KernelDescriptor>('kernels').map(item => item.contribution), getKernelChoices: listNotebookKernelChoices,
     manageKernels: () => { void openExtensionManager({ request: api, openModal, closeModal, confirm: confirmDialog, toast }); }, getDocumentId: () => state.doc?.id || '', getDocument: () => state.doc, windowSessionId, workspace: boot.workspace, addToCanvas: notebookReferences.addToCanvas, notifyCellChange: notebookReferences.notifyCellChange, consumeFocusCell: notebookReferences.consumeFocusCell,
     savePageData: saveExtensionPageData,
+    getPageToken: pageId => { const page = state.doc?.pages.find(item => item.id === pageId); return page ? pageContentToken(page) : ''; },
     renamePage: async (pageId, name) => {
       const trimmed = name.trim();
       if (!trimmed || !state.doc?.pages.some(page => page.id === pageId)) return false;
@@ -1946,6 +1950,7 @@ function renderArtboard(): void {
   viewport.classList.toggle('html-page-mode', page.mode === 'html');
   const markdownPage = page.mode === 'html' && page.markdown !== undefined;
   if (page.mode === 'html') {
+    markdownPages.rememberPage(page);
     artboard.style.display = 'none';
     renderHtmlPageSurface(viewport, page, {
       editing: markdownPage ? false : Boolean(state.editing),
@@ -2481,7 +2486,7 @@ function augmentBindingOps(ops: HcOp[]): HcOp[] {
   return extra.length ? [...ops, ...extra] : ops;
 }
 
-type ApplyOptions = { refreshArtboard?: boolean; actor?: string; silent?: boolean; recordHistory?: boolean; historyBase?: HcDocument };
+type ApplyOptions = { refreshArtboard?: boolean; actor?: string; silent?: boolean; recordHistory?: boolean; historyBase?: HcDocument; basePageTokens?: Record<string, string> };
 function applyOps(ops: HcOp[], options: ApplyOptions = {}): Promise<HcDocument | null> {
   return enqueueMutation(() => applyOpsNow(ops, options));
 }
@@ -2501,9 +2506,13 @@ async function applyOpsNow(ops: HcOp[], options: ApplyOptions = {}): Promise<HcD
     const previousDoc = state.doc;
     const result = await api<{ doc: HcDocument }>('/api/docs/' + state.doc.id + '/apply', {
       method: 'POST',
-      body: JSON.stringify({ ops: finalOps, baseRevision: state.doc.revision, actor: options.actor || 'human', source: clientId }),
+      body: JSON.stringify({ ops: finalOps, baseRevision: state.doc.revision, ...(options.basePageTokens ? { basePageTokens: options.basePageTokens } : {}), actor: options.actor || 'human', source: clientId }),
     });
     state.doc = result.doc;
+    for (const pageId of new Set(finalOps.map(op => op.pageId))) {
+      const page = result.doc.pages.find(item => item.id === pageId);
+      if (page) markdownPages.rememberPage(page);
+    }
     reconcileDocumentPages(previousDoc, result.doc);
     if (historyInverse) {
       undoStack.push(historyInverse);
@@ -2618,7 +2627,8 @@ async function handleDeletedDocument(docId: string): Promise<void> {
 }
 
 async function reloadActiveDoc(): Promise<void> {
-  if (!state.doc) return;
+  if (!state.doc || reloadingDoc) return;
+  reloadingDoc = true;
   const docId = state.doc.id;
   const pageId = state.activePageId || undefined;
   try {
@@ -2637,6 +2647,8 @@ async function reloadActiveDoc(): Promise<void> {
       return;
     }
     throw error;
+  } finally {
+    reloadingDoc = false;
   }
 }
 async function settleRemoteChange(): Promise<void> {
@@ -2685,7 +2697,7 @@ async function renameDocument(title: string): Promise<void> {
 function enterHtmlEdit(pageId: string, blockId?: string): void {
   const page = state.doc?.pages.find(item => item.id === pageId);
   if (!page) return;
-  if (!blockId && page.markdown !== undefined) { showMarkdownPageEditor({ page, openCodeModal, applyOps: (ops, options) => applyOps(ops, options) }); return; }
+  if (!blockId && page.markdown !== undefined) { showMarkdownPageEditor({ page, pageToken: pageContentToken(page), openCodeModal, applyOps: (ops, options) => applyOps(ops, options) }); return; }
   htmlSelectionEditor.hide();
   state.editing = blockId ? { pageId, blockId } : { pageId };
   state.activeBlockId = blockId || null;
@@ -3534,7 +3546,7 @@ function openSourceEditor(target: { pageId: string; blockId?: string }): void {
   if (!page) return;
   const block = target.blockId ? page.blocks?.find(item => item.id === target.blockId) : undefined;
   if (target.blockId && !block) return;
-  openSourceEditorFor({ page, block, openCodeModal, applyOps: (ops, options) => applyOps(ops, options) });
+  openSourceEditorFor({ page, pageToken: pageContentToken(page), block, openCodeModal, applyOps: (ops, options) => applyOps(ops, options) });
 }
 
 function openFormulaModal(block: HcBlock): void {

@@ -3,15 +3,16 @@ import { openMarkdownPageEditor } from './markdownPageEditor.js';
 
 export interface SourceEditorOptions {
   page: HcPage;
+  pageToken?: string;
   block?: HcBlock;
   openCodeModal(options: { title: string; kind: string; value: string; language: string; save: (next: string) => Promise<boolean> }): void;
-  applyOps(ops: HcOp[], options?: { refreshArtboard?: boolean }): Promise<HcDocument | null>;
+  applyOps(ops: HcOp[], options?: { refreshArtboard?: boolean; basePageTokens?: Record<string, string> }): Promise<HcDocument | null>;
 }
 
 export function openSourceEditorFor(options: SourceEditorOptions): void {
   const { page, block } = options;
   if (!block && page.markdown !== undefined) {
-    openMarkdownPageEditor({ page, openCodeModal: options.openCodeModal, applyOps: options.applyOps });
+    openMarkdownPageEditor({ page, pageToken: options.pageToken, openCodeModal: options.openCodeModal, applyOps: options.applyOps });
     return;
   }
   if (block) {
@@ -39,7 +40,10 @@ export function openSourceEditorFor(options: SourceEditorOptions): void {
     value: page.html || '',
     language: 'html',
     save: async next => {
-      const result = await options.applyOps([{ op: 'set_page_html', pageId: page.id, html: next }], { refreshArtboard: true });
+      const result = await options.applyOps([{ op: 'set_page_html', pageId: page.id, html: next }], {
+        refreshArtboard: true,
+        ...(options.pageToken ? { basePageTokens: { [page.id]: options.pageToken } } : {}),
+      });
       if (!result) throw new Error('HTML changes were not saved.');
       return true;
     },

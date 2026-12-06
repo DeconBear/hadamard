@@ -104,6 +104,8 @@ jobs:
         run: npm run test:hcanvas:proposals:e2e
       - name: Run document annotations E2E
         run: npm run test:hcanvas:annotations:e2e
+      - name: Run concurrent page editor E2E
+        run: npm run test:hcanvas:concurrency:e2e
       - name: Run deleted open tab E2E
         run: npm run test:hcanvas:delete-tabs:e2e
       - name: Run deleted Notebook kernel E2E

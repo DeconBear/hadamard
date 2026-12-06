@@ -525,9 +525,12 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         const ops = Array.isArray(body.ops) ? body.ops as HcOp[] : [];
         const dryRun = body.dryRun === true;
         const summary = typeof body.summary === 'string' ? body.summary : undefined;
+        const basePageTokens = body.basePageTokens && typeof body.basePageTokens === 'object' && !Array.isArray(body.basePageTokens)
+          ? Object.fromEntries(Object.entries(body.basePageTokens as Record<string, unknown>).filter((entry): entry is [string, string] => Boolean(entry[0]) && typeof entry[1] === 'string'))
+          : undefined;
         const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
         const compact = body.compact === true || url.searchParams.get('compact') === '1';
-        const fingerprint = JSON.stringify({ baseRevision: body.baseRevision, ops, dryRun, summary });
+        const fingerprint = JSON.stringify({ baseRevision: body.baseRevision, basePageTokens, ops, dryRun, summary });
         const cacheKey = idempotencyKey ? docId + ':' + idempotencyKey : '';
         if (cacheKey) {
           const cached = idempotency.get(cacheKey);
@@ -549,6 +552,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         }
         const result = await store.applyOps(docId, {
           baseRevision: typeof body.baseRevision === 'number' ? body.baseRevision : undefined,
+          basePageTokens,
           actor: typeof body.actor === 'string' ? body.actor : 'cli',
           ops,
           dryRun,

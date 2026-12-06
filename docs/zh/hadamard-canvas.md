@@ -359,7 +359,7 @@ hcanvas compose extra.json <doc> --base-revision 7  # 追加页面到现有文�
 
 请优先从 Page Inspector 的 **Canvas ID** / **Page ID** 复制按钮，或右键侧边栏中的画布/页面，获取要交给 Agent 的文档或页面 ID。
 
-寻址顺序：显式 id/标题/`hcanvas://doc/<id>` → `HCANVAS_DOC`/session context → 工作区唯一文档 → 否则返回候选让 agent 询问。写操作必须带 `--base-revision`，过期 revision 返回退出码 2 和最新 revision。session 通过 `HCANVAS_SESSION` 绑定文档/页面/选中项。
+寻址顺序：显式 id/标题/`hcanvas://doc/<id>` → `HCANVAS_DOC`/session context → 工作区唯一文档 → 否则返回候选让 agent 询问。写操作必须带 `--base-revision`，过期 revision 返回退出码 2 和最新 revision。UI 中替换整页的写入还会携带页面内容 token；即使外壳已经接受更新的文档 revision，持有旧 Notebook/Markdown 页面的编辑器也不能覆盖 CLI/Agent 的新内容。session 通过 `HCANVAS_SESSION` 绑定文档/页面/选中项。
 
 ### 上下文、检索与更安全的写回
 

@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/p
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { summarizeHistoryOps } from './historySummary.js';
+import { pageContentToken } from './pageVersion.js';
 
 import { excalidrawSceneToNativePage } from './sceneBridge.js';
 import { applyHtmlPatches, normalizeHtml } from './html.js';
@@ -851,10 +852,14 @@ export class HcStore {
     return next;
   }
 
-  async applyOps(docId: string, input: { baseRevision?: number; actor?: string; ops: HcOp[]; dryRun?: boolean; summary?: string; source?: string }): Promise<HcApplyResult> {
+  async applyOps(docId: string, input: { baseRevision?: number; basePageTokens?: Record<string, string>; actor?: string; ops: HcOp[]; dryRun?: boolean; summary?: string; source?: string }): Promise<HcApplyResult> {
     return this.withLock(docId, async () => {
       const doc = await this.readDoc(docId);
       if (input.baseRevision !== undefined && input.baseRevision !== doc.revision) throw new HcRevisionConflictError(doc);
+      for (const [pageId, token] of Object.entries(input.basePageTokens || {})) {
+        const page = doc.pages.find(item => item.id === pageId);
+        if (!page || pageContentToken(page) !== token) throw new HcRevisionConflictError(doc);
+      }
       if (!Array.isArray(input.ops) || input.ops.length === 0) throw new HcValidationError('ops must be a non-empty array');
       const next = applyOpsToDocument(doc, input.ops);
       if (input.dryRun) return { doc: next, dryRun: true, changed: true };

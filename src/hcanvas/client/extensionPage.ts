@@ -2,15 +2,15 @@ import type { HcDocument, HcOp, HcPage } from '../types.js';
 
 export interface ExtensionPageDataWriterDeps {
   getPage(pageId: string): HcPage | null;
-  applyOps(ops: HcOp[]): Promise<HcDocument | null>;
+  applyOps(ops: HcOp[], options?: { basePageTokens?: Record<string, string> }): Promise<HcDocument | null>;
 }
 
-export function createExtensionPageDataWriter(deps: ExtensionPageDataWriterDeps): (pageId: string, data: unknown) => Promise<number | false> {
-  return async (pageId, data) => {
+export function createExtensionPageDataWriter(deps: ExtensionPageDataWriterDeps): (pageId: string, data: unknown, basePageToken?: string) => Promise<number | false> {
+  return async (pageId, data, basePageToken) => {
     const page = deps.getPage(pageId);
     const format = page?.extension?.format || '';
     if (!page || !format) return false;
-    const result = await deps.applyOps([{ op: 'update_page', pageId, patch: { extension: { format, data } } }]);
+    const result = await deps.applyOps([{ op: 'update_page', pageId, patch: { extension: { format, data } } }], basePageToken ? { basePageTokens: { [pageId]: basePageToken } } : undefined);
     return result?.revision ?? false;
   };
 }

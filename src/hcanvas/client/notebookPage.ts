@@ -16,7 +16,8 @@ export interface NotebookPageDeps {
   getDocument?(): HcDocument | null;
   windowSessionId?: string;
   workspace?: string;
-  savePageData(pageId: string, data: unknown): Promise<boolean | number>;
+  savePageData(pageId: string, data: unknown, basePageToken?: string): Promise<boolean | number>;
+  getPageToken?(pageId: string): string;
   /** Rename the backing canvas page (inline notebook title editing). */
   renamePage?(pageId: string, name: string): Promise<boolean>;
   addToCanvas(source: NotebookSource, cellId: string): void;
@@ -29,6 +30,7 @@ export interface NotebookPageContext {
   pageId?: string;
   name?: string;
   data?: unknown;
+  pageToken?: string;
 }
 
 export type NotebookPageCell = NotebookEditorCell;
@@ -142,6 +144,7 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
   const source: NotebookSource = { kind: 'page', docId: deps.getDocumentId(), pageId };
   const kernels = deps.getKernels();
   const data = normalizeNotebookPageData(context.data, kernels);
+  let pageToken = context.pageToken || deps.getPageToken?.(pageId) || '';
   host.classList.add('notebook-page-host');
   const handle = mountNotebookEditor({
     host,
@@ -162,7 +165,9 @@ export function mountNotebookPage(host: HTMLElement, deps: NotebookPageDeps, con
     toast: deps.toast,
     persist: async snapshot => {
       const payload: NotebookPageData = { version: 1, ...snapshot };
-      if (!await deps.savePageData(pageId, payload)) throw new Error('Notebook changes could not be saved.');
+      const revision = await deps.savePageData(pageId, payload, pageToken);
+      if (!revision) throw new Error('Notebook changes could not be saved.');
+      pageToken = deps.getPageToken?.(pageId) || pageToken;
     },
     ...(deps.renamePage ? { onRename: (name: string) => deps.renamePage!(pageId, name) } : {}),
   });

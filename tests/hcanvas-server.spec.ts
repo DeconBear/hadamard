@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { startHcanvasServer, type HcServer } from '../src/hcanvas/server.js';
+import { pageContentToken } from '../src/hcanvas/pageVersion.js';
 
 const roots: string[] = [];
 const servers: HcServer[] = [];
@@ -33,6 +34,27 @@ async function api<T>(server: HcServer, route: string, init: RequestInit = {}): 
 }
 
 describe('hcanvas server', () => {
+  it('rejects a stale page write even when the document revision is current', async () => {
+    const server = await start();
+    const state = await api<{ active: { docId: string } }>(server, '/api/state');
+    const docId = state.active.docId;
+    const doc = await api<{ doc: { revision: number; pages: Array<{ id: string; mode: string; blocks?: unknown[] }> } }>(server, '/api/docs/' + docId);
+    const page = doc.doc.pages.find(item => item.mode === 'infinite')!;
+    const staleToken = pageContentToken(page as never);
+    const external = await api<{ doc: { revision: number } }>(server, '/api/docs/' + docId + '/apply', {
+      method: 'POST', body: JSON.stringify({ baseRevision: 0, actor: 'cli', ops: [{ op: 'add_block', pageId: page.id, block: { id: 'block_external', type: 'text', x: 0, y: 0, w: 100, h: 50, z: 99, text: 'external' } }] }),
+    });
+    const response = await fetch(server.url.replace(/\/$/, '') + '/api/docs/' + docId + '/apply', {
+      method: 'POST', headers: { 'x-hcanvas-token': server.token, 'content-type': 'application/json' },
+      body: JSON.stringify({ baseRevision: external.doc.revision, basePageTokens: { [page.id]: staleToken }, actor: 'window', ops: [{ op: 'update_page', pageId: page.id, patch: { name: 'Stale window' } }] }),
+    });
+    expect(response.status).toBe(409);
+    const latest = await api<{ doc: { pages: Array<{ id: string; name: string; blocks?: Array<{ id: string }> }> } }>(server, '/api/docs/' + docId);
+    const saved = latest.doc.pages.find(item => item.id === page.id)!;
+    expect(saved.name).not.toBe('Stale window');
+    expect(saved.blocks?.some(block => block.id === 'block_external')).toBe(true);
+  });
+
   it('serves state, reads, patches, proposals and exports', async () => {
     const server = await start();
     const state = await api<{ active: { docId: string; pageId: string }; docs: unknown[] }>(server, '/api/state');

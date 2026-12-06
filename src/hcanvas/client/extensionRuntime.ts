@@ -4,6 +4,7 @@ import { ExtensionViewHost, type ExtensionViewContext, type ViewInstance } from 
 import { builtinViewer } from './builtinViewers.js';
 import { workspaceFileAllowed } from './extensionPermissions.js';
 import type { HcPage } from '../types.js';
+import { pageContentToken } from '../pageVersion.js';
 
 export interface CustomViewerInput {
   rootId: string;
@@ -25,7 +26,7 @@ export interface ExtensionRuntimeOptions {
   getLanguage?(): string;
   getWorkspaceRootId?(): string;
   /** Persist extension-page data through the host document op pipeline. */
-  applyPageData?(pageId: string, data: unknown): Promise<boolean | number>;
+  applyPageData?(pageId: string, data: unknown, basePageToken?: string): Promise<boolean | number>;
 }
 
 export interface ExtensionRuntime {
@@ -138,7 +139,7 @@ export function installExtensionRuntime(options: ExtensionRuntimeOptions): Exten
           return { docId: null, pageId: null, format: instance.format, data: {}, readOnly: true };
         }
         case 'document.apply': {
-          const pageContext = instance.context.page as { pageId?: string; data?: unknown } | undefined;
+          const pageContext = instance.context.page as { pageId?: string; data?: unknown; pageToken?: string } | undefined;
           if (!pageContext?.pageId || !options.applyPageData) throw viewError('capability_denied', 'This viewer cannot modify the document.');
           if (!documentWriteAllowed(instance)) throw viewError('capability_denied', 'Extension requires document.write permission.');
           const ops = Array.isArray(record.ops) ? record.ops as Array<Record<string, unknown>> : [];
@@ -149,7 +150,7 @@ export function installExtensionRuntime(options: ExtensionRuntimeOptions): Exten
             const patch = op.patch && typeof op.patch === 'object' ? op.patch as Record<string, unknown> : {};
             const extension = patch.extension && typeof patch.extension === 'object' ? patch.extension as Record<string, unknown> : undefined;
             if (!extension || !('data' in extension)) continue;
-            const applied = await options.applyPageData(pageContext.pageId, extension.data);
+            const applied = await options.applyPageData(pageContext.pageId, extension.data, pageContext.pageToken);
             if (typeof applied === 'number') revision = applied;
             changed = Boolean(applied) || changed;
           }
@@ -405,7 +406,7 @@ export function installExtensionRuntime(options: ExtensionRuntimeOptions): Exten
       const context: ExtensionViewContext = {
         surface: 'page',
         format: format.id,
-        page: { pageId: page.id, format: format.id, name: page.name, data: extensionContent.data },
+        page: { pageId: page.id, format: format.id, name: page.name, data: extensionContent.data, pageToken: pageContentToken(page) },
       };
       if (viewer.type === 'builtin') return mountBuiltin(extension, viewer, format.label || viewer.label || 'page', context, host);
       return mountViewer(extension, viewer.id, format.label || viewer.label || 'page', context, host);

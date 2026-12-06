@@ -1,29 +1,42 @@
 import type { HcDocument, HcOp, HcPage } from '../types.js';
+import { pageContentToken } from '../pageVersion.js';
 
 export interface MarkdownPageControllerOptions {
   getPage(pageId: string): HcPage | null;
-  applyOps(ops: HcOp[], options?: { refreshArtboard?: boolean }): Promise<HcDocument | null>;
+  applyOps(ops: HcOp[], options?: { refreshArtboard?: boolean; basePageTokens?: Record<string, string> }): Promise<HcDocument | null>;
   openSource(page: HcPage): void;
 }
 
 /** Debounced persistence and source-menu plumbing for directly editable Markdown pages. */
 export class MarkdownPageController {
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private draft: { pageId: string; markdown: string } | null = null;
+  private draft: { pageId: string; markdown: string; token: string } | null = null;
+  private tokens = new Map<string, string>();
   private sourceMenuClose: (() => void) | null = null;
 
   constructor(private readonly options: MarkdownPageControllerOptions) {}
 
-  schedule(pageId: string, markdown: string): void {
+  private tokenFor(pageId: string): string {
+    return this.tokens.get(pageId) || '';
+  }
+
+  /** Refresh the base token after a page write made outside this controller. */
+  rememberPage(page: HcPage): void {
+    this.tokens.set(page.id, pageContentToken(page));
+  }
+
+  schedule(pageId: string, markdown: string, pageToken?: string): void {
     const page = this.options.getPage(pageId);
     if (!page || page.markdown === markdown) return;
-    this.draft = { pageId, markdown };
+    if (pageToken) this.tokens.set(pageId, pageToken);
+    this.draft = { pageId, markdown, token: this.tokenFor(pageId) };
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => { void this.flush(); }, 700);
   }
 
-  commit(pageId: string, markdown: string): void {
-    this.draft = { pageId, markdown };
+  commit(pageId: string, markdown: string, pageToken?: string): void {
+    if (pageToken) this.tokens.set(pageId, pageToken);
+    this.draft = { pageId, markdown, token: this.tokenFor(pageId) };
     void this.flush();
   }
 
@@ -34,7 +47,12 @@ export class MarkdownPageController {
     if (!draft) return;
     const page = this.options.getPage(draft.pageId);
     if (!page || page.markdown === draft.markdown) return;
-    await this.options.applyOps([{ op: 'set_page_markdown', pageId: draft.pageId, markdown: draft.markdown }], { refreshArtboard: false });
+    const result = await this.options.applyOps([{ op: 'set_page_markdown', pageId: draft.pageId, markdown: draft.markdown }], {
+      refreshArtboard: false,
+      ...(draft.token ? { basePageTokens: { [draft.pageId]: draft.token } } : {}),
+    });
+    const saved = result?.pages.find(item => item.id === draft.pageId);
+    if (saved) this.tokens.set(draft.pageId, pageContentToken(saved));
   }
 
   dismissSourceMenu(): void {

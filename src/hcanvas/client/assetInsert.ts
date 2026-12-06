@@ -1,5 +1,6 @@
 import type { HcAssetView } from './assetLibrary.js';
 import type { HcBlock, HcDocument, HcOp, HcPage } from '../types.js';
+import { pageContentToken } from '../pageVersion.js';
 
 export interface AssetInsertOptions {
   getPage(): HcPage | null;
@@ -10,7 +11,7 @@ export interface AssetInsertOptions {
   genId(prefix: string): string;
   copyText(text: string): Promise<void>;
   toast(message: string, kind?: 'success' | 'error' | 'info'): void;
-  applyOps(ops: HcOp[], options?: { refreshArtboard?: boolean }): Promise<HcDocument | null>;
+  applyOps(ops: HcOp[], options?: { refreshArtboard?: boolean; basePageTokens?: Record<string, string> }): Promise<HcDocument | null>;
   setBlockSelection(ids: string[], primaryId: string): void;
 }
 
@@ -32,14 +33,14 @@ export async function insertAssetIntoPage(asset: HcAssetView, point: { clientX: 
   const pageId = page.id;
   if (page.mode === 'html' && page.markdown !== undefined) {
     const markdown = (page.markdown || '').replace(/\s+$/, '') + '\n\n![' + asset.name.replace(/]/g, '\\]') + '](' + asset.url + ')\n';
-    await options.applyOps([{ op: 'set_page_markdown', pageId, markdown }], { refreshArtboard: true });
+    await options.applyOps([{ op: 'set_page_markdown', pageId, markdown }], { refreshArtboard: true, basePageTokens: { [pageId]: pageContentToken(page) } });
     return;
   }
   if (page.mode === 'html') {
     const snippet = '<figure style="margin:24px 0;text-align:center">' + assetHtml(asset, 'max-width:100%;height:auto;border-radius:8px') + '</figure>';
     const html = page.html || '';
     const next = html.includes('</body>') ? html.replace('</body>', snippet + '</body>') : html + snippet;
-    await options.applyOps([{ op: 'set_page_html', pageId, html: next }], { refreshArtboard: true });
+    await options.applyOps([{ op: 'set_page_html', pageId, html: next }], { refreshArtboard: true, basePageTokens: { [pageId]: pageContentToken(page) } });
     return;
   }
   if (page.mode !== 'canvas' && page.mode !== 'infinite') {

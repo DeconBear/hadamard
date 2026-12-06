@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { HcRevisionConflictError, HcStore } from '../src/hcanvas/store.js';
+import { pageContentToken } from '../src/hcanvas/pageVersion.js';
 
 const dirs: string[] = [];
 async function makeStore(): Promise<HcStore> {
@@ -54,6 +55,27 @@ describe('hcanvas store', () => {
     const reopened = new HcStore(store.root);
     await reopened.init();
     expect(await reopened.listDocs()).toEqual([]);
+  });
+
+  it('rejects a stale page model even when the document revision is current', async () => {
+    const store = await makeStore();
+    const doc = await store.readDoc((await store.listDocs())[0]!.id);
+    const page = doc.pages.find(item => item.mode === 'infinite' || item.mode === 'canvas')!;
+    const stalePageToken = pageContentToken(page);
+    const external = await store.applyOps(doc.id, {
+      baseRevision: doc.revision,
+      actor: 'cli',
+      ops: [{ op: 'add_block', pageId: page.id, block: { id: 'block_cli', type: 'text', x: 0, y: 0, w: 100, h: 50, z: 99, text: 'Written by CLI' } }],
+    });
+    await expect(store.applyOps(doc.id, {
+      baseRevision: external.doc.revision,
+      basePageTokens: { [page.id]: stalePageToken },
+      actor: 'window',
+      ops: [{ op: 'update_page', pageId: page.id, patch: { name: 'Stale window draft' } }],
+    })).rejects.toBeInstanceOf(HcRevisionConflictError);
+    const saved = (await store.readDoc(doc.id)).pages.find(item => item.id === page.id)!;
+    expect(saved.name).not.toBe('Stale window draft');
+    expect(saved.blocks?.some(block => block.id === 'block_cli')).toBe(true);
   });
 
   it('previews proposals and stores feedback for the agent', async () => {
