@@ -21,6 +21,11 @@
 
 - Right-click a Notebook cell to copy a cell-scoped `hcanvas agent tree --target ...` context command, alongside the existing document and page commands.
 
+### Proposals and annotations
+
+- Proposal cards now show human-readable operation summaries and a **Preview** modal with before/after sections. Users can accept/reject from the preview and send feedback that agents read via `hcanvas proposal list` (`hcanvas proposal feedback` also writes it).
+- Add a **Notes** panel for whole-document or page-targeted annotations. Open notes are included in `hcanvas context` and available through `hcanvas annotations list/add/resolve/delete` so agents can turn user feedback into edits.
+
 ### Kernels
 
 - Force the bundled Python kernel to the Agg matplotlib backend so `plt.show()` returns immediately while figures are captured as outputs instead of waiting for a GUI window.

@@ -78,6 +78,8 @@ hcanvas apply --ops-file changes.json --base-revision 5 --actor my-agent
 
 需要稳定目标？打开页面 Inspector 复制**文档 CLI 命令**或**页面 CLI 命令**，或右键侧边栏中的页面（也支持多选页面/画布）使用同样的操作。命令自带 `--workspace`，直接连接正在运行的 Hcanvas 服务，不再复制 Target JSON。右键 Notebook 单元还会复制包含该单元的 `hcanvas agent tree --target ...` 上下文命令；文档/页面命令仍不携带 Target JSON，单元上下文命令只携带该单元的目标信息。
 
+Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**预览** 会展示页面/Notebook 单元修改前后的内容，反馈会附在提案上供 Agent 读取（`hcanvas proposal list`、`hcanvas proposal feedback`）。用 **注释** 面板留下全文或页面级注释；未解决注释会进入 `hcanvas context`，也可通过 `hcanvas annotations` 管理。
+
 <div class="hc-note"><strong>用 Agent 安装？</strong>让它阅读 README 的 <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> 部分。桌面版和 CLI 是分开安装的：桌面安装包提供 GUI，<code>npm install -g hadamard-canvas</code> 提供 CLI 和桌面启动器。</div>
 
 ## 扩展与内核

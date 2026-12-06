@@ -208,6 +208,24 @@ export interface HcMaster {
   updatedAt: string;
 }
 
+export interface HcAnnotation {
+  id: string;
+  text: string;
+  actor: string;
+  status: 'open' | 'resolved';
+  target: { kind: 'document' } | { kind: 'page'; pageId: string; pageName?: string };
+  createdAt: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
+export interface HcProposalFeedback {
+  id: string;
+  actor: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface HcProposal {
   id: string;
   actor: string;
@@ -219,6 +237,7 @@ export interface HcProposal {
   resolvedAt?: string;
   resolvedBy?: string;
   conflict?: string;
+  feedback?: HcProposalFeedback[];
 }
 
 export interface HcHistoryEntry {
@@ -239,6 +258,7 @@ export interface HcDocument {
   pages: HcPage[];
   proposals: HcProposal[];
   history: HcHistoryEntry[];
+  annotations?: HcAnnotation[];
 }
 
 export interface HcHtmlPatch {

@@ -100,6 +100,10 @@ jobs:
         run: npm run test:hcanvas:tab-menu:e2e
       - name: Run image page cache E2E
         run: npm run test:hcanvas:image-cache:e2e
+      - name: Run proposal preview/feedback E2E
+        run: npm run test:hcanvas:proposals:e2e
+      - name: Run document annotations E2E
+        run: npm run test:hcanvas:annotations:e2e
       - name: Run deleted open tab E2E
         run: npm run test:hcanvas:delete-tabs:e2e
       - name: Run deleted Notebook kernel E2E

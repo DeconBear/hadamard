@@ -78,6 +78,8 @@ hcanvas apply --ops-file changes.json --base-revision 5 --actor my-agent
 
 Need a stable target? Open the page Inspector and copy the **document CLI command** or **page CLI command**, or right-click a page (or multi-select pages/canvases) in the sidebar for the same actions. Right-clicking a Notebook cell also copies a cell-scoped `hcanvas agent tree --target ...` context command. Document/page commands include `--workspace` and avoid a Target JSON blob; the cell context command carries only that cell's target payload.
 
+Agent proposals are reviewed in **Proposals**: each card summarizes the operations, **Preview** shows before/after page and Notebook-cell changes, and feedback stays attached to the proposal for the agent to read (`hcanvas proposal list`, `hcanvas proposal feedback`). Use **Notes** to leave whole-document or page-scoped annotations for the agent; open annotations are included in `hcanvas context` and can be managed with `hcanvas annotations`.
+
 <div class="hc-note"><strong>Installing with an agent?</strong> Point it at the <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> section in the README. The desktop and CLI are separate installs: the desktop installer provides the GUI, while <code>npm install -g hadamard-canvas</code> provides the CLI and launcher.</div>
 
 ## Extensions and kernels

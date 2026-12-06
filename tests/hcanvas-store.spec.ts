@@ -41,6 +41,36 @@ describe('hcanvas store', () => {
     expect(await reopened.listDocs()).toEqual([]);
   });
 
+  it('previews proposals and stores feedback for the agent', async () => {
+    const store = await makeStore();
+    const doc = (await store.readDoc((await store.listDocs())[0]!.id));
+    const proposal = await store.createProposal(doc.id, {
+      baseRevision: doc.revision,
+      actor: 'agent',
+      intent: 'Add a block',
+      ops: [{ op: 'add_block', pageId: doc.pages.find(page => page.mode === 'canvas' || page.mode === 'infinite')!.id, block: { id: 'block_proposal_preview', type: 'text', x: 0, y: 0, w: 200, h: 80, z: 1, text: 'Preview text' } }],
+    });
+    const preview = await store.previewProposal(doc.id, proposal.id);
+    expect(preview.proposed.pages.some(page => page.blocks?.some(block => block.id === 'block_proposal_preview'))).toBe(true);
+    expect(preview.stale).toBe(false);
+    const feedback = await store.addProposalFeedback(doc.id, proposal.id, 'Make the text shorter', 'human');
+    expect(feedback.proposal.feedback?.[0]?.text).toBe('Make the text shorter');
+    expect((await store.readDoc(doc.id)).proposals[0]!.feedback?.[0]?.text).toBe('Make the text shorter');
+  });
+
+  it('stores and resolves whole-document annotations', async () => {
+    const store = await makeStore();
+    const doc = await store.readDoc((await store.listDocs())[0]!.id);
+    const added = await store.addAnnotation(doc.id, { text: 'Tighten the introduction', actor: 'human' });
+    expect(added.annotation.status).toBe('open');
+    expect(added.annotation.target.kind).toBe('document');
+    const resolved = await store.resolveAnnotation(doc.id, added.annotation.id, true, 'human');
+    expect(resolved.annotation.status).toBe('resolved');
+    expect((await store.listAnnotations(doc.id))[0]!.status).toBe('resolved');
+    await store.deleteAnnotation(doc.id, added.annotation.id);
+    expect(await store.listAnnotations(doc.id)).toEqual([]);
+  });
+
   it('duplicates a document with fresh identity and no source history', async () => {
     const store = await makeStore();
     const source = await store.createDoc({ title: 'Original canvas' });

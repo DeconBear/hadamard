@@ -854,6 +854,96 @@ export class HcStore {
     });
   }
 
+  async listAnnotations(docId: string): Promise<NonNullable<HcDocument['annotations']>> {
+    const doc = await this.readDoc(docId);
+    return doc.annotations || [];
+  }
+
+  async addAnnotation(docId: string, input: { text: string; actor?: string; pageId?: string }): Promise<{ doc: HcDocument; annotation: NonNullable<HcDocument['annotations']>[number] }> {
+    return this.withLock(docId, async () => {
+      const doc = await this.readDoc(docId);
+      const text = typeof input.text === 'string' ? input.text.trim() : '';
+      if (!text) throw new HcValidationError('Annotation text is required');
+      if (text.length > 4000) throw new HcValidationError('Annotation is limited to 4000 characters');
+      let target: { kind: 'document' } | { kind: 'page'; pageId: string; pageName?: string } = { kind: 'document' };
+      if (input.pageId) {
+        const page = doc.pages.find(item => item.id === input.pageId);
+        if (!page) throw new HcValidationError('Page not found: ' + input.pageId);
+        target = { kind: 'page', pageId: page.id, pageName: page.name };
+      }
+      const annotation = { id: hcId('annotation'), text, actor: input.actor || 'human', status: 'open' as const, target, createdAt: nowIso() };
+      doc.annotations = [...(doc.annotations || []), annotation];
+      doc.updatedAt = nowIso();
+      await this.saveDocument(doc);
+      this.emit({ type: 'annotations.changed', docId, annotationId: annotation.id });
+      return { doc, annotation };
+    });
+  }
+
+  async resolveAnnotation(docId: string, annotationId: string, resolved: boolean, actor = 'human'): Promise<{ doc: HcDocument; annotation: NonNullable<HcDocument['annotations']>[number] }> {
+    return this.withLock(docId, async () => {
+      const doc = await this.readDoc(docId);
+      const annotation = (doc.annotations || []).find(item => item.id === annotationId);
+      if (!annotation) throw new HcNotFoundError('Annotation not found: ' + annotationId);
+      annotation.status = resolved ? 'resolved' : 'open';
+      if (resolved) {
+        annotation.resolvedAt = nowIso();
+        annotation.resolvedBy = actor;
+      } else {
+        delete annotation.resolvedAt;
+        delete annotation.resolvedBy;
+      }
+      doc.updatedAt = nowIso();
+      await this.saveDocument(doc);
+      this.emit({ type: 'annotations.changed', docId, annotationId });
+      return { doc, annotation };
+    });
+  }
+
+  async deleteAnnotation(docId: string, annotationId: string): Promise<{ doc: HcDocument }> {
+    return this.withLock(docId, async () => {
+      const doc = await this.readDoc(docId);
+      const before = (doc.annotations || []).length;
+      doc.annotations = (doc.annotations || []).filter(item => item.id !== annotationId);
+      if (doc.annotations.length === before) throw new HcNotFoundError('Annotation not found: ' + annotationId);
+      doc.updatedAt = nowIso();
+      await this.saveDocument(doc);
+      this.emit({ type: 'annotations.changed', docId, annotationId });
+      return { doc };
+    });
+  }
+
+  async previewProposal(docId: string, proposalId: string): Promise<{ proposal: HcProposal; proposed: HcDocument; stale: boolean }> {
+    return this.withLock(docId, async () => {
+      const doc = await this.readDoc(docId);
+      const proposal = doc.proposals.find(item => item.id === proposalId);
+      if (!proposal) throw new HcNotFoundError('Proposal not found: ' + proposalId);
+      let proposed: HcDocument;
+      try {
+        proposed = applyOpsToDocument(doc, proposal.ops);
+      } catch (error) {
+        throw new HcValidationError('Proposal preview failed: ' + (error instanceof Error ? error.message : String(error)));
+      }
+      return { proposal, proposed, stale: proposal.baseRevision !== doc.revision };
+    });
+  }
+
+  async addProposalFeedback(docId: string, proposalId: string, text: string, actor = 'human'): Promise<{ doc: HcDocument; proposal: HcProposal }> {
+    return this.withLock(docId, async () => {
+      const doc = await this.readDoc(docId);
+      const proposal = doc.proposals.find(item => item.id === proposalId);
+      if (!proposal) throw new HcNotFoundError('Proposal not found: ' + proposalId);
+      const body = typeof text === 'string' ? text.trim() : '';
+      if (!body) throw new HcValidationError('Proposal feedback text is required');
+      if (body.length > 4000) throw new HcValidationError('Proposal feedback is limited to 4000 characters');
+      proposal.feedback = [...(proposal.feedback || []), { id: hcId('feedback'), actor: actor || 'human', text: body, createdAt: nowIso() }];
+      doc.updatedAt = nowIso();
+      await this.saveDocument(doc);
+      this.emit({ type: 'proposal.feedback', docId, proposalId });
+      return { doc, proposal };
+    });
+  }
+
   async resolveProposal(docId: string, proposalId: string, action: 'accept' | 'reject', actor = 'human'): Promise<{ doc: HcDocument; proposal: HcProposal; conflict?: string }> {
     return this.withLock(docId, async () => {
       const doc = await this.readDoc(docId);

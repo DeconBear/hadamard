@@ -59,8 +59,14 @@ function usage(): string {
     '  hcanvas apply [doc] --ops-file <file|-> --base-revision <n> [--actor <name>] [--dry-run] [--compact] [--idempotency-key <key>]',
     '  hcanvas propose [doc] --ops-file <file|-> --base-revision <n> --intent <text>',
     '  hcanvas proposal list [doc]',
+    '  hcanvas proposal preview [doc] <proposalId>',
+    '  hcanvas proposal feedback [doc] <proposalId> --text <text> [--actor <name>]',
     '  hcanvas proposal accept [doc] <proposalId> [--actor <name>]',
     '  hcanvas proposal reject [doc] <proposalId>',
+    '  hcanvas annotations list [doc]',
+    '  hcanvas annotations add [doc] --text <text> [--page <pageId>] [--actor <name>]',
+    '  hcanvas annotations resolve [doc] <annotationId> [--open]',
+    '  hcanvas annotations delete [doc] <annotationId>',
     '  hcanvas import-scene <file.excalidraw> [doc] [--title <t>]',
     '  hcanvas export-scene <doc> [--page <pageId>] [--out <file.excalidraw>]',
     '  hcanvas export [doc] --format html|pdf|png|pptx|pptx-editable|docx [--page <id>] [--out <file>] [--bleed-mm <n>] [--crop-marks]',
@@ -845,12 +851,54 @@ async function main(argv: string[]): Promise<void> {
     }
     const proposalId = args.positionals.slice(2).find(value => value.startsWith('proposal_'));
     if (!proposalId) throw new Error('proposal id is required (proposal_...)');
+    if (sub === 'preview') {
+      print(await request(conn, '/api/docs/' + docId + '/proposals/' + proposalId + '/preview'), pretty);
+      return;
+    }
+    if (sub === 'feedback') {
+      const text = flagString(args, 'text');
+      if (!text) throw new Error('proposal feedback requires --text <text>');
+      print(await request(conn, '/api/docs/' + docId + '/proposals/' + proposalId + '/feedback', {
+        method: 'POST', body: JSON.stringify({ actor, text }),
+      }), pretty);
+      return;
+    }
     const action = sub === 'accept' ? 'accept' : sub === 'reject' ? 'reject' : null;
     if (!action) throw new Error('Unknown proposal command: ' + sub);
     print(await request(conn, '/api/docs/' + docId + '/proposals/' + proposalId + '/' + action, {
       method: 'POST', body: JSON.stringify({ actor }),
     }), pretty);
     return;
+  }
+  if (command === 'annotations') {
+    const docId = await resolveDoc(conn, args, args.positionals.filter((value, index) => index > 1 && value.startsWith('doc_'))[0]);
+    if (!sub || sub === 'list') {
+      print(await request(conn, '/api/docs/' + docId + '/annotations'), pretty);
+      return;
+    }
+    if (sub === 'add') {
+      const text = flagString(args, 'text');
+      if (!text) throw new Error('annotations add requires --text <text>');
+      const pageId = flagString(args, 'page');
+      print(await request(conn, '/api/docs/' + docId + '/annotations', {
+        method: 'POST',
+        body: JSON.stringify({ text, actor, ...(pageId ? { pageId } : {}) }),
+      }), pretty);
+      return;
+    }
+    const annotationId = args.positionals.slice(2).find(value => value.startsWith('annotation_'));
+    if (!annotationId) throw new Error('annotation id is required (annotation_...)');
+    if (sub === 'resolve') {
+      print(await request(conn, '/api/docs/' + docId + '/annotations/' + annotationId + '/resolve', {
+        method: 'POST', body: JSON.stringify({ actor, resolved: !flagBool(args, 'open') }),
+      }), pretty);
+      return;
+    }
+    if (sub === 'delete') {
+      print(await request(conn, '/api/docs/' + docId + '/annotations/' + annotationId, { method: 'DELETE' }), pretty);
+      return;
+    }
+    throw new Error('Unknown annotations command: ' + sub);
   }
   if (command === 'import-scene') {
     const file = args.positionals[1];

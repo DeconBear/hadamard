@@ -138,6 +138,15 @@ function outlineDocument(doc: HcDocument, pageId?: string): string {
     lines.push('## Pending proposals');
     for (const proposal of doc.proposals.filter(item => item.status === 'pending')) {
       lines.push('- ' + proposal.id + ' by ' + proposal.actor + ': ' + proposal.intent + ' (' + proposal.ops.length + ' ops, base rev ' + proposal.baseRevision + ')');
+      for (const feedback of proposal.feedback || []) lines.push('  - feedback from ' + feedback.actor + ': ' + feedback.text);
+    }
+  }
+  const openAnnotations = (doc.annotations || []).filter(annotation => annotation.status === 'open');
+  if (openAnnotations.length) {
+    lines.push('## Open annotations');
+    for (const annotation of openAnnotations) {
+      const target = annotation.target.kind === 'page' ? 'page ' + annotation.target.pageId + (annotation.target.pageName ? ' (' + annotation.target.pageName + ')' : '') : 'whole document';
+      lines.push('- ' + annotation.id + ' [' + target + '] by ' + annotation.actor + ': ' + annotation.text);
     }
   }
   lines.push('Edit with: hcanvas apply <doc> --ops-file ops.json --base-revision ' + doc.revision + ' --actor <name>');
@@ -559,6 +568,36 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         json(res, 200, response);
         return;
       }
+      match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/annotations$/);
+      if (match) {
+        const docId = match[1]!;
+        if (req.method === 'GET') {
+          json(res, 200, { ok: true, annotations: await store.listAnnotations(docId) });
+          return;
+        }
+        if (req.method === 'POST') {
+          const body = await readBody(req);
+          const result = await store.addAnnotation(docId, {
+            text: String(body.text || ''),
+            actor: typeof body.actor === 'string' ? body.actor : 'human',
+            pageId: typeof body.pageId === 'string' && body.pageId ? body.pageId : undefined,
+          });
+          json(res, 201, { ok: true, ...result });
+          return;
+        }
+      }
+      match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/annotations\/(annotation_[A-Za-z0-9]+)\/resolve$/);
+      if (match && req.method === 'POST') {
+        const body = await readBody(req);
+        const result = await store.resolveAnnotation(match[1]!, match[2]!, body.resolved !== false, typeof body.actor === 'string' ? body.actor : 'human');
+        json(res, 200, { ok: true, ...result });
+        return;
+      }
+      match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/annotations\/(annotation_[A-Za-z0-9]+)$/);
+      if (match && req.method === 'DELETE') {
+        json(res, 200, { ok: true, ...await store.deleteAnnotation(match[1]!, match[2]!) });
+        return;
+      }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals$/);
       if (match) {
         const docId = match[1]!;
@@ -578,6 +617,19 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           json(res, 201, { ok: true, proposal });
           return;
         }
+      }
+      match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals\/(proposal_[A-Za-z0-9]+)\/preview$/);
+      if (match && req.method === 'GET') {
+        const result = await store.previewProposal(match[1]!, match[2]!);
+        json(res, 200, { ok: true, ...result });
+        return;
+      }
+      match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals\/(proposal_[A-Za-z0-9]+)\/feedback$/);
+      if (match && req.method === 'POST') {
+        const body = await readBody(req);
+        const result = await store.addProposalFeedback(match[1]!, match[2]!, String(body.text || ''), typeof body.actor === 'string' ? body.actor : 'human');
+        json(res, 200, { ok: true, ...result });
+        return;
       }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals\/(proposal_[A-Za-z0-9]+)\/accept$/);
       if (match && req.method === 'POST') {

@@ -76,6 +76,8 @@ import { bindComponentPicker, bindPluginInspector, bindPluginPicker, componentPi
 import { runPluginAction } from './pluginActions.js';
 import { installPluginIframeBridge } from './pluginIframeBridge.js';
 import { renderCanvasBlockContent } from './blockRenderers.js';
+import { buildProposalDiff, proposalOpSummary, renderProposalPreviewHtml } from './proposalPreview.js';
+import { installAnnotationsPanel, type AnnotationsPanelHandle } from './annotationsPanel.js';
 import { openPluginManager } from './pluginManager.js';
 import { openPluginStudio } from './pluginStudio.js';
 import { openPluginGallery } from './pluginGallery.js';
@@ -161,7 +163,7 @@ interface UiState {
   panX: number;
   panY: number;
   fittedPageId: string | null;
-  tab: 'inspector' | 'layers' | 'proposals' | 'history';
+  tab: 'inspector' | 'layers' | 'proposals' | 'annotations' | 'history';
   saveKind: 'idle' | 'saving' | 'saved' | 'error';
   context: Record<string, unknown> | null;
   presence: PresenceEntry[];
@@ -199,11 +201,12 @@ let terminalDock: TerminalDockController | null = null;
 let presentInteractions: PresentInteractions | null = null;
 let sliceTool: SliceTool | null = null;
 let historyPanel: { render(): void } | null = null;
+let annotationsPanel: AnnotationsPanelHandle | null = null;
 const state: UiState = {
   docs: [], doc: null, activePageId: null, activeBlockId: null, selectedBlockIds: [], editing: null,
   selectedHtmlId: null, iframeDoc: null, iframeElement: null,
   zoom: 1, panX: 0, panY: 0, fittedPageId: null,
-  tab: 'inspector' as 'inspector' | 'layers' | 'agent' | 'proposals', saveKind: 'idle', context: null, presence: [], masters: [],
+  tab: 'inspector' as 'inspector' | 'layers' | 'agent' | 'proposals' | 'annotations', saveKind: 'idle', context: null, presence: [], masters: [],
   presenting: false, presentIndex: 0, sourceModalOpen: false,
   tool: 'select', showGrid: true, snap: true, spaceHeld: false, pendingInsert: null, pendingShape: null,
 };
@@ -925,6 +928,15 @@ function bindStaticActions(): void {
     confirm: message => confirmDialog(message),
     toast,
   });
+  annotationsPanel = installAnnotationsPanel({
+    mount: el('annotationsPanel'),
+    request: api,
+    getDoc: () => state.doc,
+    getActivePageId: () => state.activePageId,
+    onChange: doc => { state.doc = doc; patchDocSummary(doc); renderAnnotationBadge(); renderAnnotations(); },
+    toast,
+    confirm: message => confirmDialog(message),
+  });
   installAssetLibrary({
     mount: el('assetsPanel'),
     dropTarget: el('viewport'),
@@ -1505,10 +1517,12 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
 }
 function renderActivePanel(): void {
   if (state.tab === 'proposals') renderProposals();
+  else if (state.tab === 'annotations') renderAnnotations();
   else if (state.tab === 'history') historyPanel?.render();
   else if (state.tab === 'layers') renderLayersPanel();
   else renderInspector();
 }
+function renderAnnotations(): void { annotationsPanel?.render(); renderAnnotationBadge(); }
 function renderAll(): void {
   renderTop();
   renderToolbarState();
@@ -1516,6 +1530,7 @@ function renderAll(): void {
   renderPages();
   renderArtboard();
   renderProposalBadge();
+  renderAnnotationBadge();
   renderActivePanel();
   renderTabs();
 }
@@ -1543,6 +1558,7 @@ function renderTabs(): void {
   el('inspectorPanel').classList.toggle('hidden', state.tab !== 'inspector');
   el('layersPanel').classList.toggle('hidden', state.tab !== 'layers');
   el('proposalsPanel').classList.toggle('hidden', state.tab !== 'proposals');
+  el('annotationsPanel').classList.toggle('hidden', state.tab !== 'annotations');
   el('historyPanel').classList.toggle('hidden', state.tab !== 'history');
 }
 function renderDocs(): void {
@@ -3125,6 +3141,12 @@ function renderProposalBadge(): void {
   badge.textContent = String(pending.length);
   badge.classList.toggle('hidden', pending.length === 0);
 }
+function renderAnnotationBadge(): void {
+  const open = (state.doc?.annotations || []).filter(annotation => annotation.status === 'open').length;
+  const badge = el('annotationCount');
+  badge.textContent = String(open);
+  badge.classList.toggle('hidden', open === 0);
+}
 function renderProposals(): void {
   const root = el('proposalsPanel');
   if (!state.doc) return;
@@ -3133,14 +3155,48 @@ function renderProposals(): void {
   if (!proposals.length) { root.innerHTML = '<p class="empty-state">No proposals yet. Agents can submit changes with <code>hcanvas propose</code>.</p>'; return; }
   let html = '';
   for (const proposal of proposals.slice().reverse()) {
-    html += '<div class="proposal-card"><strong>' + esc(proposal.intent) + '</strong><div class="proposal-meta">' + esc(proposal.actor) + ' · base rev ' + proposal.baseRevision + ' · ' + esc(proposal.status) + '</div><div class="proposal-ops">' + esc(JSON.stringify(proposal.ops, null, 2)).slice(0, 1200) + '</div>';
-    if (proposal.status === 'pending') html += '<div class="proposal-actions"><button class="btn tiny primary" data-accept="' + esc(proposal.id) + '">Accept</button><button class="btn tiny" data-reject="' + esc(proposal.id) + '">Reject</button></div>';
+    const feedback = (proposal.feedback || []).map(item => '<div class="proposal-feedback-item"><strong>' + esc(item.actor) + '</strong><p>' + esc(item.text) + '</p></div>').join('');
+    html += '<div class="proposal-card"><strong>' + esc(proposal.intent) + '</strong><div class="proposal-meta">' + esc(proposal.actor) + ' · base rev ' + proposal.baseRevision + ' · ' + esc(proposal.status) + '</div>' +
+      '<ul class="proposal-op-summary">' + proposalOpSummary(proposal).map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>' +
+      '<details class="proposal-raw"><summary>Raw operations</summary><pre>' + esc(JSON.stringify(proposal.ops, null, 2)).slice(0, 4000) + '</pre></details>';
+    if (feedback) html += '<div class="proposal-feedback-list"><h5>Feedback</h5>' + feedback + '</div>';
+    if (proposal.status === 'pending') {
+      html += '<div class="proposal-actions"><button class="btn tiny" data-preview="' + esc(proposal.id) + '">Preview</button><button class="btn tiny primary" data-accept="' + esc(proposal.id) + '">Accept</button><button class="btn tiny" data-reject="' + esc(proposal.id) + '">Reject</button></div>' +
+        '<div class="proposal-feedback-compose"><textarea rows="2" data-feedback-input="' + esc(proposal.id) + '" placeholder="Tell the agent what to change in this proposal…"></textarea><button class="btn tiny" data-feedback-send="' + esc(proposal.id) + '">Send feedback</button></div>';
+    }
     if (proposal.conflict) html += '<p class="inspector-note">Conflict: ' + esc(proposal.conflict) + '</p>';
     html += '</div>';
   }
   root.innerHTML = html;
+  root.querySelectorAll<HTMLButtonElement>('[data-preview]').forEach(button => button.addEventListener('click', () => { void openProposalPreview(button.dataset.preview || ''); }));
   root.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(button => button.addEventListener('click', () => { void resolveProposal(button.dataset.accept || '', true); }));
   root.querySelectorAll<HTMLButtonElement>('[data-reject]').forEach(button => button.addEventListener('click', () => { void resolveProposal(button.dataset.reject || '', false); }));
+  root.querySelectorAll<HTMLButtonElement>('[data-feedback-send]').forEach(button => button.addEventListener('click', () => {
+    const id = button.dataset.feedbackSend || '';
+    const input = root.querySelector<HTMLTextAreaElement>('[data-feedback-input="' + CSS.escape(id) + '"]');
+    const text = input?.value.trim() || '';
+    if (!text) { toast('Write feedback for the agent first', 'info'); return; }
+    button.disabled = true;
+    void api<{ doc: HcDocument }>('/api/docs/' + state.doc!.id + '/proposals/' + id + '/feedback', { method: 'POST', body: JSON.stringify({ text, actor: 'human' }) })
+      .then(result => { state.doc = result.doc; renderProposals(); toast('Feedback sent to the agent', 'success'); })
+      .catch(error => { toast(error instanceof Error ? error.message : String(error), 'error'); button.disabled = false; });
+  }));
+}
+
+async function openProposalPreview(proposalId: string): Promise<void> {
+  if (!state.doc) return;
+  const docId = state.doc.id;
+  try {
+    const result = await api<{ proposal: HcProposal; proposed: HcDocument; stale: boolean }>('/api/docs/' + docId + '/proposals/' + proposalId + '/preview');
+    const sections = buildProposalDiff(state.doc, result.proposed);
+    const pending = result.proposal.status === 'pending';
+    openModal('<div class="modal proposal-preview-modal"><div class="modal-head"><div><strong>Proposal preview</strong><small>' + esc(result.proposal.intent) + '</small></div><button class="icon-btn" data-proposal-preview-close title="Close preview" aria-label="Close preview">×</button></div><div class="modal-body">' + renderProposalPreviewHtml(result.proposal, sections, result.stale) + '</div><div class="modal-foot">' + (pending ? '<button class="btn" data-proposal-preview-reject>Reject</button><button class="btn primary" data-proposal-preview-accept>Accept proposal</button>' : '<button class="btn" data-proposal-preview-close>Close</button>') + '</div></div>');
+    document.querySelectorAll<HTMLElement>('[data-proposal-preview-close]').forEach(button => button.addEventListener('click', () => closeModal()));
+    document.querySelector<HTMLElement>('[data-proposal-preview-accept]')?.addEventListener('click', () => { closeModal(); void resolveProposal(proposalId, true); });
+    document.querySelector<HTMLElement>('[data-proposal-preview-reject]')?.addEventListener('click', () => { closeModal(); void resolveProposal(proposalId, false); });
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error), 'error');
+  }
 }
 async function resolveProposal(proposalId: string, accept: boolean): Promise<void> {
   if (!state.doc) return;
@@ -3177,6 +3233,14 @@ function connectEvents(): void {
           }).catch(error => { setSaveStatus('Reload failed', 'error'); toast(error instanceof Error ? error.message : String(error), 'error'); });
         }, 120);
       }
+      if (payload.type === 'annotations.changed' && payload.docId === state.doc?.id) {
+        void api<{ doc: HcDocument }>('/api/docs/' + state.doc.id).then(result => {
+          state.doc = result.doc;
+          patchDocSummary(result.doc);
+          renderAnnotationBadge();
+          if (state.tab === 'annotations') renderAnnotations();
+        }).catch(() => undefined);
+      }
       if (payload.type === 'doc.deleted' && typeof payload.docId === 'string') {
         void handleDeletedDocument(payload.docId);
       }
@@ -3184,7 +3248,7 @@ function connectEvents(): void {
         if (presenceRefreshTimer) clearTimeout(presenceRefreshTimer);
         presenceRefreshTimer = setTimeout(() => { presenceRefreshTimer = undefined; void refreshPresence(); }, 250);
       }
-      if ((payload.type === 'proposal.created' || payload.type === 'proposal.resolved') && state.doc) {
+      if ((payload.type === 'proposal.created' || payload.type === 'proposal.resolved' || payload.type === 'proposal.feedback') && state.doc) {
         void api<{ doc: HcDocument }>('/api/docs/' + state.doc.id).then(result => { state.doc = result.doc; renderProposals(); renderAll(); }).catch(() => undefined);
       }
     });

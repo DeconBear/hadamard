@@ -296,6 +296,52 @@ button { cursor: pointer; }
 .proposal-ops { font: 9.5px/1.45 var(--mono); color: var(--ink-2); max-height: 90px; overflow: auto; background: var(--surface-2); border-radius: 5px; padding: 6px; margin-bottom: 7px; }
 .proposal-actions { display: flex; gap: 5px; }
 .proposal-actions .btn { flex: 1; }
+.proposal-op-summary { margin: 0 0 7px; padding-left: 17px; color: var(--ink-2); font-size: 10px; line-height: 1.45; }
+.proposal-op-summary li { margin: 2px 0; }
+.proposal-raw { margin: 0 0 7px; color: var(--muted); font-size: 9px; }
+.proposal-raw summary { cursor: pointer; }
+.proposal-raw pre { max-height: 150px; overflow: auto; margin: 5px 0 0; padding: 6px; border-radius: 5px; background: var(--surface-2); font: 9px/1.4 var(--mono); }
+.proposal-feedback-list { margin: 0 0 7px; padding: 6px 8px; border-left: 2px solid #d6c9ed; background: #faf7ff; border-radius: 0 6px 6px 0; }
+.proposal-feedback-list h5 { margin: 0 0 4px; color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
+.proposal-feedback-item { margin: 5px 0; }
+.proposal-feedback-item strong { display: block; font-size: 9.5px; }
+.proposal-feedback-item p { margin: 1px 0 0; white-space: pre-wrap; font-size: 10px; line-height: 1.45; color: var(--ink-2); }
+.proposal-feedback-compose { display: flex; gap: 5px; margin-top: 7px; align-items: flex-end; }
+.proposal-feedback-compose textarea { flex: 1; min-width: 0; resize: vertical; box-sizing: border-box; padding: 6px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); font: 10px/1.4 Inter,sans-serif; }
+.proposal-preview { display: flex; flex-direction: column; gap: 9px; }
+.proposal-preview-head strong { display: block; font-size: 13px; }
+.proposal-preview-head small { color: var(--muted); font-size: 10px; }
+.proposal-preview-warning { margin: 0; padding: 7px 9px; border-radius: 6px; background: #fff4df; color: #8a5a13; font-size: 10px; }
+.proposal-preview-summary h5 { margin: 0 0 4px; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.proposal-preview-summary ul { margin: 0; padding-left: 17px; font-size: 10.5px; line-height: 1.5; }
+.proposal-diff-section { border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.proposal-diff-section summary { cursor: pointer; padding: 6px 8px; background: var(--surface-2); font-size: 10.5px; font-weight: 600; }
+.proposal-diff { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); }
+.proposal-diff > div { min-width: 0; padding: 7px; background: var(--surface); }
+.proposal-diff h5 { margin: 0 0 4px; color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
+.proposal-diff pre { box-sizing: border-box; width: 100%; max-height: 260px; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 9.5px/1.45 var(--mono); color: var(--ink-2); }
+.proposal-preview-empty { margin: 0; color: var(--muted); font-size: 10px; }
+.proposal-preview-modal .modal-body { max-height: 70vh; overflow: auto; }
+@media (max-width: 720px) { .proposal-diff { grid-template-columns: 1fr; } }
+.annotations-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.annotations-head strong { display: block; font-size: 11.5px; }
+.annotations-head small { display: block; margin-top: 2px; color: var(--muted); font-size: 9.5px; }
+.annotations-count { flex: none; padding: 2px 6px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 9px; }
+.annotation-compose { margin-bottom: 9px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.annotation-compose textarea { box-sizing: border-box; width: 100%; min-height: 58px; resize: vertical; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); font: 11px/1.45 Inter,sans-serif; }
+.annotation-compose-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+.annotation-compose-foot select { min-width: 0; max-width: 62%; padding: 4px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--ink-2); font: 10px Inter,sans-serif; }
+.annotation-list { display: flex; flex-direction: column; gap: 6px; }
+.annotation-card { padding: 8px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.annotation-card.is-resolved { opacity: .62; }
+.annotation-target { margin-bottom: 3px; color: #6d5bd0; font: 600 9px Inter,sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.annotation-text { margin: 0 0 5px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); font-size: 11px; line-height: 1.5; }
+.annotation-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 9px; }
+.annotation-actions { display: flex; gap: 4px; flex: none; }
+.annotation-actions .btn { padding: 3px 6px; font-size: 9px; }
+.annotations-resolved-toggle { width: 100%; margin: 9px 0 5px; padding: 4px; border: 0; background: transparent; color: var(--muted); font: 10px Inter,sans-serif; cursor: pointer; text-align: left; }
+.resolved-list { margin-top: 5px; }
+.annotation-actions .btn.danger { color: var(--red); }
 .empty-state { color: var(--muted); font-size: 11px; line-height: 1.6; padding: 6px 0; }
 
 /* modal */
