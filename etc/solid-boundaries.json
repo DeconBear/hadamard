@@ -3,7 +3,8 @@
   "files": {
     "goal/projectGoalStore.ts": { "maxLines": 1013, "reason": "Existing project-goal store debt." },
     "gui/hadamardGui.ts": { "maxLines": 11303, "reason": "GUI composition root; bridge-mode enabled gate guards router/config run paths and is exposed in bridgeState; Devices region exposes provider QR sharing; hosts the usage-bar state payload, background-task settled notification subscription, /extensions + /lsp slash cases, and the Settings projection/persistence for those built-in features." },
-    "hcanvas/client/fileBrowser.ts": { "maxLines": 1047, "reason": "Workspace file browser; hosts tab lifecycle, refresh-from-disk and the editor/preview surface. Split into tab/surface collaborators in a later UI pass." },
+    "hcanvas/client/fileBrowser.ts": { "maxLines": 1083, "reason": "Workspace file browser; hosts tab lifecycle, refresh-from-disk, per-tab scroll restoration and the editor/preview surface. Split into tab/surface collaborators in a later UI pass." },
+    "hcanvas/client/notebookEditor.ts": { "maxLines": 1152, "reason": "Notebook editor composition root; owns cell rendering, rich Markdown, outputs, run controls, media sizing and inline title editing. Split rendering/run orchestration into collaborators in a later UI pass." },
     "hcanvas/client/main.ts": { "maxLines": 3500, "reason": "Standalone browser UI for Hadamard Canvas; bundled by esbuild (excluded from tsc), split later if it grows." },
     "harness/client/main.ts": { "maxLines": 3400, "reason": "Standalone Harness browser UI (framework-free DOM, bundled by esbuild). It owns the workspace/model pickers, task rail, timeline projection, approval/review drawer and SSE reconnect loop; split into view/store modules in a later UI pass." },
     "hcanvas/store.ts": { "maxLines": 1040, "reason": "Canvas document store; duplicateDoc supports sidebar canvas duplication; extension pages add normalization in ensurePage; split clones/revisions into collaborators later." },
@@ -24,6 +25,7 @@
     "types.ts": { "maxLines": 3599, "reason": "Public compatibility type barrel; carries managed-plugin controls, structured project instructions, a per-run context-window override, the tool scheduling/CodeAct contract surface, retry policy, request proposals, compaction shadow pricing, the per-run conversation-extension override, the orthogonal tool-presentation mode, the ReAct driver's swappable-strategy interfaces, the nested-tool-execution result (CodeAct turn-control forwarding contract), built-in extension toggles, and LSP auto-detection." }
   },
   "interfaces": {
+    "hcanvas/client/notebookEditorTypes.ts#NotebookEditorOptions": { "maxMembers": 21, "reason": "Notebook editor composition options; includes output persistence and cell-change hooks used by media sizing and save coordination." },
     "hcanvas/extensions/registry.ts#HcCatalogEntry": { "maxMembers": 21, "reason": "Extension catalog DTO extended with install provenance while keeping compatibility fields for the GUI." },
     "hcanvas/types.ts#HcBlock": {
       "maxMembers": 29,

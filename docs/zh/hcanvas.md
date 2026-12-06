@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.9</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.20</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -76,7 +76,7 @@ hcanvas docs create --title "研究同步" --preset canvas
 hcanvas apply --ops-file changes.json --base-revision 5 --actor my-agent
 ~~~
 
-需要稳定目标？打开页面 Inspector 复制 **Canvas ID** / **Page ID**，或右键侧边栏中的页面使用同样的复制操作。
+需要稳定目标？打开页面 Inspector 复制**文档 CLI 命令**或**页面 CLI 命令**，或右键侧边栏中的页面（也支持多选页面/画布）使用同样的操作。命令自带 `--workspace`，直接连接正在运行的 Hcanvas 服务，不再复制 Target JSON。
 
 <div class="hc-note"><strong>用 Agent 安装？</strong>让它阅读 README 的 <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> 部分。桌面版和 CLI 是分开安装的：桌面安装包提供 GUI，<code>npm install -g hadamard-canvas</code> 提供 CLI 和桌面启动器。</div>
 
@@ -115,12 +115,13 @@ hcanvas doctor
 
 `.hnb.md` 的输出缓存在本地 Hcanvas 配置中，Notebook 页面的输出保存在原生文档中。HTML 导出会内联当前可见输出（包括图片资源），可以在 Hcanvas 之外打开。不导入或导出 Jupyter `.ipynb` 文件。
 
-## 0.1.9 新功能
+## 0.1.20 新功能
 
-- **工具栏与搜索修复** — 绘图 / 插入 / 视图工具菜单恢复鼠标可用；**Ctrl/Cmd+K** 会直接聚焦搜索框并立即接受输入，不再关闭其他已打开的对话框。
-- **搜索与链接** — 项目搜索使用缓存索引提升响应速度，`.hnb.md` 的 Markdown 单元会打开精确单元，复制的 `hc://` 链接保持有效；无名称画布块使用真正的首行作为标题。
-- **可靠性** — 暗夜主题的 primary hover / danger 操作满足正常文字对比度；中文界面不再翻译用户内容；Library、项目注册表和 Settings 的写入会备份损坏文件、重试 Windows 临时锁并在多窗口间串行化。
-- **0.1.8 已提供** — 四套外观主题、带浮层的响应式侧栏、带反向引用的项目级搜索、模板 / 组件 / Agent 操作复用库，以及项目收藏、最近、筛选和搜索。
+- **Notebook 媒体** — SVG 图片改为右上角 **Source** 编辑器，不再弹出 Image URL / Alt / Width 对话框；所有 Markdown 图片和代码输出图片/视频都支持拖拽缩放，尺寸在刷新后保持。原生视频输出、Python `display_video` 和离线 HTML 资源一并提供。
+- **统一命令与画布绘图** — **+** 与 **/** 使用同一套命令和顺序；**+** 新增标题 3、分割线、链接、高亮和公式，**/** 新增 `/canvas`。画布绘图会捕获全部对象，并自动滚动到插入在原空白行的 Figure。
+- **Notebook 细节** — 标题就地编辑、纯净主题的纯白背景、可折叠笔记块、公式原始 LaTeX 复制、公式直接选中、内核预热和更短的 SSE 回退。
+- **文档与 Agent** — 修复超大 HTML / PDF 预览和刷新，按标签页记忆滚动位置；Agent 复制改为 CLI 优先的文档/页面命令；项目中心移除运行中/已关闭徽章。
+- **0.1.9 已提供** — 工具菜单与搜索修复、精确的 `.hnb.md` 单元链接、对比度与写入可靠性改进。
 
 ## 继续探索
 

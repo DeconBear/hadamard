@@ -1,5 +1,31 @@
 # Hcanvas Changelog
 
+## v0.1.20 - 2026-12-06
+
+### Notebook media
+
+- Add a **Source** button and in-place source editor for SVG images; SVG no longer opens the generic Image URL / Alt / Width dialog, and saving source replaces the image asset.
+- Add drag handles to every Markdown image and every code-output image/video. Widths persist in the Markdown image tag or in the stored output data and survive reloads and exports.
+- Render image and video outputs natively in Notebooks and canvas references, including the Python `display_video` helper, poster frames, MIME-aware limits and standalone HTML export assets.
+
+### Notebook editing and commands
+
+- Replace the separate **+** and **/** command lists with one registry: both entry points expose the same blocks, formulas, SVG/HTML/Canvas Figures and installed kernels in the same order and grouping.
+- The **+** menu gains Heading 3, divider, link, highlight and formula; the slash menu gains `/canvas`. Kernel commands now share the same labels in both menus.
+- Make Canvas drawing capture every block on the temporary drawing page, not only the current selection; add clearer localized Insert/Discard controls, and scroll/highlight the inserted Figure at its original blank line.
+- Add inline Notebook title editing, a solid Porcelain Notebook background, collapsible Markdown note blocks, raw-LaTeX copying for selected formulas, and direct formula selection without entering the editor.
+- Prewarm kernels when a Notebook or canvas page mounts and shorten the SSE-ready fallback, reducing the first idle execution latency.
+
+### Documents, Agent and desktop UI
+
+- Stream oversized HTML documents outside the 4 MB inline limit, use the native PDF viewer, refresh the active document without switching tabs, and preserve per-tab scroll positions.
+- Make Agent handoff CLI-first: copy document/page CLI commands from the Inspector, context menu or multi-selected sidebar rows instead of Target JSON or raw IDs.
+- Remove the duplicate right-side page Name field, the Notebook top-right Agent button, and running/closed badges from the project hub; keep the current badge and language/data settings.
+
+### Verification
+
+- Add end-to-end coverage for SVG source editing and media resizing, unified command parity, Canvas drawing capture, native video outputs, tab refresh/scroll memory, CLI context copy and project-hub cleanup.
+
 ## v0.1.9 - 2026-12-05
 
 ### Regression fixes

@@ -52,20 +52,20 @@ Package a Windows portable build with the Canvas icon:
 
 ```bash
 npm run build:hcanvas:desktop
-# dist_electron/canvas/Hadamard-Canvas-0.1.9-portable.exe
+# dist_electron/canvas/Hadamard-Canvas-0.1.20-portable.exe
 ```
 
 Run the portable exe with an explicit workspace when you want a self-contained copy:
 
 ```powershell
-.\Hadamard-Canvas-0.1.9-portable.exe --workspace C:\Users\me\hcanvas --port 4319
+.\Hadamard-Canvas-0.1.20-portable.exe --workspace C:\Users\me\hcanvas --port 4319
 ```
 
 Build the Windows installer instead of the portable exe:
 
 ```bash
 npm run build:hcanvas:installer
-# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.9.exe
+# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.20.exe
 ```
 
 The installer is a normal NSIS wizard: choose the install directory, creates Start Menu and desktop shortcuts, and includes an uninstaller. It does not require a system-wide install.
@@ -74,16 +74,16 @@ Build macOS packages on macOS (DMG and ZIP for x64 and arm64):
 
 ```bash
 npm run build:hcanvas:mac
-# dist_electron/canvas/Hadamard-Canvas-0.1.9-<arch>.dmg
-# dist_electron/canvas/Hadamard-Canvas-0.1.9-<arch>.zip
+# dist_electron/canvas/Hadamard-Canvas-0.1.20-<arch>.dmg
+# dist_electron/canvas/Hadamard-Canvas-0.1.20-<arch>.zip
 ```
 
 Build Linux packages on Linux (AppImage and DEB for x64):
 
 ```bash
 npm run build:hcanvas:linux
-# dist_electron/canvas/Hadamard-Canvas-0.1.9-x86_64.AppImage
-# dist_electron/canvas/Hadamard-Canvas-0.1.9-amd64.deb
+# dist_electron/canvas/Hadamard-Canvas-0.1.20-x86_64.AppImage
+# dist_electron/canvas/Hadamard-Canvas-0.1.20-amd64.deb
 ```
 
 ### Hadamard suite installer (optional Hcanvas component)
@@ -97,7 +97,7 @@ The suite installer builds the current Hcanvas `hcanvas.version.json` installer 
 
 ### Independent releases
 
-Hcanvas releases use their own tag namespace and workflow: `hcanvas-v<version>` (for example `hcanvas-v0.1.9`). The workflow checks that the tag matches `hcanvas.version.json`, builds Windows, macOS and Linux installers in parallel, and uploads them to the Hcanvas release. It never writes Hadamard `v*` releases. Browser E2E is available with `npm run test:hcanvas:e2e` or the **Hcanvas E2E** workflow.
+Hcanvas releases use their own tag namespace and workflow: `hcanvas-v<version>` (for example `hcanvas-v0.1.20`). The workflow checks that the tag matches `hcanvas.version.json`, builds Windows, macOS and Linux installers in parallel, and uploads them to the Hcanvas release. It never writes Hadamard `v*` releases. Browser E2E is available with `npm run test:hcanvas:e2e` or the **Hcanvas E2E** workflow.
 
 The npm package `hadamard-canvas` is published automatically by **Publish Hcanvas npm Package** (`publish-hcanvas-npm.yml`) after the installer workflow succeeds, using npm trusted publishing (OIDC) with no `NPM_TOKEN` secret. Configure it once on npmjs.com: **package → Settings → Trusted Publishing → GitHub Actions**, owner `DeconBear`, repository `hadamard`, workflow `publish-hcanvas-npm.yml`, environment empty. Bump `hcanvas.version.json` and push the matching `hcanvas-v<version>` tag to start both workflows. The npm workflow skips a version that is already published.
 

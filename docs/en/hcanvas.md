@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.9</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.20</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -76,7 +76,7 @@ hcanvas docs create --title "Research sync" --preset canvas
 hcanvas apply --ops-file changes.json --base-revision 5 --actor my-agent
 ~~~
 
-Need a stable target? Open the page Inspector and copy **Canvas ID** / **Page ID**, or right-click a page in the sidebar for the same copy actions.
+Need a stable target? Open the page Inspector and copy the **document CLI command** or **page CLI command**, or right-click a page (or multi-select pages/canvases) in the sidebar for the same actions. The commands include `--workspace` and connect to the running Hcanvas service without exposing a Target JSON blob.
 
 <div class="hc-note"><strong>Installing with an agent?</strong> Point it at the <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> section in the README. The desktop and CLI are separate installs: the desktop installer provides the GUI, while <code>npm install -g hadamard-canvas</code> provides the CLI and launcher.</div>
 
@@ -115,12 +115,13 @@ Use **Add to canvas** in a code cell header to reference the whole cell, source 
 
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
 
-## What's new in 0.1.9
+## What's new in 0.1.20
 
-- **Toolbar and search fixes** — the Draw / Insert / View tool menus are mouse-accessible again, **Ctrl/Cmd+K** focuses the search field and accepts typing immediately, and the shortcut no longer closes another open dialog.
-- **Search and links** — project search keeps a cached index for responsiveness, `.hnb.md` Markdown cells open their exact cell, and copied `hc://` links remain valid; unnamed block results use their real first line.
-- **Reliability** — Midnight primary-hover and danger actions meet normal-text contrast, the Chinese UI no longer translates user content, and Library / project-registry / Settings writes back up corrupt files, retry transient Windows locks and serialize across windows.
-- **Also new in 0.1.8** — four appearance themes, responsive sidebars with overlays, project-wide search with backlinks, the Library for templates / components / Agent actions, and project-hub favorites, recents, filters and search.
+- **Notebook media** — SVG images open a **Source** editor instead of the Image URL / Alt / Width dialog, and every Markdown image plus code-output image/video can be resized by dragging. Widths persist across reloads; native video outputs, the Python `display_video` helper and offline HTML assets are included.
+- **Unified commands and Canvas drawing** — **+** and **/** now expose the same command list and order. **+** gains Heading 3, divider, link, highlight and formula; **/** gains `/canvas`. Canvas drawings capture every block and scroll to the inserted Figure at its original blank line.
+- **Notebook polish** — inline title editing, a solid Porcelain background, collapsible note blocks, raw-LaTeX formula copy, direct formula selection, kernel prewarming and a shorter SSE-ready fallback.
+- **Documents and Agent** — oversized HTML/PDF preview and refresh fixes, per-tab scroll memory, CLI-first document/page copy, and a cleaner project hub without running/closed badges.
+- **Also in 0.1.9** — tool-menu and search fixes, exact `.hnb.md` cell links, contrast and write-reliability improvements.
 
 ## Keep exploring
 
