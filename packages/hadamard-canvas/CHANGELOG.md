@@ -1,6 +1,6 @@
 # Hcanvas Changelog
 
-## v0.1.25 - 2026-12-08
+## v0.1.25 - 2026-12-09
 
 ### Reliable writes and cloud deletion
 

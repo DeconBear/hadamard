@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -119,6 +119,22 @@ describe('Harness workspaces and models', () => {
     });
     expect(manager.state().tasks.map(task => task.id)).toContain('task_legacy');
     await manager.close();
+  });
+
+  it('reports legacy migration failures instead of opening an empty workspace', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'harness-workspace-corrupt-'));
+    dirs.push(root);
+    const workspace = path.join(root, 'project');
+    await mkdir(workspace, { recursive: true });
+    const legacyDir = path.join(root, createHash('sha1').update(workspace).digest('hex').slice(0, 12));
+    await mkdir(legacyDir, { recursive: true });
+    await writeFile(path.join(legacyDir, 'harness.sqlite'), 'not a sqlite database', 'utf8');
+    await expect(HarnessWorkspaceManager.open({
+      initialWorkspace: workspace,
+      dataDir: root,
+      provider: new ScriptedProvider([textResponse('unused')]),
+      providerModel: 'fake-model',
+    })).rejects.toThrow(/Legacy workspace data migration failed/);
   });
 
   it('remembers the last workspace and reopens it on the next local launch', async () => {

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { resolveHadamardHome } from '../config/hadamardHome.js';
+import { nodeSqliteDriverFactory } from '../storage-v2/sqliteDriver.js';
 import type { ModelProvider } from '../providers-v2/index.js';
 import type {
   HarnessModelOption,
@@ -148,7 +149,11 @@ export class HarnessWorkspaceManager {
     const dataDir = path.join(this.rootDir, 'workspaces', createHash('sha1').update(key).digest('hex').slice(0, 16));
     const artifactsDir = path.join(dataDir, 'artifacts');
     await mkdir(dataDir, { recursive: true });
-    await migrateLegacyWorkspaceData(this.rootDir, workspacePath, dataDir).catch(() => undefined);
+    try {
+      await migrateLegacyWorkspaceData(this.rootDir, workspacePath, dataDir);
+    } catch (error) {
+      throw new Error('Legacy workspace data migration failed: ' + (error instanceof Error ? error.message : String(error)));
+    }
     const storage = await HarnessStorage.open({ filePath: path.join(dataDir, 'harness.sqlite') });
     const journal = new HarnessFileJournal({ workspace: workspacePath, storageRoot: path.join(dataDir, 'checkpoints') });
     let engine: HarnessEngine;
@@ -265,26 +270,47 @@ function expandWorkspaceInput(input: string): string {
 
 /** Migrate the pre-workspace-manager single-workspace data directory (0.1 layout). */
 async function migrateLegacyWorkspaceData(rootDir: string, workspacePath: string, dataDir: string): Promise<void> {
+  const target = path.join(dataDir, 'harness.sqlite');
   try {
-    const info = await stat(path.join(dataDir, 'harness.sqlite'));
+    const info = await stat(target);
     if (info.isFile()) return;
   } catch { /* no new database yet */ }
   const legacyKeys = [
     createHash('sha1').update(path.resolve(workspacePath)).digest('hex').slice(0, 12),
     createHash('sha1').update(workspaceKey(workspacePath)).digest('hex').slice(0, 12),
   ];
+  let migrationError: unknown;
   for (const legacyKey of new Set(legacyKeys)) {
     const legacyDir = path.join(rootDir, legacyKey);
+    const legacyFile = path.join(legacyDir, 'harness.sqlite');
+    let legacyDatabase;
     try {
-      const legacyDatabase = await stat(path.join(legacyDir, 'harness.sqlite'));
-      if (!legacyDatabase.isFile()) continue;
+      legacyDatabase = await stat(legacyFile);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      migrationError = error;
+      continue;
+    }
+    if (!legacyDatabase.isFile()) continue;
+    try {
+      await rm(target, { force: true });
+      const legacy = await nodeSqliteDriverFactory.open(legacyFile);
+      try {
+        legacy.exec("VACUUM INTO '" + target.replace(/'/gu, "''") + "'");
+      } finally {
+        legacy.close();
+      }
       const entries = await readdir(legacyDir);
       for (const entry of entries) {
+        if (entry === 'harness.sqlite' || entry === 'harness.sqlite-wal' || entry === 'harness.sqlite-shm') continue;
         await cp(path.join(legacyDir, entry), path.join(dataDir, entry), { recursive: true, force: true });
       }
       return;
-    } catch { /* try the next legacy key */ }
+    } catch (error) {
+      migrationError = error;
+    }
   }
+  if (migrationError) throw migrationError;
 }
 
 async function realpathPortable(target: string): Promise<string> {
