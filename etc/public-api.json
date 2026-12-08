@@ -8964,12 +8964,12 @@
       {
         "name": "AgentRuntime",
         "kind": "class",
-        "signature": "export declare class AgentRuntime {\nprivate readonly models;\nprivate readonly defaultModel?;\nreadonly tools: ToolRegistry;\nprivate readonly toolRunner;\nprivate readonly hasToolPolicy;\nreadonly services: RuntimeServices;\nreadonly middleware: MiddlewarePipeline;\nreadonly middlewareRegistry: MiddlewareRegistry;\nprivate readonly events;\nprivate readonly checkpointStore?;\nprivate readonly defaultLimits;\nprivate readonly runConcurrency;\nprivate readonly agents;\nprivate readonly activeRuns;\nprivate readonly activeSettlements;\nprivate readonly agentPipelines;\nprivate readonly sessionTurns;\nprivate closed;\nconstructor(options: AgentRuntimeOptions<any>);\nregisterAgent<TContext, TOutput>(agent: AgentSpec<TContext, TOutput>): this;\nrun<TContext, TOutput = string>(agent: AgentSpec<TContext, TOutput>, input: AgentInput, options?: RunOptions<TContext>): Promise<RunResult<TOutput>>;\nstream<TContext, TOutput = string>(agent: AgentSpec<TContext, TOutput>, input: AgentInput, options?: RunOptions<TContext>): RunHandle<TOutput>;\nresume<TOutput = string>(state: SerializedRunState, decisions?: readonly InterruptionDecision[]): RunHandle<TOutput>;\ninspectMiddleware(agent?: AgentSpec<any, any>): string;\nbeforeHandoff<TContext, TOutput = string>(request: RuntimeHandoffRequest<TContext, TOutput>): Promise<readonly InputItem[]>;\nclose(): Promise<void>;\nprivate createSeed;\nprivate execute;\nprivate createModelRequest;\nprivate callModel;\nprivate executeToolCall;\nprivate canParallelizeReadTool;\nprivate executeReadToolCall;\nprivate resumePendingTool;\nprivate interruptedResult;\nprivate claimRun;\nprivate releaseRun;\nprivate trackSettlement;\nprivate assertOpen;\nprivate executeWithSessionLock;\nprivate pipelineFor;\nprivate resolveSessionStore;\n}"
+        "signature": "export declare class AgentRuntime {\nprivate readonly models;\nprivate readonly defaultModel?;\nreadonly tools: ToolRegistry;\nprivate readonly toolRunner;\nprivate readonly hasToolPolicy;\nreadonly services: RuntimeServices;\nreadonly middleware: MiddlewarePipeline;\nreadonly middlewareRegistry: MiddlewareRegistry;\nprivate readonly events;\nprivate readonly checkpointStore?;\nprivate readonly contextCompactor?;\nprivate readonly defaultLimits;\nprivate readonly runConcurrency;\nprivate readonly agents;\nprivate readonly activeRuns;\nprivate readonly activeSettlements;\nprivate readonly agentPipelines;\nprivate readonly sessionTurns;\nprivate closed;\nconstructor(options: AgentRuntimeOptions<any>);\nregisterAgent<TContext, TOutput>(agent: AgentSpec<TContext, TOutput>): this;\nrun<TContext, TOutput = string>(agent: AgentSpec<TContext, TOutput>, input: AgentInput, options?: RunOptions<TContext>): Promise<RunResult<TOutput>>;\nstream<TContext, TOutput = string>(agent: AgentSpec<TContext, TOutput>, input: AgentInput, options?: RunOptions<TContext>): RunHandle<TOutput>;\nresume<TOutput = string>(state: SerializedRunState, decisions?: readonly InterruptionDecision[]): RunHandle<TOutput>;\ninspectMiddleware(agent?: AgentSpec<any, any>): string;\nbeforeHandoff<TContext, TOutput = string>(request: RuntimeHandoffRequest<TContext, TOutput>): Promise<readonly InputItem[]>;\nclose(): Promise<void>;\nprivate createSeed;\nprivate execute;\nprivate createModelRequest;\nprivate callModel;\nprivate executeToolCall;\nprivate canParallelizeReadTool;\nprivate executeReadToolCall;\nprivate resumePendingTool;\nprivate interruptedResult;\nprivate claimRun;\nprivate releaseRun;\nprivate trackSettlement;\nprivate assertOpen;\nprivate executeWithSessionLock;\nprivate pipelineFor;\nprivate resolveSessionStore;\n}"
       },
       {
         "name": "AgentRuntimeOptions",
         "kind": "interface",
-        "signature": "export interface AgentRuntimeOptions<TContext = unknown> {\nreadonly models: ModelRegistry;\nreadonly maxConcurrentRuns?: number;\nreadonly defaultModel?: ModelRef;\nreadonly tools?: ToolRegistry;\nreadonly toolPolicy?: ToolPolicy<TContext>;\nreadonly services?: RuntimeServices;\nreadonly middleware?: MiddlewarePipeline | Iterable<AnyMiddlewareDefinition>;\nreadonly middlewareRegistry?: MiddlewareRegistry;\nreadonly eventProcessors?: readonly EventProcessor[];\nreadonly eventSinks?: readonly EventSink[];\nreadonly eventFailureMode?: 'throw' | 'isolate';\nreadonly checkpointStore?: RunCheckpointStore;\nreadonly defaultLimits?: Partial<RunLimits>;\nreadonly agents?: readonly AgentSpec<any, any>[];\n}"
+        "signature": "export interface AgentRuntimeOptions<TContext = unknown> {\nreadonly models: ModelRegistry;\nreadonly maxConcurrentRuns?: number;\nreadonly defaultModel?: ModelRef;\nreadonly tools?: ToolRegistry;\nreadonly toolPolicy?: ToolPolicy<TContext>;\nreadonly services?: RuntimeServices;\nreadonly middleware?: MiddlewarePipeline | Iterable<AnyMiddlewareDefinition>;\nreadonly middlewareRegistry?: MiddlewareRegistry;\nreadonly eventProcessors?: readonly EventProcessor[];\nreadonly eventSinks?: readonly EventSink[];\nreadonly eventFailureMode?: 'throw' | 'isolate';\nreadonly checkpointStore?: RunCheckpointStore;\nreadonly contextCompactor?: RuntimeContextCompactor;\nreadonly defaultLimits?: Partial<RunLimits>;\nreadonly agents?: readonly AgentSpec<any, any>[];\n}"
       },
       {
         "name": "AnyMiddlewareDefinition",
@@ -9127,6 +9127,21 @@
         "signature": "export interface RunOptions<TContext = unknown> {\nreadonly context?: TContext;\nreadonly signal?: AbortSignal;\nreadonly sessionId?: string;\nreadonly tenantId?: string;\nreadonly expectedSessionRevision?: string;\nreadonly workspaceId?: string;\nreadonly metadata?: Readonly<JsonObject>;\nreadonly runId?: string;\nreadonly parentRunId?: string;\nreadonly parentTrace?: TraceContext;\n}"
       },
       {
+        "name": "RuntimeCompactionRequest",
+        "kind": "interface",
+        "signature": "export interface RuntimeCompactionRequest {\nreadonly runId: string;\nreadonly model: ModelRef;\nreadonly input: readonly InputItem[];\nreadonly signal: AbortSignal;\ngenerate(request: ModelRequest, context: ModelCallContext): Promise<ModelResponse>;\n}"
+      },
+      {
+        "name": "RuntimeCompactionResult",
+        "kind": "interface",
+        "signature": "export interface RuntimeCompactionResult {\nreadonly changed: boolean;\nreadonly input: readonly InputItem[];\nreadonly usage?: Usage;\nreadonly beforeTokens: number;\nreadonly afterTokens: number;\nreadonly summarySource?: 'model' | 'fallback';\n}"
+      },
+      {
+        "name": "RuntimeContextCompactor",
+        "kind": "interface",
+        "signature": "export interface RuntimeContextCompactor {\ncompact(request: RuntimeCompactionRequest): Promise<RuntimeCompactionResult>;\n}"
+      },
+      {
         "name": "RuntimeHandoffMiddlewareContext",
         "kind": "interface",
         "signature": "export interface RuntimeHandoffMiddlewareContext<TContext = unknown, TOutput = string> extends MiddlewareInvocationContext {\nreadonly runtime: AgentRuntime;\nreadonly services: RuntimeServices;\nreadonly sourceAgent?: AgentSpec<unknown, unknown>;\nreadonly targetAgent: AgentSpec<TContext, TOutput>;\nreadonly sourceAgentId: string;\nreadonly parentRunId: string;\nreadonly handoffId: string;\nreadonly input: readonly InputItem[];\nreadonly metadata?: Readonly<JsonObject>;\n}"
@@ -9179,7 +9194,7 @@
       {
         "name": "SerializedPendingTool",
         "kind": "interface",
-        "signature": "export interface SerializedPendingTool {\nreadonly call: ToolCallItem;\nreadonly effect: 'read' | 'idempotent-write' | 'side-effect';\nreadonly status: 'awaiting_approval' | 'prepared' | 'started' | 'committed';\nreadonly interruptionId?: string;\nreadonly result?: OutputItem;\nreadonly idempotencyKey?: string;\n}"
+        "signature": "export interface SerializedPendingTool {\nreadonly call: ToolCallItem;\nreadonly effect: 'read' | 'idempotent-write' | 'side-effect';\nreadonly status: 'awaiting_approval' | 'prepared' | 'started' | 'committed';\nreadonly interruptionId?: string;\nreadonly reconciliationRequired?: boolean;\nreadonly result?: OutputItem;\nreadonly idempotencyKey?: string;\n}"
       },
       {
         "name": "SerializedRunState",
