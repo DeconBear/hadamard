@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -51,7 +51,7 @@ describe('hcanvas store', () => {
     expect(await restarted.ensureActiveDoc()).toBeNull();
   });
 
-  it('cleans stale temp files and the legacy tombstone directory on startup', async () => {
+  it('cleans stale temp files and preserves legacy deletion markers', async () => {
     const store = await makeStore();
     await writeFile(path.join(store.docsDir, 'doc_stale.json.00000000-0000-0000-0000-000000000000.tmp'), '{}', 'utf8');
     await writeFile(path.join(store.docsDir, 'doc_stale.json.deleted.00000000-0000-0000-0000-000000000000'), '{}', 'utf8');
@@ -61,7 +61,27 @@ describe('hcanvas store', () => {
     await restarted.init();
     const entries = await readdir(restarted.docsDir);
     expect(entries.some(entry => entry.includes('.tmp') || entry.includes('.deleted'))).toBe(false);
-    await expect(stat(path.join(restarted.root, 'deleted'))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await stat(path.join(restarted.root, 'deleted'))).isDirectory()).toBe(true);
+    await expect(restarted.readDoc('doc_stale')).rejects.toThrow(/not found/i);
+  });
+
+  it('keeps a deleted document hidden and read-only when sync restores its JSON', async () => {
+    const store = await makeStore();
+    const doc = await store.readDoc((await store.listDocs())[0]!.id);
+    const file = path.join(store.docsDir, doc.id + '.json');
+    const raw = await readFile(file, 'utf8');
+    await store.deleteDoc(doc.id);
+    await writeFile(file, raw, 'utf8');
+    const restarted = new HcStore(store.root);
+    await restarted.init();
+    expect((await restarted.listDocs()).some(item => item.id === doc.id)).toBe(false);
+    await expect(restarted.readDoc(doc.id)).rejects.toThrow(/not found/i);
+    await expect(restarted.saveDocument(doc)).rejects.toThrow(/not found/i);
+    await expect(restarted.applyOps(doc.id, {
+      baseRevision: doc.revision,
+      ops: [{ op: 'update_page', pageId: doc.pages[0]!.id, patch: { name: 'Restored by sync' } }],
+    })).rejects.toThrow(/not found/i);
+    expect((await stat(path.join(restarted.root, 'deleted', doc.id + '.json'))).isFile()).toBe(true);
   });
 
   it('keeps an intentionally empty workspace empty after restart', async () => {

@@ -477,6 +477,7 @@ export class HcStore {
   readonly statePath: string;
   readonly mastersPath: string;
   readonly historyDir: string;
+  readonly deletedDir: string;
   readonly events = new EventEmitter();
   private masters: HcMaster[] = [];
   private state: HcStateFile = {
@@ -491,23 +492,21 @@ export class HcStore {
     this.statePath = path.join(root, 'state.json');
     this.mastersPath = path.join(root, 'masters.json');
     this.historyDir = path.join(root, 'history');
+    this.deletedDir = path.join(root, 'deleted');
   }
 
   async init(): Promise<void> {
     await mkdir(this.docsDir, { recursive: true });
     await mkdir(this.exportsDir, { recursive: true });
     await mkdir(this.historyDir, { recursive: true });
-    // Remove the short-lived tombstone directory from pre-release builds; it
-    // is no longer used and should not remain in a user's synced workspace.
-    const legacyDeletedDir = path.join(this.root, 'deleted');
-    const legacyMarkers = await readdir(legacyDeletedDir).catch(() => [] as string[]);
+    await mkdir(this.deletedDir, { recursive: true });
+    const legacyMarkers = await readdir(this.deletedDir).catch(() => [] as string[]);
     for (const marker of legacyMarkers) {
       if (!/^doc_[A-Za-z0-9]+\.json$/u.test(marker)) continue;
       const docId = marker.slice(0, -5);
       await rm(this.docPath(docId), { force: true, maxRetries: 6, retryDelay: 50 }).catch(() => undefined);
       await rm(this.revisionDir(docId), { recursive: true, force: true, maxRetries: 4, retryDelay: 50 }).catch(() => undefined);
     }
-    await rm(legacyDeletedDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 50 }).catch(() => undefined);
     await this.cleanupDocArtifacts();
     let initializedBefore = false;
     try {
@@ -548,6 +547,32 @@ export class HcStore {
   private docPath(docId: string): string {
     if (!/^doc_[A-Za-z0-9]+$/.test(docId)) throw new HcNotFoundError('Invalid document id: ' + docId);
     return path.join(this.docsDir, docId + '.json');
+  }
+
+  private deletionMarkerPath(docId: string): string {
+    if (!/^doc_[A-Za-z0-9]+$/.test(docId)) throw new HcNotFoundError('Invalid document id: ' + docId);
+    return path.join(this.deletedDir, docId + '.json');
+  }
+
+  private async isDeleted(docId: string): Promise<boolean> {
+    try {
+      await stat(this.deletionMarkerPath(docId));
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
+  }
+
+  private async assertNotDeleted(docId: string): Promise<void> {
+    if (await this.isDeleted(docId)) throw new HcNotFoundError('Document not found: ' + docId);
+  }
+
+  private async writeDeletionMarker(docId: string): Promise<void> {
+    const marker = this.deletionMarkerPath(docId);
+    const temp = marker + '.' + randomUUID() + '.tmp';
+    await writeFile(temp, JSON.stringify({ schema: 'hadamard-canvas-deletion/1', id: docId, deletedAt: nowIso() }, null, 2), 'utf8');
+    await rename(temp, marker);
   }
 
   /** Remove crash/failed-delete leftovers without touching document JSON files. */
@@ -636,6 +661,8 @@ export class HcStore {
     const summaries: HcDocSummary[] = [];
     for (const entry of entries) {
       if (!entry.endsWith('.json')) continue;
+      const docId = entry.slice(0, -5);
+      if (/^doc_[A-Za-z0-9]+$/.test(docId) && await this.isDeleted(docId)) continue;
       try {
         const doc = JSON.parse(await readFile(path.join(this.docsDir, entry), 'utf8')) as HcDocument;
         if (doc.schema !== HCANVAS_SCHEMA) continue;
@@ -650,6 +677,7 @@ export class HcStore {
   }
 
   async readDoc(docId: string): Promise<HcDocument> {
+    await this.assertNotDeleted(docId);
     try {
       const raw = await readFile(this.docPath(docId), 'utf8');
       const doc = JSON.parse(raw) as HcDocument;
@@ -662,6 +690,7 @@ export class HcStore {
   }
 
   async saveDocument(doc: HcDocument): Promise<void> {
+    await this.assertNotDeleted(doc.id);
     const file = this.docPath(doc.id);
     const temp = file + '.' + randomUUID() + '.tmp';
     const payload = JSON.stringify(doc, null, 2);
@@ -732,6 +761,7 @@ export class HcStore {
   }
 
   async readRevision(docId: string, revision: number): Promise<HcDocument> {
+    await this.assertNotDeleted(docId);
     const raw = await readFile(this.revisionPath(docId, revision), 'utf8');
     const doc = JSON.parse(raw) as HcDocument;
     if (doc.id !== docId || doc.revision !== revision) throw new HcNotFoundError('Revision not found: ' + revision);
@@ -799,6 +829,7 @@ export class HcStore {
   async deleteDoc(docId: string): Promise<void> {
     await this.withLock(docId, async () => {
       await this.readDoc(docId);
+      await this.writeDeletionMarker(docId);
       const file = this.docPath(docId);
       // Unlink the document path directly. Renaming to a temporary name first
       // can be observed by cloud-sync clients as a move, leaving the original

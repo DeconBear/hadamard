@@ -27,7 +27,10 @@ export function openSourceEditorFor(options: SourceEditorOptions): void {
           : (kind === 'code' || isExec) ? { op: 'set_block_code', pageId: page.id, blockId: block.id, code: next }
           : kind === 'text' ? { op: 'set_block_text', pageId: page.id, blockId: block.id, text: next }
           : { op: 'set_block_html', pageId: page.id, blockId: block.id, html: next };
-        const result = await options.applyOps([op], { refreshArtboard: true });
+        const result = await options.applyOps([op], {
+          refreshArtboard: true,
+          ...(options.pageToken ? { basePageTokens: { [page.id]: options.pageToken } } : {}),
+        });
         if (!result) throw new Error('Source changes were not saved.');
         return true;
       },

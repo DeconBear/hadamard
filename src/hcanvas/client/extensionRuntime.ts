@@ -145,20 +145,21 @@ export function installExtensionRuntime(options: ExtensionRuntimeOptions): Exten
           if (!pageContext?.pageId || !options.applyPageData) throw viewError('capability_denied', 'This viewer cannot modify the document.');
           if (!documentWriteAllowed(instance)) throw viewError('capability_denied', 'Extension requires document.write permission.');
           const ops = Array.isArray(record.ops) ? record.ops as Array<Record<string, unknown>> : [];
-          let changed = false;
-          let revision = 0;
+          let nextData: unknown;
+          let supported = false;
           for (const op of ops) {
             if (op.op !== 'update_page') continue;
             const patch = op.patch && typeof op.patch === 'object' ? op.patch as Record<string, unknown> : {};
             const extension = patch.extension && typeof patch.extension === 'object' ? patch.extension as Record<string, unknown> : undefined;
             if (!extension || !('data' in extension)) continue;
-            const applied = await options.applyPageData(pageContext.pageId, extension.data, pageContext.pageToken);
-            if (applied) pageContext.pageToken = options.getPageToken?.(pageContext.pageId) || pageContext.pageToken;
-            if (typeof applied === 'number') revision = applied;
-            changed = Boolean(applied) || changed;
+            nextData = extension.data;
+            supported = true;
           }
-          if (!changed) throw viewError('invalid_params', 'No supported page update in ops.');
-          return { revision };
+          if (!supported) throw viewError('invalid_params', 'No supported page update in ops.');
+          const applied = await options.applyPageData(pageContext.pageId, nextData, pageContext.pageToken);
+          if (!applied) throw viewError('invalid_params', 'No supported page update in ops.');
+          pageContext.pageToken = options.getPageToken?.(pageContext.pageId) || pageContext.pageToken;
+          return { revision: typeof applied === 'number' ? applied : 0 };
         }
         case 'file.read': {
           const rootId = String(record.rootId || '');

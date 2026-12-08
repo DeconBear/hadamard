@@ -371,16 +371,20 @@ async function main() {
   assert('extension page mounts a page viewer', (await page.locator('.extension-page-surface iframe').count()) === 1);
   frame = activeFrame();
   assert('extension page receives page data', frame ? (await frame.locator('.column').count()) === 3 : false);
+  const beforeViewerWrite = await api('/api/docs/' + doc.id);
   const viewerWrite = await frame.evaluate(async () => {
     const hc = await HcanvasView.acquire();
-    const applied = await hc.document.apply([{ op: 'update_page', patch: { extension: { data: {
-      title: 'E2E saved board',
-      columns: [{ name: 'Backlog', cards: [] }, { name: 'In progress', cards: [] }, { name: 'Done', cards: [{ title: 'Saved through extension RPC' }] }],
-    } } } }]);
+    const applied = await hc.document.apply([
+      { op: 'update_page', patch: { extension: { data: { title: 'Intermediate draft', columns: [] } } } },
+      { op: 'update_page', patch: { extension: { data: {
+        title: 'E2E saved board',
+        columns: [{ name: 'Backlog', cards: [] }, { name: 'In progress', cards: [] }, { name: 'Done', cards: [{ title: 'Saved through extension RPC' }] }],
+      } } } },
+    ]);
     const imported = await hc.assets.import({ name: 'board-pixel.png', mime: 'image/png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' });
     return { applied, imported };
   });
-  assert('extension viewer document.apply returns the real revision', viewerWrite.applied?.revision > 0, JSON.stringify(viewerWrite));
+  assert('extension viewer document.apply is one atomic write', viewerWrite.applied?.revision === beforeViewerWrite.body.doc.revision + 1, JSON.stringify({ before: beforeViewerWrite.body.doc.revision, after: viewerWrite.applied }));
   assert('extension viewer imports an asset', Boolean(viewerWrite.imported?.asset?.url), JSON.stringify(viewerWrite.imported));
   const savedBoard = await api('/api/docs/' + doc.id);
   const savedBoardPage = savedBoard.body.doc?.pages?.find(item => item.id === 'page_e2eboard');
