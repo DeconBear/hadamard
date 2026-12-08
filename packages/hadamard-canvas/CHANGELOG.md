@@ -1,5 +1,25 @@
 # Hcanvas Changelog
 
+## v0.1.25 - 2026-12-08
+
+### Reliable writes and cloud deletion
+
+- Carry page-content tokens through Canvas block source edits as well as Notebook/Markdown/HTML editors, preventing stale source buffers from overwriting concurrent changes.
+- Apply extension-page data updates in one atomic document write, so a multi-op `document.apply` produces one revision and cannot leave partially applied updates.
+- Write durable `deleted/<docId>.json` markers before directly unlinking documents. Sync-restored JSON remains hidden and cannot be read, saved or patched, while deletion still avoids the cloud-sync move signature.
+
+### Harness reliability
+
+- Reconcile possibly completed side effects without replaying them, seal recovery checkpoints correctly, and make verification cancellable with correct required/optional acceptance semantics.
+- Add full-summary runtime compaction with observable events and usage while keeping original session history append-only. Reload AGENTS.md for each new run and fail closed on corrupt storage.
+- Write complete command output to artifacts while bounding model previews, support positional workspaces, and cover browser plus real Electron desktop flows in CI.
+
+### Verification
+
+- Full Vitest suite: 484 test files, 3186 tests passed and 6 skipped, with no failures.
+- Targeted Harness/Hcanvas regression tests pass, including side-effect recovery, AGENTS refresh, corrupt storage, source-editor concurrency and sync-restored deletion.
+- Harness browser E2E: 29 checks plus real Electron desktop E2E. Hcanvas extension E2E: 60/60, concurrent-page, deletion and empty-workspace E2E pass. Hcanvas package and public API checks pass.
+
 ## v0.1.24 - 2026-12-07
 
 ### Concurrent editors

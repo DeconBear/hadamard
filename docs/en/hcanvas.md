@@ -119,15 +119,15 @@ Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, an
 
 If another window, the CLI or an Agent deletes an open page, file or document, Hcanvas removes the affected tabs, falls back to a remaining page/document, and stops kernels owned by the deleted page or file. A clean file tab deleted on disk closes within a few seconds; a dirty editor tab stays open so you can save a copy. Deleting the last document leaves the workspace intentionally empty, and a server restart does not recreate the demo document. The top **Refresh** button flushes and remounts file/custom viewers, reloads the active canvas document, drops pages deleted elsewhere, and switches to the next document if the current one is gone. Right-click any open tab to close it, close all tabs, or close every other tab. Page images stay decoded in memory when switching between pages, so returning to a page does not reload them. Deleting a document writes a durable marker under `deleted/` and then unlinks its JSON file directly instead of renaming it first, so a cloud-sync client sees a real removal. If the provider restores the old JSON, the marker keeps the document hidden and prevents reads, saves and patches through Hcanvas. A sync provider can still retain its own cloud copy, so when Hcanvas detects a known sync folder (WPS Cloud, OneDrive, Dropbox, iCloud Drive, …), the delete confirmation explains how to remove the cloud copy as well.
 
-## What's new in 0.1.24
+## What's new in 0.1.25
 
-- **Concurrent editor safety** — page-content tokens prevent an old Notebook, Markdown or source-editor buffer from overwriting newer CLI/Agent changes; stale saves return a 409 and the page reloads.
-- **Direct document deletion** — documents are unlinked directly rather than renamed to a temporary path first, avoiding the cloud-sync "move" signature that could restore the original file.
-- **Platform deletion adapter** — Windows read-only/sharing locks, macOS immutable flags and Linux unlink retries are handled natively; common WPS, OneDrive, iCloud, Dropbox, pCloud and MEGA roots are detected.
-- **Cleanup and migration** — startup removes stale tmp/deleted files while preserving durable deletion markers and applying older markers to restored documents.
-- **Cloud warning** — the delete confirmation explains when a sync provider may still restore its own remote copy and how to exclude the workspace.
+- **Concurrent editor safety** — page-content tokens now cover Canvas block source editors, and extension-page updates are applied in one atomic document write.
+- **Cloud deletion markers** — direct document unlink is preserved, while durable `deleted/<docId>.json` markers keep sync-restored documents hidden and read-only.
+- **Harness recovery and context** — side effects are reconciled without replay, checkpoints seal correctly, AGENTS.md refreshes per run, and full-summary compaction records its usage without rewriting session history.
+- **Verification and output** — verification is cancellable, required/optional acceptance is enforced correctly, and complete command output is retained in artifacts with bounded model previews.
+- **Desktop release gate** — Harness browser and real Electron desktop E2E now run in CI alongside Hcanvas concurrency, extension, deletion and package checks.
 
-This release builds on 0.1.23's proposal previews and annotations, reliable Notebook cell/Figure deletion, and KaTeX matrix rendering.
+This release builds on 0.1.24's concurrent editor tokens and platform deletion adapter, extending them with durable cloud deletion markers and stronger Harness recovery.
 
 ## Keep exploring
 
