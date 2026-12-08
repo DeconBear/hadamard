@@ -94,9 +94,8 @@
         "id": "cpp.syntax",
         "label": "C++ syntax check (sample errors)",
         "command": [
-          "g++",
-          "-fsyntax-only",
-          "fixtures/broken.cpp"
+          "node",
+          "fixtures/report-diagnostic.cjs"
         ],
         "cwd": "extension",
         "output": "terminal"
