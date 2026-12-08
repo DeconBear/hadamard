@@ -4,6 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { summarizeHistoryOps } from './historySummary.js';
 import { HcFileDeleteError, deleteFileDurably } from './fileDeletion.js';
+import { hasDeletionMarker, persistDeletionMarker } from './deletionMarkers.js';
 import { pageContentToken } from './pageVersion.js';
 
 import { excalidrawSceneToNativePage } from './sceneBridge.js';
@@ -549,30 +550,9 @@ export class HcStore {
     return path.join(this.docsDir, docId + '.json');
   }
 
-  private deletionMarkerPath(docId: string): string {
-    if (!/^doc_[A-Za-z0-9]+$/.test(docId)) throw new HcNotFoundError('Invalid document id: ' + docId);
-    return path.join(this.deletedDir, docId + '.json');
-  }
-
-  private async isDeleted(docId: string): Promise<boolean> {
-    try {
-      await stat(this.deletionMarkerPath(docId));
-      return true;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
-      throw error;
-    }
-  }
-
   private async assertNotDeleted(docId: string): Promise<void> {
-    if (await this.isDeleted(docId)) throw new HcNotFoundError('Document not found: ' + docId);
-  }
-
-  private async writeDeletionMarker(docId: string): Promise<void> {
-    const marker = this.deletionMarkerPath(docId);
-    const temp = marker + '.' + randomUUID() + '.tmp';
-    await writeFile(temp, JSON.stringify({ schema: 'hadamard-canvas-deletion/1', id: docId, deletedAt: nowIso() }, null, 2), 'utf8');
-    await rename(temp, marker);
+    this.docPath(docId);
+    if (await hasDeletionMarker(this.deletedDir, docId)) throw new HcNotFoundError('Document not found: ' + docId);
   }
 
   /** Remove crash/failed-delete leftovers without touching document JSON files. */
@@ -662,7 +642,7 @@ export class HcStore {
     for (const entry of entries) {
       if (!entry.endsWith('.json')) continue;
       const docId = entry.slice(0, -5);
-      if (/^doc_[A-Za-z0-9]+$/.test(docId) && await this.isDeleted(docId)) continue;
+      if (/^doc_[A-Za-z0-9]+$/.test(docId) && await hasDeletionMarker(this.deletedDir, docId)) continue;
       try {
         const doc = JSON.parse(await readFile(path.join(this.docsDir, entry), 'utf8')) as HcDocument;
         if (doc.schema !== HCANVAS_SCHEMA) continue;
@@ -829,7 +809,7 @@ export class HcStore {
   async deleteDoc(docId: string): Promise<void> {
     await this.withLock(docId, async () => {
       await this.readDoc(docId);
-      await this.writeDeletionMarker(docId);
+      await persistDeletionMarker(this.deletedDir, docId, nowIso());
       const file = this.docPath(docId);
       // Unlink the document path directly. Renaming to a temporary name first
       // can be observed by cloud-sync clients as a move, leaving the original

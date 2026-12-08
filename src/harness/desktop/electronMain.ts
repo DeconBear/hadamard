@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { startHarnessServer, type HarnessServerHandle } from '../server.js';
+import { createFakeHarnessProvider } from '../fakeProvider.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const staticDir = process.env.HADAMARD_HARNESS_STATIC_DIR
@@ -28,6 +29,8 @@ function parseArgs(argv: readonly string[]): DesktopArgs {
     else if (arg === '--port' || arg === '-p') args.port = Number(next()) || 0;
     else if (arg === '--data-dir') args.dataDir = path.resolve(next());
     else if (arg === '--permission-mode') args.permissionMode = next();
+    else if (arg === '--remote-debugging-port' || arg === '--user-data-dir') next();
+    else if (arg?.startsWith('--remote-debugging-port=') || arg?.startsWith('--user-data-dir=') || arg === '--no-sandbox') continue;
     else if (arg && !arg.startsWith('-') && !args.workdirExplicit) {
       args.workdir = path.resolve(arg);
       args.workdirExplicit = true;
@@ -67,6 +70,9 @@ async function createWindow(): Promise<void> {
     port: args.port,
     staticDir,
     preferRecentWorkspace: !args.workdirExplicit,
+    ...(process.env.HADAMARD_HARNESS_FAKE_PROVIDER === '1'
+      ? { provider: createFakeHarnessProvider(), providerModel: 'fake-model', providerModels: ['fake-model', 'fake-model-alt'] }
+      : {}),
     ...(args.dataDir ? { dataDir: args.dataDir } : {}),
     ...(args.permissionMode === 'default' || args.permissionMode === 'acceptEdits' || args.permissionMode === 'bypassPermissions'
       ? { permissionMode: args.permissionMode }
