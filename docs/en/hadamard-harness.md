@@ -59,12 +59,12 @@ This prints one JSON line with `url`, `token` and `uiUrl`, then serves the same 
 - A local workspace picker and one focused agent loop per workspace. Tasks, runs and checkpoints are isolated per folder.
 - A model picker for configured default/tier/fallback models; a task keeps its model and runs can switch it explicitly.
 - Exactly six tools: `Read`, `Glob`, `Grep`, `Edit`, `Write` and `Bash`.
-- `AGENTS.md` as the only project-context injection. No memory, skills, rules or workflow graph.
-- Real streaming model calls through the configured Hadamard provider.
-- Approval for mutating tools, Stop/cancel, and an explicit permission mode.
+- `AGENTS.md` as the only project-context injection. No memory, skills, rules or workflow graph. Each new run reloads it; an interrupted run keeps its original agent configuration.
+- Real streaming model calls through the configured Hadamard provider, with full-summary compaction when the active context approaches the model window. Original session history stays append-only and compaction usage is reported.
+- Approval for mutating tools, Stop/cancel, and an explicit permission mode. If a side-effect tool may have completed before a crash, Harness asks for reconciliation instead of replaying it.
 - Durable Session / Task / Run / Event state in SQLite, so a task survives a page reload or a process restart.
-- Restart recovery from the persisted run checkpoint, including a pending approval.
-- Review drawer with git diff, file checkpoints, host-run verification evidence, and run history.
+- Restart recovery from the persisted run checkpoint, including pending approval and side-effect reconciliation.
+- Review drawer with workspace-level git diff, file checkpoints, cancellable host-run verification evidence, and run history. Git diffs may include other tasks and user edits; file checkpoints cover only `Edit`/`Write`, and restoring a run that used Bash requires explicit acknowledgement that Shell changes remain.
 - A minimal task-oriented UI plus the Electron shell; the full Hadamard GUI is not imported.
 
 ### Workspace selection
@@ -77,7 +77,7 @@ The composer model picker lists the configured model and any configured `min` / 
 
 ### Storage
 
-Each workspace gets a data directory under `~/.hadamard/harness/workspaces/<workspace-hash>/` containing `harness.sqlite`, checkpoints and truncated-command artifacts. The workspace itself is never used as the database location. The recent-workspace index lives at `~/.hadamard/harness/workspaces.json`. Data from the earlier single-workspace layout is migrated automatically when a workspace is reopened. Use `--data-dir` to move this root for isolated testing.
+Each workspace gets a data directory under `~/.hadamard/harness/workspaces/<workspace-hash>/` containing `harness.sqlite`, checkpoints and complete command-output artifacts; model/tool previews are bounded separately. The workspace itself is never used as the database location. The recent-workspace index lives at `~/.hadamard/harness/workspaces.json`. Data from the earlier single-workspace layout is migrated automatically when a workspace is reopened. Use `--data-dir` to move this root for isolated testing.
 
 ### Security boundary
 
@@ -90,7 +90,7 @@ The standalone Harness is **local-only**; it has no cloud execution mode. It is 
 
 ### Verification commands
 
-A task can optionally define host verification commands (one per line in the New task dialog). After the model finishes, the Harness runs those commands itself and records the command, exit code, duration and output tail. The task is presented for review with the verification result; the model's own claim is never treated as verification.
+A task can optionally define host verification commands (one per line in the New task dialog). After the model finishes, the Harness runs those commands itself and records the command, exit code, duration and bounded output preview. The task is presented for review with the verification result; the model's own claim is never treated as verification. Stop cancels the active verification process as well as the model run. Failed verification blocks acceptance only when **Verification required to accept** is checked.
 
 ## Development and verification
 
@@ -99,10 +99,11 @@ npm run typecheck
 npx vitest run harness      # Harness unit/integration tests
 npm run build               # clean + compile + UI bundles
 npm run build:harness       # rebuild only the Harness UI bundle
-npm run test:harness:e2e    # Playwright E2E; run after npm run build
+npm run test:harness:e2e    # browser E2E with the deterministic fake provider
+npm run test:harness:desktop:e2e # real Electron desktop E2E with the same fake provider
 ```
 
-The Harness source lives in `src/harness/`; its public API/domain contract is in `src/harness/contracts.ts`. Architecture checks require it to stay independent from the full GUI and the advanced Team/Workflow/Bridge modules.
+The Harness source lives in `src/harness/`; its public API/domain contract is in `src/harness/contracts.ts`. Architecture checks require it to stay independent from the full GUI and the advanced Team/Workflow/Bridge modules. Fake-provider E2E verifies the product and failure paths without credentials; a real-provider live smoke is a separate release check, not a substitute for it.
 
 ## SDK quick start
 

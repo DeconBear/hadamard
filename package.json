@@ -182,6 +182,7 @@
     "build:hcanvas": "node scripts/build-hcanvas.mjs",
     "build:harness": "node scripts/build-harness.mjs",
     "test:harness:e2e": "node scripts/verify-harness-e2e.mjs",
+    "test:harness:desktop:e2e": "node scripts/verify-harness-desktop-e2e.mjs",
     "build:gui-canvas": "node scripts/build-gui-canvas.mjs",
     "hcanvas": "node bin/hcanvas.js",
     "hcanvas:desktop": "node bin/hcanvas-desktop.js",

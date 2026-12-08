@@ -151,6 +151,39 @@ jobs:
       - name: Build
         run: npm run build
 
+  harness-e2e:
+    name: Standalone Harness browser and desktop E2E
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Ensure the Electron desktop binary is installed
+        run: node node_modules/electron/install.js
+
+      - name: Build Harness
+        run: npm run build
+
+      - name: Run Harness browser E2E
+        run: npm run test:harness:e2e
+
+      - name: Run Harness desktop E2E
+        run: npm run test:harness:desktop:e2e
+
   package-check:
     name: Package Dry Run
     runs-on: ubuntu-latest

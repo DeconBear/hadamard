@@ -59,12 +59,12 @@ npx hadamard-harness --web --workdir <目录>
 - 一个本地工作区选择器；每个工作区拥有独立的单 Agent 循环、任务、运行与 Checkpoint。
 - 一个模型选择器：列出已配置的默认模型、min/medium/max 档位与 fallback 模型；任务保留所选模型，后续运行可显式切换。
 - 恰好六个工具：`Read`、`Glob`、`Grep`、`Edit`、`Write`、`Bash`。
-- 仅注入 `AGENTS.md` 作为项目上下文；不注入 memory、skills、rules 或 workflow 图。
-- 通过已配置的 Hadamard 提供商进行真实流式模型调用。
-- 修改类工具需要审批；支持 Stop/取消；权限模式显式可选。
+- 仅注入 `AGENTS.md` 作为项目上下文；不注入 memory、skills、rules 或 workflow 图。每个新 Run 都会重新读取它，中断恢复仍沿用原 Run 的 Agent 配置。
+- 通过已配置的 Hadamard 提供商进行真实流式模型调用；上下文接近模型窗口时进行完整摘要压缩，原始 Session 保持 append-only，并记录摘要用量。
+- 修改类工具需要审批；支持 Stop/取消；权限模式显式可选。副作用工具可能在崩溃前已执行时，需要人工对账，不会自动重放。
 - 用 SQLite 持久化 Session / Task / Run / Event，任务可跨页面刷新或进程重启。
-- 从持久化运行检查点恢复，包括待审批状态。
-- 审查抽屉提供 git diff、文件 Checkpoint、宿主验证证据与运行历史。
+- 从持久化运行检查点恢复，包括待审批状态和副作用对账。
+- 审查抽屉提供工作区级 Git Diff、文件 Checkpoint、可取消的宿主验证证据与运行历史。Git Diff 可能包含其他任务和用户修改；文件 Checkpoint 只覆盖 `Edit`/`Write`，执行过 Bash 的 Run 必须明确确认只进行部分恢复，Shell 修改不会被回滚。
 - 最小任务型 UI 与 Electron 外壳；不会导入完整 Hadamard GUI。
 
 ### 工作区选择
@@ -77,7 +77,7 @@ npx hadamard-harness --web --workdir <目录>
 
 ### 存储位置
 
-每个工作区在 `~/.hadamard/harness/workspaces/<工作区哈希>/` 下拥有独立数据目录，包含 `harness.sqlite`、Checkpoints 与被截断命令输出的 Artifacts。工作区本身不会被当作数据库目录。最近工作区索引位于 `~/.hadamard/harness/workspaces.json`。重新打开工作区时，旧版单工作区布局的数据会自动迁移。测试时可使用 `--data-dir` 移动整个数据根。
+每个工作区在 `~/.hadamard/harness/workspaces/<工作区哈希>/` 下拥有独立数据目录，包含 `harness.sqlite`、Checkpoints 与完整命令输出 Artifacts；模型和工具预览单独限制大小。工作区本身不会被当作数据库目录。最近工作区索引位于 `~/.hadamard/harness/workspaces.json`。重新打开工作区时，旧版单工作区布局的数据会自动迁移。测试时可使用 `--data-dir` 移动整个数据根。
 
 ### 安全边界
 
@@ -90,7 +90,7 @@ npx hadamard-harness --web --workdir <目录>
 
 ### 验证命令
 
-创建任务时可以在“新建任务”对话框中可选地填写宿主验证命令（每行一条）。模型结束后，Harness 自己运行这些命令，并记录命令、退出码、耗时与输出尾部。任务以该验证结果进入审查；模型自己的完成声明不会被当作验证证据。
+创建任务时可以在“新建任务”对话框中可选地填写宿主验证命令（每行一条）。模型结束后，Harness 自己运行这些命令，并记录命令、退出码、耗时与有界输出预览。任务以该验证结果进入审查；模型自己的完成声明不会被当作验证证据。Stop 既可以取消模型运行，也可以取消正在执行的验证进程。只有勾选“验收前必须通过验证”时，失败验证才会阻止验收。
 
 ## 开发与验证
 
@@ -99,10 +99,11 @@ npm run typecheck
 npx vitest run harness      # Harness 单元/集成测试
 npm run build               # 清理 + 编译 + UI bundle
 npm run build:harness       # 只重建 Harness UI bundle
-npm run test:harness:e2e    # Playwright E2E；需先 npm run build
+npm run test:harness:e2e    # 使用确定性 Fake Provider 的浏览器 E2E
+npm run test:harness:desktop:e2e # 使用同一 Fake Provider 的真实 Electron 桌面 E2E
 ```
 
-Harness 源码位于 `src/harness/`，公共 API/领域契约位于 `src/harness/contracts.ts`。架构检查要求它与完整 GUI 以及 Team/Workflow/Bridge 等高级模块保持独立。
+Harness 源码位于 `src/harness/`，公共 API/领域契约位于 `src/harness/contracts.ts`。架构检查要求它与完整 GUI 以及 Team/Workflow/Bridge 等高级模块保持独立。Fake Provider E2E 无需凭据即可验证产品与故障路径；真实 Provider 的 Live Smoke 是独立的发布检查，二者不能相互替代。
 
 ## SDK 快速开始
 
@@ -167,5 +168,5 @@ hcanvas desktop --workspace <目录>
 - 文档站点：https://deconbear.github.io/hadamard/
 - 独立 Hadamard Canvas：[Hadamard Canvas (hcanvas)](./hadamard-canvas.md)
 - 英文教程：[docs/en/README.md](./README.md) · 中文教程：[docs/zh/README.md](../zh/README.md)
-- 外部 CLI Bridge 指南：[Bridge runtime](./05-bridge-runtime.md)
+- 外部 CLI Bridge 指南：[Bridge runtime](./bridge-runtime.md)
 - 安全策略：[SECURITY.md](https://github.com/DeconBear/hadamard/blob/main/SECURITY.md)

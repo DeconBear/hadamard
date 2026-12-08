@@ -464,7 +464,7 @@ hcanvas desktop --project ~/projects/my-deck
 <workspace>/exports/            # HTML/PDF/PNG/PPTX/DOCX 输出
 ```
 
-删除文档时，Hcanvas 直接删除 `docs/<docId>.json`，再删除 revision 目录；不会先重命名到临时路径再删除。重命名可能被同步盘识别为“移动”，导致远端原文件仍然存在并被重新下载。旧版本保存/删除路径留下的临时文件会在启动时从 `docs/` 清理。这个操作只删除本地文件；云盘服务仍可能保留自己的副本，因此需要彻底清除云端副本时，请暂停同步、将工作区排除出同步目录，或在云盘中删除。删除确认框会在检测到常见同步目录时提示。删除通过各平台的文件 API 完成，而不是调用 shell 命令：Windows 清除只读位并重试共享冲突，macOS 清除用户 immutable 标志后重试，Linux 使用 unlink 并重试。常见目录包括 Windows 的 `WPS Cloud`/`OneDrive`/`Dropbox`、macOS 的 `~/Library/CloudStorage/*` 与 `~/Library/Mobile Documents/com~apple~CloudDocs`，以及 Linux 的 `Nextcloud`/`ownCloud`/`Dropbox`。
+删除文档时，Hcanvas 先写入 `deleted/<docId>.json` 删除标记，再直接删除 `docs/<docId>.json` 和 revision 目录；不会先重命名文档到临时路径。重命名可能被同步盘识别为“移动”，导致远端原文件仍然存在并被重新下载。删除标记会持续保留并具有最高优先级：即使云盘写回旧文档 JSON，该文档也会保持隐藏，无法通过 Hcanvas 读取、保存或应用修改。旧版本保存/删除路径留下的临时文件会在启动时从 `docs/` 清理。这个操作只删除本地文档；云盘服务仍可能保留自己的副本，因此需要彻底清除云端副本时，请暂停同步、将工作区排除出同步目录，或在云盘中删除。删除确认框会在检测到常见同步目录时提示。删除通过各平台的文件 API 完成，而不是调用 shell 命令：Windows 清除只读位并重试共享冲突，macOS 清除用户 immutable 标志后重试，Linux 使用 unlink 并重试。常见目录包括 Windows 的 `WPS Cloud`/`OneDrive`/`Dropbox`、macOS 的 `~/Library/CloudStorage/*` 与 `~/Library/Mobile Documents/com~apple~CloudDocs`，以及 Linux 的 `Nextcloud`/`ownCloud`/`Dropbox`。
 
 文档使用 JSON schema `hadamard-canvas/1`：HTML 页把完整源码存在 `page.html`；Canvas/Infinite 页存 `page.blocks`。未选择项目时，桌面应用回退到配置的数据目录（默认 `~/.hcanvas`）；`--workspace <dir>` 仍可直接指定 store 根目录，推荐使用项目化模式 `--project <dir>`。
 
