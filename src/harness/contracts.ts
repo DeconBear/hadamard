@@ -61,6 +61,7 @@ export interface HarnessApproval {
   interruptionId: string;
   runId: string;
   taskId: string;
+  kind?: 'approval' | 'reconciliation';
   toolName: string;
   toolInput: unknown;
   reason: string;
@@ -107,6 +108,8 @@ export interface HarnessCheckpointSummary {
   label: string;
   status: 'open' | 'completed' | 'failed' | 'aborted';
   fileCount: number;
+  /** Shell writes are not covered by this file-tool checkpoint. */
+  shellActivity?: boolean;
   createdAt: string;
   updatedAt: string;
 }

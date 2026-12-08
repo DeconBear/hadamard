@@ -40,6 +40,11 @@ interface ActiveRun {
   promise: Promise<void>;
 }
 
+interface ActiveVerification {
+  controller: AbortController;
+  promise: Promise<void>;
+}
+
 type HarnessEventListener = (event: HarnessEvent) => void;
 
 export interface HarnessTaskServiceOptions {
@@ -69,6 +74,7 @@ function normalizeModel(value: unknown): string | undefined {
 
 export class HarnessTaskService {
   private readonly activeRuns = new Map<string, ActiveRun>();
+  private readonly activeVerifications = new Map<string, ActiveVerification>();
   private readonly cancelRequested = new Set<string>();
   private readonly listeners = new Set<HarnessEventListener>();
 
@@ -83,7 +89,11 @@ export class HarnessTaskService {
     for (const active of this.activeRuns.values()) {
       try { active.handle.cancel('Harness is shutting down.'); } catch { /* already settled */ }
     }
-    await Promise.allSettled([...this.activeRuns.values()].map(active => active.promise));
+    for (const active of this.activeVerifications.values()) active.controller.abort('Harness is shutting down.');
+    await Promise.allSettled([
+      ...[...this.activeRuns.values()].map(active => active.promise),
+      ...[...this.activeVerifications.values()].map(active => active.promise),
+    ]);
   }
 
   listTasks(): HarnessTask[] { return this.options.storage.listTasks(); }
@@ -155,6 +165,7 @@ export class HarnessTaskService {
   async startRun(taskId: string, input?: string, model?: string): Promise<HarnessRunAccepted> {
     const task = this.getTask(taskId);
     if (this.activeRuns.has(task.currentRunId ?? '')) throw new HarnessConflictError('A run is already active for this task.');
+    if (this.activeVerifications.has(taskId)) throw new HarnessConflictError('Verification is still running for this task.');
     if (task.status === 'waiting_approval') throw new HarnessConflictError('Approve or reject the pending tool first.');
     if (task.status === 'interrupted') throw new HarnessConflictError('Resume the interrupted run first.');
     const runs = this.options.storage.listRuns(taskId);
@@ -189,7 +200,9 @@ export class HarnessTaskService {
     try {
       await this.options.journal.beginRun({ sessionId: task.sessionId, runId: run.id, label: task.title });
     } catch (error) {
-      this.emit(taskId, 'error', { message: 'Checkpoint journal unavailable: ' + errorMessage(error) }, run.id);
+      const failure = new Error('Checkpoint journal unavailable: ' + errorMessage(error));
+      await this.failRun(taskId, run.id, failure);
+      throw failure;
     }
     const handle = this.options.engine.runtime.stream(this.options.engine.agentFor(selectedModel), runInput, {
       runId: run.id,
@@ -213,6 +226,14 @@ export class HarnessTaskService {
 
   async cancel(taskId: string): Promise<{ ok: true }> {
     const task = this.getTask(taskId);
+    const verification = this.activeVerifications.get(taskId);
+    if (verification) {
+      verification.controller.abort('Cancelled by user.');
+      await verification.promise;
+      const current = this.getTask(taskId);
+      if (current.status !== 'cancelled') this.updateTaskStatus(current, 'cancelled');
+      return { ok: true };
+    }
     if (!task.currentRunId) {
       this.updateTaskStatus(task, 'cancelled');
       return { ok: true };
@@ -245,9 +266,20 @@ export class HarnessTaskService {
     this.emit(task.id, 'run.cancelled', { runId: run.id, reason: 'Cancelled by user.' }, run.id);
   }
 
+  private async settleFinishingRun(runId: string): Promise<void> {
+    const active = this.activeRuns.get(runId);
+    if (!active) return;
+    const run = this.options.storage.getRun(runId);
+    if (run?.status !== 'waiting_approval' && run?.status !== 'interrupted') {
+      throw new HarnessConflictError('This run is already being resumed.');
+    }
+    await active.promise;
+  }
+
   async approve(taskId: string, interruptionId: string, outcome: 'approve' | 'reject', reason?: string): Promise<{ ok: true }> {
     const task = this.getTask(taskId);
     if (!task.currentRunId) throw new HarnessConflictError('No current run.');
+    await this.settleFinishingRun(task.currentRunId);
     const run = this.options.storage.getRun(task.currentRunId);
     if (!run) throw new HarnessNotFoundError('Run not found: ' + task.currentRunId);
     if (!run.approval || run.approval.interruptionId !== interruptionId) {
@@ -267,32 +299,45 @@ export class HarnessTaskService {
     delete resumedRun.approval;
     this.options.storage.updateRun(resumedRun);
     this.updateTaskStatus(task, 'running');
-    this.emit(taskId, 'run.resumed', { runId: run.id }, run.id);
     this.options.engine.agentFor(run.model ?? task.model);
-    const handle = this.options.engine.runtime.resume(state, [decision]);
+    const handle = await this.resumeRuntime(task, resumedRun, state, [decision]);
     this.trackActive(taskId, resumedRun.id, handle);
+    this.emit(taskId, 'run.resumed', { runId: run.id }, run.id);
     return { ok: true };
   }
 
   async resume(taskId: string): Promise<HarnessRunAccepted> {
     const task = this.getTask(taskId);
     if (!task.currentRunId) throw new HarnessConflictError('No current run to resume.');
+    await this.settleFinishingRun(task.currentRunId);
     const run = this.options.storage.getRun(task.currentRunId);
     if (!run) throw new HarnessNotFoundError('Run not found: ' + task.currentRunId);
     const state = this.options.storage.loadRunState<SerializedRunState>(run.id);
     if (!state) throw new HarnessConflictError('No resumable run state was found.');
     this.options.engine.agentFor(run.model ?? task.model);
-    const handle = this.options.engine.runtime.resume(state);
     run.status = 'running';
     this.options.storage.updateRun(run);
     this.updateTaskStatus(task, 'running');
-    this.emit(taskId, 'run.resumed', { runId: run.id, recovered: true }, run.id);
+    const handle = await this.resumeRuntime(task, run, state);
     this.trackActive(taskId, run.id, handle);
+    this.emit(taskId, 'run.resumed', { runId: run.id, recovered: true }, run.id);
     return { runId: run.id, taskId, attempt: run.attempt, status: 'running' };
   }
 
+  private async resumeRuntime(task: HarnessTask, run: HarnessRun, state: SerializedRunState, decisions: readonly InterruptionDecision[] = []): Promise<RunHandle<string>> {
+    const suffix = this.options.storage.listEvents(task.id).filter(event => event.type === 'run.resumed').length + 1;
+    try {
+      await this.options.journal.resumeRun({ sessionId: task.sessionId, runId: run.id, label: task.title, suffix });
+      return this.options.engine.runtime.resume(state, decisions);
+    } catch (error) {
+      await this.failRun(task.id, run.id, error);
+      throw error;
+    }
+  }
+
   async retry(taskId: string, model?: string): Promise<HarnessRunAccepted> {
-    return this.startRun(taskId, undefined, model);
+    const input = this.options.storage.listRuns(taskId).at(-1)?.input;
+    return this.startRun(taskId, input, model);
   }
 
   async accept(taskId: string): Promise<HarnessTask> {
@@ -301,8 +346,8 @@ export class HarnessTaskService {
     if (task.verification.commands.length > 0 && task.verificationStatus === 'not_run') {
       throw new HarnessConflictError('Verification is still running for this task.');
     }
-    if (task.verificationStatus === 'failed') {
-      throw new HarnessConflictError('Verification failed; fix the workspace and rerun or re-verify before accepting.');
+    if (task.verification.required && task.verificationStatus === 'failed') {
+      throw new HarnessConflictError('Verification failed (required); fix the workspace and rerun or re-verify before accepting.');
     }
     task.status = 'completed';
     task.updatedAt = nowIso();
@@ -313,6 +358,10 @@ export class HarnessTaskService {
 
   async verify(taskId: string): Promise<{ task: HarnessTask; records: HarnessVerificationRecord[] }> {
     const task = this.getTask(taskId);
+    if (this.activeVerifications.has(taskId)) throw new HarnessConflictError('Verification is already running.');
+    if (task.status !== 'waiting_review' && task.status !== 'completed') {
+      throw new HarnessConflictError('Verification can only run after the agent has produced a result.');
+    }
     const records = await this.runVerification(task);
     return { task: this.getTask(taskId), records };
   }
@@ -333,17 +382,35 @@ export class HarnessTaskService {
       patch: '',
       truncated: false,
       computedAt: new Date().toISOString(),
-      note: 'The workspace is not a git repository; showing files recorded by the latest file checkpoint.',
+      note: 'The workspace is not a git repository; showing only Edit/Write files recorded by the latest file checkpoint. Bash changes are not covered.',
     };
   }
 
-  listCheckpoints(taskId: string) {
+  async listCheckpoints(taskId: string) {
     const task = this.getTask(taskId);
-    return this.options.journal.list(task.sessionId);
+    const checkpoints = await this.options.journal.list(task.sessionId);
+    const shellRuns = new Set(this.options.storage.listEvents(taskId).flatMap(event => {
+      if (event.type !== 'run.event' || !event.runId) return [];
+      const payload = event.payload as { type?: unknown; data?: { name?: unknown } };
+      return payload.type === 'tool.started' && payload.data?.name === 'Bash' ? [event.runId] : [];
+    }));
+    return checkpoints.map(checkpoint => ({
+      ...checkpoint,
+      shellActivity: [...shellRuns].some(runId => checkpoint.turnId === runId || checkpoint.turnId.startsWith(runId + ':resume:')),
+    }));
   }
 
-  async restoreCheckpoint(taskId: string, checkpointId: string, mode: 'files' | 'conversation' | 'both') {
+  async restoreCheckpoint(taskId: string, checkpointId: string, mode: 'files' | 'conversation' | 'both', acknowledgePartial = false) {
     const task = this.getTask(taskId);
+    if (task.currentRunId && this.activeRuns.has(task.currentRunId)) {
+      throw new HarnessConflictError('Stop the active run before restoring files.');
+    }
+    if (this.activeVerifications.has(taskId)) throw new HarnessConflictError('Stop verification before restoring files.');
+    const checkpoint = (await this.listCheckpoints(taskId)).find(item => item.id === checkpointId);
+    if (!checkpoint) throw new HarnessNotFoundError('Checkpoint not found: ' + checkpointId);
+    if (checkpoint.shellActivity && !acknowledgePartial) {
+      throw new HarnessConflictError('This run executed Bash. Restoring covers only Edit/Write changes and will not roll back Shell changes; acknowledge the partial restore explicitly.');
+    }
     const result = await this.options.journal.restore({
       sessionId: task.sessionId,
       checkpointId,
@@ -374,11 +441,18 @@ export class HarnessTaskService {
           task.lastError = run.error;
           this.emit(task.id, 'recovery.detected', { runId: run.id, resumable: false }, run.id);
         }
-      } else if (run.status === 'interrupted') {
-        task.status = 'interrupted';
-        this.emit(task.id, 'recovery.detected', { runId: run.id, resumable: true }, run.id);
-      } else if (run.status === 'waiting_approval') {
-        task.status = 'waiting_approval';
+      } else if (run.status === 'interrupted' || run.status === 'waiting_approval') {
+        if (state) {
+          task.status = run.status;
+          this.emit(task.id, 'recovery.detected', { runId: run.id, resumable: true }, run.id);
+        } else {
+          run.status = 'failed';
+          run.error = 'The saved run state is missing or unreadable; this run cannot be resumed.';
+          run.finishedAt = nowIso();
+          task.status = 'failed';
+          task.lastError = run.error;
+          this.emit(task.id, 'recovery.detected', { runId: run.id, resumable: false }, run.id);
+        }
       }
       task.updatedAt = nowIso();
       this.options.storage.updateTask(task);
@@ -434,16 +508,20 @@ export class HarnessTaskService {
       const state = this.options.storage.loadRunState<SerializedRunState>(runId);
       const pending = state?.pendingTool;
       const interruptionId = pending?.interruptionId;
-      run.status = 'waiting_approval';
+      run.status = interruptionId ? 'waiting_approval' : 'interrupted';
       run.finishedAt = nowIso();
       if (interruptionId) {
+        const reconciliationRequired = pending?.reconciliationRequired === true;
         run.approval = {
           interruptionId,
           runId,
           taskId,
+          kind: reconciliationRequired ? 'reconciliation' : 'approval',
           toolName: pending?.call?.name ?? 'tool',
           toolInput: pending?.call?.input ?? null,
-          reason: 'This tool requires approval before it can run.',
+          reason: reconciliationRequired
+            ? 'This tool may already have run. Approve only if you confirm it completed; it will not be executed again.'
+            : 'This tool requires approval before it can run.',
           requestedAt: nowIso(),
         } satisfies HarnessApproval;
       }
@@ -496,6 +574,7 @@ export class HarnessTaskService {
     this.options.storage.updateTask(task);
     this.emit(taskId, 'run.failed', { runId, error: message }, runId);
     this.emit(taskId, 'task.updated', { task }, runId);
+    await this.options.journal.sealRun(runId, 'failed').catch(() => undefined);
   }
 
   private updateTaskStatus(task: HarnessTask, status: HarnessTaskStatus): void {
@@ -513,58 +592,71 @@ export class HarnessTaskService {
       this.options.storage.updateTask(task);
       return [];
     }
-    this.emit(task.id, 'verification.started', { commands }, runId);
-    const records: HarnessVerificationRecord[] = [];
-    for (const command of commands) {
-      const startedAt = nowIso();
-      const result = await runHarnessCommand({
-        workspace: this.options.workspace,
-        command,
-        timeoutMs: task.verification.timeoutMs ?? 600_000,
-        artifactsDir: this.options.artifactsDir,
-        runId,
-        callId: 'verify',
-      }).catch(error => ({
-        command,
-        exitCode: null,
-        stdout: '',
-        stderr: errorMessage(error),
-        durationMs: 0,
-        timedOut: false,
-        truncated: false,
-      }));
-      const record: HarnessVerificationRecord = {
-        id: id('verification'),
-        taskId: task.id,
-        ...(runId ? { runId } : {}),
-        command,
-        status: result.exitCode === 0 ? 'passed' : 'failed',
-        exitCode: result.exitCode,
-        durationMs: result.durationMs,
-        stdout: result.stdout.slice(0, 20_000),
-        stderr: result.stderr.slice(0, 20_000),
-        truncated: result.truncated,
-        startedAt,
-        completedAt: nowIso(),
-      };
-      records.push(record);
-      this.emit(task.id, 'verification.record', { record }, runId);
-    }
-    const passed = records.every(record => record.status === 'passed');
-    task.verificationStatus = passed ? 'passed' : 'failed';
-    task.status = 'waiting_review';
-    task.updatedAt = nowIso();
-    this.options.storage.updateTask(task);
-    if (runId) {
-      const run = this.options.storage.getRun(runId);
-      if (run) {
-        run.verification = [...(run.verification ?? []), ...records];
-        this.options.storage.updateRun(run);
+    if (this.activeVerifications.has(task.id)) throw new HarnessConflictError('Verification is already running.');
+    const controller = new AbortController();
+    const active: ActiveVerification = { controller, promise: Promise.resolve() };
+    this.activeVerifications.set(task.id, active);
+    const operation = (async (): Promise<HarnessVerificationRecord[]> => {
+      this.emit(task.id, 'verification.started', { commands }, runId);
+      const records: HarnessVerificationRecord[] = [];
+      for (const command of commands) {
+        if (controller.signal.aborted) break;
+        const startedAt = nowIso();
+        const result = await runHarnessCommand({
+          workspace: this.options.workspace,
+          command,
+          timeoutMs: task.verification.timeoutMs ?? 600_000,
+          signal: controller.signal,
+          artifactsDir: this.options.artifactsDir,
+          runId,
+          callId: 'verify',
+        }).catch(error => ({
+          command,
+          exitCode: null,
+          stdout: '',
+          stderr: errorMessage(error),
+          durationMs: 0,
+          timedOut: false,
+          truncated: false,
+        }));
+        const record: HarnessVerificationRecord = {
+          id: id('verification'),
+          taskId: task.id,
+          ...(runId ? { runId } : {}),
+          command,
+          status: controller.signal.aborted ? 'skipped' : result.exitCode === 0 ? 'passed' : 'failed',
+          exitCode: result.exitCode,
+          durationMs: result.durationMs,
+          stdout: result.stdout.slice(0, 20_000),
+          stderr: result.stderr.slice(0, 20_000),
+          truncated: result.truncated,
+          startedAt,
+          completedAt: nowIso(),
+        };
+        records.push(record);
+        this.emit(task.id, 'verification.record', { record }, runId);
       }
-    }
-    this.emit(task.id, 'verification.completed', { passed, records }, runId);
-    this.emit(task.id, 'task.review', { task }, runId);
-    return records;
+      const cancelled = controller.signal.aborted;
+      const passed = !cancelled && records.length === commands.length && records.every(record => record.status === 'passed');
+      task.verificationStatus = cancelled ? 'not_run' : passed ? 'passed' : 'failed';
+      task.status = cancelled ? 'cancelled' : 'waiting_review';
+      task.updatedAt = nowIso();
+      this.options.storage.updateTask(task);
+      if (runId) {
+        const run = this.options.storage.getRun(runId);
+        if (run) {
+          run.verification = [...(run.verification ?? []), ...records];
+          this.options.storage.updateRun(run);
+        }
+      }
+      this.emit(task.id, 'verification.completed', { passed, records, cancelled }, runId);
+      this.emit(task.id, cancelled ? 'task.updated' : 'task.review', { task }, runId);
+      return records;
+    })();
+    active.promise = operation.then(() => undefined).finally(() => {
+      this.activeVerifications.delete(task.id);
+    });
+    return operation;
   }
 
   private emit(taskId: string, type: string, payload: unknown, runId?: string): HarnessEvent {

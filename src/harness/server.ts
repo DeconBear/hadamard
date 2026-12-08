@@ -146,7 +146,7 @@ export async function startHarnessServer(options: HarnessServerOptions): Promise
           json(res, 400, { error: 'Conversation restore is not available in the minimal Harness; restore files only.', code: 'conversation_restore_unsupported' });
           return;
         }
-        json(res, 200, await service.restoreCheckpoint(taskId, decodeURIComponent(parts[4]!), 'files'));
+        json(res, 200, await service.restoreCheckpoint(taskId, decodeURIComponent(parts[4]!), 'files', body.acknowledgePartial === true));
         return;
       }
     }

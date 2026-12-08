@@ -38,6 +38,12 @@ export class HarnessFileJournal {
     await this.recordRaw({ sessionId: active.sessionId, turnId: active.turnId, filePath, before, after });
   }
 
+  async recordToolChange(runId: string, change: { sessionId: string; turnId: string; filePath: string; before: Buffer | null; after: Buffer | null }): Promise<void> {
+    const active = this.activeTurns.get(runId);
+    if (!active) throw new Error('No active file checkpoint is available for this tool change.');
+    await this.recordRaw({ ...change, sessionId: active.sessionId, turnId: active.turnId });
+  }
+
   /** Raw contract consumed by legacy file tools through ToolExecutionContext. */
   async recordRaw(change: { sessionId: string; turnId: string; filePath: string; before: Buffer | null; after: Buffer | null }): Promise<void> {
     await this.service.recordChange({ ...change, filePath: path.resolve(change.filePath) });

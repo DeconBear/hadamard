@@ -1,6 +1,7 @@
-import { execFile, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { createWriteStream, existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const MAX_OUTPUT_BYTES = 256 * 1024;
@@ -29,9 +30,18 @@ export interface HarnessCommandResult {
 }
 
 export async function runHarnessCommand(options: HarnessCommandOptions): Promise<HarnessCommandResult> {
+  options.signal?.throwIfAborted();
   const shell = resolveShell();
-  const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS);
+  const timeoutMs = Math.max(1, Math.min(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS));
   const started = Date.now();
+  const artifactPath = options.artifactsDir && options.runId
+    ? path.join(options.artifactsDir, options.runId, (options.callId ?? 'command') + '.log')
+    : undefined;
+  if (artifactPath) await mkdir(path.dirname(artifactPath), { recursive: true });
+  options.signal?.throwIfAborted();
+  const artifact = artifactPath ? createWriteStream(artifactPath, { encoding: 'utf8' }) : undefined;
+  let artifactError: Error | undefined;
+
   return await new Promise<HarnessCommandResult>((resolve, reject) => {
     const child = spawn(shell.executable, [...shell.args, options.command], {
       cwd: options.workspace,
@@ -47,7 +57,25 @@ export async function runHarnessCommand(options: HarnessCommandOptions): Promise
     let truncated = false;
     let timedOut = false;
     let settled = false;
+    const seenStreams = new Set<string>();
+
+    const writeArtifact = (chunk: Buffer, stream: 'stdout' | 'stderr'): void => {
+      if (!artifact || artifactError || artifact.destroyed) return;
+      if (!seenStreams.has(stream)) {
+        seenStreams.add(stream);
+        artifact.write(stream === 'stdout' ? 'STDOUT\n' : 'STDERR\n');
+      }
+      if (!artifact.write(chunk)) {
+        child.stdout?.pause();
+        child.stderr?.pause();
+        artifact.once('drain', () => {
+          child.stdout?.resume();
+          child.stderr?.resume();
+        });
+      }
+    };
     const append = (chunk: Buffer, stream: 'stdout' | 'stderr'): void => {
+      writeArtifact(chunk, stream);
       const used = stream === 'stdout' ? stdoutBytes : stderrBytes;
       const available = Math.max(0, MAX_OUTPUT_BYTES - used);
       const part = chunk.subarray(0, available);
@@ -55,17 +83,32 @@ export async function runHarnessCommand(options: HarnessCommandOptions): Promise
       else { stderr += part.toString('utf8'); stderrBytes += part.byteLength; }
       if (part.byteLength < chunk.byteLength) truncated = true;
     };
+    const closeArtifact = async (): Promise<void> => {
+      if (!artifact || artifact.destroyed) return;
+      artifact.end();
+      await once(artifact, 'finish');
+    };
+
     child.stdout?.on('data', (chunk: Buffer) => append(chunk, 'stdout'));
     child.stderr?.on('data', (chunk: Buffer) => append(chunk, 'stderr'));
-    const timer = setTimeout(() => { timedOut = true; void killTree(child.pid); }, timeoutMs);
-    const onAbort = (): void => { void killTree(child.pid); };
+    const timer = setTimeout(() => { timedOut = true; void killTree(child); }, timeoutMs);
+    const onAbort = (): void => { void killTree(child); };
     options.signal?.addEventListener('abort', onAbort, { once: true });
+    artifact?.once('error', error => {
+      artifactError = error;
+      void killTree(child);
+    });
     const finish = async (code: number | null, error?: Error): Promise<void> => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', onAbort);
-      if (error) { reject(error); return; }
+      try {
+        await closeArtifact();
+      } catch (caught) {
+        artifactError = caught instanceof Error ? caught : new Error(String(caught));
+      }
+      if (error || artifactError) { reject(error ?? artifactError); return; }
       const result: HarnessCommandResult = {
         command: options.command,
         exitCode: timedOut ? null : code,
@@ -74,15 +117,8 @@ export async function runHarnessCommand(options: HarnessCommandOptions): Promise
         durationMs: Date.now() - started,
         timedOut,
         truncated,
+        ...(artifactPath ? { artifactPath } : {}),
       };
-      if (truncated && options.artifactsDir && options.runId) {
-        const artifactPath = path.join(options.artifactsDir, options.runId, (options.callId ?? 'command') + '.log');
-        try {
-          await mkdir(path.dirname(artifactPath), { recursive: true });
-          await writeFile(artifactPath, 'STDOUT\n' + stdout + '\nSTDERR\n' + stderr, 'utf8');
-          result.artifactPath = artifactPath;
-        } catch { /* artifact is best-effort */ }
-      }
       resolve(result);
     };
     child.once('error', error => { void finish(null, error); });
@@ -103,13 +139,17 @@ export function resolveShell(): { executable: string; args: string[] } {
   return { executable, args: ['-lc'] };
 }
 
-function killTree(pid: number | undefined): Promise<void> {
-  if (!pid) return Promise.resolve();
+async function killTree(child: ChildProcess): Promise<void> {
+  const pid = child.pid;
+  if (!pid || child.exitCode !== null || child.signalCode !== null) return;
   if (process.platform === 'win32') {
-    return new Promise(resolve => {
+    await new Promise<void>(resolve => {
       execFile('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve());
     });
+    return;
   }
-  try { process.kill(-pid, 'SIGTERM'); } catch { /* already gone */ }
-  return Promise.resolve();
+  try { process.kill(-pid, 'SIGTERM'); } catch { return; }
+  await new Promise(resolve => setTimeout(resolve, 1_000));
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  try { process.kill(-pid, 'SIGKILL'); } catch { /* already gone */ }
 }

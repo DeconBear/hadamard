@@ -50,7 +50,7 @@ function toRuntimeTool(definition: AgentToolDefinition, options: LegacyFileToolO
           ? {
               fileChangeJournal: {
                 record: (change: { sessionId: string; turnId: string; filePath: string; before: Buffer | null; after: Buffer | null }) =>
-                  options.journal!.recordRaw(change),
+                  options.journal!.recordToolChange(context.runId, change),
               },
             }
           : {}),

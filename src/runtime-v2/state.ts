@@ -19,6 +19,7 @@ export interface SerializedPendingTool {
   readonly effect: 'read' | 'idempotent-write' | 'side-effect';
   readonly status: 'awaiting_approval' | 'prepared' | 'started' | 'committed';
   readonly interruptionId?: string;
+  readonly reconciliationRequired?: boolean;
   readonly result?: OutputItem;
   readonly idempotencyKey?: string;
 }

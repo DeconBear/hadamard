@@ -1097,12 +1097,53 @@ export class AgentRuntime {
       await update({ pendingTool: undefined });
       return cloneState({ ...state, pendingTool: undefined });
     }
-    if (pending.status === 'started' && pending.effect === 'side-effect') {
-      throw new ToolInterruptionRequiredError({
-        type: 'interrupt',
-        interruptionId: pending.interruptionId ?? `${state.runId}:${pending.call.id}:reconcile`,
-        reason: `Side-effect tool "${pending.call.name}" may have started; manual reconciliation is required.`,
-      }, pending.call.name, pending.call.id);
+    if ((pending.status === 'started' || pending.reconciliationRequired === true) && pending.effect === 'side-effect') {
+      const interruptionId = pending.interruptionId ?? `${state.runId}:${pending.call.id}:reconcile`;
+      const decision = decisions.find(item => item.interruptionId === interruptionId);
+      if (!decision) {
+        await update({
+          pendingTool: {
+            ...pending,
+            status: 'awaiting_approval',
+            interruptionId,
+            reconciliationRequired: true,
+          },
+        });
+        throw new ToolInterruptionRequiredError({
+          type: 'interrupt',
+          interruptionId,
+          reason: `Side-effect tool "${pending.call.name}" may have started; confirm its outcome without running it again.`,
+        }, pending.call.name, pending.call.id);
+      }
+      const result: OutputItem = {
+        type: 'tool_result',
+        callId: pending.call.id,
+        name: pending.call.name,
+        status: decision.outcome === 'approve' ? 'success' : 'error',
+        output: decision.outcome === 'approve'
+          ? {
+              kind: 'reconciled',
+              message: 'The user confirmed that the interrupted side effect completed. The tool was not executed again.',
+            }
+          : {
+              kind: 'denied',
+              message: decision.reason ?? 'The user did not confirm the interrupted side effect. Do not retry it automatically.',
+              retryable: false,
+            },
+      };
+      const next = cloneState({
+        ...state,
+        pendingTool: undefined,
+        transcript: [...state.transcript, result],
+        generatedItems: [...state.generatedItems, result],
+      });
+      await update(next);
+      await emit(decision.outcome === 'approve' ? 'tool.completed' : 'tool.rejected', {
+        callId: pending.call.id,
+        name: pending.call.name,
+        reconciled: true,
+      });
+      return next;
     }
     if (pending.status !== 'awaiting_approval' || !pending.interruptionId) return undefined;
     const decision = decisions.find(item => item.interruptionId === pending.interruptionId);

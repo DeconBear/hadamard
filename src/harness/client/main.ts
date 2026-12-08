@@ -924,18 +924,20 @@ function renderActions(): void {
   dom.retryBtn.classList.toggle('hidden', !(status === 'failed' || status === 'cancelled' || status === 'waiting_review'));
   dom.resumeBtn.classList.toggle('hidden', status !== 'interrupted');
   const verificationPending = task?.verificationStatus === 'not_run' && task.verification.commands.length > 0;
-  dom.acceptBtn.disabled = busy || verificationPending || task?.verificationStatus === 'failed';
-  dom.acceptBtn.title = task?.verificationStatus === 'failed'
-    ? 'Verification failed; rerun or fix the workspace first.'
+  const requiredVerificationFailed = task?.verification.required === true && task.verificationStatus === 'failed';
+  dom.acceptBtn.disabled = busy || verificationPending || requiredVerificationFailed;
+  dom.acceptBtn.title = requiredVerificationFailed
+    ? 'Required verification failed; rerun or fix the workspace first.'
     : verificationPending ? 'Verification is still running.' : 'Accept this result';
-  dom.retryBtn.disabled = busy;
+  dom.retryBtn.disabled = busy || verificationPending;
   dom.resumeBtn.disabled = busy;
 }
 
 function updateComposerState(): void {
   const task = snapshot?.task ?? null;
   const status = task ? asTaskStatus(task.status) : null;
-  const active = isTaskActive(status);
+  const verificationActive = status === 'waiting_review' && task?.verificationStatus === 'not_run' && task.verification.commands.length > 0;
+  const active = isTaskActive(status) || verificationActive;
   const draft = dom.composerInput.value.trim();
   const busy = actionPending > 0;
   const loadingTask = selectedTaskId !== null && !snapshot && !taskLoadFailed;
@@ -1393,7 +1395,7 @@ function renderApprovalCard(approval: HarnessApproval): void {
   const item = make('div', 'tl-item tl-approval');
   const head = make('div', 'approval-head');
   const icon = make('span', 'approval-icon', '⚠');
-  const title = make('span', 'approval-title', 'Approval required');
+  const title = make('span', 'approval-title', approval.kind === 'reconciliation' ? 'Confirm interrupted tool' : 'Approval required');
   head.appendChild(icon);
   head.appendChild(title);
   head.appendChild(make('code', 'approval-tool', approval.toolName));
@@ -1404,7 +1406,7 @@ function renderApprovalCard(approval: HarnessApproval): void {
   item.appendChild(reason);
   item.appendChild(make('pre', 'approval-input', jsonText(approval.toolInput) || '(no tool input)'));
   const actions = make('div', 'approval-actions');
-  const approve = make('button', 'btn primary tiny', 'Approve');
+  const approve = make('button', 'btn primary tiny', approval.kind === 'reconciliation' ? 'Confirm completed' : 'Approve');
   approve.type = 'button';
   const reject = make('button', 'btn danger tiny', 'Reject');
   reject.type = 'button';
@@ -2677,9 +2679,14 @@ function renderCheckpointItem(checkpoint: HarnessCheckpointSummary): HTMLElement
   head.appendChild(make('span', 'cp-time', relativeTime(checkpoint.createdAt)));
   item.appendChild(head);
   item.appendChild(make('div', 'cp-meta', checkpoint.id + ' · updated ' + clockTime(checkpoint.updatedAt)));
+  if (checkpoint.shellActivity) {
+    item.appendChild(make('p', 'diff-note', 'This run executed Bash. Checkpoint coverage is limited to Edit/Write; Shell changes are not rolled back.'));
+  }
   if (restoreCheckpointId === checkpoint.id) {
     const confirm = make('div', 'cp-confirm');
-    confirm.appendChild(make('p', 'cp-confirm-text', 'Restore the files changed in this checkpoint? This rewrites workspace files and cannot be undone from the UI. Conversation restore is not available in the minimal Harness.'));
+    confirm.appendChild(make('p', 'cp-confirm-text', checkpoint.shellActivity
+      ? 'Restore only the Edit/Write files in this checkpoint? Shell changes will remain. This partial restore rewrites workspace files and cannot be undone from the UI.'
+      : 'Restore the files changed in this checkpoint? This rewrites workspace files and cannot be undone from the UI. Conversation restore is not available in the minimal Harness.'));
     const row = make('div', 'cp-confirm-row');
     const confirmButton = make('button', 'btn danger tiny', 'Restore checkpoint');
     confirmButton.type = 'button';
@@ -2834,7 +2841,7 @@ async function restoreCheckpoint(checkpointId: string, mode: 'files', button: HT
   try {
     const result = await api<{ ok?: boolean; restoredFiles?: string[]; conflicts?: unknown[] }>(
       '/tasks/' + encodeURIComponent(taskId) + '/checkpoints/' + encodeURIComponent(checkpointId) + '/restore',
-      { method: 'POST', body: { mode, confirm: true } },
+      { method: 'POST', body: { mode, confirm: true, acknowledgePartial: true } },
     );
     restoreCheckpointId = null;
     const files = result.restoredFiles ?? [];
