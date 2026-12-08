@@ -51,6 +51,7 @@ export async function computeHarnessDiff(workspace: string): Promise<HarnessDiff
       patch: truncated ? patch.slice(0, MAX_PATCH_CHARS) + '\n… [diff truncated]' : patch,
       truncated,
       computedAt,
+      note: 'This is a workspace-level Git diff, not an isolated task diff. It may include other tasks and user edits.',
     };
   } catch (error) {
     return {

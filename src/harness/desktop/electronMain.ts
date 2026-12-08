@@ -28,6 +28,10 @@ function parseArgs(argv: readonly string[]): DesktopArgs {
     else if (arg === '--port' || arg === '-p') args.port = Number(next()) || 0;
     else if (arg === '--data-dir') args.dataDir = path.resolve(next());
     else if (arg === '--permission-mode') args.permissionMode = next();
+    else if (arg && !arg.startsWith('-') && !args.workdirExplicit) {
+      args.workdir = path.resolve(arg);
+      args.workdirExplicit = true;
+    } else throw new Error('Unknown argument: ' + String(arg));
   }
   return args;
 }

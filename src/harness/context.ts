@@ -23,11 +23,13 @@ export async function loadHarnessAgentsContext(workspace: string): Promise<Harne
     try {
       const info = await stat(filePath);
       if (!info.isFile()) continue;
-      const raw = await readFile(filePath, 'utf8');
-      const truncated = Buffer.byteLength(raw, 'utf8') > MAX_AGENTS_BYTES;
-      const content = truncated ? raw.slice(0, MAX_AGENTS_BYTES) + '\n… [truncated]' : raw;
+      const raw = await readFile(filePath);
+      const truncated = raw.byteLength > MAX_AGENTS_BYTES;
+      const content = truncated ? raw.subarray(0, MAX_AGENTS_BYTES).toString('utf8') + '\n… [truncated]' : raw.toString('utf8');
       files.push({ path: filePath, content, truncated });
-    } catch { /* optional */ }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
   const text = files.length
     ? files.map(file => '# AGENTS.md · ' + file.path + '\n\n' + file.content.trim()).join('\n\n')

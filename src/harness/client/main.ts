@@ -1873,13 +1873,19 @@ function parseHarnessEvent(value: unknown): HarnessEvent | null {
   const type = asString(record.type);
   const seq = asNumber(record.seq);
   if (!taskId || !type || seq === undefined) return null;
+  const sessionId = asString(record.sessionId) ?? snapshot?.session.id ?? '';
   const event: HarnessEvent = {
+    schemaVersion: 1,
+    sessionId,
     taskId,
     seq,
+    eventSeq: asNumber(record.eventSeq) ?? seq,
     type,
     payload: record.payload,
     at: asString(record.at) ?? new Date().toISOString(),
   };
+  const attempt = asNumber(record.attempt);
+  if (attempt !== undefined) event.attempt = attempt;
   const runId = asString(record.runId);
   if (runId) event.runId = runId;
   return event;
@@ -2138,6 +2144,7 @@ async function activateTask(taskId: string | null): Promise<void> {
     mergeSnapshotTaskIntoState();
     resetTimeline();
     renderGoalCard(data.task);
+    if (data.eventsTruncated) renderNote('Earlier events are omitted from this snapshot. New events will continue from the latest sequence.');
     const sortedEvents = [...data.events].sort((left, right) => left.seq - right.seq);
     for (const event of sortedEvents) ingestReplayEvent(event);
     syncApprovalCards();

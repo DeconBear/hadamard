@@ -12,6 +12,8 @@ export interface HarnessModelSelection {
   providerLabel: string;
   defaultModel: string;
   providerId: string;
+  contextWindowTokens: number;
+  compactTokenLimit: number;
   models: HarnessModelOption[];
 }
 
@@ -41,6 +43,7 @@ export async function createHarnessModel(options: { workDir: string; model?: str
     add(config.modelTiers[tier], (config.modelTiers[tier] ?? '').trim() + ' · ' + tier, tier);
   }
   add(config.fallbackModel, config.fallbackModel + ' · fallback');
+  const contextWindowTokens = config.compact.contextWindowTokens ?? 200_000;
   return {
     registry,
     model: createModelRef('legacy', config.model),
@@ -48,6 +51,8 @@ export async function createHarnessModel(options: { workDir: string; model?: str
     providerLabel: config.provider,
     defaultModel: config.model,
     providerId: 'legacy',
+    contextWindowTokens,
+    compactTokenLimit: config.compact.autoCompactTokenLimit ?? Math.floor(contextWindowTokens * 0.65),
     models,
   };
 }
@@ -59,6 +64,7 @@ export function createHarnessModelFromProvider(provider: ModelProvider, modelLab
     if (!value || models.some(item => item.model === value)) continue;
     models.push({ model: value, label: value, provider: provider.id, ...(value === modelLabel ? { isDefault: true } : {}) });
   }
+  const contextWindowTokens = 200_000;
   return {
     registry: new ModelRegistry([provider]),
     model: createModelRef(provider.id, modelLabel),
@@ -66,6 +72,8 @@ export function createHarnessModelFromProvider(provider: ModelProvider, modelLab
     providerLabel: provider.id,
     defaultModel: modelLabel,
     providerId: provider.id,
+    contextWindowTokens,
+    compactTokenLimit: Math.floor(contextWindowTokens * 0.65),
     models,
   };
 }

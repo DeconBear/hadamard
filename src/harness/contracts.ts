@@ -115,9 +115,13 @@ export interface HarnessCheckpointSummary {
 }
 
 export interface HarnessEvent<T = unknown> {
+  schemaVersion: 1;
+  sessionId: string;
   taskId: string;
   seq: number;
+  eventSeq: number;
   runId?: string;
+  attempt?: number;
   type: string;
   payload: T;
   at: string;
@@ -169,6 +173,7 @@ export interface HarnessTaskSnapshot {
   session: HarnessSession;
   runs: HarnessRun[];
   events: HarnessEvent[];
+  eventsTruncated?: boolean;
   diff?: HarnessDiff;
   checkpoints?: HarnessCheckpointSummary[];
 }

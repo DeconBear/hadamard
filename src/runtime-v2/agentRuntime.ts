@@ -15,6 +15,7 @@ import {
   type RunLimits,
   type RunResult,
   type ToolCallItem,
+  type Usage,
 } from '../core/index.js';
 import {
   EventDispatcher,
@@ -66,6 +67,27 @@ import {
 
 export type AgentInput = string | InputItem | readonly InputItem[];
 
+export interface RuntimeCompactionRequest {
+  readonly runId: string;
+  readonly model: ModelRef;
+  readonly input: readonly InputItem[];
+  readonly signal: AbortSignal;
+  generate(request: ModelRequest, context: ModelCallContext): Promise<ModelResponse>;
+}
+
+export interface RuntimeCompactionResult {
+  readonly changed: boolean;
+  readonly input: readonly InputItem[];
+  readonly usage?: Usage;
+  readonly beforeTokens: number;
+  readonly afterTokens: number;
+  readonly summarySource?: 'model' | 'fallback';
+}
+
+export interface RuntimeContextCompactor {
+  compact(request: RuntimeCompactionRequest): Promise<RuntimeCompactionResult>;
+}
+
 export interface RunOptions<TContext = unknown> {
   readonly context?: TContext;
   readonly signal?: AbortSignal;
@@ -93,6 +115,7 @@ export interface AgentRuntimeOptions<TContext = unknown> {
   readonly eventSinks?: readonly EventSink[];
   readonly eventFailureMode?: 'throw' | 'isolate';
   readonly checkpointStore?: RunCheckpointStore;
+  readonly contextCompactor?: RuntimeContextCompactor;
   readonly defaultLimits?: Partial<RunLimits>;
   readonly agents?: readonly AgentSpec<any, any>[];
 }
@@ -209,6 +232,7 @@ export class AgentRuntime {
   readonly middlewareRegistry: MiddlewareRegistry;
   private readonly events: EventDispatcher;
   private readonly checkpointStore?: RunCheckpointStore;
+  private readonly contextCompactor?: RuntimeContextCompactor;
   private readonly defaultLimits: RunLimits;
   private readonly runConcurrency: RunConcurrencyGate;
   private readonly agents = new Map<string, AgentSpec<any, any>>();
@@ -238,6 +262,7 @@ export class AgentRuntime {
       failureMode: options.eventFailureMode,
     });
     this.checkpointStore = options.checkpointStore;
+    this.contextCompactor = options.contextCompactor;
     this.defaultLimits = resolveLimits(DEFAULT_LIMITS, options.defaultLimits);
     for (const agent of options.agents ?? []) this.registerAgent(agent);
   }
@@ -620,6 +645,25 @@ export class AgentRuntime {
           throw new RunError(`Agent "${agent.id}" does not declare a model and no default model exists.`, {
             code: 'MODEL_REQUIRED', runId: state.runId, phase: 'model_call',
           });
+        }
+        if (this.contextCompactor) {
+          const compacted = await this.contextCompactor.compact({
+            runId: state.runId,
+            model,
+            input: state.transcript,
+            signal,
+            generate: (compactionRequest, compactionContext) => this.models.generate(compactionRequest, compactionContext),
+          });
+          if (compacted.changed) {
+            if (compacted.usage) usage.add(compacted.usage);
+            await update({ transcript: compacted.input });
+            await emit('conversation.compacted', {
+              turn: state.turn,
+              beforeTokens: compacted.beforeTokens,
+              afterTokens: compacted.afterTokens,
+              summarySource: compacted.summarySource ?? 'model',
+            });
+          }
         }
         const request = this.createModelRequest(agent, model, state.transcript, limits);
         await emit('model.requested', { turn: state.turn + 1, model });

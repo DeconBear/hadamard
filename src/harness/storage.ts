@@ -11,6 +11,15 @@ export class HarnessStorageConflictError extends Error {
   }
 }
 
+export class HarnessStorageCorruptionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'HarnessStorageCorruptionError';
+  }
+}
+
+export const HARNESS_STORAGE_VERSION = 1;
+
 export interface HarnessStorageOptions {
   filePath: string;
 }
@@ -24,9 +33,13 @@ function json<T>(value: T): string {
   return JSON.stringify(value);
 }
 
-function parseJson<T>(value: string | null | undefined, fallback: T): T {
+function parseJson<T>(value: string | null | undefined, fallback: T, context = 'stored JSON'): T {
   if (!value) return fallback;
-  try { return JSON.parse(value) as T; } catch { return fallback; }
+  try {
+    return JSON.parse(value) as T;
+  } catch (error) {
+    throw new HarnessStorageCorruptionError('Could not read ' + context + ': ' + (error instanceof Error ? error.message : String(error)));
+  }
 }
 
 function nowIso(): string {
@@ -43,13 +56,23 @@ export class HarnessStorage {
     await mkdir(path.dirname(options.filePath), { recursive: true });
     const driver = await nodeSqliteDriverFactory.open(options.filePath);
     const storage = new HarnessStorage(driver, options.filePath);
-    storage.migrate();
-    return storage;
+    try {
+      storage.migrate();
+      return storage;
+    } catch (error) {
+      driver.close();
+      throw error;
+    }
   }
 
   get path(): string { return this.filePath; }
 
   private migrate(): void {
+    const versionRow = this.driver.prepare('PRAGMA user_version').get();
+    const version = Number(versionRow?.user_version ?? 0);
+    if (version > HARNESS_STORAGE_VERSION) {
+      throw new HarnessStorageCorruptionError('Harness database version ' + version + ' is newer than supported version ' + HARNESS_STORAGE_VERSION + '.');
+    }
     this.driver.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA foreign_keys = ON;
@@ -116,6 +139,7 @@ export class HarnessStorage {
       CREATE INDEX IF NOT EXISTS harness_tasks_updated ON harness_tasks(updated_at DESC);
       CREATE INDEX IF NOT EXISTS harness_runs_task ON harness_runs(task_id, attempt);
       CREATE INDEX IF NOT EXISTS harness_events_task ON harness_events(task_id, seq);
+      PRAGMA user_version = 1;
     `);
   }
 
@@ -145,7 +169,10 @@ export class HarnessStorage {
     const session = this.getSession(sessionId);
     if (!session) return { items: [], revision: 0 };
     const rows = this.driver.prepare('SELECT item_json FROM harness_session_items WHERE session_id = ? ORDER BY seq').all(sessionId);
-    return { items: rows.map(row => parseJson(String(row.item_json), null as unknown)).filter(item => item !== null), revision: session.revision };
+    return {
+      items: rows.map(row => parseJson(String(row.item_json), null as unknown, 'session ' + sessionId + ' item')),
+      revision: session.revision,
+    };
   }
 
   appendSessionItems(sessionId: string, items: readonly unknown[], expectedRevision: number): number {
@@ -233,28 +260,61 @@ export class HarnessStorage {
 
   loadRunState<T = unknown>(runId: string): T | null {
     const row = this.driver.prepare('SELECT state_json FROM harness_run_states WHERE run_id = ?').get(runId);
-    return row ? parseJson<T | null>(String(row.state_json), null) : null;
+    return row ? parseJson<T | null>(String(row.state_json), null, 'run state ' + runId) : null;
   }
 
   deleteRunState(runId: string): void {
     this.driver.prepare('DELETE FROM harness_run_states WHERE run_id = ?').run(runId);
   }
 
-  appendEvent(input: { taskId: string; runId?: string; type: string; payload: unknown; at?: string }): HarnessEvent {
+  appendEvent(input: { taskId: string; sessionId?: string; attempt?: number; runId?: string; type: string; payload: unknown; at?: string }): HarnessEvent {
     return this.driver.transaction(() => {
       const last = this.driver.prepare('SELECT COALESCE(MAX(seq), 0) AS seq FROM harness_events WHERE task_id = ?').get(input.taskId);
       const seq = Number(last?.seq ?? 0) + 1;
       const at = input.at ?? nowIso();
+      const sessionId = input.sessionId ?? String(this.driver.prepare('SELECT session_id FROM harness_tasks WHERE id = ?').get(input.taskId)?.session_id ?? '');
+      if (!sessionId) throw new HarnessStorageConflictError('Cannot append an event for an unknown task: ' + input.taskId);
       this.driver.prepare('INSERT INTO harness_events (task_id, seq, run_id, type, payload_json, created_at) VALUES (?,?,?,?,?,?)')
         .run(input.taskId, seq, input.runId ?? null, input.type, json(input.payload ?? null), at);
-      return { taskId: input.taskId, seq, ...(input.runId ? { runId: input.runId } : {}), type: input.type, payload: input.payload ?? null, at };
+      return {
+        schemaVersion: 1,
+        sessionId,
+        taskId: input.taskId,
+        seq,
+        eventSeq: seq,
+        ...(input.attempt !== undefined ? { attempt: input.attempt } : {}),
+        ...(input.runId ? { runId: input.runId } : {}),
+        type: input.type,
+        payload: input.payload ?? null,
+        at,
+      };
     });
   }
 
-  listEvents(taskId: string, afterSeq = 0): HarnessEvent[] {
-    return this.driver.prepare('SELECT * FROM harness_events WHERE task_id = ? AND seq > ? ORDER BY seq').all(taskId, afterSeq).map(row => ({
-      taskId: String(row.task_id), seq: Number(row.seq), ...(row.run_id ? { runId: String(row.run_id) } : {}), type: String(row.type),
-      payload: parseJson(row.payload_json as string, null), at: String(row.created_at),
+  countEvents(taskId: string): number {
+    return Number(this.driver.prepare('SELECT COUNT(*) AS count FROM harness_events WHERE task_id = ?').get(taskId)?.count ?? 0);
+  }
+
+  listEvents(taskId: string, afterSeq = 0, limit?: number): HarnessEvent[] {
+    const boundedLimit = limit === undefined ? undefined : Math.max(1, Math.min(10_000, Math.floor(limit)));
+    const after = Math.max(0, Math.floor(afterSeq));
+    const select = 'SELECT e.*, t.session_id, r.attempt FROM harness_events e JOIN harness_tasks t ON t.id = e.task_id LEFT JOIN harness_runs r ON r.id = e.run_id';
+    const rows = boundedLimit === undefined
+      ? this.driver.prepare(select + ' WHERE e.task_id = ? AND e.seq > ? ORDER BY e.seq').all(taskId, after)
+      : after > 0
+        ? this.driver.prepare(select + ' WHERE e.task_id = ? AND e.seq > ? ORDER BY e.seq LIMIT ?').all(taskId, after, boundedLimit)
+        : this.driver.prepare(select + ' WHERE e.task_id = ? ORDER BY e.seq DESC LIMIT ?').all(taskId, boundedLimit).reverse();
+    return rows.map(row => ({
+      schemaVersion: 1 as const,
+      sessionId: String(row.session_id),
+      taskId: String(row.task_id),
+      seq: Number(row.seq),
+      eventSeq: Number(row.seq),
+      ...(row.attempt !== null && row.attempt !== undefined ? { attempt: Number(row.attempt) } : {}),
+      ...(row.run_id ? { runId: String(row.run_id) } : {}),
+      type: String(row.type),
+      payload: parseJson(row.payload_json as string, null, 'event ' + taskId + '#' + Number(row.seq)),
+      at: String(row.created_at),
     }));
   }
 }

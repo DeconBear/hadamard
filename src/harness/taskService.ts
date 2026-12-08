@@ -108,11 +108,13 @@ export class HarnessTaskService {
     const task = this.getTask(taskId);
     const session = this.options.storage.getSession(task.sessionId);
     if (!session) throw new HarnessNotFoundError('Session not found: ' + task.sessionId);
+    const events = this.options.storage.listEvents(taskId, 0, 2_000);
     return {
       task,
       session,
       runs: this.options.storage.listRuns(taskId),
-      events: this.options.storage.listEvents(taskId),
+      events,
+      eventsTruncated: this.options.storage.countEvents(taskId) > events.length,
     };
   }
 
@@ -204,7 +206,8 @@ export class HarnessTaskService {
       await this.failRun(taskId, run.id, failure);
       throw failure;
     }
-    const handle = this.options.engine.runtime.stream(this.options.engine.agentFor(selectedModel), runInput, {
+    const agent = await this.options.engine.refreshAgent(selectedModel);
+    const handle = this.options.engine.runtime.stream(agent, runInput, {
       runId: run.id,
       sessionId: task.sessionId,
       tenantId: 'local',
@@ -299,7 +302,7 @@ export class HarnessTaskService {
     delete resumedRun.approval;
     this.options.storage.updateRun(resumedRun);
     this.updateTaskStatus(task, 'running');
-    this.options.engine.agentFor(run.model ?? task.model);
+    this.options.engine.agentForState(state, run.model ?? task.model);
     const handle = await this.resumeRuntime(task, resumedRun, state, [decision]);
     this.trackActive(taskId, resumedRun.id, handle);
     this.emit(taskId, 'run.resumed', { runId: run.id }, run.id);
@@ -314,7 +317,7 @@ export class HarnessTaskService {
     if (!run) throw new HarnessNotFoundError('Run not found: ' + task.currentRunId);
     const state = this.options.storage.loadRunState<SerializedRunState>(run.id);
     if (!state) throw new HarnessConflictError('No resumable run state was found.');
-    this.options.engine.agentFor(run.model ?? task.model);
+    this.options.engine.agentForState(state, run.model ?? task.model);
     run.status = 'running';
     this.options.storage.updateRun(run);
     this.updateTaskStatus(task, 'running');
@@ -660,7 +663,16 @@ export class HarnessTaskService {
   }
 
   private emit(taskId: string, type: string, payload: unknown, runId?: string): HarnessEvent {
-    const event = this.options.storage.appendEvent({ taskId, ...(runId ? { runId } : {}), type, payload });
+    const task = this.getTask(taskId);
+    const attempt = runId ? this.options.storage.getRun(runId)?.attempt : undefined;
+    const event = this.options.storage.appendEvent({
+      taskId,
+      sessionId: task.sessionId,
+      ...(attempt !== undefined ? { attempt } : {}),
+      ...(runId ? { runId } : {}),
+      type,
+      payload,
+    });
     for (const listener of this.listeners) {
       try { listener(event); } catch { /* one broken SSE client must not break the run */ }
     }

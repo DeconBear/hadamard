@@ -32,6 +32,10 @@ function parseArgs(argv: readonly string[]): Args {
     else if (arg === '--open') args.open = true;
     else if (arg === '--web' || arg === '--server') continue;
     else if (arg === '--help' || arg === '-h') args.help = true;
+    else if (arg && !arg.startsWith('-') && !args.workdirExplicit) {
+      args.workdir = path.resolve(arg);
+      args.workdirExplicit = true;
+    } else throw new Error('Unknown argument: ' + String(arg));
   }
   return args;
 }
