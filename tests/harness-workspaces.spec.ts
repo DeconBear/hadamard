@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -135,6 +135,34 @@ describe('Harness workspaces and models', () => {
       provider: new ScriptedProvider([textResponse('unused')]),
       providerModel: 'fake-model',
     })).rejects.toThrow(/Legacy workspace data migration failed/);
+  });
+
+  it('migrates a database addressed by a path alias before realpath resolution', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'harness-workspace-alias-'));
+    dirs.push(root);
+    const workspace = path.join(root, 'project');
+    const alias = path.join(root, 'alias');
+    await mkdir(workspace, { recursive: true });
+    await symlink(workspace, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    const legacyDir = path.join(root, createHash('sha1').update(alias).digest('hex').slice(0, 12));
+    await mkdir(legacyDir, { recursive: true });
+    const legacy = await HarnessStorage.open({ filePath: path.join(legacyDir, 'harness.sqlite') });
+    const session = legacy.createSession({ id: 'session_alias', title: 'alias', workspace });
+    const at = new Date().toISOString();
+    legacy.createTask({
+      id: 'task_alias', sessionId: session.id, title: 'alias task', goal: 'alias task', workspace,
+      permissionMode: 'default', status: 'completed', verification: { commands: [], required: false },
+      verificationStatus: 'not_required', createdAt: at, updatedAt: at,
+    });
+    legacy.close();
+    const manager = await HarnessWorkspaceManager.open({
+      initialWorkspace: alias,
+      dataDir: root,
+      provider: new ScriptedProvider([textResponse('unused')]),
+      providerModel: 'fake-model',
+    });
+    expect(manager.state().tasks.map(task => task.id)).toContain('task_alias');
+    await manager.close();
   });
 
   it('remembers the last workspace and reopens it on the next local launch', async () => {

@@ -114,7 +114,7 @@ export class HarnessWorkspaceManager {
     if (!stack) {
       let pending = this.stacks.get(key);
       if (!pending) {
-        pending = this.createStack(workspacePath, key);
+        pending = this.createStack(workspacePath, key, input);
         this.stacks.set(key, pending);
         pending.catch(() => this.stacks.delete(key));
       }
@@ -145,12 +145,12 @@ export class HarnessWorkspaceManager {
     return stack;
   }
 
-  private async createStack(workspacePath: string, key: string): Promise<WorkspaceStack> {
+  private async createStack(workspacePath: string, key: string, legacyInput?: string): Promise<WorkspaceStack> {
     const dataDir = path.join(this.rootDir, 'workspaces', createHash('sha1').update(key).digest('hex').slice(0, 16));
     const artifactsDir = path.join(dataDir, 'artifacts');
     await mkdir(dataDir, { recursive: true });
     try {
-      await migrateLegacyWorkspaceData(this.rootDir, workspacePath, dataDir);
+      await migrateLegacyWorkspaceData(this.rootDir, workspacePath, dataDir, legacyInput);
     } catch (error) {
       throw new Error('Legacy workspace data migration failed: ' + (error instanceof Error ? error.message : String(error)));
     }
@@ -269,16 +269,20 @@ function expandWorkspaceInput(input: string): string {
 }
 
 /** Migrate the pre-workspace-manager single-workspace data directory (0.1 layout). */
-async function migrateLegacyWorkspaceData(rootDir: string, workspacePath: string, dataDir: string): Promise<void> {
+async function migrateLegacyWorkspaceData(rootDir: string, workspacePath: string, dataDir: string, legacyInput?: string): Promise<void> {
   const target = path.join(dataDir, 'harness.sqlite');
   try {
     const info = await stat(target);
     if (info.isFile()) return;
   } catch { /* no new database yet */ }
-  const legacyKeys = [
-    createHash('sha1').update(path.resolve(workspacePath)).digest('hex').slice(0, 12),
-    createHash('sha1').update(workspaceKey(workspacePath)).digest('hex').slice(0, 12),
-  ];
+  const aliases = new Set([
+    path.resolve(workspacePath),
+    ...(legacyInput ? [path.resolve(expandWorkspaceInput(legacyInput))] : []),
+  ]);
+  const legacyKeys = [...aliases].flatMap(alias => [
+    createHash('sha1').update(alias).digest('hex').slice(0, 12),
+    createHash('sha1').update(workspaceKey(alias)).digest('hex').slice(0, 12),
+  ]);
   let migrationError: unknown;
   for (const legacyKey of new Set(legacyKeys)) {
     const legacyDir = path.join(rootDir, legacyKey);
