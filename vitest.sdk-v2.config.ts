@@ -22,6 +22,7 @@ export default defineConfig({
       'tests/profiles-v2.spec.ts',
       'tests/compat-provider-runtime.spec.ts',
       'tests/sdk-v2-coverage.spec.ts',
+      'tests/sdk-v2-recovery-compaction.spec.ts',
     ],
     coverage: {
       enabled: true,
