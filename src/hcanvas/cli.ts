@@ -20,7 +20,9 @@ import { AGENT_SCHEMAS, SCENE_EXAMPLE } from './agentSchemas.js';
 import { getComposeTemplate, listComposeTemplates } from './composeTemplates.js';
 import { discoverExtensions, findExtension, installExtension, setExtensionEnabled, setExtensionTrusted, uninstallProjectExtension } from './extensions/loader.js';
 import { installLocalTarballExtension, installNpmExtension } from './extensions/npmInstaller.js';
-import { parseAgentTarget, type HcAgentTarget } from './agent/targetTypes.js';
+import { runHcanvasAgentCommand } from './agent/cliCommands.js';
+import { HcanvasCliJournal } from './audit/cliJournal.js';
+import { runHcanvasAuditCommand, runHcanvasAuditLocal } from './audit/cliCommands.js';
 
 interface ParsedArgs {
   positionals: string[];
@@ -34,6 +36,8 @@ interface Connection {
 
 if (!process.env.HCANVAS_HOME) process.env.HCANVAS_HOME = resolveDataRootSync();
 const DEFAULT_WORKSPACE = process.env.HCANVAS_HOME || path.join(os.homedir(), '.hcanvas');
+let activeCliRequestId = '';
+let activeCliActor = 'cli';
 
 function usage(): string {
   return [
@@ -78,6 +82,10 @@ function usage(): string {
     '  hcanvas sessions create [doc] [--actor <name>]',
     '  hcanvas sessions heartbeat <sessionId> [--doc <id>] [--page <id>] [--block <id>]',
     '  hcanvas sessions delete <sessionId>',
+    '  hcanvas audit list [--source <source>] [--action <name>] [--status <status>] [--doc <id>] [--task <id>] [--limit <n>]',
+    '  hcanvas audit show <operationId>',
+    '  hcanvas audit local [--status <status>] [--limit <n>]',
+    '  hcanvas audit export --out <file.jsonl> [--include-local]',
   '  hcanvas extension list [--user|--project] [--json]',
   '  hcanvas extension info <id> [--json]',
   '  hcanvas extension install <@scope/name@version> [--user|--project] [--overwrite] [--registry <url>]',
@@ -173,7 +181,13 @@ async function findConnection(args: ParsedArgs): Promise<Connection> {
 }
 
 function headers(conn: Connection): Record<string, string> {
-  return { 'x-hcanvas-token': conn.token, 'content-type': 'application/json' };
+  return {
+    'x-hcanvas-token': conn.token,
+    'content-type': 'application/json',
+    'x-hcanvas-client': 'cli',
+    'x-hcanvas-actor': activeCliActor,
+    ...(activeCliRequestId ? { 'x-hcanvas-request-id': activeCliRequestId } : {}),
+  };
 }
 
 async function request<T>(conn: Connection, pathname: string, init: RequestInit = {}): Promise<T> {
@@ -547,63 +561,8 @@ async function doctorCommand(args: ParsedArgs, pretty: boolean): Promise<void> {
   print({ ok: checks.every(check => check.ok === true || check.required !== true), workspace, dataRoot: resolveDataRootSync(), checks }, pretty);
 }
 
-async function agentTargetOptions(args: ParsedArgs): Promise<{ target?: HcAgentTarget; session?: string; selectionId?: string; activate: boolean }> {
-  const rawTarget = flagString(args, 'target');
-  let target: HcAgentTarget | undefined;
-  if (rawTarget) {
-    const raw = rawTarget.startsWith('@') ? await readTextInput(rawTarget.slice(1), 'Agent target') : rawTarget.trimStart().startsWith('{') ? rawTarget : await readTextInput(rawTarget, 'Agent target');
-    let parsed: unknown;
-    try { parsed = JSON.parse(raw); } catch { throw new Error('Agent target must be valid JSON. Use Copy target or pass a target JSON file.'); }
-    target = parseAgentTarget(parsed);
-  }
-  const explicitSession = flagString(args, 'session') || process.env.HCANVAS_SESSION;
-  if (explicitSession && target?.windowSessionId && explicitSession !== target.windowSessionId) throw new Error('--session and target.windowSessionId must match');
-  const explicitSelection = flagString(args, 'selection');
-  if (explicitSelection && target?.selection && explicitSelection !== target.selection.id) throw new Error('--selection and target.selection.id must match');
-  const activate = flagBool(args, 'activate');
-  if (activate && !target) throw new Error('--activate requires --target');
-  return { ...(target ? { target } : {}), ...(explicitSession || target?.windowSessionId ? { session: explicitSession || target?.windowSessionId } : {}), ...(explicitSelection || target?.selection ? { selectionId: explicitSelection || target?.selection?.id } : {}), activate };
-}
-
-async function agentCommand(conn: Connection, args: ParsedArgs, pretty: boolean): Promise<void> {
-  const action = args.positionals[1];
-  if (action === 'windows') { print(await request(conn, '/api/agent/windows'), pretty); return; }
-  const options = await agentTargetOptions(args);
-  const rawTimeout = flagString(args, 'timeout');
-  const timeoutMs = rawTimeout === undefined ? 20000 : Number(rawTimeout);
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('--timeout must be a positive number of milliseconds');
-  if (action === 'tree') {
-    const tree: Record<string, unknown> = {};
-    for (const key of ['role', 'name', 'cellId', 'pageId', 'blockId', 'cursor']) {
-      const value = flagString(args, key);
-      if (value !== undefined) tree[key] = value;
-    }
-    if (options.target && tree.pageId && tree.pageId !== options.target.page.id) throw new Error('--page and target.page.id must match');
-    if (options.target?.cell && tree.cellId && tree.cellId !== options.target.cell.id) throw new Error('--cellId and target.cell.id must match');
-    if (options.target?.block && tree.blockId && tree.blockId !== options.target.block.id) throw new Error('--blockId and target.block.id must match');
-    const rawLimit = flagString(args, 'limit');
-    if (rawLimit !== undefined) {
-      const limit = Number(rawLimit);
-      if (!Number.isFinite(limit) || limit <= 0) throw new Error('--limit must be a positive number');
-      tree.limit = limit;
-    }
-    const visible = flagString(args, 'visible');
-    if (visible !== undefined) tree.visible = visible === 'true' || visible === '1';
-    print(await request(conn, '/api/agent/requests', { method: 'POST', body: JSON.stringify({ kind: 'tree', ...(options.session ? { session: options.session } : {}), timeoutMs, tree, ...(options.activate ? { activate: true } : {}), ...(options.target ? { target: options.target } : {}) }) }), pretty);
-    return;
-  }
-  if (action === 'run') {
-    const file = flagString(args, 'file');
-    if (!file) throw new Error('agent run requires --file <script.js|->');
-    const code = await readTextInput(file, 'Agent code');
-    print(await request(conn, '/api/agent/requests', { method: 'POST', body: JSON.stringify({ kind: 'run', ...(options.session ? { session: options.session } : {}), ...(options.selectionId ? { selectionId: options.selectionId } : {}), timeoutMs, code, ...(options.activate ? { activate: true } : {}), ...(options.target ? { target: options.target } : {}) }) }), pretty);
-    return;
-  }
-  throw new Error('Unknown agent command: ' + (action || '(missing)') + ' (expected tree, run, or windows)');
-}
-
-async function main(argv: string[]): Promise<void> {
-  const args = parseArgs(argv);
+async function dispatch(args: ParsedArgs): Promise<void> {
+  activeCliActor = flagString(args, 'actor') || process.env.HCANVAS_ACTOR || 'cli';
   if (flagBool(args, 'help') || flagBool(args, 'h') || args.positionals.length === 0) {
     process.stdout.write(usage() + '\n');
     return;
@@ -658,9 +617,11 @@ async function main(argv: string[]): Promise<void> {
     }
     throw new Error('Unknown template command: ' + sub + ' (expected list)');
   }
+  if (command === 'audit' && sub === 'local') { await runHcanvasAuditLocal(args, pretty, print); return; }
   const conn = await findConnection(args);
   const actor = flagString(args, 'actor') || process.env.HCANVAS_ACTOR || 'cli';
-  if (command === 'agent') { await agentCommand(conn, args, pretty); return; }
+  if (command === 'agent') { await runHcanvasAgentCommand(conn, args, pretty, request, print); return; }
+  if (command === 'audit') { await runHcanvasAuditCommand(conn, args, pretty, request, print); return; }
   if (command === 'assets' || command === 'asset') { await assetCommand(conn, args, pretty); return; }
 
   if (command === 'status') {
@@ -1006,6 +967,20 @@ async function main(argv: string[]): Promise<void> {
     throw new Error('Unknown sessions command: ' + sub);
   }
   throw new Error('Unknown command: ' + command);
+}
+
+async function main(argv: string[]): Promise<void> {
+  const args = parseArgs(argv);
+  const journal = new HcanvasCliJournal();
+  const started = await journal.start(argv, workspacePath(args));
+  activeCliRequestId = started.requestId;
+  try {
+    await dispatch(args);
+    await journal.settle(started, process.exitCode ? 'failed' : 'succeeded');
+  } catch (error) {
+    await journal.settle(started, 'failed', error);
+    throw error;
+  }
 }
 
 main(process.argv.slice(2)).catch(error => {

@@ -3,7 +3,7 @@ const CONTENT_KEY = /^(?:prompt|code|body|content|html|markdown|source|svg|scrip
 const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/giu;
 const URL_CREDENTIAL = /\b(https?:\/\/)[^\s/@:]+:[^\s/@]+@/giu;
 const TOKEN_QUERY = /([?&](?:token|api[_-]?key|key|access_token)=)[^\s&]+/giu;
-const KEY_ASSIGNMENT = /\b((?:api[_-]?key|access[_-]?token|auth[_-]?token|password|secret)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/giu;
+const KEY_ASSIGNMENT = /\b((?:api[_-]?key|access[_-]?token|auth[_-]?token|token|password|secret)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/giu;
 
 export function redactAuditText(value: unknown, maxLength = 500): string {
   const text = String(value ?? '');

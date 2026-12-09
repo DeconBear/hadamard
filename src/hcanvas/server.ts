@@ -15,7 +15,6 @@ import {
   HcValidationError,
 } from './store.js';
 import type { HcBlock, HcDocument, HcOp, HcPage, HcPagePreset } from './types.js';
-import { resolveLlmConfig, runAgentChat, type AgentChatMessage } from './agentChat.js';
 import { cloudSyncFolder, workspaceInfo } from './workspace.js';
 import { discoverPlugins, readPluginSource, setPluginEnabled } from './pluginLoader.js';
 import { installPluginManifest, listGallerySamples, uninstallProjectPlugin } from './pluginGallery.js';
@@ -36,13 +35,17 @@ import { HCANVAS_VERSION } from './version.js';
 import { HcAgentRequestBroker, HcAgentRequestError } from './agent/requestBroker.js';
 import type { HcAgentWindowResult } from './agent/agentProtocol.js';
 import { parseAgentTarget } from './agent/targetTypes.js';
-
+import { HcanvasAuditStore } from './audit/store.js';
+import { beginHcanvasHttpAudit, captureHcanvasHttpAuditResponse, enrichHcanvasHttpAuditBody, rejectHcanvasHttpAudit } from './audit/http.js';
+import { handleHcanvasAuditRoutes } from './audit/routes.js';
+import { handleLegacyAgentRoutes } from './agent/legacyRoutes.js';
 export interface HcServerOptions {
   workspace: string;
   host?: string;
   port?: number;
   staticDir?: string;
   token?: string;
+  runtimeConfigHome?: string;
 }
 
 export interface HcServer {
@@ -50,6 +53,7 @@ export interface HcServer {
   token: string;
   port: number;
   store: HcStore;
+  audit: HcanvasAuditStore;
   close(): Promise<void>;
 }
 
@@ -63,6 +67,7 @@ function enqueueExport<T>(task: () => Promise<T>): Promise<T> {
 }
 
 function json(res: ServerResponse, status: number, payload: unknown): void {
+  captureHcanvasHttpAuditResponse(res, status, payload);
   const body = JSON.stringify(payload);
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(body);
@@ -86,7 +91,9 @@ async function readBody(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
-    return parsed as Record<string, unknown>;
+    const body = parsed as Record<string, unknown>;
+    enrichHcanvasHttpAuditBody(req, body);
+    return body;
   } catch {
     throw new HcValidationError('Invalid JSON body');
   }
@@ -184,6 +191,10 @@ function escapeJsonForHtml(value: unknown): string {
 export async function startHcanvasServer(options: HcServerOptions): Promise<HcServer> {
   const store = new HcStore(options.workspace);
   await store.init();
+  const audit = await HcanvasAuditStore.open({
+    workspace: options.workspace,
+    ...(options.runtimeConfigHome || process.env.VITEST ? { configHome: options.runtimeConfigHome || path.join(options.workspace, '.runtime-config') } : {}),
+  });
   const files = new HcFileService(options.workspace);
   await files.init();
   const assets = new HcAssetService(options.workspace);
@@ -226,9 +237,11 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         const rawAssetPathToken = pathname.match(/^\/api\/assets\/raw\/([^/]+)\//)?.[1];
         const isViewerInstancePath = /^\/api\/extension-views\/[^/]+\/(entry|assets)(?:\/|$)/.test(pathname);
         if (provided !== token && rawPathToken !== token && rawAssetPathToken !== assets.urlToken && !(pathname.startsWith('/api/files/raw/') && cookieToken === token) && !(pathname.startsWith('/api/assets/raw/') && cookieToken === assets.urlToken) && !isViewerInstancePath) {
+          rejectHcanvasHttpAudit({ req, store: audit, workspace: options.workspace, url });
           json(res, 401, { error: 'Unauthorized' });
           return;
         }
+        beginHcanvasHttpAudit({ req, res, store: audit, workspace: options.workspace, url });
       }
       if (pathname === '/' || pathname === '/index.html') {
         let html: string;
@@ -756,26 +769,8 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         }
         return;
       }
-      if (pathname === '/api/agent/status' && req.method === 'GET') {
-        const config = await resolveLlmConfig(store.root);
-        json(res, 200, { ok: true, configured: Boolean(config), model: config?.model || null, baseUrl: config?.baseUrl || null, provider: config?.provider || null, source: config?.source || null });
-        return;
-      }
-      if (pathname === '/api/agent/chat' && req.method === 'POST') {
-        const body = await readBody(req);
-        const messages = Array.isArray(body.messages) ? body.messages.filter(message => message && (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string') as AgentChatMessage[] : [];
-        try {
-          const result = await runAgentChat(store, store.root, {
-            docId: typeof body.docId === 'string' ? body.docId : undefined,
-            pageId: typeof body.pageId === 'string' ? body.pageId : undefined,
-            messages,
-          });
-          json(res, 200, { ok: true, ...result });
-        } catch (error) {
-          json(res, 503, { ok: false, error: error instanceof Error ? error.message : String(error) });
-        }
-        return;
-      }
+      if (handleHcanvasAuditRoutes({ pathname, req, url, res, audit, json })) return;
+      if (await handleLegacyAgentRoutes(pathname, req, res, { store, json, readBody })) return;
       if (pathname === '/api/masters' && req.method === 'GET') {
         json(res, 200, { ok: true, masters: await store.listMasters() });
         return;
@@ -1038,15 +1033,20 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     token,
     port: boundPort,
     store,
+    audit,
     close() {
       if (closePromise) return closePromise;
       closePromise = (async () => {
-        agentRequests.close();
-        await extensionHost.close();
-        await rm(path.join(store.root, 'daemon.json'), { force: true }).catch(() => undefined);
-        const closing = new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-        server.closeAllConnections();
-        await closing;
+        try {
+          agentRequests.close();
+          await extensionHost.close();
+          await rm(path.join(store.root, 'daemon.json'), { force: true }).catch(() => undefined);
+          const closing = new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+          server.closeAllConnections();
+          await closing;
+        } finally {
+          audit.close();
+        }
       })();
       return closePromise;
     },

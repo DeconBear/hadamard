@@ -138,7 +138,7 @@ function qs<T extends Element>(selector: string, root: ParentNode = document): T
 }
 const clientId = genId('client'); const windowSessionId = getWindowSessionId(sessionStorage, boot.workspace || '', () => genId('session'));
 async function api<T = Record<string, unknown>>(pathname: string, init: RequestInit = {}): Promise<T> { if (pathname === '/api/state') pathname += '?session=' + encodeURIComponent(windowSessionId);
-  const headers: Record<string, string> = { 'x-hcanvas-token': boot.token };
+  const headers: Record<string, string> = { 'x-hcanvas-token': boot.token, 'x-hcanvas-client': 'gui', 'x-hcanvas-actor': 'human', 'x-hcanvas-request-id': genId('req'), 'x-hcanvas-window-session': windowSessionId };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   const response = await fetch(pathname, { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) } });
   const text = await response.text();
