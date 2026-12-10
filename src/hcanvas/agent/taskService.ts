@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { InterruptionDecision, SerializedRunState } from '../../runtime-v2/state.js';
 import type { RunHandle } from '../../runtime-v2/agentRuntime.js';
 import type { RunEvent } from '../../events/runEvents.js';
+import type { JsonObject } from '../../core/index.js';
 import type {
   HcAgentApprovalRequest, HcAgentCreateTaskRequest, HcAgentEvent, HcAgentReconcileRequest, HcAgentRun,
   HcAgentRunAccepted, HcAgentSession, HcAgentTask, HcAgentTaskSnapshot, HcAgentTaskStatus,
@@ -34,6 +35,20 @@ export class HcanvasAgentTaskService {
     return { task, session, runs: this.options.storage.listRuns(taskId), events, eventsTruncated: this.options.storage.countEvents(taskId) > events.length };
   }
   events(taskId: string, afterSeq = 0, limit?: number): HcAgentEvent[] { this.getTask(taskId); return this.options.storage.listEvents(taskId, afterSeq, limit); }
+  readArtifact<T>(artifactId: string): { id: string; runId: string; mediaType?: string; name?: string; content: T } | null { return this.options.storage.readArtifact<T>(artifactId); }
+  async previewApproval(taskId: string, interruptionId: string): Promise<unknown> {
+    const task = this.getTask(taskId);
+    const run = task.currentRunId ? this.options.storage.getRun(task.currentRunId) : null;
+    const approval = run?.approval;
+    if (!run || !approval || approval.interruptionId !== interruptionId) throw new Error('Approval preview is not available for this interruption.');
+    if (!approval.toolInput || typeof approval.toolInput !== 'object' || Array.isArray(approval.toolInput)) throw new Error('Approval tool input is not previewable.');
+    const tool = this.options.engine.runtime.tools.resolve(approval.toolName);
+    if (!tool || (approval.toolName !== 'document_apply' && approval.toolName !== 'notebook_apply')) throw new Error('This tool does not support Dry Run preview.');
+    return tool.execute({
+      runId: run.id, callId: 'preview_' + interruptionId, signal: new AbortController().signal,
+      context: { task }, metadata: { hcanvasTaskId: task.id, preview: true },
+    }, { ...approval.toolInput as Record<string, unknown>, dryRun: true, idempotencyKey: undefined });
+  }
 
   createTask(input: HcAgentCreateTaskRequest): HcAgentTask {
     const goal = String(input.goal || '').trim();
@@ -76,7 +91,7 @@ export class HcanvasAgentTaskService {
     const handle = this.options.engine.runtime.stream(agent, runInput, {
       runId: run.id, sessionId: task.sessionId, tenantId: 'local', workspaceId: task.workspace,
       context: { task: running },
-      metadata: { hcanvasTaskId: task.id, hcanvasAttempt: attempt, hcanvasPermissionMode: task.permissionMode },
+      metadata: { hcanvasTaskId: task.id, hcanvasAttempt: attempt, hcanvasPermissionMode: task.permissionMode, hcanvasAgentSpec: agent as unknown as JsonObject },
     });
     this.track(taskId, run.id, handle);
     return { taskId, runId: run.id, attempt, status: 'running' };

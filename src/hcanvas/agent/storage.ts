@@ -82,6 +82,11 @@ export class HcanvasAgentStorage {
       CREATE TABLE IF NOT EXISTS agent_artifacts (
         id TEXT PRIMARY KEY, run_id TEXT NOT NULL, media_type TEXT, name TEXT, content_json TEXT NOT NULL, created_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS agent_tool_results (
+        task_id TEXT NOT NULL, run_id TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+        fingerprint TEXT NOT NULL, result_json TEXT NOT NULL, created_at TEXT NOT NULL,
+        PRIMARY KEY(task_id,run_id,idempotency_key)
+      );
       CREATE INDEX IF NOT EXISTS agent_tasks_updated ON agent_tasks(updated_at DESC);
       CREATE INDEX IF NOT EXISTS agent_runs_task ON agent_runs(task_id,attempt);
       CREATE INDEX IF NOT EXISTS agent_events_task ON agent_events(task_id,seq);
@@ -174,5 +179,14 @@ export class HcanvasAgentStorage {
   readArtifact<T>(id: string): { id: string; runId: string; mediaType?: string; name?: string; content: T } | null {
     const row = this.driver.prepare('SELECT * FROM agent_artifacts WHERE id=?').get(id);
     return row ? { id, runId: String(row.run_id), ...(optional(row.media_type) ? { mediaType: optional(row.media_type) } : {}), ...(optional(row.name) ? { name: optional(row.name) } : {}), content: parse<T>(row.content_json, 'agent artifact') } : null;
+  }
+  idempotentResult<T>(taskId: string, runId: string, key: string, fingerprint: string): { result: T; fingerprint: string } | null {
+    const row = this.driver.prepare('SELECT * FROM agent_tool_results WHERE task_id=? AND run_id=? AND idempotency_key=?').get(taskId, runId, key);
+    if (!row) return null;
+    return { result: parse<T>(row.result_json, 'idempotent tool result'), fingerprint: String(row.fingerprint) };
+  }
+  saveIdempotentResult(input: { taskId: string; runId: string; key: string; fingerprint: string; result: unknown }): void {
+    this.driver.prepare('INSERT INTO agent_tool_results (task_id,run_id,idempotency_key,fingerprint,result_json,created_at) VALUES (?,?,?,?,?,?)').run(
+      input.taskId, input.runId, input.key, input.fingerprint, json(input.result), nowIso());
   }
 }

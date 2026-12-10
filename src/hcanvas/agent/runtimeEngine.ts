@@ -7,6 +7,8 @@ import type { AgentSpec } from '../../core/agent-spec.js';
 import { AnthropicModelProvider, ModelRegistry, OpenAIChatCompatProvider, createModelRef, type ModelProvider } from '../../providers-v2/index.js';
 import type { HcStore } from '../store.js';
 import type { HcanvasAuditStore } from '../audit/store.js';
+import type { HcFileService } from '../fileWorkspace.js';
+import type { HcanvasContentService } from '../contentService.js';
 import { HCANVAS_AGENT_API_VERSION, type HcAgentTask } from './contracts.js';
 import type { HcanvasAgentStorage } from './storage.js';
 import { createHcanvasContextCompactor } from './compaction.js';
@@ -36,6 +38,8 @@ export interface HcanvasAgentEngineOptions {
   store: HcStore;
   audit: HcanvasAuditStore;
   storage: HcanvasAgentStorage;
+  files: HcFileService;
+  content: HcanvasContentService;
   provider?: ModelProvider;
   providerModel?: string;
 }
@@ -60,6 +64,7 @@ function instructions(task: HcAgentTask): string {
     'You are the dedicated Hcanvas Agent. Read before writing and keep changes focused.',
     'Use document_read or workspace_search to inspect content. Never invent a revision.',
     'Use document_apply only with the latest revision and within the authorized scope.',
+    'Use notebook_read and notebook_apply for cell-level Notebook work. Preserve cell IDs and use the returned pageToken or file hash.',
     'Respect the permission mode. Do not attempt writes when read-only.',
     'Do not request arbitrary code execution, shell, network or filesystem access.',
     'Reply in the user language, concise and concrete. Report actual changes and revision.',
@@ -76,7 +81,7 @@ export async function createHcanvasAgentEngine(options: HcanvasAgentEngineOption
   const runtime = new AgentRuntime({
     models: registry,
     defaultModel: createModelRef(options.provider?.id || 'unconfigured', current.model),
-    tools: createHcanvasAgentTools({ store: options.store, audit: options.audit }),
+    tools: createHcanvasAgentTools({ store: options.store, audit: options.audit, storage: options.storage, files: options.files, content: options.content }),
     toolPolicy: createHcanvasToolPolicy(),
     services,
     checkpointStore: new Checkpoints(options.storage),
@@ -91,7 +96,7 @@ export async function createHcanvasAgentEngine(options: HcanvasAgentEngineOption
     const agent: AgentSpec = {
       id, name: 'Hcanvas Agent', description: 'Dedicated scoped Hcanvas document and Notebook agent.',
       instructions: instructions(task), model: createModelRef(current.provider, model),
-      tools: ['document_read', 'document_apply', 'workspace_search'],
+      tools: ['document_list', 'document_read', 'document_apply', 'workspace_search', 'notebook_read', 'notebook_apply'],
       limits: {
         maxTurns: 1000000, runDeadlineMs: 24 * 60 * 60 * 1000, modelCallTimeoutMs: 10 * 60 * 1000,
         toolTimeoutMs: 10 * 60 * 1000, hookTimeoutMs: 30000, maxParallelTools: 1, maxSubagentDepth: 1,
@@ -128,6 +133,13 @@ export async function createHcanvasAgentEngine(options: HcanvasAgentEngineOption
     agentForState(state, task) {
       const existing = agents.get(state.agentId);
       if (existing) return existing;
+      const snapshot = state.metadata.hcanvasAgentSpec;
+      if (snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) && (snapshot as { id?: unknown }).id === state.agentId) {
+        const agent = snapshot as unknown as AgentSpec;
+        agents.set(agent.id, agent);
+        runtime.registerAgent(agent);
+        return agent;
+      }
       return createAgent(task, task.model || current.model, state.agentId);
     },
     status: refresh,

@@ -67,6 +67,13 @@ export async function handleHcanvasAgentRoutes(pathname: string, req: IncomingMe
     req.on('close', () => { clearInterval(timer); unsubscribe(); });
     return true;
   }
+  const artifactMatch = pathname.match(/^\/api\/agent\/artifacts\/(artifact_[A-Za-z0-9]+)$/u);
+  if (artifactMatch && req.method === 'GET') {
+    const artifact = service.readArtifact(artifactMatch[1]!);
+    if (!artifact) throw notFound('Agent artifact not found: ' + artifactMatch[1]);
+    json(res, 200, { ok: true, artifact });
+    return true;
+  }
   const match = pathname.match(/^\/api\/agent\/tasks\/(atask_[A-Za-z0-9]+)(?:\/([A-Za-z_]+))?(?:\/(approval_[A-Za-z0-9_]+))?$/u);
   if (!match) return false;
   const taskId = match[1]!;
@@ -91,6 +98,7 @@ export async function handleHcanvasAgentRoutes(pathname: string, req: IncomingMe
     return true;
   }
   if (action === 'accept' && req.method === 'POST') { json(res, 200, { ok: true, task: service.accept(taskId) }); return true; }
+  if (action === 'preview' && interruptionId && req.method === 'POST') { json(res, 200, { ok: true, preview: await service.previewApproval(taskId, interruptionId) }); return true; }
   if (action === 'reconcile' && req.method === 'POST') {
     const body = await deps.readBody(req);
     if (body.outcome !== 'applied' && body.outcome !== 'not_applied') throw new Error('reconcile outcome must be applied or not_applied');

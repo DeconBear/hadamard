@@ -27,6 +27,7 @@ import { HcAssetService } from './assets.js';
 import { hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, readHcanvasSettingsSync, updateHcanvasSettings, writeHcanvasLanguage } from './dataRoot.js';
 import { isHcanvasAppearance, normalizeHcanvasAppearance } from './appearance.js';
 import { createContentRoutes } from './contentRoutes.js';
+import { createHcanvasContentService } from './contentService.js';
 import { detectAllRuntimes, detectRuntime, probeRuntime } from './runtimes.js';
 import { buildLayoutRead, buildLintReport } from './agentLayout.js';
 import { compactApplyResult } from './agentApply.js';
@@ -58,6 +59,7 @@ export interface HcServer {
   token: string;
   port: number;
   store: HcStore;
+  files: HcFileService;
   audit: HcanvasAuditStore;
   agentTasks: HcanvasAgentTaskService;
   agentEngine: HcanvasAgentEngine;
@@ -202,18 +204,19 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     workspace: options.workspace,
     ...(options.runtimeConfigHome || process.env.VITEST ? { configHome: options.runtimeConfigHome || path.join(options.workspace, '.runtime-config') } : {}),
   });
+  const files = new HcFileService(options.workspace);
+  await files.init();
+  const content = await createHcanvasContentService({ store, files });
   const agentStorage = await HcanvasAgentStorage.open({ filePath: audit.filePath });
   const agentEngine = await createHcanvasAgentEngine({
-    workspace: options.workspace, store, audit, storage: agentStorage,
+    workspace: options.workspace, store, audit, storage: agentStorage, files, content,
     ...(options.agentProvider ? { provider: options.agentProvider, providerModel: options.agentProviderModel } : {}),
   });
   const agentTasks = new HcanvasAgentTaskService({ storage: agentStorage, engine: agentEngine, workspace: options.workspace });
   await agentTasks.recover();
-  const files = new HcFileService(options.workspace);
-  await files.init();
   const assets = new HcAssetService(options.workspace);
   await assets.init();
-  const contentRoutes = await createContentRoutes({ store, files, json, readBody });
+  const contentRoutes = await createContentRoutes({ store, files, content, json, readBody });
   const extensionHost = createExtensionHost({
     workspace: options.workspace,
     version: HCANVAS_VERSION,
@@ -1000,6 +1003,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     token,
     port: boundPort,
     store,
+    files,
     audit,
     agentTasks,
     agentEngine,
