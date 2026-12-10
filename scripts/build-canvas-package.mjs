@@ -28,6 +28,9 @@ async function main() {
   // Copy compiled server code
   await cp(path.join(root, 'dist', 'src', 'hcanvas'), path.join(staging, 'dist', 'src', 'hcanvas'), { recursive: true });
   await cp(path.join(root, 'dist', 'src', 'canvas'), path.join(staging, 'dist', 'src', 'canvas'), { recursive: true });
+  for (const shared of ['core', 'events', 'providers-v2', 'runtime', 'runtime-v2', 'storage-v2']) {
+    await cp(path.join(root, 'dist', 'src', shared), path.join(staging, 'dist', 'src', shared), { recursive: true });
+  }
 
   // Copy static UI
   await cp(path.join(root, 'dist', 'hcanvas'), path.join(staging, 'dist', 'hcanvas'), { recursive: true });

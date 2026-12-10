@@ -82,6 +82,33 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 
 <div class="hc-note"><strong>用 Agent 安装？</strong>让它阅读 README 的 <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> 部分。桌面版和 CLI 是分开安装的：桌面安装包提供 GUI，<code>npm install -g hadamard-canvas</code> 提供 CLI 和桌面启动器。</div>
 
+## 内置 Agent 任务与操作审计
+
+点击顶栏的 **Agent ↗** 即可使用 Hcanvas 内置的受管 Agent，无需启动外部 CLI。可选择**当前页面**、**当前文档**、**工作区**，或已有选区。工作区 Scope 支持按需跨文档搜索，不会把所有文档一次性注入提示词。写入权限分为**只读**、**写入前询问**和**允许范围内编辑**。
+
+任务具有持久 Session/Task/Run 记录，提供流式工具事件、停止、审批预览、恢复、重试和验收。预览通过 Dry Run 生成，不修改文档。写入使用当前 revision，以及页面内容 token 或 `.hnb.md` 文件 hash。Electron 在审批等待时重启，也可以恢复同一审批，避免重复写入。选区的 **Agent ↗** 创建自然语言草稿；**Code** 仍是独立的 Advanced Worker/JavaScript 通道。Library 中的 Agent actions 也会在同一个面板创建受管任务。
+
+内置 Provider 使用 `HCANVAS_LLM_BASE_URL`、`HCANVAS_LLM_API_KEY`、`HCANVAS_LLM_MODEL`，并回退到现有 Hadamard Provider 配置，不依赖外部 Agent Runtime。
+
+受管任务也可通过 CLI 诊断：
+
+~~~bash
+hcanvas agent tasks list --limit 20
+hcanvas agent task show <taskId> --events --after-seq 0 --limit 100
+hcanvas agent task cancel <taskId>
+~~~
+
+每个被服务受理的 CLI、GUI、Agent、扩展和 Bridge 操作，都有结构化审计记录，包括来源、目标、request ID、revision、结果和错误元数据。本地 CLI 调用（包括离线命令和连接失败）另有独立、脱敏的生命周期记录。令牌、API Key、Prompt、代码、完整 Ops 和文档正文不会写入这些日志。
+
+~~~bash
+hcanvas audit list --source cli --limit 20
+hcanvas audit show <operationId>
+hcanvas audit local --limit 20
+hcanvas audit export --out ./hcanvas-audit.jsonl --include-local
+~~~
+
+文档和 Notebook 内容仍保存在 `.hcanvas` 或项目中。活动 Agent Runtime 与审计 SQLite 状态位于用户本地 Hcanvas 配置目录，不放入云同步文档目录。需要可移植记录时使用 `audit export` 导出 JSONL；不要把活动 SQLite/WAL 文件直接复制为备份。
+
 ## 扩展与内核
 
 Hcanvas 扩展是带 `manifest.json` 的 v2 包；内置 Notebook 和三个随应用提供的内核扩展会随安装包一起发布。从工作区的 **Extensions** 打开管理器，可以安装文件夹、按精确版本安装 npm 包、启用/禁用、授予信任或卸载：

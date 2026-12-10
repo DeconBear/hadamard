@@ -44,6 +44,33 @@ async function agentTargetOptions(args: HcAgentCliArgs): Promise<{ target?: HcAg
 export async function runHcanvasAgentCommand(conn: HcAgentCliConnection, args: HcAgentCliArgs, pretty: boolean, request: Request, print: Print): Promise<void> {
   const action = args.positionals[1];
   if (action === 'windows') { print(await request(conn, '/api/agent/windows'), pretty); return; }
+  if (action === 'tasks') {
+    const sub = args.positionals[2] || 'list';
+    if (sub !== 'list') throw new Error('Unknown agent tasks command: ' + sub + ' (expected list)');
+    const limit = flagString(args, 'limit') || '100';
+    print(await request(conn, '/api/agent/tasks?limit=' + encodeURIComponent(limit)), pretty);
+    return;
+  }
+  if (action === 'task') {
+    const sub = args.positionals[2];
+    const taskId = args.positionals[3];
+    if (!taskId) throw new Error('agent task requires a task ID after the action');
+    if (sub === 'show') {
+      const params = new URLSearchParams();
+      const afterSeq = flagString(args, 'after-seq');
+      const limit = flagString(args, 'limit');
+      if (afterSeq) params.set('afterSeq', afterSeq);
+      if (limit) params.set('limit', limit);
+      const snapshot = await request(conn, '/api/agent/tasks/' + encodeURIComponent(taskId));
+      if (flagBool(args, 'events') || afterSeq) {
+        const events = await request(conn, '/api/agent/tasks/' + encodeURIComponent(taskId) + '/events?' + params.toString());
+        print({ snapshot, events }, pretty);
+      } else print(snapshot, pretty);
+      return;
+    }
+    if (sub === 'cancel') { print(await request(conn, '/api/agent/tasks/' + encodeURIComponent(taskId) + '/cancel', { method: 'POST', body: '{}' }), pretty); return; }
+    throw new Error('Unknown agent task command: ' + sub + ' (expected show or cancel)');
+  }
   const options = await agentTargetOptions(args);
   const rawTimeout = flagString(args, 'timeout');
   const timeoutMs = rawTimeout === undefined ? 20000 : Number(rawTimeout);

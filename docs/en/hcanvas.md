@@ -82,6 +82,33 @@ Agent proposals are reviewed in **Proposals**: each card summarizes the operatio
 
 <div class="hc-note"><strong>Installing with an agent?</strong> Point it at the <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> section in the README. The desktop and CLI are separate installs: the desktop installer provides the GUI, while <code>npm install -g hadamard-canvas</code> provides the CLI and launcher.</div>
 
+## Built-in Agent tasks and operation audit
+
+Open **Agent ↗** in the top bar to use the managed Hcanvas Agent instead of starting an external CLI. Choose **Current page**, **Current document**, **Workspace**, or a selection when one is active. Workspace scope enables cross-document search on demand; it does not inject every document into the prompt. Write modes are **Read only**, **Ask before write**, and **Allow edits in scope**.
+
+Tasks have persistent Session/Task/Run records, streaming tool events, Stop, approval previews, resume, retry and Accept changes. Preview uses Dry Run and does not change the document. Writes use the current document revision plus page-content tokens or `.hnb.md` file hashes. If Electron restarts while approval is pending, the same approval can be resumed without replaying the write. Selection **Agent ↗** opens a natural-language draft; **Code** remains the separate advanced Worker/JavaScript path. Library Agent actions start the same managed tasks in this panel.
+
+The built-in provider uses `HCANVAS_LLM_BASE_URL`, `HCANVAS_LLM_API_KEY` and `HCANVAS_LLM_MODEL`, with the existing Hadamard provider settings as fallback. No external Agent runtime is required.
+
+Managed task diagnostics are also available from the CLI:
+
+~~~bash
+hcanvas agent tasks list --limit 20
+hcanvas agent task show <taskId> --events --after-seq 0 --limit 100
+hcanvas agent task cancel <taskId>
+~~~
+
+Every service-accepted CLI, GUI, Agent, extension and Bridge operation has a structured audit record with source, target, request ID, revision, result and error metadata. Local CLI invocations, including offline commands and connection failures, have separate redacted lifecycle records. Tokens, API keys, prompts, code, full operations and document bodies are not written to these logs.
+
+~~~bash
+hcanvas audit list --source cli --limit 20
+hcanvas audit show <operationId>
+hcanvas audit local --limit 20
+hcanvas audit export --out ./hcanvas-audit.jsonl --include-local
+~~~
+
+Documents and Notebook content remain in `.hcanvas` or the project. Active Agent runtime and audit SQLite state lives under the user-local Hcanvas config directory, outside cloud-synced document folders. Use `audit export` for a portable JSONL audit export; do not copy the active SQLite/WAL files as a backup.
+
 ## Extensions and kernels
 
 Hcanvas extensions are v2 packages with a `manifest.json`; built-in Notebook and the three bundled kernel extensions ship with the app. Open **Extensions** from the workspace to install a folder, install an exact npm package, enable/disable, trust, or uninstall:

@@ -19,6 +19,12 @@ import { startHcanvasServer, type HcServer } from './server.js';
 import { initWorkspace, projectWorkspaceDir } from './workspace.js';
 import { listProjects, registerProject, touchProject } from './projectRegistry.js';
 
+async function agentTestOptions(): Promise<{ agentProvider?: import('../providers-v2/index.js').ModelProvider; agentProviderModel?: string }> {
+  if (process.env.HCANVAS_AGENT_FAKE !== '1') return {};
+  const { FakeHcanvasProvider } = await import('./agent/fakeProvider.js');
+  return { agentProvider: new FakeHcanvasProvider(), agentProviderModel: 'fake-model' };
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function argValue(argv: string[], name: string): string | undefined {
@@ -70,7 +76,7 @@ if (!gotLock) {
     await initWorkspace(workspace, project);
     await registerProject(project);
     await touchProject(project);
-    const server = await startHcanvasServer({ workspace, host: '127.0.0.1', port, staticDir });
+    const server = await startHcanvasServer({ workspace, host: '127.0.0.1', port, staticDir, ...(await agentTestOptions()) });
     const window = new BrowserWindow({
       width: 1500,
       height: 940,
@@ -204,7 +210,7 @@ if (!gotLock) {
       if (initialProject) await openProjectWindow(initialProject, Number.isFinite(requestedPort) ? requestedPort : 4319);
       else {
         await initWorkspace(initialWorkspace);
-        const server = await startHcanvasServer({ workspace: initialWorkspace, host: '127.0.0.1', port: Number.isFinite(requestedPort) ? requestedPort : 4319, staticDir });
+        const server = await startHcanvasServer({ workspace: initialWorkspace, host: '127.0.0.1', port: Number.isFinite(requestedPort) ? requestedPort : 4319, staticDir, ...(await agentTestOptions()) });
         const window = new BrowserWindow({
           width: 1500,
           height: 940,

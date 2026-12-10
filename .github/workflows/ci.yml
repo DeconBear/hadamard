@@ -184,6 +184,48 @@ jobs:
       - name: Run Harness desktop E2E
         run: npm run test:harness:desktop:e2e
 
+  hcanvas-agent-e2e:
+    name: Hcanvas managed Agent and desktop E2E
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Ensure the Electron desktop binary is installed
+        run: node node_modules/electron/install.js
+
+      - name: Build Hcanvas and Agent runtime
+        run: npm run build
+
+      - name: Run managed Agent panel E2E
+        run: npm run test:hcanvas:agent-panel:e2e
+
+      - name: Run Library integration E2E
+        run: npm run test:hcanvas:library:e2e
+
+      - name: Run external Agent Bridge E2E
+        run: npm run test:hcanvas:agent-bridge:e2e
+
+      - name: Run Hcanvas desktop E2E
+        run: npm run test:hcanvas:desktop:e2e
+
+      - name: Run managed Agent desktop recovery E2E
+        run: npm run test:hcanvas:agent-desktop:e2e
+
   package-check:
     name: Package Dry Run
     runs-on: ubuntu-latest
