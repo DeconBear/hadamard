@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('hcanvasDesktop', {
   openProject: (projectPath) => ipcRenderer.invoke('hcanvas:open-project', projectPath),
+  openAgent: () => ipcRenderer.invoke('hcanvas:open-agent'),
+  setAgentAlwaysOnTop: (value) => ipcRenderer.invoke('hcanvas:set-agent-always-on-top', value),
   chooseProject: () => ipcRenderer.invoke('hcanvas:choose-project'),
   listProjects: () => ipcRenderer.invoke('hcanvas:list-projects'),
   getDataRoot: () => ipcRenderer.invoke('hcanvas:get-data-root'),

@@ -30,6 +30,8 @@ import type {
   HarnessVerificationStatus,
   HarnessWorkspaceSummary,
 } from '../contracts.js';
+import { bindAgentComposer, type AgentComposerBinding } from '../../ui/agentChat/composer.js';
+import { createAgentToolCard } from '../../ui/agentChat/timeline.js';
 
 declare global {
   interface Window {
@@ -167,15 +169,6 @@ const PERMISSION_LABEL: Record<HarnessPermissionMode, string> = {
   default: 'Default permissions',
   acceptEdits: 'Accept edits',
   bypassPermissions: 'Bypass permissions',
-};
-
-const TOOL_GLYPHS: Record<string, string> = {
-  Read: '▤',
-  Glob: '⌕',
-  Grep: '⌕',
-  Edit: '✎',
-  Write: '✎',
-  Bash: '$',
 };
 
 const AUTHORITATIVE_REFRESH_TYPES = new Set<string>([
@@ -495,6 +488,7 @@ let bootstrapRunning = false;
 let taskLoadFailed = false;
 let retryTimer: number | null = null;
 let actionPending = 0;
+let composer: AgentComposerBinding | null = null;
 let timelineKeySeq = 0;
 let taskListSignature = '';
 let activeTaskLoadGeneration = 0;
@@ -943,14 +937,8 @@ function updateComposerState(): void {
   const loadingTask = selectedTaskId !== null && !snapshot && !taskLoadFailed;
   const failedTask = selectedTaskId !== null && !snapshot && taskLoadFailed;
   const interrupted = status === 'interrupted';
-  const sendBlocked = active || interrupted;
-  dom.stopBtn.classList.toggle('hidden', !active);
-  dom.sendBtn.classList.toggle('hidden', sendBlocked);
-  dom.sendBtn.disabled = busy || loadingTask || failedTask;
-  dom.stopBtn.disabled = busy;
-  if (!task) dom.sendBtn.textContent = 'Create task';
-  else if (draft) dom.sendBtn.textContent = 'Send';
-  else dom.sendBtn.textContent = 'Start run';
+  const sendText = !task ? 'Create task' : draft ? 'Send' : 'Start run';
+  composer?.setState({ active, disabled: busy || loadingTask || failedTask || interrupted, sendText });
   if (failedTask) {
     dom.composerHint.textContent = 'This task could not be loaded — select it in the list to retry.';
   } else if (loadingTask) {
@@ -1161,28 +1149,20 @@ function handleToolStarted(data: Record<string, unknown>): void {
   const name = asString(data.name) ?? 'Tool';
   const callId = asString(data.callId) ?? nextKey('call');
   if (toolCards.has(callId)) return;
-  const item = make('div', 'tl-item tl-tool');
-  const head = make('div', 'tool-head');
-  head.appendChild(make('span', 'tool-glyph', TOOL_GLYPHS[name] ?? '◈'));
-  head.appendChild(make('span', 'tool-name', name));
-  const effect = asString(data.effect);
-  if (effect) head.appendChild(make('span', 'tool-effect', effect));
-  head.appendChild(make('span', 'tool-call', callId.slice(0, 12)));
-  const state = make('span', 'tool-state running', 'running');
-  head.appendChild(state);
-  item.appendChild(head);
-  const body = make('div', 'tool-body hidden');
+  const card = createAgentToolCard(name);
+  card.element.classList.add('tl-item', 'tl-tool');
+  card.state.classList.add('tool-state', 'running');
+  card.body.classList.add('tool-body', 'hidden');
   const inputValue = data.input ?? data.toolInput ?? data.args ?? data.arguments;
   if (inputValue !== undefined && inputValue !== null) {
     const details = make('details', 'tool-input');
     details.appendChild(make('summary', 'tool-input-summary', 'Input'));
     details.appendChild(make('pre', 'tool-input-pre', jsonText(inputValue)));
-    body.appendChild(details);
-    body.classList.remove('hidden');
-    item.appendChild(body);
+    card.body.appendChild(details);
+    card.body.classList.remove('hidden');
   }
-  renderTimelineItem(item, 'tool:' + callId);
-  toolCards.set(callId, { element: item, state, body });
+  renderTimelineItem(card.element, 'tool:' + callId);
+  toolCards.set(callId, { element: card.element, state: card.state, body: card.body });
 }
 
 function handleToolFinished(data: Record<string, unknown>, failed: boolean): void {
@@ -3089,10 +3069,7 @@ function bindEvents(): void {
     preferredModel = dom.taskModelSelect.value;
     renderModelSelects(true);
   });
-  dom.sendBtn.addEventListener('click', () => {
-    void onSend();
-  });
-  dom.stopBtn.addEventListener('click', doStop);
+  composer = bindAgentComposer({ textarea: dom.composerInput, sendButton: dom.sendBtn, stopButton: dom.stopBtn, onSend: () => { void onSend(); }, onStop: doStop });
   dom.resumeBtn.addEventListener('click', doResume);
   dom.retryBtn.addEventListener('click', doRetry);
   dom.acceptBtn.addEventListener('click', doAccept);
@@ -3100,12 +3077,6 @@ function bindEvents(): void {
   dom.composerInput.addEventListener('input', () => {
     autoGrowComposer();
     updateComposerState();
-  });
-  dom.composerInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
-      event.preventDefault();
-      void onSend();
-    }
   });
   dom.taskList.addEventListener('click', handleTaskListClick);
   dom.drawerCloseBtn.addEventListener('click', () => toggleDrawer(false));
@@ -3132,6 +3103,7 @@ function bindEvents(): void {
 }
 
 function init(): void {
+  document.documentElement.dataset.agentTheme = 'harness';
   bindEvents();
   dom.drawer.classList.add('hidden');
   setConnection('connecting', 'Connecting…');

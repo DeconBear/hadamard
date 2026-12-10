@@ -2538,3 +2538,74 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
   .agent-run-config { grid-template-columns: 1fr; }
   .agent-run-config input { grid-column: auto; }
 }
+
+[data-agent-theme] {
+  --agent-accent: #6d5bd0;
+  --agent-panel: #fbfaf7;
+  --agent-surface: #ffffff;
+  --agent-surface-2: #f6f3ec;
+  --agent-border: #e4dfd4;
+  --agent-ink: #1d232e;
+  --agent-muted: #827b6e;
+  --agent-soft: #f0ebff;
+  --agent-error: #b42318;
+}
+[data-agent-theme="harness"] {
+  --agent-accent: #4f46e5;
+  --agent-panel: #ffffff;
+  --agent-surface: #ffffff;
+  --agent-surface-2: #f7f7f8;
+  --agent-border: #e5e7eb;
+  --agent-ink: #18181b;
+  --agent-muted: #71717a;
+  --agent-soft: #eef2ff;
+}
+.agent-tool {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--agent-surface-2);
+  color: var(--agent-muted);
+  font-size: 11px;
+}
+.agent-tool code { color: var(--agent-ink); }
+.agent-tool.success span { color: #0f766e; }
+.agent-tool-body { flex-basis: 100%; }
+
+.hc-agent-panel.is-floating {
+  top: 72px;
+  left: max(16px, calc(100vw - 620px));
+  right: auto;
+  bottom: auto;
+  width: min(590px, calc(100vw - 32px));
+  height: min(760px, calc(100vh - 110px));
+  min-width: 360px;
+  min-height: 320px;
+  max-width: 96vw;
+  max-height: 96vh;
+  resize: both;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+}
+.hc-agent-panel.is-floating .agent-panel-head { cursor: move; touch-action: none; user-select: none; }
+.hc-agent-panel.is-native {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  resize: none;
+}
+.agent-window-pin[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 700px) {
+  .hc-agent-panel.is-floating { top: 52px; left: 0; width: 100vw; height: calc(100vh - 52px); min-width: 0; border-radius: 0; }
+}

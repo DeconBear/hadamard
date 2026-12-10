@@ -114,6 +114,8 @@ declare global {
   interface Window {
     hcanvasDesktop?: {
       openProject: (projectPath?: string) => Promise<{ projectPath: string | null; workspace: string } | null>;
+      openAgent: () => Promise<{ bounds: { x: number; y: number; width: number; height: number }; alwaysOnTop: boolean } | null>;
+      setAgentAlwaysOnTop: (value: boolean) => Promise<{ alwaysOnTop: boolean }>;
       chooseProject: () => Promise<{ projectPath: string | null; workspace: string } | null>;
     chooseDirectory: () => Promise<string | null>;
       chooseRuntimePath?: (kind: 'python' | 'octave' | 'cpp') => Promise<string | null>;
@@ -126,8 +128,7 @@ declare global {
   }
 }
 const boot = JSON.parse(document.getElementById('hc-boot')?.textContent || '{}') as BootConfig;
-applyHcanvasAppearance(boot.appearance);
-startLocalization(boot.language === 'zh' ? 'zh' : 'en');
+applyHcanvasAppearance(boot.appearance); startLocalization(boot.language === 'zh' ? 'zh' : 'en');
 function el<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!element) throw new Error('Missing element #' + id);
@@ -135,8 +136,7 @@ function el<T extends HTMLElement>(id: string): T {
 }
 function qs<T extends Element>(selector: string, root: ParentNode = document): T | null {
   return root.querySelector<T>(selector);
-}
-const clientId = genId('client'); const windowSessionId = getWindowSessionId(sessionStorage, boot.workspace || '', () => genId('session'));
+} const clientId = genId('client'); const windowSessionId = getWindowSessionId(sessionStorage, boot.workspace || '', () => genId('session'));
 async function api<T = Record<string, unknown>>(pathname: string, init: RequestInit = {}): Promise<T> { if (pathname === '/api/state') pathname += '?session=' + encodeURIComponent(windowSessionId);
   const headers: Record<string, string> = { 'x-hcanvas-token': boot.token, 'x-hcanvas-client': 'gui', 'x-hcanvas-actor': 'human', 'x-hcanvas-request-id': genId('req'), 'x-hcanvas-window-session': windowSessionId };
   if (init.body !== undefined) headers['content-type'] = 'application/json';

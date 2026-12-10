@@ -4,6 +4,9 @@ import type { HcAgentTarget } from '../agent/targetTypes.js';
 import type { HcSelectionContext } from '../agent/selectionTypes.js';
 import { agentTargetForPage, agentTargetFromSelection } from './agentTargetResolver.js';
 import { canvasSelectionInput } from './selectionCapture.js';
+import { bindAgentComposer, type AgentComposerBinding } from '../../ui/agentChat/composer.js';
+import { renderAgentTimelineEvent } from '../../ui/agentChat/timeline.js';
+import { installAgentWindowControls, isAgentWindow } from './agentWindow.js';
 
 export const HC_AGENT_DRAFT_EVENT = 'hcanvas:agent-task-draft';
 export const HC_AGENT_OPEN_EVENT = 'hcanvas:agent-open-task';
@@ -24,6 +27,7 @@ const activeStatuses = new Set(['running', 'waiting_approval', 'waiting_reconcil
 
 export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelection(selection: HcSelectionContext, target?: HcAgentTarget): void; close(): void } {
   let root: HTMLElement | null = null;
+  let composer: AgentComposerBinding | null = null;
   let snapshot: HcAgentTaskSnapshot | null = null;
   let draftScope: HcAgentScope | null = null;
   let selectedScope: HcAgentScope['kind'] = 'page';
@@ -98,8 +102,7 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
       if (latest?.approval) rows.push(renderApproval(latest.approval.interruptionId, latest.approval.kind));
       timeline.innerHTML = rows.join('') || '<div class="agent-empty">Waiting for runtime events…</div>';
     }
-    root.querySelector<HTMLButtonElement>('[data-agent-send]')!.textContent = current?.status === 'running' ? 'Stop' : current ? 'Run' : 'Send';
-    root.querySelector<HTMLButtonElement>('[data-agent-send]')!.disabled = busy || current?.status === 'waiting_approval' || current?.status === 'waiting_reconciliation';
+    composer?.setState({ active: current?.status === 'running', disabled: busy || current?.status === 'waiting_approval' || current?.status === 'waiting_reconciliation', sendText: current ? 'Run' : 'Send' });
     root.querySelector<HTMLButtonElement>('[data-agent-accept]')!.classList.toggle('hidden', current?.status !== 'waiting_review');
     root.querySelector<HTMLButtonElement>('[data-agent-resume]')!.classList.toggle('hidden', current?.status !== 'interrupted');
     root.querySelector<HTMLButtonElement>('[data-agent-retry]')!.classList.toggle('hidden', !current || activeStatuses.has(current.status) || current.status === 'waiting_review');
@@ -109,21 +112,7 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     const preview = approvalPreview?.id === interruptionId ? approvalPreview.text : '';
     return '<section class="agent-approval" data-approval="' + esc(interruptionId) + '"><strong>' + (kind === 'reconciliation' ? 'Confirm the interrupted write' : 'Approve this write?') + '</strong><p>Review the operation and current revision before continuing.</p><div class="agent-preview' + (preview ? '' : ' hidden') + '" data-agent-preview>' + esc(preview) + '</div><div class="agent-inline-actions"><button type="button" class="btn tiny" data-agent-preview-btn>Preview</button><button type="button" class="btn tiny primary" data-agent-approve>Approve</button><button type="button" class="btn tiny danger" data-agent-reject>Reject</button></div></section>';
   };
-  const renderEvent = (event: HcAgentEvent): string => {
-    if (event.type === 'run.event') {
-      const payload = event.payload as { type?: string; data?: { type?: string; name?: string; delta?: string; error?: { message?: string } } };
-      const data = payload.data || {};
-      if (payload.type === 'text.delta' && data.delta) return '<article class="agent-message assistant"><p>' + esc(data.delta) + '</p></article>';
-      if (payload.type === 'tool.started') return '<article class="agent-tool"><code>' + esc(data.name || 'tool') + '</code><span>Running</span></article>';
-      if (payload.type === 'tool.completed') return '<article class="agent-tool success"><code>' + esc(data.name || 'tool') + '</code><span>Completed</span></article>';
-      if (payload.type === 'tool.failed' || payload.type === 'run.failed') return '<article class="agent-error">' + esc(data.error?.message || 'Tool failed') + '</article>';
-      return '';
-    }
-    if (event.type === 'run.resumed') return '<div class="agent-status-line">Run resumed</div>';
-    if (event.type === 'recovery.detected') return '<div class="agent-status-line">Recovered runtime state</div>';
-    if (event.type === 'approval.resolved') return '<div class="agent-status-line">Approval resolved</div>';
-    return '';
-  };
+  const renderEvent = (event: HcAgentEvent): string => renderAgentTimelineEvent(event);
   const refresh = async (): Promise<void> => {
     if (!snapshot) { render(); return; }
     try {
@@ -148,17 +137,26 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     select.value = selected;
   };
   const open = (): void => {
+    if (!isAgentWindow() && window.hcanvasDesktop?.openAgent) {
+      void window.hcanvasDesktop.openAgent();
+      return;
+    }
     if (!root) create();
     root!.classList.remove('hidden');
     void loadTasks().then(() => snapshot ? subscribe() : undefined);
     render();
   };
-  const close = (): void => { closeEvents(); root?.classList.add('hidden'); };
+  const close = (): void => {
+    closeEvents();
+    if (isAgentWindow()) window.close();
+    else root?.classList.add('hidden');
+  };
   const openSelection = (selection: HcSelectionContext, target?: HcAgentTarget): void => {
     snapshot = null;
     selectedScope = 'selection';
     closeEvents();
     draftScope = { kind: 'selection', target: target || agentTargetFromSelection(selection, deps.getDocument(), deps.getDocument()?.pages.find(page => page.id === deps.getActivePageId()) || null, deps.session), selection };
+    try { localStorage.setItem('hcanvas.agent.selection.draft', JSON.stringify({ selection, target: draftScope.target })); } catch { /* same-window fallback */ }
     open();
     root?.querySelector<HTMLTextAreaElement>('[data-agent-input]')?.focus();
   };
@@ -171,7 +169,7 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
   };
   const send = (): Promise<void> => runAction(async () => {
     if (snapshot?.task.status === 'running') { await deps.request('/api/agent/tasks/' + snapshot.task.id + '/cancel', { method: 'POST', body: '{}' }); return; }
-    const input = root!.querySelector<HTMLTextAreaElement>('[data-agent-input]')!.value.trim();
+    const input = composer?.value.trim() || '';
     if (!input) throw new Error('Describe what Agent should do first.');
     const model = root!.querySelector<HTMLInputElement>('[data-agent-model]')!.value.trim();
     if (!snapshot) {
@@ -180,7 +178,7 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
       snapshot = { task: created.task, session: { id: '', workspace: deps.workspace, createdAt: '', updatedAt: '', revision: 0 }, runs: [], events: [] };
     }
     await deps.request('/api/agent/tasks/' + snapshot!.task.id + '/runs', { method: 'POST', body: JSON.stringify({ input, ...(model ? { model } : {}) }) });
-    root!.querySelector<HTMLTextAreaElement>('[data-agent-input]')!.value = '';
+    composer?.clear();
     subscribe();
   });
   const create = (): void => {
@@ -195,8 +193,10 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
       '<div class="agent-inline-actions agent-review-actions"><button type="button" class="btn tiny primary hidden" data-agent-accept>Accept changes</button><button type="button" class="btn tiny hidden" data-agent-resume>Resume</button><button type="button" class="btn tiny hidden" data-agent-retry>Retry</button></div>' +
       '<footer class="agent-composer"><textarea data-agent-input rows="3" placeholder="Ask Agent to read, search or edit…" aria-label="Agent request"></textarea><div><small>Ctrl/Cmd+Enter</small><button type="button" class="btn primary" data-agent-send>Send</button></div></footer>';
     document.body.appendChild(root);
+    root.dataset.agentTheme = 'hcanvas';
+    installAgentWindowControls(root);
+    composer = bindAgentComposer({ textarea: root.querySelector<HTMLTextAreaElement>('[data-agent-input]')!, sendButton: root.querySelector<HTMLButtonElement>('[data-agent-send]')!, onSend: () => { void send(); }, onStop: () => { void send(); } });
     root.querySelector('[data-agent-close]')!.addEventListener('click', close);
-    root.querySelector('[data-agent-send]')!.addEventListener('click', () => { void send(); });
     root.querySelector('[data-agent-accept]')!.addEventListener('click', () => { if (snapshot) void runAction(async () => { await deps.request('/api/agent/tasks/' + snapshot!.task.id + '/accept', { method: 'POST', body: '{}' }); }); });
     root.querySelector('[data-agent-resume]')!.addEventListener('click', () => { if (snapshot) void runAction(async () => { await deps.request('/api/agent/tasks/' + snapshot!.task.id + '/resume', { method: 'POST', body: '{}' }); }); });
     root.querySelector('[data-agent-retry]')!.addEventListener('click', () => { if (snapshot) void runAction(async () => { await deps.request('/api/agent/tasks/' + snapshot!.task.id + '/retry', { method: 'POST', body: '{}' }); }); });
@@ -209,7 +209,6 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     });
     root.querySelector('[data-agent-scope]')!.addEventListener('change', event => { const kind = (event.target as HTMLSelectElement).value as HcAgentScope['kind']; selectedScope = kind; if (kind !== 'selection') draftScope = null; render(); });
     root.querySelector('[data-agent-permission]')!.addEventListener('change', event => { permissionMode = (event.target as HTMLSelectElement).value as HcAgentPermissionMode; });
-    root.querySelector('[data-agent-input]')!.addEventListener('keydown', event => { const keyboard = event as KeyboardEvent; if (keyboard.key === 'Enter' && (keyboard.ctrlKey || keyboard.metaKey)) { event.preventDefault(); void send(); } });
     root.querySelector('[data-agent-timeline]')!.addEventListener('click', event => {
       const button = (event.target as Element | null)?.closest<HTMLButtonElement>('button');
       const approval = button?.closest<HTMLElement>('[data-approval]')?.dataset.approval;
@@ -243,5 +242,14 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     open();
     void refresh().then(subscribe);
   });
+  if (isAgentWindow()) open();
+  try {
+    const pending = localStorage.getItem('hcanvas.agent.selection.draft');
+    if (pending) {
+      const draft = JSON.parse(pending) as { selection: HcSelectionContext; target?: HcAgentTarget };
+      localStorage.removeItem('hcanvas.agent.selection.draft');
+      openSelection(draft.selection, draft.target);
+    }
+  } catch { /* invalid or unavailable draft storage */ }
   return { open, openSelection, close };
 }

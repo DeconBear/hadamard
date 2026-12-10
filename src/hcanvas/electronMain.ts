@@ -10,7 +10,7 @@ import { cp, mkdir, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { hcanvasSettingsPath, readHcanvasSettingsSync, resolveDataRootSync, writeDataRootSetting } from './dataRoot.js';
+import { hcanvasSettingsPath, readHcanvasSettingsSync, resolveDataRootSync, writeDataRootSetting, updateHcanvasSettings } from './dataRoot.js';
 import { installDesktopUpdates } from './desktopUpdateBridge.js';
 import { HCANVAS_VERSION } from './version.js';
 import type { HcUpdaterLike } from './desktopUpdates.js';
@@ -59,8 +59,14 @@ if (!gotLock) {
 } else {
   const projectWindows = new Map<string, ProjectWindow>();
   let firstWindow: ElectronBrowserWindow | null = null;
+  let agentWindow: ElectronBrowserWindow | null = null;
+  let agentWindowSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   const focusedWindow = (): ElectronBrowserWindow | null => BrowserWindow.getFocusedWindow() ?? firstWindow ?? [...projectWindows.values()][0]?.window ?? null;
+  const focusedServer = (): HcServer | null => {
+    const focused = focusedWindow();
+    return [...projectWindows.values()].find(entry => entry.window === focused)?.server ?? [...projectWindows.values()][0]?.server ?? null;
+  };
   const getUpdater = (): HcUpdaterLike | null => { try { return (requireElectron('electron-updater') as { autoUpdater: HcUpdaterLike }).autoUpdater; } catch { return null; } };
   installDesktopUpdates({ app, ipcMain, shell, version: HCANVAS_VERSION, getUpdater, getWindows: () => [...projectWindows.values()].map(entry => entry.window), readSettings: readHcanvasSettingsSync });
 
@@ -129,6 +135,56 @@ if (!gotLock) {
     if (!selected) return null;
     const entry = await openProjectWindow(selected);
     return { id: entry.project ? path.basename(entry.project) : entry.workspace, projectPath: entry.project, workspace: entry.workspace };
+  });
+
+  ipcMain.handle('hcanvas:open-agent', async () => {
+    const server = focusedServer();
+    if (!server) return null;
+    const settings = readHcanvasSettingsSync().agentWindow;
+    if (agentWindow) {
+      agentWindow.focus();
+      return { bounds: agentWindow.getBounds(), alwaysOnTop: agentWindow.isAlwaysOnTop() };
+    }
+    agentWindow = new BrowserWindow({
+      ...(settings?.bounds || { width: 620, height: 760 }),
+      minWidth: 420,
+      minHeight: 340,
+      title: 'Hcanvas Agent',
+      backgroundColor: '#f1efe9',
+      icon: appIcon,
+      show: false,
+      autoHideMenuBar: true,
+      alwaysOnTop: settings?.alwaysOnTop === true,
+      webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
+    });
+    const current = agentWindow;
+    if (!settings?.bounds) current.center();
+    const save = (): void => {
+      if (agentWindowSaveTimer) clearTimeout(agentWindowSaveTimer);
+      agentWindowSaveTimer = setTimeout(() => {
+        if (agentWindow) void updateHcanvasSettings({ agentWindow: { bounds: agentWindow.getBounds(), alwaysOnTop: agentWindow.isAlwaysOnTop() } });
+      }, 250);
+    };
+    current.on('move', save);
+    current.on('resize', save);
+    current.once('ready-to-show', () => current.show());
+    current.on('closed', () => {
+      const bounds = current.getBounds();
+      const alwaysOnTop = current.isAlwaysOnTop();
+      agentWindow = null;
+      if (agentWindowSaveTimer) clearTimeout(agentWindowSaveTimer);
+      agentWindowSaveTimer = null;
+      void updateHcanvasSettings({ agentWindow: { bounds, alwaysOnTop } });
+    });
+    await current.loadURL(server.url + (server.url.includes('?') ? '&' : '?') + 'agentWindow=1');
+    return { bounds: current.getBounds(), alwaysOnTop: current.isAlwaysOnTop() };
+  });
+
+  ipcMain.handle('hcanvas:set-agent-always-on-top', (_event, value: unknown) => {
+    const alwaysOnTop = value === true;
+    if (agentWindow) agentWindow.setAlwaysOnTop(alwaysOnTop);
+    void updateHcanvasSettings({ agentWindow: { alwaysOnTop } });
+    return { alwaysOnTop };
   });
 
   ipcMain.handle('hcanvas:choose-project', async () => {

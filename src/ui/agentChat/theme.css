@@ -1,0 +1,36 @@
+[data-agent-theme] {
+  --agent-accent: #6d5bd0;
+  --agent-panel: #fbfaf7;
+  --agent-surface: #ffffff;
+  --agent-surface-2: #f6f3ec;
+  --agent-border: #e4dfd4;
+  --agent-ink: #1d232e;
+  --agent-muted: #827b6e;
+  --agent-soft: #f0ebff;
+  --agent-error: #b42318;
+}
+[data-agent-theme="harness"] {
+  --agent-accent: #4f46e5;
+  --agent-panel: #ffffff;
+  --agent-surface: #ffffff;
+  --agent-surface-2: #f7f7f8;
+  --agent-border: #e5e7eb;
+  --agent-ink: #18181b;
+  --agent-muted: #71717a;
+  --agent-soft: #eef2ff;
+}
+.agent-tool {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--agent-surface-2);
+  color: var(--agent-muted);
+  font-size: 11px;
+}
+.agent-tool code { color: var(--agent-ink); }
+.agent-tool.success span { color: #0f766e; }
+.agent-tool-body { flex-basis: 100%; }

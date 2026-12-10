@@ -29,6 +29,11 @@ export interface HcanvasUpdateSettings {
   channel?: HcanvasUpdateChannel;
 }
 
+export interface HcanvasAgentWindowSettings {
+  bounds?: { x: number; y: number; width: number; height: number };
+  alwaysOnTop?: boolean;
+}
+
 export interface HcanvasSettings {
   dataRoot?: string;
   language?: HcanvasLanguage;
@@ -36,6 +41,7 @@ export interface HcanvasSettings {
   runtimes?: HcanvasRuntimeSettings;
   notebook?: HcanvasNotebookSettings;
   updates?: HcanvasUpdateSettings;
+  agentWindow?: HcanvasAgentWindowSettings;
 }
 
 /** Stable per-user config location; deliberately outside the install directory. */
@@ -114,6 +120,24 @@ function normalizeUpdateSettings(input: unknown, current: HcanvasUpdateSettings 
   if (box.channel === 'stable' || box.channel === 'preview') next.channel = box.channel;
   return next;
 }
+function normalizeAgentWindowSettings(input: unknown, current: HcanvasSettings['agentWindow']): HcanvasSettings['agentWindow'] {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return current ?? {};
+  const box = input as Record<string, unknown>;
+  const next: HcanvasSettings['agentWindow'] = { ...(current ?? {}) };
+  if (typeof box.alwaysOnTop === 'boolean') next.alwaysOnTop = box.alwaysOnTop;
+  if (box.bounds && typeof box.bounds === 'object' && !Array.isArray(box.bounds)) {
+    const bounds = box.bounds as Record<string, unknown>;
+    const values = Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Number(bounds[key])]));
+    if (Object.values(values).every(Number.isFinite)) {
+      next.bounds = {
+        x: Math.round(values.x!), y: Math.round(values.y!),
+        width: Math.max(360, Math.min(10000, Math.round(values.width!))),
+        height: Math.max(320, Math.min(10000, Math.round(values.height!))),
+      };
+    }
+  }
+  return next;
+}
 /** Priority: explicit HCANVAS_HOME -> saved setting -> ~/.hcanvas. */
 export function resolveDataRootSync(): string {
   if (process.env.HCANVAS_HOME) return path.resolve(process.env.HCANVAS_HOME);
@@ -154,6 +178,7 @@ async function applyHcanvasSettingsPatch(patch: Partial<HcanvasSettings>): Promi
   if ('runtimes' in patch) next.runtimes = normalizeRuntimeSettings(patch.runtimes, current.runtimes);
   if ('notebook' in patch) next.notebook = normalizeNotebookSettings(patch.notebook, current.notebook);
   if ('updates' in patch) next.updates = normalizeUpdateSettings(patch.updates, current.updates);
+  if ('agentWindow' in patch) next.agentWindow = normalizeAgentWindowSettings(patch.agentWindow, current.agentWindow);
   await mkdir(hcanvasConfigDir(), { recursive: true });
   const target = hcanvasSettingsPath();
   const payload = JSON.stringify(next, null, 2) + String.fromCharCode(10);
