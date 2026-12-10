@@ -33,12 +33,15 @@ import { compactApplyResult } from './agentApply.js';
 import { createExtensionHost } from './extensionHost.js';
 import { HCANVAS_VERSION } from './version.js';
 import { HcAgentRequestBroker, HcAgentRequestError } from './agent/requestBroker.js';
-import type { HcAgentWindowResult } from './agent/agentProtocol.js';
-import { parseAgentTarget } from './agent/targetTypes.js';
+import { handleHcanvasBridgeRoutes } from './agent/bridgeRoutes.js';
 import { HcanvasAuditStore } from './audit/store.js';
 import { beginHcanvasHttpAudit, captureHcanvasHttpAuditResponse, enrichHcanvasHttpAuditBody, rejectHcanvasHttpAudit } from './audit/http.js';
 import { handleHcanvasAuditRoutes } from './audit/routes.js';
-import { handleLegacyAgentRoutes } from './agent/legacyRoutes.js';
+import { handleHcanvasAgentRoutes } from './agent/routes.js';
+import { HcanvasAgentStorage } from './agent/storage.js';
+import { createHcanvasAgentEngine, type HcanvasAgentEngine } from './agent/runtimeEngine.js';
+import { HcanvasAgentTaskService } from './agent/taskService.js';
+import type { ModelProvider } from '../providers-v2/index.js';
 export interface HcServerOptions {
   workspace: string;
   host?: string;
@@ -46,6 +49,8 @@ export interface HcServerOptions {
   staticDir?: string;
   token?: string;
   runtimeConfigHome?: string;
+  agentProvider?: ModelProvider;
+  agentProviderModel?: string;
 }
 
 export interface HcServer {
@@ -54,6 +59,8 @@ export interface HcServer {
   port: number;
   store: HcStore;
   audit: HcanvasAuditStore;
+  agentTasks: HcanvasAgentTaskService;
+  agentEngine: HcanvasAgentEngine;
   close(): Promise<void>;
 }
 
@@ -195,6 +202,13 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     workspace: options.workspace,
     ...(options.runtimeConfigHome || process.env.VITEST ? { configHome: options.runtimeConfigHome || path.join(options.workspace, '.runtime-config') } : {}),
   });
+  const agentStorage = await HcanvasAgentStorage.open({ filePath: audit.filePath });
+  const agentEngine = await createHcanvasAgentEngine({
+    workspace: options.workspace, store, audit, storage: agentStorage,
+    ...(options.agentProvider ? { provider: options.agentProvider, providerModel: options.agentProviderModel } : {}),
+  });
+  const agentTasks = new HcanvasAgentTaskService({ storage: agentStorage, engine: agentEngine, workspace: options.workspace });
+  await agentTasks.recover();
   const files = new HcFileService(options.workspace);
   await files.init();
   const assets = new HcAssetService(options.workspace);
@@ -770,7 +784,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         return;
       }
       if (handleHcanvasAuditRoutes({ pathname, req, url, res, audit, json })) return;
-      if (await handleLegacyAgentRoutes(pathname, req, res, { store, json, readBody })) return;
+      if (await handleHcanvasAgentRoutes(pathname, req, res, { store, service: agentTasks, engine: agentEngine, json, readBody })) return;
       if (pathname === '/api/masters' && req.method === 'GET') {
         json(res, 200, { ok: true, masters: await store.listMasters() });
         return;
@@ -916,54 +930,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         }
         return;
       }
-      if (pathname === '/api/agent/windows' && req.method === 'GET') {
-        json(res, 200, { ok: true, windows: agentRequests.listWindows() });
-        return;
-      }
-      if (pathname === '/api/agent/events' && req.method === 'GET') {
-        const disconnect = agentRequests.connect(String(url.searchParams.get('session') || ''), (event, payload) => {
-          res.write('event: ' + event + '\ndata: ' + JSON.stringify(payload) + '\n\n');
-        });
-        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive' });
-        res.write('event: hello\ndata: ' + JSON.stringify({ ok: true, session: url.searchParams.get('session') }) + '\n\n');
-        const timer = setInterval(() => res.write(': ping\n\n'), 25000);
-        req.on('close', () => { clearInterval(timer); disconnect(); });
-        return;
-      }
-      if (pathname === '/api/agent/requests' && req.method === 'GET') {
-        json(res, 200, { ok: true, requests: agentRequests.listRequests() });
-        return;
-      }
-      if (pathname === '/api/agent/requests' && req.method === 'POST') {
-        const body = await readBody(req);
-        const session = typeof body.session === 'string' ? body.session : undefined;
-        const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : 20000;
-        let target;
-        try { target = body.target === undefined ? undefined : parseAgentTarget(body.target); }
-        catch (error) { throw new HcAgentRequestError('invalid_target', error instanceof Error ? error.message : String(error), 400); }
-        const activate = body.activate === true;
-        if (body.kind === 'tree') {
-          const tree = body.tree && typeof body.tree === 'object' && !Array.isArray(body.tree) ? body.tree : {};
-          json(res, 200, await agentRequests.request({ kind: 'tree', session, timeoutMs, tree, activate, ...(target ? { target } : {}) }));
-          return;
-        }
-        if (body.kind !== 'run') throw new HcAgentRequestError('invalid_request', 'Agent request kind must be tree or run.', 400);
-        json(res, 200, await agentRequests.request({ kind: 'run', session, timeoutMs, code: String(body.code || ''), selectionId: typeof body.selectionId === 'string' ? body.selectionId : undefined, activate, ...(target ? { target } : {}) }));
-        return;
-      }
-      if (pathname === '/api/agent/results' && req.method === 'POST') {
-        const body = await readBody(req);
-        const accepted = agentRequests.complete(body as unknown as HcAgentWindowResult);
-        json(res, 200, { ok: true, accepted, duplicate: !accepted });
-        return;
-      }
-      const agentRequestMatch = pathname.match(/^\/api\/agent\/requests\/(agent_[A-Za-z0-9-]+)$/u);
-      if (agentRequestMatch && req.method === 'DELETE') {
-        const body = await readBody(req);
-        if (!agentRequests.cancel(agentRequestMatch[1]!, typeof body.session === 'string' ? body.session : undefined)) throw new HcAgentRequestError('request_not_found', 'Agent request is unknown or already settled: ' + agentRequestMatch[1], 404);
-        json(res, 200, { ok: true, requestId: agentRequestMatch[1], cancelled: true });
-        return;
-      }
+      if (await handleHcanvasBridgeRoutes(pathname, req, url, res, { broker: agentRequests, json, readBody })) return;
       if (pathname === '/api/events' && req.method === 'GET') {
         res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive' });
         res.write('event: hello\ndata: ' + JSON.stringify({ ok: true }) + '\n\n');
@@ -1034,10 +1001,13 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     port: boundPort,
     store,
     audit,
+    agentTasks,
+    agentEngine,
     close() {
       if (closePromise) return closePromise;
       closePromise = (async () => {
         try {
+          await agentTasks.close();
           agentRequests.close();
           await extensionHost.close();
           await rm(path.join(store.root, 'daemon.json'), { force: true }).catch(() => undefined);
@@ -1045,6 +1015,8 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           server.closeAllConnections();
           await closing;
         } finally {
+          await agentEngine.close().catch(() => undefined);
+          agentStorage.close();
           audit.close();
         }
       })();

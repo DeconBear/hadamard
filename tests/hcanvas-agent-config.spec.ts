@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveLlmConfig } from '../src/hcanvas/agentChat.js';
+import { resolveLlmConfig } from '../src/hcanvas/agent/providerConfig.js';
 
 const temps: string[] = [];
 async function tempDir(): Promise<string> {

@@ -316,6 +316,7 @@ export class AgentRuntime {
   resume<TOutput = string>(
     state: SerializedRunState,
     decisions: readonly InterruptionDecision[] = [],
+    resumeOptions: { context?: unknown } = {},
   ): RunHandle<TOutput> {
     this.assertOpen();
     validateSerializedState(state);
@@ -342,6 +343,7 @@ export class AgentRuntime {
       expectedSessionRevision: state.expectedSessionRevision,
       workspaceId: state.workspaceId,
       metadata: state.metadata,
+      ...(resumeOptions.context !== undefined ? { context: resumeOptions.context } : state.serializedContext !== undefined ? { context: state.serializedContext } : {}),
     };
     const seed: ExecutionSeed<any, TOutput> = {
       agent: agent as AgentSpec<any, TOutput>,

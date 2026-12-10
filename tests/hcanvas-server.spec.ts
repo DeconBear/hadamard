@@ -168,9 +168,9 @@ describe('hcanvas server', () => {
         modelCalls += 1;
         res.setHeader('content-type', 'application/json');
         if (modelCalls === 1) {
-          res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'canvas_read', arguments: JSON.stringify({ format: 'outline' }) } }] } }] }));
+          res.end(JSON.stringify({ object: 'chat.completion', choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'canvas_read', arguments: JSON.stringify({ format: 'outline' }) } }] } }] }));
         } else {
-          res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'The canvas was inspected.' } }] }));
+          res.end(JSON.stringify({ object: 'chat.completion', choices: [{ message: { role: 'assistant', content: 'The canvas was inspected.' } }] }));
         }
       });
     });
