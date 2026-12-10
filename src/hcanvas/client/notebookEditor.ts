@@ -38,6 +38,7 @@ import { htmlToMarkdown } from './markdownEditing.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { mountNotebookCodeEditor } from './notebookCodeEditor.js';
 import { hydrateNotebookFigures, installNotebookFigures, sameFigureNotebook, upsertNotebookFigure } from './notebookFigures.js'; import { removeNotebookFigureMarkdown } from '../notebook/figures.js'; import { notebookContextTarget, showContextCopyMenu } from './contextCopy.js';
+import { openNotebookAgent } from './notebookAgentAction.js';
 import { createNoteBlock, installNoteInteractions } from './markdownNotes.js'; import { insertNotebookFigureBlock, type NotebookFigureInsertKind } from './notebookFigureInsertion.js';
 import { installNotebookRichEditing, normalizeNotebookMarkdownShorthand, prepareNotebookMarkdown } from './notebookRichText.js'; import { esc, genId } from './utils.js'; import { syncNotebookRunButton } from './notebookRunButton.js';
 import type { NotebookEditorHandle, NotebookEditorOptions } from './notebookEditorTypes.js';
@@ -112,7 +113,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
     '<button type="button" class="btn tiny" data-nb-run-affected title="Run cells affected by source or variable changes" disabled>Run affected</button>' +
     '<select class="nb-kernel nb-run-scope" data-nb-run-scope aria-label="Run range" title="Run range"><option value="">Run range…</option><option value="above">Run above</option><option value="below">Run below</option><option value="changed">Run changed</option><option value="restart">Restart &amp; Run all</option></select></div></details></div>' +
     '<div class="nb-session-group"><button type="button" class="btn tiny" data-nb-restart title="Restart kernels; shared variables are preserved">Restart</button>' +
-    '<button type="button" class="btn tiny nb-task-toggle" data-nb-tasks aria-expanded="false" title="Show execution tasks"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h1.5m2.5 0h7M2.5 8h1.5m2.5 0h7M2.5 12h1.5m2.5 0h7"/></svg><span class="nb-task-label">Tasks</span><span class="nb-task-count" data-nb-task-count></span></button></div></div></header>' +
+    '<button type="button" class="btn tiny nb-task-toggle" data-nb-tasks aria-expanded="false" title="Show execution tasks"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h1.5m2.5 0h7M2.5 8h1.5m2.5 0h7M2.5 12h1.5m2.5 0h7"/></svg><span class="nb-task-label">Tasks</span><span class="nb-task-count" data-nb-task-count></span></button><button type="button" class="btn tiny nb-agent-button" data-nb-agent title="Ask Hcanvas Agent about the selected cells">Agent ↗</button></div></div></header>' +
     '<section class="nb-task-panel hidden" data-nb-task-panel aria-label="Notebook executions"></section>' +
     '<main class="nb-cells" data-nb-cells></main>' +
     '<footer class="nb-footer"><span title="Ctrl/Cmd+Shift+Enter run all · Ctrl+↑↓ move cell · click a formula to select, double-click to edit">Shift+Enter run · Ctrl/Cmd+Enter stay · Alt+Enter add code</span><button type="button" data-nb-add-code>+ Code</button><button type="button" data-nb-add-md>+ Markdown</button><button type="button" data-nb-add-note>+ Note</button></footer>' +
@@ -931,8 +932,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
       }
     }
   });
-  host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { if (hasActiveExecution()) void stopAll(); else void runAll(); });
-  const disposeRunOptions = installNotebookRunOptions({ host, getActiveCellId: () => activeCellId, getCells: () => data.cells, runSelected, runAffected, runAll, restartKernels, runCell });
+  host.querySelector('[data-nb-runall]')?.addEventListener('click', () => { if (hasActiveExecution()) void stopAll(); else void runAll(); }); host.querySelector('[data-nb-agent]')?.addEventListener('click', () => openNotebookAgent(options.source, data.cells, selectedCellIds, options.toast)); const disposeRunOptions = installNotebookRunOptions({ host, getActiveCellId: () => activeCellId, getCells: () => data.cells, runSelected, runAffected, runAll, restartKernels, runCell });
   // Start the first code cell's kernel while the Notebook is being read. The
   // first Run then skips the ~0.8 s cold Python startup; the manager dedupes
   // the ensure request if the user clicks Run immediately.

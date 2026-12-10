@@ -44,9 +44,22 @@ try {
       localStorage.setItem('hcanvas.components.v1', JSON.stringify([{ id: 'component_legacy', name: 'Legacy component', blocks: [{ id: 'block_legacy', type: 'text', x: 10, y: 10, w: 180, h: 80, z: 0, text: 'Legacy component' }], createdAt: new Date().toISOString() }]));
     } catch { /* sandboxed preview frames do not expose localStorage */ }
   });
-  await page.route('**/api/agent/chat', async route => {
-    agentRequest = route.request().postDataJSON();
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, reply: 'Reusable Agent reply', changed: false }) });
+  await page.route('**/api/agent/tasks**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/agent/tasks' && route.request().method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, tasks: [{ id: 'atask_library', title: 'Library action', status: 'completed' }] }) });
+      return;
+    }
+    if (url.pathname === '/api/agent/tasks' && route.request().method() === 'POST') {
+      agentRequest = route.request().postDataJSON();
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ok: true, task: { id: 'atask_library', sessionId: 'asession_library', title: 'Library action', goal: agentRequest.goal, workspace: 'test', scope: agentRequest.scope, permissionMode: 'askBeforeWrite', status: 'draft', createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() } }) });
+      return;
+    }
+    if (url.pathname.endsWith('/runs')) {
+      await route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ ok: true, taskId: 'atask_library', runId: 'arun_library', attempt: 1, status: 'running' }) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, task: { id: 'atask_library', sessionId: 'asession_library', title: 'Library action', goal: agentRequest?.goal || '', workspace: 'test', scope: agentRequest?.scope || { kind: 'workspace', workspace: 'test' }, permissionMode: 'askBeforeWrite', status: 'completed', createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() }, session: { id: 'asession_library', workspace: 'test', createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString(), revision: 0 }, runs: [], events: [] }) });
   });
   await page.goto(info.url, { waitUntil: 'domcontentloaded' });
   await page.locator('.page-open').first().waitFor();
@@ -105,8 +118,8 @@ try {
   await page.waitForFunction(() => document.querySelector('.library-action')?.textContent?.includes('three concise bullets'));
   assert('Reusable Agent actions can be saved and edited', true);
   await page.locator('[data-library-run-action]').click();
-  await page.waitForFunction(() => document.querySelector('#libraryAgentStatus')?.textContent?.includes('Reusable Agent reply'));
-  assert('Agent action runs against the current document and page', agentRequest?.docId && agentRequest?.pageId && agentRequest?.messages?.[0]?.content?.includes('three concise bullets'), JSON.stringify(agentRequest));
+  await page.waitForFunction(() => document.querySelector('#libraryAgentStatus')?.textContent?.includes('Agent task started: atask_library'));
+  assert('Agent action creates a managed page-scoped task and opens the shared panel', agentRequest?.goal?.includes('three concise bullets') && agentRequest?.scope?.kind === 'page' && await page.locator('#hcanvasAgentPanel').isVisible(), JSON.stringify(agentRequest));
   await closeLibrary();
 
   await openLibrary('components');

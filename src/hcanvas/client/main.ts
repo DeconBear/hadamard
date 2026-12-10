@@ -66,7 +66,7 @@ import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.j
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { documentCliCommand, pageCliCommand } from '../agent/targetTypes.js';
-import { installContentWorkspace } from './contentWorkspace.js';
+import { installHcanvasAgentPanel } from './agentPanel.js'; import { installContentWorkspace } from './contentWorkspace.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
 import type { HcBlockPlugin } from '../blockPlugins.js';
@@ -202,8 +202,7 @@ let kernelManager: KernelManager | null = null;
 let terminalDock: TerminalDockController | null = null;
 let presentInteractions: PresentInteractions | null = null;
 let sliceTool: SliceTool | null = null;
-let historyPanel: { render(): void } | null = null;
-let annotationsPanel: AnnotationsPanelHandle | null = null;
+let historyPanel: { render(): void } | null = null; let annotationsPanel: AnnotationsPanelHandle | null = null;
 const state: UiState = {
   docs: [], doc: null, activePageId: null, activeBlockId: null, selectedBlockIds: [], editing: null,
   selectedHtmlId: null, iframeDoc: null, iframeElement: null,
@@ -221,7 +220,8 @@ const notebookReferences = createNotebookReferenceController({
   selectPage, addPage: addPluginPage, addBlock, openDoc, openModal, closeModal, toast,
   flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, notifyCanvasTab: () => notifyCanvasTab(),
   openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')),
-}); installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, toast });
+});
+const agentPanel = installHcanvasAgentPanel({ request: api, getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, workspace: boot.workspace, openDoc, toast }); installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, toast, onTaskSelection: (selection, target) => agentPanel.openSelection(selection, target) }); document.getElementById('agentBtn')?.addEventListener('click', () => agentPanel.open());
 const markdownPages = new MarkdownPageController({
   getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: (ops, options) => applyOps(ops, options),

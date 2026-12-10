@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { InterruptionDecision, SerializedRunState } from '../../runtime-v2/state.js';
 import type { RunHandle } from '../../runtime-v2/agentRuntime.js';
-import type { RunEvent } from '../../events/runEvents.js';
 import type { JsonObject } from '../../core/index.js';
 import type {
   HcAgentApprovalRequest, HcAgentCreateTaskRequest, HcAgentEvent, HcAgentReconcileRequest, HcAgentRun,
-  HcAgentRunAccepted, HcAgentSession, HcAgentTask, HcAgentTaskSnapshot, HcAgentTaskStatus,
+  HcAgentRunAccepted, HcAgentSession, HcAgentTask, HcAgentTaskSnapshot,
 } from './contracts.js';
 import { isHcAgentPermissionMode, isHcAgentScope } from './contracts.js';
 import type { HcanvasAgentStorage } from './storage.js';
@@ -209,7 +208,7 @@ export class HcanvasAgentTaskService {
     const state = this.options.storage.loadRunState<SerializedRunState>(run.id);
     if (!state || state.pendingTool?.interruptionId !== interruptionId) throw new Error('Approval not found or already settled.');
     const decision: InterruptionDecision = { interruptionId, outcome: input.outcome, ...(input.reason ? { reason: input.reason } : {}) };
-    run.status = 'running'; delete run.finishedAt;
+    run.status = 'running'; delete run.finishedAt; delete run.approval;
     this.options.storage.updateRun(run);
     task.status = 'running'; this.options.storage.updateTask(task);
     this.emit(taskId, 'approval.resolved', { runId: run.id, interruptionId, outcome: input.outcome, reason: input.reason || '' }, run.id);

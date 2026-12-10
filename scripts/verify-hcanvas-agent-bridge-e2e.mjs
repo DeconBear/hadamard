@@ -124,7 +124,7 @@ async function main() {
     assert('user can run edited code against the same selection', editedRun.result.editedCode === true && editedRun.result.source === 'print("before-agent")', JSON.stringify(editedRun.result));
 
     await page.evaluate(pageId => window.hcanvasAgent.runCode('await hc.ui.click("page:' + pageId + '"); await hc.ui.click("block:block_agent_selection")'), doc.pages[0].id);
-    await page.locator('#sendSelectionToAgent').click();
+    await page.locator('#sendSelectionToAgentCode').click();
     await page.locator('#agentHandoffTitle').waitFor();
     const canvasSelection = await page.evaluate(() => window.hcanvasAgent.selections.get());
     assert('canvas handoff contains the selected block, not the whole document', canvasSelection.items.length === 1 && canvasSelection.items[0].id === 'block_agent_selection' && canvasSelection.items[0].type === 'canvasBlock' && canvasSelection.items[0].view === 'canvas', JSON.stringify(canvasSelection));

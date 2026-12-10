@@ -3,7 +3,7 @@ import { installAgentHandoff } from './agentHandoff.js';
 import { installAgentWindowChannel } from './agentWindowChannel.js';
 import { createNotebookFigureAgent } from './notebookFigureAgent.js';
 import { installNotebookCanvasFigures } from './notebookCanvasFigures.js';
-import { activeNotebookSourceFromDom, activateAgentTarget, notebookCellExistsInDom, resolveAgentTarget } from './agentTargetResolver.js';
+import { activeNotebookSourceFromDom, activateAgentTarget, notebookCellExistsInDom, resolveAgentTarget, agentTargetFromSelection } from './agentTargetResolver.js';
 
 export interface HcanvasAgentRuntimeDeps extends HcanvasAgentBridgeDeps {
   getSelectedBlockIds(): string[];
@@ -15,6 +15,7 @@ export interface HcanvasAgentRuntimeDeps extends HcanvasAgentBridgeDeps {
   openFile(rootId: string, path: string): Promise<void>;
   flushSources(): Promise<void>;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
+  onTaskSelection?(selection: import('../agent/selectionTypes.js').HcSelectionContext, target: ReturnType<typeof agentTargetFromSelection>): void;
 }
 
 export function installHcanvasAgentRuntime(deps: HcanvasAgentRuntimeDeps): HcanvasAgentBridge {

@@ -12,7 +12,7 @@ import type { HcanvasContentService } from '../contentService.js';
 import { HCANVAS_AGENT_API_VERSION, type HcAgentTask } from './contracts.js';
 import type { HcanvasAgentStorage } from './storage.js';
 import { createHcanvasContextCompactor } from './compaction.js';
-import { createHcanvasAgentTools, createHcanvasToolPolicy, type HcAgentToolContext } from './tools.js';
+import { createHcanvasAgentTools, createHcanvasToolPolicy } from './tools.js';
 import { resolveLlmConfig } from './providerConfig.js';
 
 class SessionStore implements RuntimeSessionStore {

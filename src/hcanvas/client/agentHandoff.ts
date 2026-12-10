@@ -29,6 +29,7 @@ export interface HcAgentHandoffDeps extends HcanvasAgentBridgeDeps {
   bridge: HcanvasAgentBridge;
   getSelectedBlockIds(): string[];
   session: string;
+  onTaskSelection?(selection: HcSelectionContext, target: ReturnType<typeof agentTargetFromSelection>): void;
 }
 
 export function installAgentHandoff(deps: HcAgentHandoffDeps): () => void {
@@ -121,11 +122,19 @@ export function installAgentHandoff(deps: HcAgentHandoffDeps): () => void {
     open(input);
   };
   const onClick = (event: MouseEvent): void => {
-    if (!(event.target as Element | null)?.closest('#sendSelectionToAgent')) return;
+    const button = (event.target as Element | null)?.closest('#sendSelectionToAgent, #sendSelectionToAgentCode');
+    if (!button) return;
     const doc = deps.getDocument();
     const pageId = deps.getActivePageId();
     if (!doc || !pageId) { notify('Open a canvas and select at least one block first.'); return; }
-    try { open(canvasSelectionInput(doc, pageId, deps.getSelectedBlockIds())); }
+    try {
+      const input = canvasSelectionInput(doc, pageId, deps.getSelectedBlockIds());
+      if (!button.matches('#sendSelectionToAgentCode') && deps.onTaskSelection) {
+        const context = deps.bridge.selections.capture(input);
+        const page = doc.pages.find(item => item.id === pageId) || null;
+        deps.onTaskSelection(context, agentTargetFromSelection(context, doc, page, deps.session));
+      } else open(input);
+    }
     catch (error) { notify(error instanceof Error ? error.message : String(error)); }
   };
   const onKeydown = (event: KeyboardEvent): void => {

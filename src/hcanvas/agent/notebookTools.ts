@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { RuntimeTool } from '../../runtime-v2/tools.js';
 import type { HcPage } from '../types.js';
-import type { NotebookEditorCell, NotebookEditorData } from '../notebook/types.js';
+import type { NotebookEditorData } from '../notebook/types.js';
 import { pageContentToken } from '../pageVersion.js';
 import { notebookCellAnchor } from '../notebook/references.js';
 import { parseNotebook, serializeNotebook, type NotebookCell } from '../notebook/format.js';
 import { assertNotebookFigure, upsertNotebookFigureMarkdown, type HcNotebookFigure } from '../notebook/figures.js';
 import type { HcAgentTask } from './contracts.js';
-import { requestedDoc, requestedPage, scopePageId } from './scope.js';
+import { requestedDoc, requestedPage } from './scope.js';
 import { agentToolSchema, auditedAgentTool, boundedAgentResult, fingerprintAgentTool, type HcAgentCallContext, type HcAgentInput, type HcAgentToolDeps } from './toolShared.js';
 
 function id(): string { return 'nbcell_' + randomUUID().replace(/-/g, '').slice(0, 16); }
@@ -61,9 +61,6 @@ function figureValue(input: Record<string, unknown>, task: HcAgentTask, revision
   if (task.scope.kind === 'selection' && task.scope.selection.source.kind === 'file') figure.notebook = { kind: 'file', rootId: task.scope.selection.source.rootId, path: task.scope.selection.source.path };
   assertNotebookFigure(figure);
   return figure;
-}
-function figureOp(ops: Array<Record<string, unknown>>): Record<string, unknown> | null {
-  return ops.find(op => op.op === 'upsert_figure') || null;
 }
 function updateNativeCells(data: NotebookEditorData, ops: Array<Record<string, unknown>>, task: HcAgentTask, revision: number, docId: string, pageId: string): NotebookEditorData {
   const cells = structuredClone(data.cells);
