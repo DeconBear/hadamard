@@ -45,6 +45,13 @@ try {
   await run('page', '[read] inspect this page');
   await page.waitForFunction(() => document.querySelector('[data-agent-state]')?.textContent === 'completed' && document.querySelector('[data-agent-timeline]')?.textContent?.includes('document_read'));
   assert('Agent panel completes a scoped read task with runtime events', true);
+  const retryTaskId = await page.locator('[data-agent-tasks]').inputValue();
+  await page.locator('[data-agent-retry]').click();
+  await waitForValue(() => {
+    const runs = server.agentTasks.getSnapshot(retryTaskId).runs;
+    return runs.length === 2 && runs.at(-1).status === 'completed';
+  });
+  assert('Retry starts a second managed run for rework', server.agentTasks.getSnapshot(retryTaskId).runs.map(run => run.attempt).join(',') === '1,2');
 
   await run('workspace', '[search] find Quantum');
   await page.waitForFunction(() => document.querySelector('[data-agent-state]')?.textContent === 'completed');
