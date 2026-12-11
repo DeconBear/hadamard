@@ -80,11 +80,12 @@ try {
   await main.locator('#agentBtn').click();
   let agent;
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    agent = browser.contexts().flatMap(context => context.pages()).find(item => item.url().includes('agentWindow=1'));
+    agent = browser.contexts().flatMap(context => context.pages()).find(item => new URL(item.url()).pathname === '/agent');
     if (agent) break;
     await sleep(250);
   }
   assert('Agent opens a separate native BrowserWindow', Boolean(agent));
+  assert('Agent window boots only the lightweight shell', await agent.locator('#topbar').count() === 0 && await agent.locator('#hcanvasAgentPanel').isVisible());
   assert('Main window does not force a right-side panel', !(await main.locator('#hcanvasAgentPanel').isVisible()));
   await agent.locator('#hcanvasAgentPanel').waitFor();
   await agent.evaluate(() => { window.moveTo(140, 90); window.resizeTo(640, 720); });
@@ -93,6 +94,36 @@ try {
   const settings = JSON.parse(await readFile(path.join(workspace, '.config', 'hcanvas-settings.json'), 'utf8'));
   assert('Native window persists moved and resized bounds', settings.agentWindow?.bounds?.width === 640 && settings.agentWindow?.bounds?.height >= 720 && settings.agentWindow?.bounds?.x === 140 && settings.agentWindow?.bounds?.y === 90, JSON.stringify(settings.agentWindow));
   assert('Native window supports always-on-top', settings.agentWindow?.alwaysOnTop === true, JSON.stringify(settings.agentWindow));
+
+  await main.locator('.page-open', { hasText: 'Canvas playground' }).click();
+  await main.locator('.block-wrap .block-hit').first().click();
+  await main.locator('#sendSelectionToAgent').click();
+  await agent.waitForFunction(() => (document.querySelector('#hcanvasAgentPanel')?.dataset.agentSelectionId || '').startsWith('sel_'), null, { timeout: 15000 });
+  const firstSelection = await agent.locator('#hcanvasAgentPanel').getAttribute('data-agent-selection-id');
+  assert('Selection handoff reaches an already-open Agent window', Boolean(firstSelection));
+  await main.locator('.block-wrap .block-hit').nth(1).click();
+  await main.locator('#sendSelectionToAgent').click();
+  await agent.waitForFunction(previous => {
+    const next = document.querySelector('#hcanvasAgentPanel')?.dataset.agentSelectionId || '';
+    return next.startsWith('sel_') && next !== previous;
+  }, firstSelection, { timeout: 15000 });
+  assert('A second selection replaces the open window draft', true);
+
+  const handoffTaskId = await main.evaluate(async () => {
+    const boot = JSON.parse(document.getElementById('hc-boot')?.textContent || '{}');
+    const headers = { 'x-hcanvas-token': boot.token, 'content-type': 'application/json' };
+    const state = await fetch('/api/state', { headers }).then(response => response.json());
+    const doc = await fetch('/api/docs/' + state.active.docId, { headers }).then(response => response.json());
+    const created = await fetch('/api/agent/tasks', {
+      method: 'POST', headers,
+      body: JSON.stringify({ goal: 'handoff from the canvas window', scope: { kind: 'document', docId: doc.doc.id, baseRevision: doc.doc.revision }, permissionMode: 'readOnly' }),
+    }).then(response => response.json());
+    return created.task.id;
+  });
+  await main.evaluate(id => window.hcanvasDesktop.openAgent({ taskId: id }), handoffTaskId);
+  await agent.waitForFunction(id => document.querySelector('#hcanvasAgentPanel')?.dataset.agentTask === id, handoffTaskId, { timeout: 15000 });
+  assert('An existing Agent window accepts a task handoff', true);
+
   console.log('Hcanvas independent Agent BrowserWindow E2E passed');
 } finally {
   await kill();

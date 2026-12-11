@@ -2,13 +2,18 @@ import { randomUUID } from 'node:crypto';
 import type { InterruptionDecision, SerializedRunState } from '../../runtime-v2/state.js';
 import type { RunHandle } from '../../runtime-v2/agentRuntime.js';
 import type { JsonObject } from '../../core/index.js';
+import type { AgentSpec } from '../../core/agent-spec.js';
 import type {
   HcAgentApprovalRequest, HcAgentCreateTaskRequest, HcAgentEvent, HcAgentReconcileRequest, HcAgentRun,
   HcAgentRunAccepted, HcAgentSession, HcAgentTask, HcAgentTaskSnapshot,
 } from './contracts.js';
 import { isHcAgentPermissionMode, isHcAgentScope } from './contracts.js';
+import { summarizeHcOps, summarizeNotebookOps } from '../opSummary.js';
+import type { HcDocument, HcOp } from '../types.js';
 import type { HcanvasAgentStorage } from './storage.js';
 import type { HcanvasAgentEngine } from './runtimeEngine.js';
+import type { HcStore } from '../store.js';
+import { scopeDocId } from './scope.js';
 
 function id(prefix: string): string { return prefix + '_' + randomUUID().replace(/-/g, '').slice(0, 20); }
 function nowIso(): string { return new Date().toISOString(); }
@@ -21,7 +26,7 @@ export class HcanvasAgentTaskService {
   private readonly active = new Map<string, ActiveRun>();
   private readonly cancelled = new Set<string>();
   private readonly listeners = new Set<Listener>();
-  constructor(private readonly options: { storage: HcanvasAgentStorage; engine: HcanvasAgentEngine; workspace: string }) {}
+  constructor(private readonly options: { storage: HcanvasAgentStorage; engine: HcanvasAgentEngine; workspace: string; store: HcStore }) {}
 
   subscribe(listener: Listener): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   listTasks(limit?: number): HcAgentTask[] { return this.options.storage.listTasks(limit); }
@@ -41,12 +46,31 @@ export class HcanvasAgentTaskService {
     const approval = run?.approval;
     if (!run || !approval || approval.interruptionId !== interruptionId) throw new Error('Approval preview is not available for this interruption.');
     if (!approval.toolInput || typeof approval.toolInput !== 'object' || Array.isArray(approval.toolInput)) throw new Error('Approval tool input is not previewable.');
+    if (approval.toolName !== 'document_apply' && approval.toolName !== 'notebook_apply') throw new Error('This tool does not support Dry Run preview.');
     const tool = this.options.engine.runtime.tools.resolve(approval.toolName);
-    if (!tool || (approval.toolName !== 'document_apply' && approval.toolName !== 'notebook_apply')) throw new Error('This tool does not support Dry Run preview.');
-    return tool.execute({
+    if (!tool) throw new Error('The interrupted tool is no longer available.');
+    const input = approval.toolInput as Record<string, unknown>;
+    const ops = Array.isArray(input.ops) ? input.ops as HcOp[] : [];
+    const docId = typeof input.docId === 'string' ? input.docId : scopeDocId(task);
+    let beforeDoc: HcDocument | null = null;
+    if (docId) {
+      try { beforeDoc = await this.options.store.readDoc(docId); }
+      catch { /* A file Notebook or a removed document has no page-level diff. */ }
+    }
+    const result = await tool.execute({
       runId: run.id, callId: 'preview_' + interruptionId, signal: new AbortController().signal,
       context: { task }, metadata: { hcanvasTaskId: task.id, preview: true },
-    }, { ...approval.toolInput as Record<string, unknown>, dryRun: true, idempotencyKey: undefined });
+    }, { ...input, dryRun: true, idempotencyKey: undefined });
+    const afterDoc = result && typeof result === 'object' && 'doc' in result ? (result as { doc?: HcDocument }).doc ?? null : null;
+    return {
+      dryRun: true,
+      toolName: approval.toolName,
+      ops,
+      opsSummary: approval.toolName === 'notebook_apply' ? summarizeNotebookOps(ops as Array<Record<string, unknown>>) : summarizeHcOps(ops),
+      ...(beforeDoc ? { beforeDoc } : {}),
+      ...(afterDoc ? { doc: afterDoc, afterDoc } : {}),
+      result,
+    };
   }
 
   createTask(input: HcAgentCreateTaskRequest): HcAgentTask {
@@ -80,20 +104,38 @@ export class HcanvasAgentTaskService {
     const attempt = Math.max(0, ...this.options.storage.listRuns(taskId).map(run => run.attempt)) + 1;
     const runInput = (input || '').trim() || task.goal;
     const selectedModel = model?.trim() || task.model || this.options.engine.defaultModel;
-    const run: HcAgentRun = { id: id('arun'), taskId, sessionId: task.sessionId, attempt, status: 'running', input: runInput, output: '', startedAt: nowIso(), model: selectedModel };
-    this.options.storage.createRun(run);
-    const running: HcAgentTask = { ...task, status: 'running', currentRunId: run.id, updatedAt: nowIso(), model: selectedModel };
+    const running: HcAgentTask = { ...task, status: 'running', updatedAt: nowIso(), model: selectedModel };
     delete running.lastError;
+    // Resolve the agent before persisting a run. A missing Provider or an invalid
+    // model must leave the task in its previous state instead of creating a run
+    // that can never be tracked or settled.
+    let agent: AgentSpec;
+    try {
+      agent = await this.options.engine.agentFor(running, selectedModel);
+    } catch (error) {
+      task.lastError = message(error);
+      task.updatedAt = nowIso();
+      this.options.storage.updateTask(task);
+      this.emit(taskId, 'task.updated', { task });
+      throw error;
+    }
+    const run: HcAgentRun = { id: id('arun'), taskId, sessionId: task.sessionId, attempt, status: 'running', input: runInput, output: '', changed: false, startedAt: nowIso(), model: selectedModel };
+    this.options.storage.createRun(run);
+    running.currentRunId = run.id;
     this.options.storage.updateTask(running);
     this.emit(taskId, 'run.started', { runId: run.id, attempt, input: runInput }, run.id);
-    const agent = await this.options.engine.agentFor(running, selectedModel);
-    const handle = this.options.engine.runtime.stream(agent, runInput, {
-      runId: run.id, sessionId: task.sessionId, tenantId: 'local', workspaceId: task.workspace,
-      context: { task: running },
-      metadata: { hcanvasTaskId: task.id, hcanvasAttempt: attempt, hcanvasPermissionMode: task.permissionMode, hcanvasAgentSpec: agent as unknown as JsonObject },
-    });
-    this.track(taskId, run.id, handle);
-    return { taskId, runId: run.id, attempt, status: 'running' };
+    try {
+      const handle = this.options.engine.runtime.stream(agent, runInput, {
+        runId: run.id, sessionId: task.sessionId, tenantId: 'local', workspaceId: task.workspace,
+        context: { task: running },
+        metadata: { hcanvasTaskId: task.id, hcanvasAttempt: attempt, hcanvasPermissionMode: task.permissionMode, hcanvasAgentSpec: agent as unknown as JsonObject },
+      });
+      this.track(taskId, run.id, handle);
+      return { taskId, runId: run.id, attempt, status: 'running' };
+    } catch (error) {
+      await this.fail(taskId, run.id, error);
+      throw error;
+    }
   }
 
   private track(taskId: string, runId: string, handle: RunHandle<string>): void {
@@ -105,9 +147,21 @@ export class HcanvasAgentTaskService {
   private async consume(taskId: string, runId: string, handle: RunHandle<string>): Promise<void> {
     for await (const event of handle) {
       this.emit(taskId, 'run.event', { eventId: event.eventId, sequence: event.sequence, type: event.type, data: event.data, timestamp: event.timestamp }, runId);
+      if (event.type === 'tool.completed') {
+        const data = event.data as { name?: unknown } | undefined;
+        const name = typeof data?.name === 'string' ? data.name : '';
+        if (name === 'document_apply' || name === 'notebook_apply') this.markRunChanged(runId);
+      }
     }
     const result = await handle.result;
     await this.finish(taskId, runId, result);
+  }
+
+  private markRunChanged(runId: string): void {
+    const run = this.options.storage.getRun(runId);
+    if (!run || run.changed === true) return;
+    run.changed = true;
+    this.options.storage.updateRun(run);
   }
 
   private async finish(taskId: string, runId: string, result: { status: 'completed' | 'interrupted' | 'cancelled'; output: string; usage: { inputTokens: number; outputTokens: number; totalTokens: number; costUsd: number } }): Promise<void> {
@@ -140,7 +194,7 @@ export class HcanvasAgentTaskService {
     run.output = String(result.output || '');
     run.finishedAt = nowIso();
     this.options.storage.updateRun(run);
-    task.status = this.hasWrite(taskId) ? 'waiting_review' : 'completed';
+    task.status = run.changed === true ? 'waiting_review' : 'completed';
     task.updatedAt = nowIso();
     this.options.storage.updateTask(task);
     this.emit(taskId, 'run.completed', { runId, output: run.output, usage: run.usage }, runId);
@@ -156,14 +210,6 @@ export class HcanvasAgentTaskService {
     task.status = 'failed'; task.lastError = run.error; task.updatedAt = nowIso();
     this.options.storage.updateTask(task);
     this.emit(taskId, 'run.failed', { runId, error: run.error }, runId);
-  }
-
-  private hasWrite(taskId: string): boolean {
-    return this.options.storage.listEvents(taskId).some(event => {
-      if (event.type !== 'run.event') return false;
-      const payload = event.payload as { type?: string; data?: { name?: string } };
-      return payload.type === 'tool.completed' && payload.data?.name === 'document_apply';
-    });
   }
 
   private finishCancelled(task: HcAgentTask, run: HcAgentRun): void {
@@ -194,11 +240,16 @@ export class HcanvasAgentTaskService {
     run.status = 'running'; delete run.finishedAt; delete run.approval;
     this.options.storage.updateRun(run);
     task.status = 'running'; task.updatedAt = nowIso(); this.options.storage.updateTask(task);
-    this.options.engine.agentForState(state, task);
-    const handle = await this.options.engine.runtime.resume(state, [], { context: { task } });
-    this.track(taskId, run.id, handle);
-    this.emit(taskId, 'run.resumed', { runId: run.id, recovered: true }, run.id);
-    return { taskId, runId: run.id, attempt: run.attempt, status: 'running' };
+    try {
+      this.options.engine.agentForState(state, task);
+      const handle = await this.options.engine.runtime.resume(state, [], { context: { task } });
+      this.track(taskId, run.id, handle);
+      this.emit(taskId, 'run.resumed', { runId: run.id, recovered: true }, run.id);
+      return { taskId, runId: run.id, attempt: run.attempt, status: 'running' };
+    } catch (error) {
+      await this.fail(taskId, run.id, error);
+      throw error;
+    }
   }
 
   async respondApproval(taskId: string, interruptionId: string, input: HcAgentApprovalRequest): Promise<{ ok: true }> {
@@ -212,10 +263,15 @@ export class HcanvasAgentTaskService {
     this.options.storage.updateRun(run);
     task.status = 'running'; this.options.storage.updateTask(task);
     this.emit(taskId, 'approval.resolved', { runId: run.id, interruptionId, outcome: input.outcome, reason: input.reason || '' }, run.id);
-    this.options.engine.agentForState(state, task);
-    const handle = await this.options.engine.runtime.resume(state, [decision], { context: { task } });
-    this.track(taskId, run.id, handle);
-    return { ok: true };
+    try {
+      this.options.engine.agentForState(state, task);
+      const handle = await this.options.engine.runtime.resume(state, [decision], { context: { task } });
+      this.track(taskId, run.id, handle);
+      return { ok: true };
+    } catch (error) {
+      await this.fail(taskId, run.id, error);
+      throw error;
+    }
   }
 
   async reconcile(taskId: string, interruptionId: string, input: HcAgentReconcileRequest): Promise<{ ok: true }> {

@@ -1,5 +1,35 @@
 # Hcanvas Changelog
 
+## v0.1.26 - 2026-12-12
+
+### Agent chat and review
+
+- Replace the ad-hoc Hcanvas event log with a shared, incremental Agent Chat UI: streamed replies are aggregated, reasoning is collapsible, tool cards update in place, and task lists, run dividers, run history and token/cost usage are visible.
+- Add Enter-to-send with Shift+Enter newline, IME-safe composition, auto-growing input, model selection for the active Provider, and Chinese translations for the Agent surface.
+- Approval cards now show an operation summary and a visual page/block/Notebook-cell before/after diff. Preview remains a non-mutating Dry Run; review history can open the changed document before Accept.
+
+### Lightweight Agent window
+
+- Serve a dedicated `/agent` entry that boots only the Agent shell instead of the full Canvas editor, file browser, plugins, kernels or document event stream.
+- Deliver Canvas selections, Library tasks and task-list handoffs to an already-open Agent window, with a pending queue for newly opened windows.
+- Key Agent windows by workspace, close them with their project window, and restore the most recent managed task on reopen.
+
+### Task and Provider correctness
+
+- Resolve the Provider and model before persisting a run, and settle failed launches so a missing Provider can no longer leave permanent `running` tasks or orphan runs.
+- Record a per-run `changed` flag from `document_apply` and `notebook_apply`; review now reflects the current run and Notebook writes can no longer skip acceptance.
+- Move Agent state into `agent.sqlite` with a one-time import of legacy rows, separating its schema lifecycle from the audit database.
+- Enable reasoning replay explicitly for Hcanvas OpenAI-compatible Providers so DeepSeek Flash and similar reasoning models can complete multi-turn tool loops.
+
+### Verification
+
+- Hcanvas browser E2E: 127/127.
+- Hcanvas units: 607 tests.
+- Full repository Vitest: 502 files, 3,236 passed and 6 skipped.
+- Agent panel, Agent window, Electron recovery and Provider settings E2E pass.
+- Harness browser E2E: 29 checks; Harness desktop E2E passes.
+- DeepSeek Flash real-provider smoke completed a `document_read` tool loop and returned a final answer.
+
 ## v0.1.25 - 2026-12-09
 
 ### Reliable writes and cloud deletion

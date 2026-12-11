@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFile, cp, mkdir } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const root = process.cwd();
@@ -8,6 +8,18 @@ await mkdir(path.join(outDir, 'assets'), { recursive: true });
 await build({
   entryPoints: [path.join(root, 'src', 'hcanvas', 'client', 'main.ts')],
   outfile: path.join(outDir, 'assets', 'app.js'),
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['es2020'],
+  sourcemap: false,
+  minify: false,
+  define: { 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'warning',
+});
+await build({
+  entryPoints: [path.join(root, 'src', 'hcanvas', 'client', 'agentClient.ts')],
+  outfile: path.join(outDir, 'assets', 'agent.js'),
   bundle: true,
   format: 'iife',
   platform: 'browser',
@@ -32,12 +44,16 @@ await build({
   legalComments: 'none',
   logLevel: 'warning',
 });
-await copyFile(path.join(root, 'src', 'hcanvas', 'client', 'styles.css'), path.join(outDir, 'assets', 'app.css'));
+await writeFile(
+  path.join(outDir, 'assets', 'app.css'),
+  (await readFile(path.join(root, 'src', 'ui', 'agentChat', 'theme.css'), 'utf8')) + '\n' + (await readFile(path.join(root, 'src', 'hcanvas', 'client', 'styles.css'), 'utf8')),
+);
 await copyFile(path.join(root, 'node_modules', '@xterm', 'xterm', 'css', 'xterm.css'), path.join(outDir, 'assets', 'xterm.css'));
 await mkdir(path.join(outDir, 'assets', 'katex'), { recursive: true });
 await copyFile(path.join(root, 'node_modules', 'katex', 'dist', 'katex.min.css'), path.join(outDir, 'assets', 'katex', 'katex.css'));
 await cp(path.join(root, 'node_modules', 'katex', 'dist', 'fonts'), path.join(outDir, 'assets', 'katex', 'fonts'), { recursive: true });
 await copyFile(path.join(root, 'src', 'hcanvas', 'client', 'index.html'), path.join(outDir, 'index.html'));
+await copyFile(path.join(root, 'src', 'hcanvas', 'client', 'agent.html'), path.join(outDir, 'agent.html'));
 await copyFile(path.join(root, 'assets', 'hcanvas-icon.svg'), path.join(outDir, 'assets', 'hcanvas-icon.svg'));
 await cp(path.join(root, 'src', 'hcanvas', 'client', 'fonts'), path.join(outDir, 'assets', 'fonts'), { recursive: true });
 await mkdir(path.join(root, 'dist', 'src', 'hcanvas'), { recursive: true });

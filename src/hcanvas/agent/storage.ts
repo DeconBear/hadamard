@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { nodeSqliteDriverFactory, type SqliteDriver } from '../../storage-v2/sqliteDriver.js';
@@ -37,6 +38,7 @@ function rowToRun(row: Record<string, unknown>): HcAgentRun {
     input: String(row.input), output: String(row.output), ...(optional(row.error) ? { error: optional(row.error) } : {}),
     ...(row.usage_json ? { usage: parse(row.usage_json, 'agent run usage') } : {}),
     ...(row.approval_json ? { approval: parse(row.approval_json, 'agent approval') } : {}),
+    ...(Number(row.changed) === 1 ? { changed: true } : {}),
     startedAt: String(row.started_at), ...(optional(row.finished_at) ? { finishedAt: optional(row.finished_at) } : {}),
     ...(optional(row.model) ? { model: optional(row.model) } : {}),
   };
@@ -44,11 +46,18 @@ function rowToRun(row: Record<string, unknown>): HcAgentRun {
 
 export class HcanvasAgentStorage {
   private constructor(private readonly driver: SqliteDriver, readonly filePath: string) {}
-  static async open(options: { filePath: string }): Promise<HcanvasAgentStorage> {
+  static async open(options: { filePath: string; legacyFilePath?: string }): Promise<HcanvasAgentStorage> {
     await mkdir(path.dirname(options.filePath), { recursive: true });
+    const existed = existsSync(options.filePath);
     const driver = await nodeSqliteDriverFactory.open(options.filePath);
     const storage = new HcanvasAgentStorage(driver, options.filePath);
-    try { storage.migrate(); return storage; }
+    try {
+      storage.migrate();
+      if (!existed && options.legacyFilePath && options.legacyFilePath !== options.filePath && existsSync(options.legacyFilePath)) {
+        storage.importLegacyAgentTables(options.legacyFilePath);
+      }
+      return storage;
+    }
     catch (error) { driver.close(); throw error; }
   }
   private migrate(): void {
@@ -72,7 +81,7 @@ export class HcanvasAgentStorage {
       CREATE TABLE IF NOT EXISTS agent_runs (
         id TEXT PRIMARY KEY, task_id TEXT NOT NULL, session_id TEXT NOT NULL, attempt INTEGER NOT NULL, status TEXT NOT NULL,
         input TEXT NOT NULL, output TEXT NOT NULL, error TEXT, usage_json TEXT, approval_json TEXT,
-        started_at TEXT NOT NULL, finished_at TEXT, model TEXT
+        started_at TEXT NOT NULL, finished_at TEXT, model TEXT, changed INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS agent_run_states (run_id TEXT PRIMARY KEY, state_json TEXT NOT NULL, updated_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS agent_events (
@@ -92,6 +101,32 @@ export class HcanvasAgentStorage {
       CREATE INDEX IF NOT EXISTS agent_events_task ON agent_events(task_id,seq);
       PRAGMA user_version = 1;
     `);
+    const runColumns = new Set(this.driver.prepare('PRAGMA table_info(agent_runs)').all().map(row => String(row.name)));
+    if (!runColumns.has('changed')) this.driver.exec('ALTER TABLE agent_runs ADD COLUMN changed INTEGER NOT NULL DEFAULT 0');
+  }
+
+  private importLegacyAgentTables(legacyFilePath: string): void {
+    const tables: Array<{ name: string; columns: string }> = [
+      { name: 'agent_sessions', columns: 'id,workspace,created_at,updated_at,revision' },
+      { name: 'agent_session_items', columns: 'session_id,seq,item_json' },
+      { name: 'agent_tasks', columns: 'id,session_id,title,goal,workspace,scope_json,permission_mode,status,created_at,updated_at,current_run_id,last_error,model' },
+      { name: 'agent_runs', columns: 'id,task_id,session_id,attempt,status,input,output,error,usage_json,approval_json,started_at,finished_at,model' },
+      { name: 'agent_run_states', columns: 'run_id,state_json,updated_at' },
+      { name: 'agent_events', columns: 'task_id,seq,session_id,run_id,attempt,type,payload_json,created_at' },
+      { name: 'agent_artifacts', columns: 'id,run_id,media_type,name,content_json,created_at' },
+      { name: 'agent_tool_results', columns: 'task_id,run_id,idempotency_key,fingerprint,result_json,created_at' },
+    ];
+    const escaped = legacyFilePath.replace(/'/g, "''");
+    this.driver.exec("ATTACH DATABASE '" + escaped + "' AS legacy");
+    try {
+      const available = new Set(this.driver.prepare("SELECT name FROM legacy.sqlite_master WHERE type='table'").all().map(row => String(row.name)));
+      for (const table of tables) {
+        if (!available.has(table.name)) continue;
+        this.driver.exec('INSERT OR IGNORE INTO main.' + table.name + ' (' + table.columns + ') SELECT ' + table.columns + ' FROM legacy.' + table.name);
+      }
+    } finally {
+      this.driver.exec('DETACH DATABASE legacy');
+    }
   }
   close(): void { this.driver.close(); }
 
@@ -135,13 +170,14 @@ export class HcanvasAgentStorage {
   listTasks(limit = 100): HcAgentTask[] { return this.driver.prepare('SELECT * FROM agent_tasks ORDER BY updated_at DESC,id DESC LIMIT ?').all(Math.max(1, Math.min(1000, Math.floor(limit)))).map(rowToTask); }
 
   createRun(run: HcAgentRun): void {
-    this.driver.prepare(`INSERT INTO agent_runs (id,task_id,session_id,attempt,status,input,output,error,usage_json,approval_json,started_at,finished_at,model)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(run.id, run.taskId, run.sessionId, run.attempt, run.status, run.input, run.output, run.error ?? null,
-      run.usage ? json(run.usage) : null, run.approval ? json(run.approval) : null, run.startedAt, run.finishedAt ?? null, run.model ?? null);
+    this.driver.prepare(`INSERT INTO agent_runs (id,task_id,session_id,attempt,status,input,output,error,usage_json,approval_json,started_at,finished_at,model,changed)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(run.id, run.taskId, run.sessionId, run.attempt, run.status, run.input, run.output, run.error ?? null,
+      run.usage ? json(run.usage) : null, run.approval ? json(run.approval) : null, run.startedAt, run.finishedAt ?? null, run.model ?? null, run.changed === true ? 1 : 0);
   }
   updateRun(run: HcAgentRun): void {
-    this.driver.prepare(`UPDATE agent_runs SET status=?,output=?,error=?,usage_json=?,approval_json=?,finished_at=?,model=? WHERE id=?`).run(
-      run.status, run.output, run.error ?? null, run.usage ? json(run.usage) : null, run.approval ? json(run.approval) : null, run.finishedAt ?? null, run.model ?? null, run.id);
+    this.driver.prepare(`UPDATE agent_runs SET status=?,output=?,error=?,usage_json=?,approval_json=?,finished_at=?,model=?,changed=? WHERE id=?`).run(
+      run.status, run.output, run.error ?? null, run.usage ? json(run.usage) : null, run.approval ? json(run.approval) : null, run.finishedAt ?? null, run.model ?? null,
+      run.changed === true ? 1 : 0, run.id);
   }
   getRun(id: string): HcAgentRun | null { const row = this.driver.prepare('SELECT * FROM agent_runs WHERE id=?').get(id); return row ? rowToRun(row) : null; }
   listRuns(taskId: string): HcAgentRun[] { return this.driver.prepare('SELECT * FROM agent_runs WHERE task_id=? ORDER BY attempt').all(taskId).map(rowToRun); }

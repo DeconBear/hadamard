@@ -82,6 +82,8 @@ export interface HcAgentRun {
   error?: string;
   usage?: HcAgentUsage;
   approval?: HcAgentApproval;
+  /** True when this run completed at least one document/Notebook write. */
+  changed?: boolean;
   startedAt: string;
   finishedAt?: string;
   model?: string;

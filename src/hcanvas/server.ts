@@ -208,12 +208,18 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   const files = new HcFileService(options.workspace);
   await files.init();
   const content = await createHcanvasContentService({ store, files });
-  const agentStorage = await HcanvasAgentStorage.open({ filePath: audit.filePath });
+  // Agent state has its own schema lifecycle. Sharing runtime.sqlite's
+  // PRAGMA user_version with the audit store makes either migration reject the
+  // other one; keep the two databases independent and migrate legacy rows once.
+  const agentStorage = await HcanvasAgentStorage.open({
+    filePath: path.join(path.dirname(audit.filePath), 'agent.sqlite'),
+    legacyFilePath: audit.filePath,
+  });
   const agentEngine = await createHcanvasAgentEngine({
     workspace: options.workspace, store, audit, storage: agentStorage, files, content,
     ...(options.agentProvider ? { provider: options.agentProvider, providerModel: options.agentProviderModel } : {}),
   });
-  const agentTasks = new HcanvasAgentTaskService({ storage: agentStorage, engine: agentEngine, workspace: options.workspace });
+  const agentTasks = new HcanvasAgentTaskService({ storage: agentStorage, engine: agentEngine, workspace: options.workspace, store });
   await agentTasks.recover();
   const assets = new HcAssetService(options.workspace);
   await assets.init();
@@ -243,6 +249,21 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       ];
   const staticDir = staticCandidates.find(candidate => existsSync(path.join(candidate, 'index.html'))) || staticCandidates[0]!;
   const indexPath = path.join(staticDir, 'index.html');
+  const agentIndexPath = path.join(staticDir, 'agent.html');
+  const bootHtml = (html: string, mode: 'standalone' | 'agent'): string => {
+    const boot = {
+      token,
+      workspace: options.workspace,
+      syncHint: cloudSyncFolder(options.workspace),
+      mode,
+      version: HCANVAS_VERSION,
+      language: readHcanvasLanguageSync(),
+      appearance: normalizeHcanvasAppearance(readHcanvasSettingsSync().appearance),
+    };
+    return html
+      .replace('__HCANVAS_BOOT_JSON__', escapeJsonForHtml(boot))
+      .replace('<html lang="en">', '<html lang="' + (boot.language === 'zh' ? 'zh-CN' : 'en') + '" data-hcanvas-theme="' + boot.appearance + '">');
+  };
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', 'http://' + host);
@@ -269,18 +290,18 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           text(res, 503, 'Hadamard Canvas UI is not built. Run: npm run build:hcanvas');
           return;
         }
-        const boot = {
-          token,
-          workspace: options.workspace,
-          syncHint: cloudSyncFolder(options.workspace),
-          mode: 'standalone',
-          version: HCANVAS_VERSION,
-          language: readHcanvasLanguageSync(),
-          appearance: normalizeHcanvasAppearance(readHcanvasSettingsSync().appearance),
-        };
-        html = html.replace('__HCANVAS_BOOT_JSON__', escapeJsonForHtml(boot));
-        html = html.replace('<html lang="en">', '<html lang="' + (boot.language === 'zh' ? 'zh-CN' : 'en') + '" data-hcanvas-theme="' + boot.appearance + '">');
-        text(res, 200, html, 'text/html; charset=utf-8');
+        text(res, 200, bootHtml(html, 'standalone'), 'text/html; charset=utf-8');
+        return;
+      }
+      if (pathname === '/agent' || pathname === '/agent.html') {
+        let html: string;
+        try {
+          html = await readFile(agentIndexPath, 'utf8');
+        } catch {
+          text(res, 503, 'Hcanvas Agent UI is not built. Run: npm run build:hcanvas');
+          return;
+        }
+        text(res, 200, bootHtml(html, 'agent'), 'text/html; charset=utf-8');
         return;
       }
       if (pathname.startsWith('/assets/')) {

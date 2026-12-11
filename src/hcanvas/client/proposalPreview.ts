@@ -1,5 +1,8 @@
 import type { HcBlock, HcDocument, HcPage, HcProposal } from '../types.js';
+import { summarizeHcOps } from '../opSummary.js';
 import { esc } from './utils.js';
+
+export { summarizeHcOps } from '../opSummary.js';
 
 export interface ProposalDiffSection {
   title: string;
@@ -56,26 +59,7 @@ function outputsText(page: HcPage | undefined): Map<string, string> {
 }
 
 export function proposalOpSummary(proposal: HcProposal): string[] {
-  return proposal.ops.map(op => {
-    switch (op.op) {
-      case 'add_page': return 'Add page “' + op.page.name + '”';
-      case 'update_page': return 'Update page ' + op.pageId + (op.patch.name ? ' → “' + op.patch.name + '”' : '');
-      case 'delete_page': return 'Delete page ' + op.pageId;
-      case 'add_block': return 'Add ' + op.block.type + ' block to page ' + op.pageId;
-      case 'update_block': return 'Update ' + op.blockId + ' on page ' + op.pageId;
-      case 'delete_block': return 'Delete block ' + op.blockId + ' from page ' + op.pageId;
-      case 'set_page_html': return 'Replace HTML on page ' + op.pageId;
-      case 'set_page_markdown': return 'Replace Markdown on page ' + op.pageId;
-      case 'set_block_html': return 'Replace HTML in block ' + op.blockId;
-      case 'set_block_text': return 'Replace text in block ' + op.blockId;
-      case 'set_block_markdown': return 'Replace Markdown in block ' + op.blockId;
-      case 'set_block_code': return 'Replace code in block ' + op.blockId;
-      case 'html_patch': return 'Patch HTML on page ' + op.pageId + ' (' + op.patches.length + ' edits)';
-      case 'reorder_block': return 'Move block ' + op.blockId + ' ' + op.direction;
-      case 'reorder_page': return 'Move page ' + op.pageId + ' ' + op.direction;
-      default: return 'Apply ' + (op as { op: string }).op;
-    }
-  });
+  return summarizeHcOps(proposal.ops);
 }
 
 function pageSections(before: HcPage | undefined, after: HcPage | undefined): ProposalDiffSection[] {
@@ -89,7 +73,7 @@ function pageSections(before: HcPage | undefined, after: HcPage | undefined): Pr
   if (before.name !== after.name) sections.push({ title: after.name + ' · page name', before: before.name, after: after.name });
   for (const key of ['mode', 'width', 'height', 'background', 'notes'] as const) {
     if (String(before[key] ?? '') !== String(after[key] ?? '')) {
-      sections.push({ title: after.name + ' · ' + key, before: before[key] ?? '', after: after[key] ?? '' });
+      sections.push({ title: after.name + ' · ' + key, before: String(before[key] ?? ''), after: String(after[key] ?? '') });
     }
   }
   for (const key of ['markdown', 'html'] as const) {

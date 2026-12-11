@@ -114,7 +114,7 @@ declare global {
   interface Window {
     hcanvasDesktop?: {
       openProject: (projectPath?: string) => Promise<{ projectPath: string | null; workspace: string } | null>;
-      openAgent: () => Promise<{ bounds: { x: number; y: number; width: number; height: number }; alwaysOnTop: boolean } | null>;
+      openAgent: (payload?: { taskId?: string; selection?: unknown; target?: unknown }) => Promise<{ bounds: { x: number; y: number; width: number; height: number }; alwaysOnTop: boolean; workspace?: string } | null>;
       setAgentAlwaysOnTop: (value: boolean) => Promise<{ alwaysOnTop: boolean }>;
       chooseProject: () => Promise<{ projectPath: string | null; workspace: string } | null>;
     chooseDirectory: () => Promise<string | null>;

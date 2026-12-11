@@ -1,9 +1,23 @@
+import type { HcSelectionContext } from '../agent/selectionTypes.js';
+import type { HcAgentTarget } from '../agent/targetTypes.js';
+
+export interface HcAgentHandoff {
+  taskId?: string;
+  selection?: HcSelectionContext;
+  target?: HcAgentTarget;
+}
+
 interface AgentWindowBounds { left: number; top: number; width: number; height: number }
 declare global {
   interface Window {
     hcanvasDesktop?: {
-      openAgent(): Promise<{ bounds: { x: number; y: number; width: number; height: number }; alwaysOnTop: boolean } | null>;
+      openAgent(payload?: HcAgentHandoff): Promise<{ bounds: { x: number; y: number; width: number; height: number }; alwaysOnTop: boolean; workspace?: string } | null>;
       setAgentAlwaysOnTop(value: boolean): Promise<{ alwaysOnTop: boolean }>;
+      focusDocument?(payload: { workspace: string; docId: string; pageId?: string }): Promise<boolean>;
+      onAgentHandoff?(callback: (payload: HcAgentHandoff) => void): () => void;
+      consumeAgentHandoff?(): Promise<HcAgentHandoff | null>;
+      closeAgent?(): void;
+      onFocusDocument?(callback: (payload: { docId: string; pageId?: string }) => void): () => void;
     };
   }
 }
@@ -11,7 +25,8 @@ const BOUNDS_KEY = 'hcanvas.agent.window.bounds';
 const PIN_KEY = 'hcanvas.agent.window.pin';
 
 export function isAgentWindow(): boolean {
-  return new URLSearchParams(window.location.search).get('agentWindow') === '1';
+  const params = new URLSearchParams(window.location.search);
+  return params.get('agentWindow') === '1' || /\/agent\/?$/u.test(window.location.pathname);
 }
 
 function readBounds(): AgentWindowBounds | null {

@@ -23,6 +23,8 @@ describe('Hcanvas Copilot model resolution', () => {
   it('prefers Hcanvas-specific configuration', async () => {
     clearModelEnv();
     const workspace = await tempDir();
+    vi.stubEnv('HCANVAS_CONFIG_HOME', path.join(workspace, 'config'));
+    vi.stubEnv('HCANVAS_HOME', path.join(workspace, 'home'));
     vi.stubEnv('HCANVAS_LLM_BASE_URL', 'http://localhost:9999/v1');
     vi.stubEnv('HCANVAS_LLM_MODEL', 'canvas-model');
     const config = await resolveLlmConfig(workspace);
@@ -32,6 +34,8 @@ describe('Hcanvas Copilot model resolution', () => {
   it('falls back to Hadamard settings and detects Anthropic', async () => {
     clearModelEnv();
     const workspace = await tempDir();
+    vi.stubEnv('HCANVAS_CONFIG_HOME', path.join(workspace, 'config'));
+    vi.stubEnv('HCANVAS_HOME', path.join(workspace, 'home'));
     const home = await tempDir();
     await writeFile(path.join(home, 'settings.json'), JSON.stringify({ env: { HADAMARD_BASE_URL: 'https://open.bigmodel.cn/api/anthropic', HADAMARD_API_KEY: 'test-key', HADAMARD_MODEL: 'glm-5.3', ACTOVIQ_PROVIDER: 'anthropic' } }), 'utf8');
     vi.stubEnv('HADAMARD_HOME', home);

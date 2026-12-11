@@ -951,8 +951,8 @@ function updateComposerState(): void {
     dom.composerHint.textContent = active
       ? 'Agent is running · Stop cancels the active run'
       : task
-        ? 'Ctrl/⌘+Enter to send · runs are additive to this task'
-        : 'Ctrl/⌘+Enter to create a task and start a run';
+        ? 'Enter to send · Shift+Enter for a new line'
+        : 'Enter to create a task and start a run';
   }
 }
 

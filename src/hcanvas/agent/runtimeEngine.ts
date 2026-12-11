@@ -4,7 +4,10 @@ import { AgentRuntime } from '../../runtime-v2/agentRuntime.js';
 import { RuntimeServices } from '../../runtime-v2/services.js';
 import type { RuntimeSessionStore, RunCheckpointStore, SerializedRunState } from '../../runtime-v2/state.js';
 import type { AgentSpec } from '../../core/agent-spec.js';
-import { AnthropicModelProvider, ModelRegistry, OpenAIChatCompatProvider, createModelRef, type ModelProvider } from '../../providers-v2/index.js';
+import {
+  AnthropicModelProvider, ModelRegistry, OpenAIChatCompatProvider, OPENAI_CHAT_COMPAT_CAPABILITIES,
+  createModelRef, mergeModelCapabilities, type ModelProvider,
+} from '../../providers-v2/index.js';
 import type { HcStore } from '../store.js';
 import type { HcanvasAuditStore } from '../audit/store.js';
 import type { HcFileService } from '../fileWorkspace.js';
@@ -44,6 +47,12 @@ export interface HcanvasAgentEngineOptions {
   providerModel?: string;
 }
 interface ModelState { configured: boolean; model: string; provider: string; contextWindowTokens: number }
+// Hcanvas uses reasoning-capable OpenAI-compatible models (DeepSeek, Kimi,
+// GLM...). The adapter can replay reasoning_content, so opt in explicitly
+// instead of changing the conservative global Chat default.
+export const HCANVAS_CHAT_CAPABILITIES = mergeModelCapabilities(OPENAI_CHAT_COMPAT_CAPABILITIES, {
+  reasoning: { request: true, opaqueRoundTrip: true },
+});
 export interface HcanvasAgentEngine {
   runtime: AgentRuntime;
   defaultModel: string;
@@ -116,7 +125,7 @@ export async function createHcanvasAgentEngine(options: HcanvasAgentEngineOption
     const baseUrl = config.baseUrl.replace(/\/(?:chat\/completions|messages)$/u, '');
     const provider = config.provider === 'anthropic'
       ? new AnthropicModelProvider({ baseUrl: baseUrl.endsWith('/v1') ? baseUrl : baseUrl + '/v1', ...(config.apiKey ? { apiKey: config.apiKey } : {}) })
-      : new OpenAIChatCompatProvider({ baseUrl, ...(config.apiKey ? { apiKey: config.apiKey } : {}) });
+      : new OpenAIChatCompatProvider({ baseUrl, capabilities: HCANVAS_CHAT_CAPABILITIES, ...(config.apiKey ? { apiKey: config.apiKey } : {}) });
     registry.register(provider, { replace: true });
     current = { configured: true, model: config.model, provider: provider.id, contextWindowTokens: 200000 };
     return current;

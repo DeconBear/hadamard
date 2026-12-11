@@ -1,3 +1,4 @@
+import { AGENT_ZH } from './i18nAgent.js';
 import { WORKSPACE_ZH } from './i18nWorkspace.js';
 
 export type Language = 'en' | 'zh';
@@ -744,10 +745,11 @@ Object.assign(zh, {
   'SVG text': 'SVG 文本',
   'Double-click anywhere in the page to enter HTML edit mode. Double-click text or SVG labels to edit them; Esc exits. The Agent tab exposes the CLI protocol.': '双击页面任意位置进入 HTML 编辑模式。双击文本或 SVG 标签即可编辑；Esc 退出。Agent 标签页提供 CLI 协议。',
   'Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom, Shift+wheel to pan horizontally. Hold Space or middle-drag for temporary panning. Drag shapes to size them; exports crop to content.': '双指滑动平移，捏合或 Ctrl/Cmd+滚轮缩放，Shift+滚轮横向平移。按住空格或中键拖拽可临时平移。拖拽形状调整大小；导出时会裁剪到内容。',
-  'Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom. Hold Space or middle-drag for temporary panning.': '双指滑动平移，捏合或 Ctrl/Cmd+滚轮缩放；按住空格或中键拖拽可临时平移。'
+  'Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom. Hold Space or middle-drag for temporary panning.': '双指滑动平移，捏合或 Ctrl/Cmd+滚轮缩放；按住空格或中键拖拽可临时平移。',
 });
 
 Object.assign(zh, WORKSPACE_ZH);
+Object.assign(zh, AGENT_ZH);
 
 const patterns: Array<[RegExp, string]> = [
   [/^rev (\d+)$/, 'rev $1'],
@@ -797,6 +799,8 @@ const patterns: Array<[RegExp, string]> = [
   [/^Delete Agent action "(.*)"\?$/, '删除 Agent 操作“$1”？'],
   [/^Saved (.*)$/, '保存于 $1'],
   [/^Running (.*)…$/, '正在运行 $1…'],
+  [/^base revision (\d+) · (\d+) change(?:s)?$/, '基础版本 $1 · $2 处修改'],
+  [/^Run #(\d+)$/, '运行 #$1'],
 ];
 
 const BLOCK_TYPE_ZH: Record<string, string> = {

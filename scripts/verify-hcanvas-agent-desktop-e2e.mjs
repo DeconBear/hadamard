@@ -79,14 +79,13 @@ async function openAgent(mainPage) {
   await mainPage.locator('#agentBtn').click();
   let page;
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    page = browser.contexts().flatMap(context => context.pages()).find(item => item.url().includes('agentWindow=1'));
+    page = browser.contexts().flatMap(context => context.pages()).find(item => new URL(item.url()).pathname === '/agent');
     if (page) break;
     await sleep(250);
   }
   if (!page) throw new Error('Independent Agent BrowserWindow did not open');
   page.setDefaultTimeout(30000);
   await page.locator('[data-agent-scope]').waitFor();
-  await page.locator('.page-item').first().waitFor({ state: 'attached' });
   return page;
 }
 
@@ -109,7 +108,8 @@ try {
 
   const second = await launch();
   const secondAgent = await openAgent(second);
-  await secondAgent.locator('[data-agent-tasks]').selectOption(taskId);
+  await secondAgent.locator('.agent-task-menu > summary').click();
+  await secondAgent.locator('.ac-task-row[data-task-id="' + taskId + '"]').click();
   await secondAgent.locator('[data-approval]').waitFor();
   assert('Real Electron restart restores the same approval in the independent window', true);
   await secondAgent.locator('[data-agent-approve]').click();
