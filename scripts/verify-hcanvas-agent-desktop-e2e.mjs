@@ -74,16 +74,31 @@ async function docs(page) {
   const value = await token(page);
   return page.evaluate(async token => (await fetch('/api/state', { headers: { 'x-hcanvas-token': token } })).json(), value);
 }
+async function openAgent(mainPage) {
+  await mainPage.locator('.page-item').first().waitFor();
+  await mainPage.locator('#agentBtn').click();
+  let page;
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    page = browser.contexts().flatMap(context => context.pages()).find(item => item.url().includes('agentWindow=1'));
+    if (page) break;
+    await sleep(250);
+  }
+  if (!page) throw new Error('Independent Agent BrowserWindow did not open');
+  page.setDefaultTimeout(30000);
+  await page.locator('[data-agent-scope]').waitFor();
+  await page.locator('.page-item').first().waitFor({ state: 'attached' });
+  return page;
+}
 
 try {
   if (!existsSync(electronExe)) throw new Error('Electron binary is missing: ' + electronExe);
   await assemble();
   const first = await launch();
-  await first.locator('#agentBtn').click();
-  await first.locator('[data-agent-scope]').selectOption('document');
-  await first.locator('[data-agent-input]').fill('[write] add page');
-  await first.locator('[data-agent-send]').click();
-  await first.locator('[data-approval]').waitFor();
+  const firstAgent = await openAgent(first);
+  await firstAgent.locator('[data-agent-scope]').selectOption('document');
+  await firstAgent.locator('[data-agent-input]').fill('[write] add page');
+  await firstAgent.locator('[data-agent-send]').click();
+  await firstAgent.locator('[data-approval]').waitFor();
   const state = await docs(first);
   const task = await first.evaluate(async token => (await fetch('/api/agent/tasks', { headers: { 'x-hcanvas-token': token } })).json(), await token(first));
   const taskId = task.tasks[0].id;
@@ -93,12 +108,12 @@ try {
   await kill();
 
   const second = await launch();
-  await second.locator('#agentBtn').click();
-  await second.locator('[data-agent-tasks]').selectOption(taskId);
-  await second.locator('[data-approval]').waitFor();
-  assert('Real Electron restart restores the same approval', true);
-  await second.locator('[data-agent-approve]').click();
-  await second.waitForFunction(() => document.querySelector('[data-agent-state]')?.textContent?.includes('review') || document.querySelector('[data-agent-state]')?.textContent?.includes('待'));
+  const secondAgent = await openAgent(second);
+  await secondAgent.locator('[data-agent-tasks]').selectOption(taskId);
+  await secondAgent.locator('[data-approval]').waitFor();
+  assert('Real Electron restart restores the same approval in the independent window', true);
+  await secondAgent.locator('[data-agent-approve]').click();
+  await secondAgent.waitForFunction(() => document.querySelector('[data-agent-state]')?.textContent?.includes('review') || document.querySelector('[data-agent-state]')?.textContent?.includes('待'));
   const docAfter = await second.evaluate(async ({ token, docId }) => (await fetch('/api/docs/' + docId, { headers: { 'x-hcanvas-token': token } })).json(), { token: await token(second), docId });
   assert('Recovered approval writes exactly one page and one revision', docAfter.doc.revision === 1 && docAfter.doc.pages.filter(page => page.id === 'page_fake_agent').length === 1);
   const audit = await second.evaluate(async token => (await fetch('/api/audit/operations?source=agent&action=document.apply', { headers: { 'x-hcanvas-token': token } })).json(), await token(second));

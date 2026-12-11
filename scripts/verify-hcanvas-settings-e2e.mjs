@@ -151,6 +151,8 @@ async function main() {
   const settingsHeadings = await page.locator('.settings-section h3').allInnerTexts();
   assert('Settings renders localized sections and actions', settingsHeadings.includes('常规') && settingsHeadings.includes('外观') && settingsHeadings.includes('语言运行时') && settingsHeadings.includes('更新'), JSON.stringify(settingsHeadings));
   await page.locator('.settings-modal [data-close]').first().click();
+  await page.waitForTimeout(300);
+  assert('Saved Settings stays closed instead of reopening over the workspace', await page.locator('.settings-modal').count() === 0);
   await page.locator('#hubCloseBtn').click();
   await page.locator('#addPageMini').click();
   await page.locator('[data-notebook-page]').click();

@@ -66,6 +66,27 @@ describe('kernel client event ordering', () => {
     expect(result.outputs).toEqual([{ kind: 'stream', stream: 'stdout', text: 'done\n' }]);
   });
 
+  it('defers a secondary window event stream until kernel execution', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const manager = createKernelManager({
+      token: () => 'test',
+      connectOnInit: false,
+      request: async <T = Record<string, unknown>>(pathname: string): Promise<T> => {
+        if (pathname === '/api/kernels/ensure') return { session: { sessionId: 'ks_lazy' } } as T;
+        if (pathname.endsWith('/execute')) {
+          FakeEventSource.instances.at(-1)!.emit('runtime', { kind: 'kernel', executionId: 'exec_lazy', event: 'execution_finished', payload: { status: 'ok' } });
+          return { executionId: 'exec_lazy', sessionId: 'ks_lazy' } as T;
+        }
+        throw new Error('Unexpected request: ' + pathname);
+      },
+    });
+    managers.push(manager);
+    expect(FakeEventSource.instances).toHaveLength(0);
+    const handle = await manager.execute('python', 'print(1)', { scope: { kind: 'page', key: 'p_lazy' } });
+    expect(FakeEventSource.instances).toHaveLength(1);
+    await expect(handle.done).resolves.toMatchObject({ status: 'ok' });
+  });
+
   it('reconciles execution results after reconnect without premature abort', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);
     const manager = createKernelManager({

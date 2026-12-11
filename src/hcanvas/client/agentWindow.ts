@@ -38,7 +38,6 @@ export function installAgentWindowControls(root: HTMLElement): void {
   header.append(pin);
   const desktop = window.hcanvasDesktop;
   if (native && desktop?.setAgentAlwaysOnTop) {
-    void desktop.setAgentAlwaysOnTop(localStorage.getItem(PIN_KEY) === 'true');
     pin.setAttribute('aria-pressed', String(localStorage.getItem(PIN_KEY) === 'true'));
     pin.addEventListener('click', async () => {
       const result = await desktop.setAgentAlwaysOnTop(pin.getAttribute('aria-pressed') !== 'true');

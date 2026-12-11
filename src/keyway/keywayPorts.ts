@@ -129,6 +129,11 @@ export interface KeywaySecretStorePort {
   remove(secretRef: string): Promise<void>;
 }
 
+export async function createKeywayEncryptedFileSecretStore(options: { filePath: string; masterKey: Uint8Array }): Promise<KeywaySecretStorePort> {
+  const { EncryptedFileSecretStore } = await import('./vendor/node/secretStores.js');
+  return new EncryptedFileSecretStore(options);
+}
+
 export interface KeywayStorePort {
   close(): void;
   saveTarget(target: KeywayExecutionTargetPort): void;

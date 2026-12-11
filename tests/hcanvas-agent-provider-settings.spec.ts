@@ -28,7 +28,7 @@ beforeEach(async () => {
     if (req.url?.endsWith('/models')) {
       if (failModels) {
         res.writeHead(429, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: { message: 'quota exhausted; apiKey=provider-test-secret' } }));
+        res.end(JSON.stringify({ error: { message: 'quota exhausted; apiKey=provider-test-secret; raw provider-test-secret' } }));
         return;
       }
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -88,7 +88,10 @@ describe('Hcanvas Agent Provider settings', () => {
 
   it('redacts provider errors and supports an explicit manual fallback', async () => {
     failModels = true;
-    await expect(fetchAgentProviderModels({ baseUrl: mockUrl, apiKey: 'provider-test-secret' })).rejects.toThrow(/apiKey=\[REDACTED\]/);
+    const error = await fetchAgentProviderModels({ baseUrl: mockUrl, apiKey: 'provider-test-secret' }).catch(value => value as Error);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain('apiKey=[REDACTED]');
+    expect((error as Error).message).not.toContain('provider-test-secret');
     const result = await saveAgentProvider({ providerId: 'custom', baseUrl: mockUrl, model: 'local-model', loadModels: false });
     expect(result.current).toMatchObject({ providerId: 'custom', model: 'local-model', hasApiKey: false });
     await expect(resolveLlmConfig(process.env.HCANVAS_HOME!)).resolves.toMatchObject({ model: 'local-model', apiKey: '', baseUrl: mockUrl });

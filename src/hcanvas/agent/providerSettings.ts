@@ -71,7 +71,8 @@ export async function fetchAgentProviderModels(input: { baseUrl: string; apiKey?
   }
   if (!response.ok) {
     const body = await response.text().catch(() => '');
-    throw new Error('Model list request failed (' + response.status + '): ' + redactAuditText(body, 500));
+    const withoutKey = input.apiKey ? body.split(input.apiKey).join('[REDACTED]') : body;
+    throw new Error('Model list request failed (' + response.status + '): ' + redactAuditText(withoutKey, 500));
   }
   const payload = await response.json() as { data?: Array<{ id?: unknown; name?: unknown; model?: unknown }>; models?: Array<{ id?: unknown; name?: unknown; model?: unknown }> };
   const rows = Array.isArray(payload.data) ? payload.data : Array.isArray(payload.models) ? payload.models : [];

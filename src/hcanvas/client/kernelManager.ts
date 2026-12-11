@@ -46,6 +46,8 @@ export interface KernelManagerDeps {
   token(): string;
   /** Delay before retrying a reconnect reconciliation while SSE is unavailable (default 3000 ms). */
   reconcileDelayMs?: number;
+  /** Connect lazily for secondary windows that do not execute kernels on startup. */
+  connectOnInit?: boolean;
 }
 
 interface PendingExecution {
@@ -476,6 +478,6 @@ export function createKernelManager(deps: KernelManagerDeps): KernelManager {
     orphanFinishes.clear();
   };
 
-  connect(false);
+  if (deps.connectOnInit !== false) connect(false);
   return { ensure, execute, complete, inspect, interrupt: handle => handle.cancel(), restart, stopScope, stopAll, dispose, sessionOf: (kernelId, scope) => sessions.get(kernelId + '|' + scopeKey(scope)) || null };
 }

@@ -441,7 +441,7 @@ async function main() {
   assert('terminal dock creates a PTY session', Boolean(sessionId));
   const terminalTextarea = page.locator('.xterm-helper-textarea');
   await terminalTextarea.focus();
-  await terminalTextarea.pressSequentially('echo terminal-e2e');
+  await terminalTextarea.pressSequentially('echo terminal-e2e', { delay: 30 });
   await terminalTextarea.press('Enter');
   let terminalBuffer = '';
   for (let attempt = 0; attempt < 50; attempt += 1) {

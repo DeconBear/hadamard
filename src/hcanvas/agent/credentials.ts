@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { EncryptedFileSecretStore } from '../../keyway/vendor/node/secretStores.js';
+import { createKeywayEncryptedFileSecretStore, type KeywaySecretStorePort } from '../../keyway/keywayPorts.js';
 import { hcanvasConfigDir } from '../dataRoot.js';
 
 export function hcanvasAgentSecretRef(providerId: string, baseUrl: string): string {
@@ -9,7 +9,7 @@ export function hcanvasAgentSecretRef(providerId: string, baseUrl: string): stri
   return 'secret:hcanvas-agent-provider:' + providerId + ':' + endpoint;
 }
 
-let cachedStore: { directory: string; promise: Promise<EncryptedFileSecretStore> } | null = null;
+let cachedStore: { directory: string; promise: Promise<KeywaySecretStorePort> } | null = null;
 
 function validMasterKey(value: Buffer): Buffer {
   if (value.byteLength !== 32) throw new Error('Invalid Hcanvas agent master key length.');
@@ -35,12 +35,12 @@ async function masterKey(directory: string): Promise<Buffer> {
   }
 }
 
-async function store(providerId: string, baseUrl: string): Promise<{ store: EncryptedFileSecretStore; ref: string }> {
+async function store(providerId: string, baseUrl: string): Promise<{ store: KeywaySecretStorePort; ref: string }> {
   const directory = hcanvasConfigDir();
   if (!cachedStore || cachedStore.directory !== directory) {
     cachedStore = {
       directory,
-      promise: masterKey(directory).then(key => new EncryptedFileSecretStore({ filePath: path.join(directory, 'agent-credentials.json'), masterKey: key })),
+      promise: masterKey(directory).then(key => createKeywayEncryptedFileSecretStore({ filePath: path.join(directory, 'agent-credentials.json'), masterKey: key })),
     };
   }
   return { store: await cachedStore.promise, ref: hcanvasAgentSecretRef(providerId, baseUrl) };

@@ -896,7 +896,7 @@ function bindStaticActions(): void {
     toast,
     openExtensionView: viewId => extensionRuntime?.openView(viewId) ?? false,
   });
-  kernelManager = createKernelManager({ request: api, token: () => boot.token });
+  kernelManager = createKernelManager({ request: api, token: () => boot.token, connectOnInit: new URLSearchParams(window.location.search).get('agentWindow') !== '1' });
   terminalDock = createTerminalDock({ request: api, token: () => boot.token, toast });
   installExecCells({
     kernelManager,

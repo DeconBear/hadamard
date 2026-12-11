@@ -351,7 +351,6 @@ export async function openSettingsDialog(deps: SettingsDialogDeps): Promise<void
       }
       deps.toast('Settings saved', 'success');
       status('Saved. New kernel sessions use the selected paths.', 'success');
-      await openSettingsDialog(deps);
     } catch (error) {
       status(error instanceof Error ? error.message : String(error), 'error');
       deps.toast(error instanceof Error ? error.message : String(error), 'error');

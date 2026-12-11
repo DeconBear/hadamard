@@ -55,7 +55,7 @@ async function main() {
     const versionFile = path.join(packageRoot, 'hcanvas.version.json');
     const packagedVersion = JSON.parse(await readFile(versionFile, 'utf8')).version;
     if (packagedVersion !== version) throw new Error('packaged hcanvas.version.json mismatch: ' + packagedVersion + ' !== ' + version);
-    for (const required of ['bin/hcanvas.js', 'dist/src/hcanvas/server.js', 'dist/hcanvas/index.html']) {
+    for (const required of ['bin/hcanvas.js', 'dist/src/hcanvas/server.js', 'dist/hcanvas/index.html', 'dist/src/keyway/keywayPorts.js', 'dist/src/keyway/vendor/node/secretStores.js']) {
       await readFile(path.join(packageRoot, required));
     }
     const workspace = path.join(temp, 'workspace');
@@ -88,6 +88,8 @@ async function main() {
     const base = String(info.url).replace(/\/$/, '');
     const health = await fetch(base + '/api/health', { headers: { 'x-hcanvas-token': info.token } }).then(response => response.json());
     if (health.version !== version) throw new Error('health version mismatch: ' + health.version + ' !== ' + version);
+    const providerConfig = await fetch(base + '/api/agent/providers', { headers: { 'x-hcanvas-token': info.token } }).then(response => response.json());
+    if (!providerConfig.ok || providerConfig.current?.hasApiKey !== false || !Array.isArray(providerConfig.presets)) throw new Error('packaged Provider settings failed: ' + JSON.stringify(providerConfig));
     const gallery = await fetch(base + '/api/extensions/gallery', { headers: { 'x-hcanvas-token': info.token } }).then(response => response.json());
     const bundledKernels = (gallery.entries || []).filter(entry => entry.kind === 'bundled' && String(entry.id).startsWith('com.hadamard.kernel-'));
     if (bundledKernels.length < 3) throw new Error('packaged Gallery is missing bundled kernels: ' + JSON.stringify(gallery.entries || []));
