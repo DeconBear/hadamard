@@ -2014,6 +2014,15 @@ body.nb-media-resizing { cursor:nwse-resize; user-select:none; }
 .runtime-badge.ok { color: #17603a; background: #e7f7ee; border: 1px solid #b8e7cc; }
 .runtime-badge.missing { color: #8a3b20; background: #fff3ec; border: 1px solid #f0cdbd; }
 .settings-actions { display: flex; align-items: center; gap: 10px; padding-top: 10px; }
+.settings-provider-grid { display:grid; grid-template-columns:minmax(150px,.75fr) minmax(220px,1.25fr); gap:10px 12px; }
+.settings-provider-field { display:flex; flex-direction:column; gap:5px; min-width:0; color:var(--ink-2); font:10.5px/1.4 Inter,sans-serif; }
+.settings-provider-field > span { font-weight:600; color:var(--ink); }
+.settings-provider-field input, .settings-provider-field select { box-sizing:border-box; width:100%; min-width:0; height:32px; padding:0 9px; border:1px solid var(--border); border-radius:7px; outline:none; background:var(--surface); color:var(--ink); font:11px/1.2 Inter,sans-serif; }
+.settings-provider-field input:focus, .settings-provider-field select:focus { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 14%,transparent); }
+.settings-provider-field input[type="password"] { font-family:ui-monospace,Consolas,monospace; }
+.settings-provider-actions { flex-wrap:wrap; gap:7px; }
+#settings-provider-status { margin-left:0; min-height:15px; padding-top:7px; }
+#settings-provider-clear-key { margin-left:auto; }
 .settings-status { margin-left: auto; font: 10.5px/1.4 Inter, sans-serif; color: var(--muted); }
 .settings-status.success { color: #17603a; }
 .settings-status.error { color: #b42318; }
@@ -2507,8 +2516,8 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .agent-task-picker span { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .agent-run-config { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 14px 10px; }
 .agent-run-config label { display: grid; gap: 4px; color: var(--muted); font-size: 10px; }
-.agent-run-config input { grid-column: 1 / -1; }
-.agent-run-config select, .agent-run-config input, .agent-task-picker select { width: 100%; min-height: 32px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font-size: 12px; }
+.agent-provider-current { grid-column:1 / -1; overflow:hidden; padding:2px 1px 0; color:var(--muted); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.agent-run-config select, .agent-task-picker select { width: 100%; min-height: 32px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font-size: 12px; }
 .agent-scope-summary { overflow: hidden; padding: 0 16px 10px; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .agent-timeline { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 20px; border-top: 1px solid var(--border); }
 .agent-empty { padding: 32px 10px; color: var(--muted); text-align: center; }
@@ -2536,7 +2545,6 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 @media (max-width: 700px) {
   .hc-agent-panel { top: 52px; width: 100vw; }
   .agent-run-config { grid-template-columns: 1fr; }
-  .agent-run-config input { grid-column: auto; }
 }
 
 [data-agent-theme] {

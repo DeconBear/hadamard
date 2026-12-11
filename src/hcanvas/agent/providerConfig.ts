@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { resolveConfiguredAgentProvider } from './providerSettings.js';
 
 export interface HcanvasLlmConfig {
   baseUrl: string;
@@ -39,6 +40,8 @@ export async function resolveLlmConfig(workspace: string): Promise<HcanvasLlmCon
       provider: (process.env.HCANVAS_LLM_PROVIDER || fileConfig.provider) === 'anthropic' ? 'anthropic' : 'openai', source: 'hcanvas',
     };
   }
+  const configured = await resolveConfiguredAgentProvider();
+  if (configured) return { ...configured, source: 'hcanvas' };
   const settings = await readHadamardSettings();
   const baseUrl = process.env.HADAMARD_BASE_URL || settings.HADAMARD_BASE_URL || process.env.ANTHROPIC_BASE_URL || settings.ANTHROPIC_BASE_URL || '';
   const apiKey = process.env.HADAMARD_API_KEY || settings.HADAMARD_API_KEY || process.env.ANTHROPIC_API_KEY || settings.ANTHROPIC_API_KEY || '';

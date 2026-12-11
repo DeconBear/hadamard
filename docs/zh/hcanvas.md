@@ -88,7 +88,9 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 
 任务具有持久 Session/Task/Run 记录，提供流式工具事件、停止、审批预览、恢复、重试和验收。预览通过 Dry Run 生成，不修改文档。写入使用当前 revision，以及页面内容 token 或 `.hnb.md` 文件 hash。Electron 在审批等待时重启，也可以恢复同一审批，避免重复写入。选区的 **Agent ↗** 创建自然语言草稿；**Code** 仍是独立的 Advanced Worker/JavaScript 通道。Library 中的 Agent actions 也会在同一个面板创建受管任务。
 
-内置 Provider 使用 `HCANVAS_LLM_BASE_URL`、`HCANVAS_LLM_API_KEY`、`HCANVAS_LLM_MODEL`，并回退到现有 Hadamard Provider 配置，不依赖外部 Agent Runtime。
+内置 Provider 可在 **Project Hub → 设置 → Agent Provider** 中直接配置。内置 DeepSeek、Kimi/Moonshot、GLM/智谱、MiniMax、Qwen/DashScope、Xiaomi MiMo 和 StepFun，也支持自定义 OpenAI-compatible endpoint。选择预设并填写 API Key 后，点击 **Save & load models** 自动拉取模型 ID 并选择推荐模型；无需手填模型名。拉取失败会显示真实错误，可输入模型 ID 后用 **Save manually** 降级保存。密钥按 Provider 与 endpoint 隔离，使用本地加密文件保存，设置 JSON 和 API 只暴露 SecretRef 与 `hasApiKey`，不回显明文。新配置用于新 Run，已有 Run 的 AgentSpec 不变。仍兼容 `HCANVAS_LLM_*`、工作区 `agent.json` 和 Hadamard/OpenAI 旧配置，不依赖外部 Agent Runtime。
+
+桌面版的 Agent 在独立、可拖动、可缩放、可置顶窗口中打开，并记住位置和尺寸；普通浏览器使用浮层窗口。Agent 面板只显示当前运行时 Provider/模型，不再要求手填模型覆盖值。
 
 受管任务也可通过 CLI 诊断：
 

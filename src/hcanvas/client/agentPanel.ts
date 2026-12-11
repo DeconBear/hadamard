@@ -33,6 +33,8 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
   let selectedScope: HcAgentScope['kind'] = 'page';
   let permissionMode: HcAgentPermissionMode = 'askBeforeWrite';
   let busy = false;
+  let providerSummary = 'Provider: loading…';
+  let providerTitle = 'Configure in Project Hub → Settings → Agent Provider';
   let events: EventSource | null = null;
   let refreshTimer = 0;
   let pollTimer = 0;
@@ -86,6 +88,9 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     root.querySelector<HTMLSelectElement>('[data-agent-permission]')!.value = current?.permissionMode || permissionMode;
     root.querySelector<HTMLSelectElement>('[data-agent-permission]')!.disabled = Boolean(current && activeStatuses.has(current.status));
     root.querySelector<HTMLElement>('[data-agent-state]')!.textContent = current ? current.status?.replace(/_/g, ' ') || 'Loading' : 'New task';
+    const provider = root.querySelector<HTMLElement>('[data-agent-provider]')!;
+    provider.textContent = providerSummary;
+    provider.title = providerTitle;
     root.querySelector<HTMLElement>('[data-agent-scope-summary]')!.textContent = current
       ? (current.scope?.kind || 'task') + ' · ' + (current.workspace || 'loading')
       : scope + ' · scoped access only';
@@ -136,6 +141,16 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     select.innerHTML = '<option value="">+ New task</option>' + result.tasks.map(item => '<option value="' + esc(item.id) + '">' + esc(item.title + ' · ' + item.status) + '</option>').join('');
     select.value = selected;
   };
+  const loadProvider = async (): Promise<void> => {
+    try {
+      const status = await deps.request<{ configured: boolean; model: string; provider: string }>('/api/agent/status');
+      providerSummary = status.configured ? status.provider + ' · ' + status.model : 'Provider: setup required';
+      providerTitle = status.configured ? 'Active runtime Provider. Configure in Project Hub → Settings → Agent Provider' : 'Open Project Hub → Settings → Agent Provider to configure a model';
+    } catch {
+      providerSummary = 'Provider: unavailable';
+    }
+    render();
+  };
   const open = (): void => {
     if (!isAgentWindow() && window.hcanvasDesktop?.openAgent) {
       void window.hcanvasDesktop.openAgent();
@@ -143,6 +158,7 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     }
     if (!root) create();
     root!.classList.remove('hidden');
+    void loadProvider();
     void loadTasks().then(() => snapshot ? subscribe() : undefined);
     render();
   };
@@ -171,13 +187,12 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     if (snapshot?.task.status === 'running') { await deps.request('/api/agent/tasks/' + snapshot.task.id + '/cancel', { method: 'POST', body: '{}' }); return; }
     const input = composer?.value.trim() || '';
     if (!input) throw new Error('Describe what Agent should do first.');
-    const model = root!.querySelector<HTMLInputElement>('[data-agent-model]')!.value.trim();
     if (!snapshot) {
       const scope = makeScope(scopeKind());
-      const created = await deps.request<{ task: HcAgentTaskSnapshot['task'] }>('/api/agent/tasks', { method: 'POST', body: JSON.stringify({ goal: input, scope, permissionMode, ...(model ? { model } : {}) }) });
+      const created = await deps.request<{ task: HcAgentTaskSnapshot['task'] }>('/api/agent/tasks', { method: 'POST', body: JSON.stringify({ goal: input, scope, permissionMode }) });
       snapshot = { task: created.task, session: { id: '', workspace: deps.workspace, createdAt: '', updatedAt: '', revision: 0 }, runs: [], events: [] };
     }
-    await deps.request('/api/agent/tasks/' + snapshot!.task.id + '/runs', { method: 'POST', body: JSON.stringify({ input, ...(model ? { model } : {}) }) });
+    await deps.request('/api/agent/tasks/' + snapshot!.task.id + '/runs', { method: 'POST', body: JSON.stringify({ input }) });
     composer?.clear();
     subscribe();
   });
@@ -188,7 +203,7 @@ export function installHcanvasAgentPanel(deps: Deps): { open(): void; openSelect
     root.setAttribute('aria-label', 'Hcanvas Agent');
     root.innerHTML = '<header class="agent-panel-head"><div><span class="agent-kicker">HCANVAS AGENT</span><strong>Workspace tasks</strong></div><button type="button" class="icon-btn" data-agent-close aria-label="Close Agent">×</button></header>' +
       '<div class="agent-task-picker"><select data-agent-tasks aria-label="Agent tasks"><option value="">+ New task</option></select><span data-agent-state>New task</span></div>' +
-      '<div class="agent-run-config"><label>Scope<select data-agent-scope></select></label><label>Writes<select data-agent-permission><option value="askBeforeWrite">Ask before write</option><option value="readOnly">Read only</option><option value="allowEdits">Allow edits in scope</option></select></label><input data-agent-model aria-label="Model override (optional)" placeholder="Model (optional)"></div>' +
+      '<div class="agent-run-config"><label>Scope<select data-agent-scope></select></label><label>Writes<select data-agent-permission><option value="askBeforeWrite">Ask before write</option><option value="readOnly">Read only</option><option value="allowEdits">Allow edits in scope</option></select></label><span class="agent-provider-current" data-agent-provider>Provider: loading…</span></div>' +
       '<div class="agent-scope-summary" data-agent-scope-summary></div><div class="agent-timeline" data-agent-timeline aria-live="polite"></div>' +
       '<div class="agent-inline-actions agent-review-actions"><button type="button" class="btn tiny primary hidden" data-agent-accept>Accept changes</button><button type="button" class="btn tiny hidden" data-agent-resume>Resume</button><button type="button" class="btn tiny hidden" data-agent-retry>Retry</button></div>' +
       '<footer class="agent-composer"><textarea data-agent-input rows="3" placeholder="Ask Agent to read, search or edit…" aria-label="Agent request"></textarea><div><small>Ctrl/Cmd+Enter</small><button type="button" class="btn primary" data-agent-send>Send</button></div></footer>';

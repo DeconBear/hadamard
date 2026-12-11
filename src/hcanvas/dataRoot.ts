@@ -33,6 +33,12 @@ export interface HcanvasAgentWindowSettings {
   bounds?: { x: number; y: number; width: number; height: number };
   alwaysOnTop?: boolean;
 }
+export interface HcanvasAgentProviderSettings {
+  providerId?: string;
+  baseUrl?: string;
+  model?: string;
+  secretRef?: string;
+}
 
 export interface HcanvasSettings {
   dataRoot?: string;
@@ -42,6 +48,7 @@ export interface HcanvasSettings {
   notebook?: HcanvasNotebookSettings;
   updates?: HcanvasUpdateSettings;
   agentWindow?: HcanvasAgentWindowSettings;
+  agentProvider?: HcanvasAgentProviderSettings;
 }
 
 /** Stable per-user config location; deliberately outside the install directory. */
@@ -138,6 +145,20 @@ function normalizeAgentWindowSettings(input: unknown, current: HcanvasSettings['
   }
   return next;
 }
+function normalizeAgentProviderSettings(input: unknown, current: HcanvasSettings['agentProvider']): HcanvasSettings['agentProvider'] {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return current ?? {};
+  const box = input as Record<string, unknown>;
+  const next: HcanvasSettings['agentProvider'] = { ...(current ?? {}) };
+  const providerId = normalizeSettingsString(box.providerId, 80);
+  if (providerId) next.providerId = providerId;
+  const baseUrl = normalizeSettingsString(box.baseUrl, 2048);
+  if (baseUrl) next.baseUrl = baseUrl.replace(/\/+$/u, '');
+  const model = normalizeSettingsString(box.model, 200);
+  if (model) next.model = model; else delete next.model;
+  const secretRef = normalizeSettingsString(box.secretRef, 160);
+  if (secretRef) next.secretRef = secretRef;
+  return next;
+}
 /** Priority: explicit HCANVAS_HOME -> saved setting -> ~/.hcanvas. */
 export function resolveDataRootSync(): string {
   if (process.env.HCANVAS_HOME) return path.resolve(process.env.HCANVAS_HOME);
@@ -179,6 +200,7 @@ async function applyHcanvasSettingsPatch(patch: Partial<HcanvasSettings>): Promi
   if ('notebook' in patch) next.notebook = normalizeNotebookSettings(patch.notebook, current.notebook);
   if ('updates' in patch) next.updates = normalizeUpdateSettings(patch.updates, current.updates);
   if ('agentWindow' in patch) next.agentWindow = normalizeAgentWindowSettings(patch.agentWindow, current.agentWindow);
+  if ('agentProvider' in patch) next.agentProvider = normalizeAgentProviderSettings(patch.agentProvider, current.agentProvider);
   await mkdir(hcanvasConfigDir(), { recursive: true });
   const target = hcanvasSettingsPath();
   const payload = JSON.stringify(next, null, 2) + String.fromCharCode(10);

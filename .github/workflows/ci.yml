@@ -214,6 +214,12 @@ jobs:
       - name: Run managed Agent panel E2E
         run: npm run test:hcanvas:agent-panel:e2e
 
+      - name: Run independent Agent window E2E
+        run: npm run test:hcanvas:agent-window:e2e
+
+      - name: Run Agent Provider settings E2E
+        run: npm run test:hcanvas:agent-provider:e2e
+
       - name: Run Library integration E2E
         run: npm run test:hcanvas:library:e2e
 

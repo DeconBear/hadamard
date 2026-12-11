@@ -39,6 +39,7 @@ import { HcanvasAuditStore } from './audit/store.js';
 import { beginHcanvasHttpAudit, captureHcanvasHttpAuditResponse, enrichHcanvasHttpAuditBody, rejectHcanvasHttpAudit } from './audit/http.js';
 import { handleHcanvasAuditRoutes } from './audit/routes.js';
 import { handleHcanvasAgentRoutes } from './agent/routes.js';
+import { handleHcanvasAgentProviderRoutes } from './agent/providerRoutes.js';
 import { HcanvasAgentStorage } from './agent/storage.js';
 import { createHcanvasAgentEngine, type HcanvasAgentEngine } from './agent/runtimeEngine.js';
 import { HcanvasAgentTaskService } from './agent/taskService.js';
@@ -787,6 +788,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         return;
       }
       if (handleHcanvasAuditRoutes({ pathname, req, url, res, audit, json })) return;
+      if (await handleHcanvasAgentProviderRoutes(pathname, req, res, { json, readBody })) return;
       if (await handleHcanvasAgentRoutes(pathname, req, res, { store, service: agentTasks, engine: agentEngine, json, readBody })) return;
       if (pathname === '/api/masters' && req.method === 'GET') {
         json(res, 200, { ok: true, masters: await store.listMasters() });

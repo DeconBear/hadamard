@@ -2,6 +2,7 @@ import { getLanguage, setLanguage } from './i18n.js';
 import { esc } from './utils.js';
 import { applyHcanvasAppearance } from './appearance.js';
 import { normalizeHcanvasAppearance, type HcanvasAppearance } from '../appearance.js';
+import { renderAgentProviderSettings, setupAgentProviderSettings, type AgentProvidersResponse } from './agentProviderSettings.js';
 
 export interface RuntimeProbe {
   kind: 'python' | 'octave' | 'cpp';
@@ -102,15 +103,18 @@ export async function openSettingsDialog(deps: SettingsDialogDeps): Promise<void
   let probes: RuntimeProbe[] = [];
   let configPath = '';
   let detected: RuntimeResponse['runtimes'] = [];
+  let providers: AgentProvidersResponse;
   try {
-    const [settingsResponse, runtimeResponse] = await Promise.all([
+    const [settingsResponse, runtimeResponse, providerResponse] = await Promise.all([
       deps.request<SettingsResponse>('/api/settings'),
       deps.request<RuntimeResponse>('/api/runtimes'),
+      deps.request<AgentProvidersResponse>('/api/agent/providers'),
     ]);
     settings = settingsResponse.settings || {};
     configPath = settingsResponse.configPath || '';
     probes = runtimeResponse.runtimes || [];
     detected = probes;
+    providers = providerResponse;
   } catch (error) {
     deps.toast(error instanceof Error ? error.message : String(error), 'error');
     return;
@@ -128,6 +132,7 @@ export async function openSettingsDialog(deps: SettingsDialogDeps): Promise<void
         '<div class="settings-row"><div class="settings-label"><strong>Interface language</strong><small>Applies to the editor and project hub.</small></div><select id="settings-language"><option value="en"' + (language === 'en' ? ' selected' : '') + '>English</option><option value="zh"' + (language === 'zh' ? ' selected' : '') + '>中文</option></select></div>' +
         '<div class="settings-row"><div class="settings-label"><strong>Data location</strong><small>' + esc(dataRoot?.dataRoot || settings.dataRoot || 'Resolved from Hcanvas settings') + '</small></div><button type="button" class="btn tiny" id="settings-change-data-root">Change…</button></div>' +
       '</section>' +
+      renderAgentProviderSettings(providers) +
       '<section class="settings-section"><h3>Appearance</h3><p class="settings-note">Choose an interface style. Your selection is applied and saved immediately.</p><div class="settings-appearance-grid" role="group" aria-label="Interface style">' + APPEARANCE_OPTIONS.map(option => appearanceCard(option, selectedAppearance)).join('') + '</div></section>' +
       '<section class="settings-section"><h3>Language runtimes</h3><p class="settings-note">Leave empty to detect from PATH. Changes apply to new kernel sessions.</p>' +
         runtimeRow('python', 'Python', 'Interpreter used by the Python kernel.', runtimeValue('python'), probeFor('python')) +
@@ -151,6 +156,7 @@ export async function openSettingsDialog(deps: SettingsDialogDeps): Promise<void
     '<div class="modal-foot"><span id="settings-save-status" class="settings-status"></span><button class="btn" data-close>Close</button><button id="settings-save" class="btn primary">Save settings</button></div>' +
   '</div>';
   deps.openModal(html);
+  setupAgentProviderSettings(deps, providers);
 
   const status = (message: string, kind: 'info' | 'success' | 'error' = 'info'): void => {
     const target = document.getElementById('settings-save-status') || document.getElementById('settings-runtime-status');

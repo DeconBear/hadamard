@@ -127,7 +127,7 @@ export async function createHcanvasAgentEngine(options: HcanvasAgentEngineOption
     get defaultModel() { return current.model; },
     async agentFor(task, requested) {
       const state = await refresh();
-      if (!state.configured) throw new Error('Hcanvas Agent is not configured. Set HCANVAS_LLM_BASE_URL, HCANVAS_LLM_API_KEY and HCANVAS_LLM_MODEL, or configure Hadamard.');
+      if (!state.configured) throw new Error('Hcanvas Agent is not configured. Open Settings → Agent Provider, choose a provider and save an API key and model. Legacy HCANVAS_LLM_* and Hadamard configuration are also supported.');
       return createAgent(task, requested?.trim() || state.model);
     },
     agentForState(state, task) {

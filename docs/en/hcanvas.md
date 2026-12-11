@@ -88,7 +88,9 @@ Open **Agent ↗** in the top bar to use the managed Hcanvas Agent instead of st
 
 Tasks have persistent Session/Task/Run records, streaming tool events, Stop, approval previews, resume, retry and Accept changes. Preview uses Dry Run and does not change the document. Writes use the current document revision plus page-content tokens or `.hnb.md` file hashes. If Electron restarts while approval is pending, the same approval can be resumed without replaying the write. Selection **Agent ↗** opens a natural-language draft; **Code** remains the separate advanced Worker/JavaScript path. Library Agent actions start the same managed tasks in this panel.
 
-The built-in provider uses `HCANVAS_LLM_BASE_URL`, `HCANVAS_LLM_API_KEY` and `HCANVAS_LLM_MODEL`, with the existing Hadamard provider settings as fallback. No external Agent runtime is required.
+Configure the built-in provider in **Project Hub → Settings → Agent Provider**. Presets cover DeepSeek, Kimi/Moonshot, GLM/Zhipu, MiniMax, Qwen/DashScope, Xiaomi MiMo and StepFun, plus custom OpenAI-compatible endpoints. Select a preset, enter its API key and choose **Save & load models** to fetch model IDs and select a recommended model automatically; no model ID typing is required. A failed fetch shows the real error, and **Save manually** accepts an explicit model ID as a fallback. Credentials are isolated by provider and endpoint and encrypted in the local profile. Settings JSON and API responses expose only a SecretRef and `hasApiKey`, never the plaintext key. New runs use the new configuration while existing runs keep their AgentSpec. Legacy `HCANVAS_LLM_*`, workspace `agent.json`, Hadamard and OpenAI configuration remains supported. No external Agent runtime is required.
+
+On desktop, Agent opens in an independent movable, resizable, always-on-top window and restores its bounds; the browser fallback uses a floating window. The Agent panel shows the active runtime provider/model instead of asking for a manual model override.
 
 Managed task diagnostics are also available from the CLI:
 
