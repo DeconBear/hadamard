@@ -118,9 +118,10 @@ try {
   await page.waitForFunction(() => document.querySelector('.library-action')?.textContent?.includes('three concise bullets'));
   assert('Reusable Agent actions can be saved and edited', true);
   await page.locator('[data-library-run-action]').click();
-  await page.waitForFunction(() => document.querySelector('#libraryAgentStatus')?.textContent?.includes('Agent task started: atask_library'));
-  assert('Agent action creates a managed page-scoped task and opens the shared panel', agentRequest?.goal?.includes('three concise bullets') && agentRequest?.scope?.kind === 'page' && await page.locator('#hcanvasAgentPanel').isVisible(), JSON.stringify(agentRequest));
-  await closeLibrary();
+  await page.getByText('Hadamard is not installed').waitFor({ timeout: 10_000 });
+  assert('Library Agent action opens Hadamard instead of a managed task', await page.getByText('Hadamard is not installed').isVisible() && !agentRequest, JSON.stringify(agentRequest));
+  await page.locator('.modal [data-close]').first().click();
+  await page.locator('.modal').waitFor({ state: 'detached' });
 
   await openLibrary('components');
   await page.locator('.library-card', { hasText: 'Reusable card' }).locator('[data-library-delete-component]').click();

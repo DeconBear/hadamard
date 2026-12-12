@@ -55,7 +55,7 @@ async function main() {
     const versionFile = path.join(packageRoot, 'hcanvas.version.json');
     const packagedVersion = JSON.parse(await readFile(versionFile, 'utf8')).version;
     if (packagedVersion !== version) throw new Error('packaged hcanvas.version.json mismatch: ' + packagedVersion + ' !== ' + version);
-    for (const required of ['bin/hcanvas.js', 'dist/src/hcanvas/server.js', 'dist/hcanvas/index.html', 'dist/hcanvas/agent.html', 'dist/hcanvas/assets/agent.js', 'dist/src/keyway/keywayPorts.js', 'dist/src/keyway/vendor/node/secretStores.js']) {
+    for (const required of ['bin/hcanvas.js', 'dist/src/hcanvas/server.js', 'dist/src/integrations/peers.js', 'dist/hcanvas/index.html', 'dist/src/keyway/keywayPorts.js', 'dist/src/keyway/vendor/node/secretStores.js']) {
       await readFile(path.join(packageRoot, required));
     }
     const workspace = path.join(temp, 'workspace');

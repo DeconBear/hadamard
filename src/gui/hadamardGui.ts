@@ -411,6 +411,10 @@ import {
 import { GuiHttpRouter, json, readJson, text } from './guiHttpRouter.js';
 import { GuiDeviceLinkHttpController } from './guiDeviceLinkHttpController.js';
 import { registerGuiShellHttpController } from './guiShellHttpController.js';
+import { createHcanvasTools } from '../integrations/hcanvas/tools.js';
+import { hcanvasIntegrationStatus } from '../integrations/hcanvas/client.js';
+import { INTEGRATION_API_VERSION, readLivePeer, removePeerManifest, writePeerManifest } from '../integrations/peers.js';
+import { detectHcanvasWindows, HCANVAS_WINDOWS_APP } from '../integrations/windowsApps.js';
 import { registerGuiChatHttpController } from './guiChatHttpController.js';
 import { rejectMismatchedGuiSession } from './guiSessionHttpGuard.js';
 import { registerGuiSettingsHttpController } from './guiSettingsHttpController.js';
@@ -2072,6 +2076,18 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
   const terminalManager = new TerminalManager();
   let terminalCapable = false;
   let managedPluginSettings: Record<string, unknown> = {};
+  const hcanvasTools = createHcanvasTools({ workspace: workDir });
+  const hcanvasToolMetadata = hcanvasTools.map(tool => ({
+    name: tool.name,
+    description: tool.description,
+    provider: 'local' as const,
+    category: 'custom' as const,
+    strict: tool.strict !== false,
+    readOnly: tool.isReadOnly?.() === true,
+    mutating: tool.isReadOnly?.() === false,
+  }));
+  let hcanvasAvailable = false;
+  let hcanvasReloadReady = false;
   const rebuildTools = async () => {
     const base = [
       ...createHadamardCoreTools({
@@ -2085,16 +2101,30 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       homeDir: currentHomeInput(),
     }).catch(() => undefined);
     if (!store) {
-      tools = base;
+      tools = [...base, ...(hcanvasAvailable ? hcanvasTools : [])];
       managedPluginSettings = {};
       return;
     }
     const moduleStates = resolveGuiModuleStates(store.raw);
     const canvasEnabled = moduleStates.some(moduleState => moduleState.id === 'canvas' && moduleState.enabled);
-    tools = canvasEnabled
-      ? [...base, ...createHadamardCanvasTools({ getWorkDir: () => projectPrimaryPath, authorName: 'Hadamard GUI' })]
-      : base;
+    tools = [
+      ...base,
+      ...(canvasEnabled ? createHadamardCanvasTools({ getWorkDir: () => projectPrimaryPath, authorName: 'Hadamard GUI' }) : []),
+      ...(hcanvasAvailable ? hcanvasTools : []),
+    ];
     managedPluginSettings = store.raw;
+  };
+  const refreshHcanvasAvailability = async (): Promise<void> => {
+    const peer = await readLivePeer('hcanvas', { removeWhenDead: true }).catch(() => null);
+    const next = Boolean(peer);
+    if (next === hcanvasAvailable) return;
+    hcanvasAvailable = next;
+    await rebuildTools();
+    if (hcanvasReloadReady && !needsCredentials) {
+      void reloadSdk().catch((error) => {
+        process.stderr.write(`[hadamard-gui] Hcanvas integration reload failed: ${error instanceof Error ? error.message : String(error)}\n`);
+      });
+    }
   };
   const isCanvasModuleLoaded = async (): Promise<boolean> => {
     const store = await resolveHadamardSettingsStore({
@@ -2112,6 +2142,9 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
     ...createTerminalVisionTools(terminalManager),
   ];
   await rebuildTools();
+  await refreshHcanvasAvailability();
+  const hcanvasRefreshTimer = setInterval(() => { void refreshHcanvasAvailability(); }, 4000);
+  hcanvasRefreshTimer.unref?.();
   const createCleanSdk = async () => {
     const externalSkillPreferences = await readHadamardExternalSkillPreferences({
       hadamardHomeDir: resolveGuiHomeDir(),
@@ -2232,6 +2265,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
   try {
     const createdSdk = await createCleanSdk();
     sdk = createdSdk;
+    hcanvasReloadReady = true;
     toolMetadata = await createdSdk.listToolMetadata();
     if (options.resumeSessionId) {
       const requested = (await createdSdk.sessions.list())
@@ -3321,7 +3355,8 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       routedModelLabel,
       commands: HADAMARD_GUI_INTERACTIVE_COMMANDS,
       commandUsages: Object.fromEntries(Object.keys(HADAMARD_GUI_INTERACTIVE_COMMANDS).map(name => [name, commandUsage(name)])),
-      tools: toolMetadata,
+      tools: hcanvasAvailable ? [...toolMetadata, ...hcanvasToolMetadata] : toolMetadata,
+      hcanvasTools: hcanvasAvailable ? hcanvasTools.map(tool => tool.name) : [],
       projects: heavy.projects,
       projectPlan: await readProjectPlan(projectPrimaryPath, homeDir),
       issueSummary: activeProject?.issueCounts ?? { total: 0, open: 0, review: 0, closed: 0 },
@@ -8716,6 +8751,42 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
         return json(res, 403, { error: 'Forbidden: missing or invalid token' });
       }
       if (await httpRouter.handle(req, res, url)) return;
+      if (req.method === 'GET' && url.pathname === '/api/integrations/hcanvas') {
+        const peer = (await hcanvasIntegrationStatus(workDir).catch(() => ({ peer: null }))).peer;
+        const detected = detectHcanvasWindows();
+        return json(res, 200, {
+          ok: true,
+          supported: detected.supported,
+          installed: detected.installed || Boolean(peer),
+          running: Boolean(peer),
+          ...(detected.path ? { path: detected.path } : {}),
+          ...(peer?.appVersion ? { version: peer.appVersion } : {}),
+          ...(peer?.workspace ? { workspace: peer.workspace } : {}),
+          downloadUrl: HCANVAS_WINDOWS_APP.downloadUrl,
+        });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/integrations/hcanvas/open') {
+        const peer = (await hcanvasIntegrationStatus(workDir).catch(() => ({ peer: null }))).peer;
+        if (peer) return json(res, 200, { ok: true, running: true });
+        const detected = detectHcanvasWindows();
+        if (!detected.installed || !detected.path) return json(res, 404, { ok: false, installed: false, downloadUrl: HCANVAS_WINDOWS_APP.downloadUrl });
+        try {
+          const child = spawn(detected.path, [], { detached: true, stdio: 'ignore', windowsHide: false });
+          child.unref();
+          return json(res, 200, { ok: true, running: false });
+        } catch (error) {
+          return json(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) });
+        }
+      }
+      if (req.method === 'GET' && url.pathname === '/api/integration/v1/health') {
+        return json(res, 200, {
+          ok: true,
+          app: 'hadamard',
+          appVersion: readPackageVersion(import.meta.url),
+          integrationApi: INTEGRATION_API_VERSION,
+          workspace: workDir,
+        });
+      }
       if (req.method === 'GET' && url.pathname === '/api/state') {
         return json(res, 200, await state());
       }
@@ -10921,9 +10992,23 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
   const url = `http://${urlHost}:${actualPort}/`;
   await resyncAutomationScheduler();
   process.stdout.write(`hadamard-gui listening on ${url}\n`);
+  let integrationPeerId: string | undefined;
+  await writePeerManifest({
+    app: 'hadamard',
+    appVersion: readPackageVersion(import.meta.url),
+    url,
+    token: authToken,
+    workspace: workDir,
+  }).then(peer => {
+    integrationPeerId = peer.instanceId;
+  }).catch(error => {
+    process.stderr.write(`[hadamard-gui] integration peer manifest: ${error instanceof Error ? error.message : String(error)}\n`);
+  });
 
   const close = async () => {
     let runtimeCloseError: unknown;
+    clearInterval(hcanvasRefreshTimer);
+    if (integrationPeerId) await removePeerManifest('hadamard', process.pid, integrationPeerId);
     for (const rec of runs.values()) rec.abort.abort();
     runs.clear();
     foregroundRunId = null;

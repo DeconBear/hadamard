@@ -106,13 +106,12 @@ try {
   await page.locator('.artboard.mode-canvas').waitFor();
   await page.locator('.block-wrap .block-hit').first().click();
   await page.locator('#sendSelectionToAgent').click();
-  await page.locator('.agent-handoff').waitFor();
-  assert('Agent dialog receives its code editor focus', await page.evaluate(() => document.activeElement?.id === 'agentCodeInput'));
-  await page.locator('[data-agent-close]').focus();
-  await page.keyboard.press('Shift+Tab');
-  assert('Agent dialog traps backwards focus', await page.evaluate(() => Boolean(document.activeElement?.closest('.agent-handoff'))));
-  await page.keyboard.press('Escape');
-  assert('Agent close restores the selection trigger focus', await page.locator('.agent-handoff').count() === 0 && await page.evaluate(() => document.activeElement?.id === 'sendSelectionToAgent'));
+  await page.getByText('Hadamard is not installed').waitFor();
+  assert('Selection Agent opens the Hadamard install prompt', await page.getByText('Hadamard is not installed').isVisible());
+  assert('Selection dialog traps focus', await page.evaluate(() => Boolean(document.activeElement?.closest('.modal-backdrop'))));
+  await page.locator('.modal [data-close]').first().click();
+  await page.locator('.modal').waitFor({ state: 'detached' });
+  assert('Hadamard prompt close restores the selection trigger focus', await page.evaluate(() => document.activeElement?.id === 'sendSelectionToAgent'));
   assert('Dialog close removes background inert state', await page.locator('#app').getAttribute('inert') === null);
 
   const cutId = await page.locator('.block-wrap.selected').getAttribute('data-block-id');

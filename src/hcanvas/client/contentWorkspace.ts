@@ -5,8 +5,7 @@ import { deleteCanvasComponent, insertCanvasComponent, saveCanvasComponent } fro
 import { pageContentLink, parseContentLink } from '../contentLinks.js';
 import { installContentSearch } from './contentSearch.js';
 import { installLibraryDialog } from './libraryDialog.js';
-import { agentTargetForPage } from './agentTargetResolver.js';
-import { HC_AGENT_OPEN_EVENT } from './agentPanel.js';
+import { HC_AGENT_PROMPT_EVENT } from './integration.js';
 
 interface ContentWorkspaceDeps {
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
@@ -90,15 +89,8 @@ export function installContentWorkspace(deps: ContentWorkspaceDeps): void {
     },
     deleteComponentLocal: deleteCanvasComponent,
     runAgentAction: async (action: HcAgentAction) => {
-      const doc = deps.getDocument();
-      if (!doc) throw new Error('Open a document before running an Agent action.');
-      const pageId = deps.getActivePageId();
-      const page = doc.pages.find(item => item.id === pageId);
-      if (!page) throw new Error('Open a document page before running an Agent action.');
-      const created = await deps.request<{ task: { id: string } }>('/api/agent/tasks', { method: 'POST', body: JSON.stringify({ goal: action.prompt, scope: { kind: 'page', target: agentTargetForPage(doc, page, '') }, permissionMode: 'askBeforeWrite' }) });
-      await deps.request('/api/agent/tasks/' + created.task.id + '/runs', { method: 'POST', body: JSON.stringify({ input: action.prompt }) });
-      document.dispatchEvent(new CustomEvent(HC_AGENT_OPEN_EVENT, { detail: { taskId: created.task.id } }));
-      return 'Agent task started: ' + created.task.id;
+      document.dispatchEvent(new CustomEvent(HC_AGENT_PROMPT_EVENT, { detail: { prompt: action.prompt } }));
+      return 'Opened Hadamard for this Agent action.';
     },
   });
   document.getElementById('libraryBtn')?.addEventListener('click', openLibrary);

@@ -894,6 +894,7 @@ export function createHadamardGuiHtml(): string {
       <section>
         <h2>Integrations</h2>
         <button type="button" class="settings-tab" data-settings-tab="mcp"><span class="settings-icon">${guiIcon('plug')}</span>MCP servers</button>
+        <button type="button" class="settings-tab" data-settings-tab="hcanvas"><span class="settings-icon">${guiIcon('logo')}</span>Hcanvas</button>
       </section>
       <section>
         <h2>Coding</h2>
@@ -1114,6 +1115,24 @@ export function createHadamardGuiHtml(): string {
         <div class="settings-group">
           <h2>Configured servers</h2>
           <div id="mcpServersList" class="settings-card-list"></div>
+        </div>
+      </section>
+      <section class="settings-panel" data-settings-panel="hcanvas">
+        <h1>Hcanvas</h1>
+        <div class="settings-group">
+          <h2>Connection</h2>
+          <p class="muted">Hcanvas is a separate app with its own version. When it is running, its document tools are available to this agent automatically.</p>
+          <div class="settings-help-row">
+            <span><strong id="settingsHcanvasStatus">Checking…</strong><small id="settingsHcanvasDetail">Looking for a running Hcanvas instance.</small></span>
+          </div>
+          <div class="settings-action-row">
+            <button type="button" id="settingsHcanvasOpen" class="secondary-btn">Open Hcanvas</button>
+            <button type="button" id="settingsHcanvasDownload" class="secondary-btn">Download Hcanvas</button>
+          </div>
+        </div>
+        <div class="settings-group">
+          <h2>Agent tools</h2>
+          <p class="muted">When connected, this agent receives <code>hcanvas_context</code>, <code>hcanvas_list</code>, <code>hcanvas_read</code>, <code>hcanvas_search</code> and <code>hcanvas_apply</code>. Writes use Hcanvas revisions and audit.</p>
         </div>
       </section>
       <section class="settings-panel" data-settings-panel="hooks">
@@ -7393,6 +7412,39 @@ function renderSettingsCommandPanels() {
       } },
     ]);
   });
+}
+async function renderHcanvasIntegration() {
+  const status = el('settingsHcanvasStatus');
+  const detail = el('settingsHcanvasDetail');
+  const open = el('settingsHcanvasOpen');
+  const download = el('settingsHcanvasDownload');
+  if (!status || !detail || !open || !download) return;
+  try {
+    const response = await api('/api/integrations/hcanvas');
+    const data = await response.json();
+    status.textContent = data.running
+      ? 'Connected · Hcanvas ' + (data.version || '')
+      : data.installed ? 'Installed · not running' : data.supported ? 'Not installed' : 'Desktop detection unavailable';
+    detail.textContent = data.running
+      ? 'Agent tools are registered for ' + (data.workspace || 'this workspace') + '.'
+      : data.installed ? 'Start Hcanvas to register its document tools.' : 'Install Hcanvas to let this agent read and edit canvas documents.';
+    open.disabled = !data.installed || data.running;
+    open.textContent = data.running ? 'Hcanvas is running' : 'Open Hcanvas';
+    download.classList.toggle('hidden', Boolean(data.installed));
+    open.onclick = async () => {
+      const result = await api('/api/integrations/hcanvas/open', { method: 'POST' });
+      if (!result.ok) {
+        const payload = await result.json().catch(() => ({}));
+        status.textContent = payload.downloadUrl ? 'Open Hcanvas from its own window.' : 'Could not open Hcanvas.';
+      } else {
+        status.textContent = data.running ? 'Already running' : 'Starting Hcanvas…';
+      }
+    };
+    download.onclick = () => window.open(data.downloadUrl || 'https://github.com/DeconBear/hadamard/releases', '_blank', 'noopener');
+  } catch (error) {
+    status.textContent = 'Could not check Hcanvas';
+    detail.textContent = error instanceof Error ? error.message : String(error);
+  }
 }
 async function refreshScheduledTaskUi(payload) {
   if (payload && payload.state) state.snapshot = payload.state;
@@ -27018,6 +27070,7 @@ async function openSettings(tab = 'general') {
   }
   renderBridgeConfigs();
   renderMcpServers();
+  void renderHcanvasIntegration();
   renderShortcutsPanel();
   el('settingsStatus').textContent = '';
   renderSettingsCommandPanels();

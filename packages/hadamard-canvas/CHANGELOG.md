@@ -1,5 +1,27 @@
 # Hcanvas Changelog
 
+## v0.1.27 - 2026-12-12
+
+### Hadamard interoperability
+
+- Hcanvas no longer ships a built-in Agent panel, Agent window, Provider settings or `/agent` route. The top-bar **Agent ↗**, selection **Agent ↗**, Notebook Agent action and Library Agent actions now open the standalone Hadamard app.
+- Add Windows-first auto-discovery through `%USERPROFILE%\.hadamard\integration\peers`. Hcanvas publishes a token-protected peer manifest and reads Hadamard's manifest; no pairing or confirmation step is required.
+- When Hadamard is not installed, Hcanvas shows the download prompt. When it is installed, Hcanvas launches `hadamard://agent` or the detected executable and focuses the existing instance.
+- Publish page, selected block/cell and Agent prompt context to the local integration endpoint so Hadamard's `hcanvas_context` tool can pick it up.
+- Add Settings → Hadamard integration with install/running/version status.
+
+### Preserved surfaces
+
+- Keep the CLI Worker Bridge, `hcanvas agent tree/run`, operation audit, revision history and Advanced Code unchanged.
+- The managed Agent backend remains available for CLI/API compatibility; it is no longer exposed in the desktop UI.
+
+### Verification
+
+- Hcanvas browser E2E: 129/129 (including the Hadamard install prompt).
+- Hcanvas desktop E2E: integration status + Notebook/PDF.
+- Hcanvas settings, Library, keyboard, context-copy and Agent bridge E2E pass.
+- Hadamard ↔ Hcanvas interop E2E and integration unit tests pass.
+
 ## v0.1.26 - 2026-12-12
 
 ### Agent chat and review

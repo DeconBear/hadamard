@@ -142,9 +142,10 @@ async function main() {
     // Notebook cell Agent draft and right-click CLI context.
     assert('Notebook exposes an Agent action for the selected cell', await page.locator('[data-nb-agent]').count() === 1);
     await page.locator('[data-nb-agent]').click();
-    await page.waitForFunction(() => document.querySelector('[data-agent-scope]')?.value === 'selection');
-    assert('Notebook Agent opens a selection-scoped draft', true);
-    await page.locator('#hcanvasAgentPanel [data-agent-close]').click();
+    await page.getByText('Hadamard is not installed').waitFor();
+    assert('Notebook Agent opens Hadamard instead of the removed built-in panel', await page.getByText('Hadamard is not installed').isVisible());
+    await page.locator('.modal [data-close]').first().click();
+    await page.locator('.modal').waitFor({ state: 'detached' });
     await page.locator('[data-nb-cell="nbcell_code"]').click({ button: 'right', position: { x: 12, y: 12 } });
     const cellMenu = page.locator('.context-copy-menu');
     await cellMenu.waitFor();

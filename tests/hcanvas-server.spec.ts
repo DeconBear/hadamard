@@ -34,17 +34,6 @@ async function api<T>(server: HcServer, route: string, init: RequestInit = {}): 
 }
 
 describe('hcanvas server', () => {
-  it('serves the lightweight Agent window with the same boot token', async () => {
-    const server = await start();
-    const response = await fetch(server.url.replace(/\/$/, '') + '/agent');
-    expect(response.status).toBe(200);
-    const html = await response.text();
-    expect(html).toContain('/assets/agent.js');
-    expect(html).toContain('id="hc-boot"');
-    expect(html).toContain(server.token);
-    expect(html).not.toContain('id="topbar"');
-  });
-
   it('rejects a stale page write even when the document revision is current', async () => {
     const server = await start();
     const state = await api<{ active: { docId: string } }>(server, '/api/state');

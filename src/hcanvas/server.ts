@@ -33,6 +33,8 @@ import { buildLayoutRead, buildLintReport } from './agentLayout.js';
 import { compactApplyResult } from './agentApply.js';
 import { createExtensionHost } from './extensionHost.js';
 import { HCANVAS_VERSION } from './version.js';
+import { createHcanvasIntegrationRoutes } from './integrationRoutes.js';
+import { removePeerManifest, writePeerManifest } from '../integrations/peers.js';
 import { HcAgentRequestBroker, HcAgentRequestError } from './agent/requestBroker.js';
 import { handleHcanvasBridgeRoutes } from './agent/bridgeRoutes.js';
 import { HcanvasAuditStore } from './audit/store.js';
@@ -234,9 +236,15 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       return { id: asset.id, url: '/api/assets/raw/' + assets.urlToken + '/' + asset.id, mime: asset.mime, size: asset.size };
     },
   });
-
   const idempotency = new Map<string, { fingerprint: string; doc: HcDocument; ops: HcOp[]; dryRun: boolean; changed: boolean; summary?: string }>();
   const agentRequests = new HcAgentRequestBroker();
+  const integrationRoutes = createHcanvasIntegrationRoutes({
+    workspace: options.workspace,
+    version: HCANVAS_VERSION,
+    store,
+    json,
+    readBody,
+  });
   const host = options.host || '127.0.0.1';
   const token = options.token || randomBytes(18).toString('hex');
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -249,13 +257,12 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       ];
   const staticDir = staticCandidates.find(candidate => existsSync(path.join(candidate, 'index.html'))) || staticCandidates[0]!;
   const indexPath = path.join(staticDir, 'index.html');
-  const agentIndexPath = path.join(staticDir, 'agent.html');
-  const bootHtml = (html: string, mode: 'standalone' | 'agent'): string => {
+  const bootHtml = (html: string): string => {
     const boot = {
       token,
       workspace: options.workspace,
       syncHint: cloudSyncFolder(options.workspace),
-      mode,
+      mode: 'standalone',
       version: HCANVAS_VERSION,
       language: readHcanvasLanguageSync(),
       appearance: normalizeHcanvasAppearance(readHcanvasSettingsSync().appearance),
@@ -290,18 +297,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           text(res, 503, 'Hadamard Canvas UI is not built. Run: npm run build:hcanvas');
           return;
         }
-        text(res, 200, bootHtml(html, 'standalone'), 'text/html; charset=utf-8');
-        return;
-      }
-      if (pathname === '/agent' || pathname === '/agent.html') {
-        let html: string;
-        try {
-          html = await readFile(agentIndexPath, 'utf8');
-        } catch {
-          text(res, 503, 'Hcanvas Agent UI is not built. Run: npm run build:hcanvas');
-          return;
-        }
-        text(res, 200, bootHtml(html, 'agent'), 'text/html; charset=utf-8');
+        text(res, 200, bootHtml(html), 'text/html; charset=utf-8');
         return;
       }
       if (pathname.startsWith('/assets/')) {
@@ -459,6 +455,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         json(res, 200, { ok: true, workspace: options.workspace, version: HCANVAS_VERSION });
         return;
       }
+      if (await integrationRoutes.handle(req, res, pathname)) return;
       if (pathname === '/api/state' && req.method === 'GET') {
         const context = await store.getContext(typeof url.searchParams.get('session') === 'string' ? url.searchParams.get('session')! : undefined);
         json(res, 200, { ok: true, ...context });
@@ -1020,6 +1017,12 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   const url = 'http://' + host + ':' + boundPort + '/';
   await mkdir(store.exportsDir, { recursive: true });
   await writeFile(path.join(store.root, 'daemon.json'), JSON.stringify({ url, token, workspace: store.root, pid: process.pid, startedAt: new Date().toISOString() }, null, 2), 'utf8');
+  let integrationPeerId: string | undefined;
+  await writePeerManifest({ app: 'hcanvas', appVersion: HCANVAS_VERSION, url, token, workspace: options.workspace }).then(peer => {
+    integrationPeerId = peer.instanceId;
+  }).catch(error => {
+    console.warn('hcanvas integration peer manifest:', error instanceof Error ? error.message : String(error));
+  });
   let closePromise: Promise<void> | null = null;
   return {
     url,
@@ -1037,6 +1040,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           await agentTasks.close();
           agentRequests.close();
           await extensionHost.close();
+          if (integrationPeerId) await removePeerManifest('hcanvas', process.pid, integrationPeerId);
           await rm(path.join(store.root, 'daemon.json'), { force: true }).catch(() => undefined);
           const closing = new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
           server.closeAllConnections();

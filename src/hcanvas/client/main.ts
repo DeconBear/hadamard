@@ -66,7 +66,7 @@ import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.j
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { documentCliCommand, pageCliCommand } from '../agent/targetTypes.js';
-import { installHcanvasAgentPanel } from './agentPanel.js'; import { installContentWorkspace } from './contentWorkspace.js';
+import { installHcanvasIntegration } from './integration.js'; import { installContentWorkspace } from './contentWorkspace.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
 import type { HcBlockPlugin } from '../blockPlugins.js';
@@ -114,8 +114,6 @@ declare global {
   interface Window {
     hcanvasDesktop?: {
       openProject: (projectPath?: string) => Promise<{ projectPath: string | null; workspace: string } | null>;
-      openAgent: (payload?: { taskId?: string; selection?: unknown; target?: unknown }) => Promise<{ bounds: { x: number; y: number; width: number; height: number }; alwaysOnTop: boolean; workspace?: string } | null>;
-      setAgentAlwaysOnTop: (value: boolean) => Promise<{ alwaysOnTop: boolean }>;
       chooseProject: () => Promise<{ projectPath: string | null; workspace: string } | null>;
     chooseDirectory: () => Promise<string | null>;
       chooseRuntimePath?: (kind: 'python' | 'octave' | 'cpp') => Promise<string | null>;
@@ -221,7 +219,9 @@ const notebookReferences = createNotebookReferenceController({
   flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, notifyCanvasTab: () => notifyCanvasTab(),
   openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')),
 });
-const agentPanel = installHcanvasAgentPanel({ request: api, getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, workspace: boot.workspace, openDoc, toast }); installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, toast, onTaskSelection: (selection, target) => agentPanel.openSelection(selection, target) }); document.getElementById('agentBtn')?.addEventListener('click', () => agentPanel.open());
+const hcanvasIntegration = installHcanvasIntegration({ request: api, getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, toast, openModal, closeModal }); hcanvasIntegration.install();
+installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, toast, onTaskSelection: (selection, target) => { void hcanvasIntegration.openSelection(selection, target); } });
+document.getElementById('agentBtn')?.addEventListener('click', () => { void hcanvasIntegration.openCurrent(); });
 const markdownPages = new MarkdownPageController({
   getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
   applyOps: (ops, options) => applyOps(ops, options),
@@ -896,7 +896,7 @@ function bindStaticActions(): void {
     toast,
     openExtensionView: viewId => extensionRuntime?.openView(viewId) ?? false,
   });
-  kernelManager = createKernelManager({ request: api, token: () => boot.token, connectOnInit: new URLSearchParams(window.location.search).get('agentWindow') !== '1' });
+  kernelManager = createKernelManager({ request: api, token: () => boot.token, connectOnInit: true });
   terminalDock = createTerminalDock({ request: api, token: () => boot.token, toast });
   installExecCells({
     kernelManager,

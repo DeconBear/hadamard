@@ -2,6 +2,10 @@ appId: com.hadamard.canvas
 productName: Hadamard Canvas
 copyright: Copyright Hadamard
 executableName: HadamardCanvas
+protocols:
+  - name: Hadamard Canvas
+    schemes:
+      - hcanvas
 directories:
   output: dist_electron/canvas
   buildResources: assets

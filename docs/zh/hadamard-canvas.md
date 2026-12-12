@@ -34,20 +34,20 @@ hcanvas desktop --workspace <dir> [--port 4319]
 
 ```bash
 npm run build:hcanvas:desktop
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-portable.exe
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-portable.exe
 ```
 
 需要独立工作区时显式传路径：
 
 ```powershell
-.\Hadamard-Canvas-0.1.26-portable.exe --workspace C:\Users\me\hcanvas --port 4319
+.\Hadamard-Canvas-0.1.27-portable.exe --workspace C:\Users\me\hcanvas --port 4319
 ```
 
 改为构建 Windows 安装包：
 
 ```bash
 npm run build:hcanvas:installer
-# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.26.exe
+# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.27.exe
 ```
 
 安装包是标准 NSIS 向导：可选择安装目录、创建开始菜单与桌面快捷方式、自带卸载器，无需 system-wide 安装。
@@ -56,16 +56,16 @@ npm run build:hcanvas:installer
 
 ```bash
 npm run build:hcanvas:mac
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-<arch>.dmg
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-<arch>.zip
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-<arch>.dmg
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-<arch>.zip
 ```
 
 在 Linux 上构建 Linux 包（x64 的 AppImage 和 DEB）：
 
 ```bash
 npm run build:hcanvas:linux
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-x86_64.AppImage
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-amd64.deb
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-x86_64.AppImage
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-amd64.deb
 ```
 
 ## 发布（维护者）
@@ -209,7 +209,7 @@ hcanvas sessions heartbeat <id> --doc <doc> --page <page> --block <block>
 hcanvas sessions delete <id>
 ```
 
-Agent 可以是外部客户端，也可以是 Hadamard 自有的进程内运行时；Hcanvas 不强制提供 Agent/Copilot 聊天面板，也不硬编码任何厂商的 agent 名称。外部 Agent 使用下面的 JSON-first CLI/HTTP 协议；在线 session 仍以头像显示在顶栏，`hcanvas context --json` 提供当前文档/页面/revision，10 分钟无心跳会显示为 stale。
+Agent 可以是外部客户端，也可以是独立的 Hadamard 桌面应用；Hcanvas 不再提供内置 Agent/Copilot 聊天面板，也不硬编码任何厂商的 agent 名称。外部 Agent 使用下面的 JSON-first CLI/HTTP 协议；在线 session 仍以头像显示在顶栏，`hcanvas context --json` 提供当前文档/页面/revision，10 分钟无心跳会显示为 stale。
 
 ### 原生语义 Agent Bridge
 
@@ -217,13 +217,13 @@ Agent 可以是外部客户端，也可以是 Hadamard 自有的进程内运行�
 
 #### 将选中内容交给 Agent
 
-在画布中选中对象，然后在选区工具条点击 **Agent ↗**。交接窗口会预览实际共享的条目、来源、revision、类型和展示方式。Notebook 不再提供内置 Agent 按钮：选中单元后右键复制文档/页面 CLI 命令，交给外部 Agent 即可。用户可以查看或修改代码，必须显式点击 **Run code** 才会执行；结果和动作审计显示在同一窗口，取消会终止当前 Worker。
+在画布中选中对象，然后在选区工具条点击 **Agent ↗**。Hcanvas 会把实际共享的条目、来源、revision 和类型写入本地 integration context，并打开独立的 Hadamard 桌面应用；未安装时会显示下载提示。Notebook 单元同样有 Agent 操作，也会打开 Hadamard。需要直接运行受限 JavaScript 时使用 **Code**：用户可以查看或修改代码，必须显式点击 **Run code** 才会执行；结果和动作审计显示在同一窗口，取消会终止当前 Worker。
 
 `hc.selection.get()` 返回本次运行绑定的不可变选择快照，而不是整个文档。快照有唯一的 `selectionId`，只保存在创建它的窗口内，最多保留 32 个、每个最多 200 项 / 2 MiB，30 分钟后过期。缺失、过期和不属于当前窗口的 ID 都会返回不同错误。默认示例只读取选择，不会自动运行代码单元或修改画布；如需执行 Notebook 单元，代码必须显式调用 `hc.ui.click('runCell:<cellId>')`，并由用户启动本次运行。
 
 #### 从 CLI 请求指定窗口
 
-外部 Agent 只要能够执行本机命令，就可以使用同一接口，不需要 MCP 或逐厂商适配层。Hcanvas 不会自动发现或启动外部 Agent，也不提供通用聊天 UI。
+外部 Agent 只要能够执行本机命令，就可以使用同一接口，不需要 MCP 或逐厂商适配层。Hcanvas 会自动发现并启动独立的 Hadamard 应用；其他外部 Agent 不会被自动发现，Hcanvas 也不提供通用聊天 UI。
 
 ```bash
 # 查看已连接窗口；只有一个窗口时 --session 可省略

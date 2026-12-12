@@ -2,13 +2,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('hcanvasDesktop', {
   openProject: (projectPath) => ipcRenderer.invoke('hcanvas:open-project', projectPath),
-  openAgent: (payload) => ipcRenderer.invoke('hcanvas:open-agent', payload),
-  consumeAgentHandoff: () => ipcRenderer.invoke('hcanvas:consume-agent-handoff'),
-  closeAgent: () => ipcRenderer.send('hcanvas:close-agent'),
-  setAgentAlwaysOnTop: (value) => ipcRenderer.invoke('hcanvas:set-agent-always-on-top', value),
-  focusDocument: (payload) => ipcRenderer.invoke('hcanvas:focus-document', payload),
-  onAgentHandoff: (callback) => { const listener = (_event, payload) => callback(payload); ipcRenderer.on('hcanvas:agent-handoff', listener); return () => ipcRenderer.removeListener('hcanvas:agent-handoff', listener); },
-  onFocusDocument: (callback) => { const listener = (_event, payload) => callback(payload); ipcRenderer.on('hcanvas:focus-document', listener); return () => ipcRenderer.removeListener('hcanvas:focus-document', listener); },
+  integrationStatus: () => ipcRenderer.invoke('hcanvas:integration-status'),
+  openHadamard: () => ipcRenderer.invoke('hcanvas:integration-open-hadammand'),
+  openExternal: (url) => ipcRenderer.invoke('hcanvas:integration-open-external', url),
   chooseProject: () => ipcRenderer.invoke('hcanvas:choose-project'),
   listProjects: () => ipcRenderer.invoke('hcanvas:list-projects'),
   getDataRoot: () => ipcRenderer.invoke('hcanvas:get-data-root'),

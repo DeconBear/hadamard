@@ -2,7 +2,7 @@ import type { NotebookEditorCell } from '../notebook/types.js';
 import type { NotebookEditorOptions } from './notebookEditorTypes.js';
 import { notebookContextTarget } from './contextCopy.js';
 import { notebookSelectionItems } from './selectionCapture.js';
-import { HC_AGENT_DRAFT_EVENT } from './agentPanel.js';
+import { HC_AGENT_DRAFT_EVENT } from './integration.js';
 import { genId } from './utils.js';
 
 export function openNotebookAgent(source: NotebookEditorOptions['source'], cells: NotebookEditorCell[], selectedIds: Set<string>, toast: NotebookEditorOptions['toast']): void {

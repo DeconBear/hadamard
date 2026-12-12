@@ -1,4 +1,3 @@
-import { AGENT_ZH } from './i18nAgent.js';
 import { WORKSPACE_ZH } from './i18nWorkspace.js';
 
 export type Language = 'en' | 'zh';
@@ -39,6 +38,17 @@ const SKIP_SELECTOR = [
 const zh: Record<string, string> = {
   'AI-native canvas · standalone': 'AI 原生画布 · 独立版',
   'AI-native canvas': 'AI 原生画布',
+  'Hadamard integration': 'Hadamard 集成',
+  'Hadamard provides the agent, document tools and approval flow. Hcanvas no longer runs a separate built-in agent.': 'Hadamard 提供 Agent、文档工具和审批流。Hcanvas 不再运行独立的内置 Agent。',
+  'Hadamard': 'Hadamard',
+  'Hadamard is not installed': '尚未安装 Hadamard',
+  "Hcanvas uses Hadamard's agent and document tools.": 'Hcanvas 使用 Hadamard 的 Agent 和文档工具。',
+  'Install Hadamard, then reopen Hcanvas. The apps connect automatically; no token or pairing step is required.': '安装 Hadamard 后重新打开 Hcanvas。两个应用会自动连接，无需令牌或配对。',
+  'Download Hadamard': '下载 Hadamard',
+  'Open Hadamard': '打开 Hadamard',
+  'Download': '下载',
+  'Installed but not running': '已安装但未运行',
+  'Not installed': '未安装',
   'Open a project in a new window, or create one from a folder.': '在新窗口打开项目，或从文件夹创建新项目。',
   'Back to canvas': '返回画布',
   'New Project…': '新建项目…',
@@ -749,7 +759,6 @@ Object.assign(zh, {
 });
 
 Object.assign(zh, WORKSPACE_ZH);
-Object.assign(zh, AGENT_ZH);
 
 const patterns: Array<[RegExp, string]> = [
   [/^rev (\d+)$/, 'rev $1'],

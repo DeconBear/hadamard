@@ -1,5 +1,4 @@
 import { installHcanvasAgentBridge, type HcanvasAgentBridge, type HcanvasAgentBridgeDeps } from './agentBridge.js';
-import { isAgentWindow } from './agentWindow.js';
 import { installAgentHandoff } from './agentHandoff.js';
 import { installAgentWindowChannel } from './agentWindowChannel.js';
 import { createNotebookFigureAgent } from './notebookFigureAgent.js';
@@ -24,7 +23,7 @@ export function installHcanvasAgentRuntime(deps: HcanvasAgentRuntimeDeps): Hcanv
   const bridge = installHcanvasAgentBridge({ ...deps, insertFigure });
   installAgentHandoff({ ...deps, bridge });
   const targetDeps = { session: deps.session, getDocument: deps.getDocument, getActivePageId: deps.getActivePageId, getActiveNotebookSource: () => activeNotebookSourceFromDom(), hasNotebookCell: notebookCellExistsInDom, navigate: deps.navigate, openFile: deps.openFile, flushSources: deps.flushSources, request: deps.request };
-  if (!isAgentWindow()) installAgentWindowChannel({ bridge, session: deps.session, token: () => deps.token, request: deps.request, resolveTarget: async (target, activate) => {
+  installAgentWindowChannel({ bridge, session: deps.session, token: () => deps.token, request: deps.request, resolveTarget: async (target, activate) => {
     if (target && activate) await activateAgentTarget(target, targetDeps);
     return resolveAgentTarget(target, targetDeps);
   } });

@@ -57,6 +57,27 @@ if (process.platform === 'win32') {
   app.setAppUserModelId(windowsAppUserModelId);
 }
 
+function focusMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+const primaryInstance = app.requestSingleInstanceLock();
+if (!primaryInstance) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    focusMainWindow();
+  });
+  app.on('open-url', (event, url) => {
+    if (!url.startsWith('hadamard://')) return;
+    event.preventDefault();
+    focusMainWindow();
+  });
+}
+
 function executeInFocusedWindow(script: string): void {
   const focusedWindow = BrowserWindow.getFocusedWindow();
   if (!focusedWindow) return;
@@ -289,7 +310,7 @@ async function createWindow(): Promise<void> {
   }
 }
 
-app.whenReady().then(() => {
+if (primaryInstance) app.whenReady().then(() => {
   void createWindow().catch((error) => {
     process.stderr.write(`Fatal: ${(error as Error).stack ?? (error as Error).message}\n`);
     app.quit();

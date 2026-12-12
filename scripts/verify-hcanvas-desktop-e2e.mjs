@@ -8,6 +8,7 @@
  */
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -87,6 +88,41 @@ async function main() {
     await page.waitForLoadState('domcontentloaded');
     await page.waitForTimeout(800);
     assert('Electron desktop window loads', await page.locator('body').count() === 1);
+    const integration = await page.evaluate(() => window.hcanvasDesktop?.integrationStatus?.());
+    assert('Desktop exposes Hadamard integration status', integration?.supported === true && integration?.installed === false && String(integration?.downloadUrl).includes('github.com'), JSON.stringify(integration));
+    await page.locator('#agentBtn').click();
+    await page.getByText('Hadamard is not installed').waitFor();
+    assert('Desktop Agent button shows the Hadamard install prompt', await page.getByText('Hadamard is not installed').isVisible());
+    await page.locator('.modal [data-close]').first().click();
+    await page.locator('.modal').waitFor({ state: 'detached' });
+    const health = createServer((request, response) => {
+      if (request.url === '/api/integration/v1/health') {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ ok: true, app: 'hadamard', integrationApi: 1 }));
+        return;
+      }
+      response.writeHead(404).end();
+    });
+    await new Promise(resolve => health.listen(0, '127.0.0.1', resolve));
+    const address = health.address();
+    const healthPort = typeof address === 'object' && address ? address.port : 0;
+    const peersDir = path.join(workspace, '.home', 'integration', 'peers');
+    await mkdir(peersDir, { recursive: true });
+    await writeFile(path.join(peersDir, 'hadamard-' + process.pid + '.json'), JSON.stringify({
+      schemaVersion: 1,
+      app: 'hadamard',
+      appVersion: '0.5.0',
+      integrationApi: 1,
+      url: 'http://127.0.0.1:' + healthPort + '/',
+      token: 'd'.repeat(32),
+      tokenHeader: 'x-hadamard-token',
+      workspace,
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+    }), 'utf8');
+    const connected = await page.evaluate(() => window.hcanvasDesktop?.integrationStatus?.());
+    await new Promise(resolve => health.close(resolve));
+    assert('Desktop detects a running Hadamard peer automatically', connected?.running === true && connected?.version === '0.5.0', JSON.stringify(connected));
     await page.waitForTimeout(500);
     const boot = await page.evaluate(() => JSON.parse(document.getElementById('hc-boot')?.textContent || '{}'));
     const apiStatus = await page.evaluate(async (token) => {

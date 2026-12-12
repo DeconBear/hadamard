@@ -90,6 +90,12 @@ async function main() {
   await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1600);
   assert('UI loads', (await page.title()).includes('Hadamard Canvas'), await page.title());
+await page.locator('#agentBtn').click();
+await page.getByText('Hadamard is not installed').waitFor({ timeout });
+assert('Agent button opens the Hadamard install prompt', await page.getByText('Hadamard is not installed').isVisible());
+assert('Agent prompt links to the Hadamard releases', await page.locator('[data-integration-download]').isVisible());
+await page.locator('.modal [data-close]').first().click();
+await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() => undefined);
   await page.evaluate(async () => { await document.fonts.ready; });
   assert('Bundled Inter font loads', await page.evaluate(() => document.fonts.check('16px Inter')));
   assert('App brand and favicon use the simplified HCanvas logo', await page.locator('.brand-mark img').getAttribute('src') === '/assets/hcanvas-icon.svg' && await page.locator('.brand-mark img').evaluate(image => image.complete && image.naturalWidth === 1024) && await page.locator('link[rel="icon"]').getAttribute('href') === '/assets/hcanvas-icon.svg');

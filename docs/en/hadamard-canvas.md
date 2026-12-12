@@ -52,20 +52,20 @@ Package a Windows portable build with the Canvas icon:
 
 ```bash
 npm run build:hcanvas:desktop
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-portable.exe
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-portable.exe
 ```
 
 Run the portable exe with an explicit workspace when you want a self-contained copy:
 
 ```powershell
-.\Hadamard-Canvas-0.1.26-portable.exe --workspace C:\Users\me\hcanvas --port 4319
+.\Hadamard-Canvas-0.1.27-portable.exe --workspace C:\Users\me\hcanvas --port 4319
 ```
 
 Build the Windows installer instead of the portable exe:
 
 ```bash
 npm run build:hcanvas:installer
-# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.26.exe
+# dist_electron/canvas/Hadamard-Canvas-Setup-0.1.27.exe
 ```
 
 The installer is a normal NSIS wizard: choose the install directory, creates Start Menu and desktop shortcuts, and includes an uninstaller. It does not require a system-wide install.
@@ -74,16 +74,16 @@ Build macOS packages on macOS (DMG and ZIP for x64 and arm64):
 
 ```bash
 npm run build:hcanvas:mac
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-<arch>.dmg
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-<arch>.zip
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-<arch>.dmg
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-<arch>.zip
 ```
 
 Build Linux packages on Linux (AppImage and DEB for x64):
 
 ```bash
 npm run build:hcanvas:linux
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-x86_64.AppImage
-# dist_electron/canvas/Hadamard-Canvas-0.1.26-amd64.deb
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-x86_64.AppImage
+# dist_electron/canvas/Hadamard-Canvas-0.1.27-amd64.deb
 ```
 
 ### Hadamard suite installer (optional Hcanvas component)
@@ -97,7 +97,7 @@ The suite installer builds the current Hcanvas `hcanvas.version.json` installer 
 
 ### Independent releases
 
-Hcanvas releases use their own tag namespace and workflow: `hcanvas-v<version>` (for example `hcanvas-v0.1.26`). The workflow checks that the tag matches `hcanvas.version.json`, builds Windows, macOS and Linux installers in parallel, and uploads them to the Hcanvas release. It never writes Hadamard `v*` releases. Browser E2E is available with `npm run test:hcanvas:e2e` or the **Hcanvas E2E** workflow.
+Hcanvas releases use their own tag namespace and workflow: `hcanvas-v<version>` (for example `hcanvas-v0.1.27`). The workflow checks that the tag matches `hcanvas.version.json`, builds Windows, macOS and Linux installers in parallel, and uploads them to the Hcanvas release. It never writes Hadamard `v*` releases. Browser E2E is available with `npm run test:hcanvas:e2e` or the **Hcanvas E2E** workflow.
 
 The packaged desktop updater reads the site-owned stable manifest at `https://www.deconbear.cn/hcanvas/latest.json`, falls back to GitHub Releases when the site is unavailable, and checks GitHub once when the site still advertises the running version so a stale manifest cannot hide a release. The **Download page** action opens `https://www.deconbear.cn/hcanvas/#download`. Automatic downloads use the manifest's optional `feedBase`, or derive a generic feed from its download URLs. The site currently links to GitHub release assets, so mirror the installers and a matching `latest.yml` on the site (and optionally set `feedBase`) to serve automatic updates entirely from the site.
 
@@ -301,7 +301,7 @@ hcanvas sessions heartbeat <id> --doc <doc> --page <page> --block <block>
 hcanvas sessions delete <id>
 ```
 
-Agents may be external clients or Hadamard-owned in-process runtimes. Hcanvas has no required in-app Agent/Copilot chat panel and no vendor-specific agent name is hard-coded. External agents use the JSON-first CLI/HTTP protocol below; live sessions still appear as presence avatars in the top bar, and `hcanvas context --json` provides the active document/page/revision.
+Agents may be external clients or the standalone Hadamard desktop app. Hcanvas no longer ships an in-app Agent/Copilot chat panel, and no vendor-specific agent name is hard-coded. External agents use the JSON-first CLI/HTTP protocol below; live sessions still appear as presence avatars in the top bar, and `hcanvas context --json` provides the active document/page/revision.
 
 ### Native semantic Agent Bridge
 
@@ -309,13 +309,13 @@ Agents may be external clients or Hadamard-owned in-process runtimes. Hcanvas ha
 
 #### Send a selection to Agent
 
-Select one or more canvas blocks, then click **Agent ↗** in the selection toolbar. The handoff previews exactly which items are shared, including their source, revision, type and view. Notebook cells no longer have an in-app Agent button: select cells, right-click and copy the document/page CLI command for an external agent. Review or edit the code, then explicitly click **Run code**. Results and the action audit appear in the same dialog; Cancel terminates the active Worker.
+Select one or more canvas blocks, then click **Agent ↗** in the selection toolbar. Hcanvas publishes the shared items, source, revision and type to its local integration context and opens the standalone Hadamard desktop app; if Hadamard is missing, it shows the download prompt. Notebook cells expose the same Agent action. Use **Code** for the restricted JavaScript path: review or edit the code, then explicitly click **Run code**. Results and the action audit appear in the same dialog; Cancel terminates the active Worker.
 
 `hc.selection.get()` returns the immutable selection bound to that run, not the whole document. Each snapshot has a unique `selectionId` and remains only in the window that created it. Storage is bounded to 32 snapshots, at most 200 items / 2 MiB each, with a 30-minute expiry. Missing, expired and wrong-window IDs produce distinct diagnostics. The default example only reads the selection; it does not run Notebook cells or edit the canvas. Running a cell requires an explicit `hc.ui.click('runCell:<cellId>')` action in code that the user starts.
 
 #### Request a window from the CLI
 
-Any external agent that can run local commands can use this interface without MCP or a vendor-specific adapter. Hcanvas does not discover or launch external agents automatically and does not provide a general-purpose chat UI.
+Any external agent that can run local commands can use this interface without MCP or a vendor-specific adapter. Hcanvas automatically discovers and launches the standalone Hadamard app; other external agents are not auto-discovered, and Hcanvas does not provide a general-purpose chat UI.
 
 ```bash
 # List connected windows; --session is optional when only one is connected

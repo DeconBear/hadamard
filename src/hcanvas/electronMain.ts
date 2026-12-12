@@ -6,11 +6,12 @@ import type { BrowserWindow as ElectronBrowserWindow } from 'electron';
 const requireElectron = createRequire(import.meta.url);
 const electron = requireElectron('electron') as typeof import('electron');
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = electron;
+import { spawn } from 'node:child_process';
 import { cp, mkdir, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { hcanvasSettingsPath, readHcanvasSettingsSync, resolveDataRootSync, writeDataRootSetting, updateHcanvasSettings } from './dataRoot.js';
+import { hcanvasSettingsPath, readHcanvasSettingsSync, resolveDataRootSync, writeDataRootSetting } from './dataRoot.js';
 import { installDesktopUpdates } from './desktopUpdateBridge.js';
 import { HCANVAS_VERSION } from './version.js';
 import type { HcUpdaterLike } from './desktopUpdates.js';
@@ -18,6 +19,8 @@ import type { HcUpdaterLike } from './desktopUpdates.js';
 import { startHcanvasServer, type HcServer } from './server.js';
 import { initWorkspace, projectWorkspaceDir } from './workspace.js';
 import { listProjects, registerProject, touchProject } from './projectRegistry.js';
+import { readLivePeer } from '../integrations/peers.js';
+import { detectHadamardWindows, HADAMARD_WINDOWS_APP } from '../integrations/windowsApps.js';
 
 async function agentTestOptions(): Promise<{ agentProvider?: import('../providers-v2/index.js').ModelProvider; agentProviderModel?: string }> {
   if (process.env.HCANVAS_AGENT_FAKE !== '1') return {};
@@ -59,20 +62,14 @@ if (!gotLock) {
 } else {
   const projectWindows = new Map<string, ProjectWindow>();
   let firstWindow: ElectronBrowserWindow | null = null;
-  const agentWindows = new Map<string, ElectronBrowserWindow>();
-  const agentSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  const pendingAgentHandoff = new Map<string, unknown>();
-
   const focusedWindow = (): ElectronBrowserWindow | null => BrowserWindow.getFocusedWindow() ?? firstWindow ?? [...projectWindows.values()][0]?.window ?? null;
-  const focusedProject = (): ProjectWindow | null => {
-    const focused = focusedWindow();
-    return [...projectWindows.values()].find(entry => entry.window === focused) ?? [...projectWindows.values()][0] ?? null;
-  };
-  const closeAgentWindow = (workspace: string): void => {
-    const current = agentWindows.get(workspace);
-    if (!current || current.isDestroyed()) { agentWindows.delete(workspace); return; }
-    current.close();
-  };
+  app.on('second-instance', () => {
+    const window = focusedWindow();
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  });
   const getUpdater = (): HcUpdaterLike | null => { try { return (requireElectron('electron-updater') as { autoUpdater: HcUpdaterLike }).autoUpdater; } catch { return null; } };
   installDesktopUpdates({ app, ipcMain, shell, version: HCANVAS_VERSION, getUpdater, getWindows: () => [...projectWindows.values()].map(entry => entry.window), readSettings: readHcanvasSettingsSync });
 
@@ -115,7 +112,6 @@ if (!gotLock) {
     window.once('ready-to-show', () => window.show());
     window.on('closed', () => {
       projectWindows.delete(workspace);
-      closeAgentWindow(workspace);
       if (firstWindow === window) firstWindow = [...projectWindows.values()][0]?.window ?? null;
       void server.close().catch(() => undefined);
     });
@@ -144,94 +140,45 @@ if (!gotLock) {
     return { id: entry.project ? path.basename(entry.project) : entry.workspace, projectPath: entry.project, workspace: entry.workspace };
   });
 
-  ipcMain.handle('hcanvas:open-agent', async (_event, payload?: unknown) => {
-    const project = focusedProject();
-    if (!project) return null;
-    const workspace = project.workspace;
-    const settings = readHcanvasSettingsSync().agentWindow;
-    const existing = agentWindows.get(workspace);
-    if (existing && !existing.isDestroyed()) {
-      existing.focus();
-      if (existing.isMinimized()) existing.restore();
-      if (payload && typeof payload === 'object') {
-        if (existing.webContents.isLoading()) pendingAgentHandoff.set(workspace, payload);
-        else existing.webContents.send('hcanvas:agent-handoff', payload);
-      }
-      return { bounds: existing.getBounds(), alwaysOnTop: existing.isAlwaysOnTop(), workspace };
-    }
-    const current = new BrowserWindow({
-      ...(settings?.bounds || { width: 620, height: 760 }),
-      minWidth: 420,
-      minHeight: 340,
-      title: 'Hcanvas Agent',
-      backgroundColor: '#f1efe9',
-      icon: appIcon,
-      show: false,
-      autoHideMenuBar: true,
-      alwaysOnTop: settings?.alwaysOnTop === true,
-      webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
-    });
-    agentWindows.set(workspace, current);
-    if (payload && typeof payload === 'object') pendingAgentHandoff.set(workspace, payload);
-    if (!settings?.bounds) current.center();
-    const save = (): void => {
-      const timer = agentSaveTimers.get(workspace);
-      if (timer) clearTimeout(timer);
-      agentSaveTimers.set(workspace, setTimeout(() => {
-        agentSaveTimers.delete(workspace);
-        if (current.isDestroyed()) return;
-        void updateHcanvasSettings({ agentWindow: { bounds: current.getBounds(), alwaysOnTop: current.isAlwaysOnTop() } });
-      }, 250));
+  const hadamardIntegrationStatus = async () => {
+    const peer = await readLivePeer('hadamard', { removeWhenDead: true }).catch(() => null);
+    const detected = detectHadamardWindows();
+    return {
+      supported: detected.supported,
+      installed: detected.installed || Boolean(peer),
+      running: Boolean(peer),
+      ...(detected.path ? { path: detected.path } : {}),
+      ...(peer?.appVersion ? { version: peer.appVersion } : {}),
+      ...(peer?.workspace ? { workspace: peer.workspace } : {}),
+      downloadUrl: HADAMARD_WINDOWS_APP.downloadUrl,
     };
-    current.on('move', save);
-    current.on('resize', save);
-    current.once('ready-to-show', () => current.show());
-    current.on('closed', () => {
-      const bounds = current.getBounds();
-      const alwaysOnTop = current.isAlwaysOnTop();
-      agentWindows.delete(workspace);
-      const timer = agentSaveTimers.get(workspace);
-      if (timer) clearTimeout(timer);
-      agentSaveTimers.delete(workspace);
-      pendingAgentHandoff.delete(workspace);
-      void updateHcanvasSettings({ agentWindow: { bounds, alwaysOnTop } });
-    });
-    await current.loadURL(project.server.url + 'agent');
-    return { bounds: current.getBounds(), alwaysOnTop: current.isAlwaysOnTop(), workspace };
+  };
+
+  ipcMain.handle('hcanvas:integration-status', () => hadamardIntegrationStatus());
+
+  ipcMain.handle('hcanvas:integration-open-hadammand', async () => {
+    const status = await hadamardIntegrationStatus();
+    if (!status.installed) return { ok: false, ...status };
+    try {
+      await shell.openExternal('hadamard://agent');
+      return { ok: true, ...status };
+    } catch {
+      if (status.path) {
+        try {
+          const child = spawn(status.path, [], { detached: true, stdio: 'ignore', windowsHide: false });
+          child.unref();
+          return { ok: true, ...status };
+        } catch (error) {
+          return { ok: false, ...status, error: error instanceof Error ? error.message : String(error) };
+        }
+      }
+      return { ok: false, ...status, error: 'Hadamard is installed but could not be launched.' };
+    }
   });
 
-  ipcMain.on('hcanvas:close-agent', event => {
-    const sender = BrowserWindow.fromWebContents(event.sender);
-    if (!sender || ![...agentWindows.values()].includes(sender)) return;
-    sender.close();
-  });
-
-  ipcMain.handle('hcanvas:consume-agent-handoff', (event) => {
-    const sender = BrowserWindow.fromWebContents(event.sender);
-    const workspace = sender ? [...agentWindows.entries()].find(([, window]) => window === sender)?.[0] : undefined;
-    if (!workspace) return null;
-    const handoff = pendingAgentHandoff.get(workspace) ?? null;
-    pendingAgentHandoff.delete(workspace);
-    return handoff;
-  });
-
-  ipcMain.handle('hcanvas:set-agent-always-on-top', (event, value: unknown) => {
-    const alwaysOnTop = value === true;
-    const current = BrowserWindow.fromWebContents(event.sender);
-    if (current && !current.isDestroyed()) current.setAlwaysOnTop(alwaysOnTop);
-    void updateHcanvasSettings({ agentWindow: { alwaysOnTop } });
-    return { alwaysOnTop };
-  });
-
-  ipcMain.handle('hcanvas:focus-document', (event, payload: unknown) => {
-    if (!payload || typeof payload !== 'object') return false;
-    const value = payload as { workspace?: unknown; docId?: unknown; pageId?: unknown };
-    if (typeof value.workspace !== 'string' || typeof value.docId !== 'string') return false;
-    const project = projectWindows.get(value.workspace);
-    if (!project || project.window.isDestroyed()) return false;
-    project.window.webContents.send('hcanvas:focus-document', { docId: value.docId, ...(typeof value.pageId === 'string' ? { pageId: value.pageId } : {}) });
-    if (project.window.isMinimized()) project.window.restore();
-    project.window.focus();
+  ipcMain.handle('hcanvas:integration-open-external', async (_event, url: unknown) => {
+    if (typeof url !== 'string' || !/^https?:\/\//iu.test(url)) return false;
+    await shell.openExternal(url);
     return true;
   });
 
@@ -333,7 +280,6 @@ if (!gotLock) {
         window.once('ready-to-show', () => window.show());
         window.on('closed', () => {
           projectWindows.delete(initialWorkspace);
-          closeAgentWindow(initialWorkspace);
           if (firstWindow === window) firstWindow = [...projectWindows.values()][0]?.window ?? null;
           void server.close().catch(() => undefined);
         });

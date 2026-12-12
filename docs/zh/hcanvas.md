@@ -82,23 +82,26 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 
 <div class="hc-note"><strong>用 Agent 安装？</strong>让它阅读 README 的 <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> 部分。桌面版和 CLI 是分开安装的：桌面安装包提供 GUI，<code>npm install -g hadamard-canvas</code> 提供 CLI 和桌面启动器。</div>
 
-## 内置 Agent 任务与操作审计
+## 与 Hadamard 互联
 
-点击顶栏的 **Agent ↗** 即可使用 Hcanvas 内置的受管 Agent，无需启动外部 CLI。可选择**当前页面**、**当前文档**、**工作区**，或已有选区。工作区 Scope 支持按需跨文档搜索，不会把所有文档一次性注入提示词。写入权限分为**只读**、**写入前询问**和**允许范围内编辑**。
+Hcanvas 不再运行自己的 Agent。点击顶栏 **Agent ↗**、选区 **Agent ↗**、Notebook 的 Agent 操作，或 Library 中的 Agent action，会打开独立的 Hadamard 桌面应用。
 
-任务具有持久 Session/Task/Run 记录。Agent 面板提供任务列表、运行分隔、流式回复、推理折叠、工具卡片、token/cost 用量和模型选择；**Enter** 发送，**Shift+Enter** 换行。审批卡片直接展示操作摘要和页面/块/Notebook 单元的前后差异，预览通过 Dry Run 生成，不修改文档；验收前可打开运行历史并跳转到修改的文档。写入使用当前 revision，以及页面内容 token 或 `.hnb.md` 文件 hash。Electron 在审批等待时重启，也可以恢复同一审批，避免重复写入。选区的 **Agent ↗** 创建自然语言草稿；**Code** 仍是独立的 Advanced Worker/JavaScript 通道。Library 中的 Agent actions 也会在同一个面板创建受管任务。
+- **未安装 Hadamard**：显示下载提示和 Releases 链接。
+- **已安装但未运行**：通过 `hadamard://` 或检测到的可执行文件启动。
+- **已连接**：Hadamard 会获得 `hcanvas_context`、`hcanvas_list`、`hcanvas_read`、`hcanvas_search` 和 `hcanvas_apply`。
+- **上下文**：当前页面、选中的块/Notebook 单元和 Library prompt 会写入 Hcanvas 的本地 integration context；Hadamard 的 `hcanvas_context` 工具可直接读取。
 
-内置 Provider 可在 **Project Hub → 设置 → Agent Provider** 中直接配置。内置 DeepSeek、Kimi/Moonshot、GLM/智谱、MiniMax、Qwen/DashScope、Xiaomi MiMo 和 StepFun，也支持自定义 OpenAI-compatible endpoint。选择预设并填写 API Key 后，点击 **Save & load models** 自动拉取模型 ID 并选择推荐模型；无需手填模型名。拉取失败会显示真实错误，可输入模型 ID 后用 **Save manually** 降级保存。密钥按 Provider 与 endpoint 隔离，使用本地加密文件保存，设置 JSON 和 API 只暴露 SecretRef 与 `hasApiKey`，不回显明文。新配置用于新 Run，已有 Run 的 AgentSpec 不变。仍兼容 `HCANVAS_LLM_*`、工作区 `agent.json` 和 Hadamard/OpenAI 旧配置，不依赖外部 Agent Runtime。
+两个应用通过 `~/.hadamard/integration/peers` 的本地 peer manifest 自动连接，不需要配对码或确认。Hcanvas 设置页的 **Hadamard integration** 会显示安装/运行/版本状态；Hadamard 设置页的 **Hcanvas** 会显示连接状态和工具说明。
 
-桌面版的 Agent 在独立、可拖动、可缩放、可置顶窗口中打开，并记住位置和尺寸；该窗口只启动轻量 Agent shell，不加载画布编辑器、文件浏览器、插件或文档事件流。主窗口的选区、Library task 和任务列表可直接交给已打开的 Agent 窗口；窗口关闭后重新打开会恢复最近的受管任务。普通浏览器使用同一个浮层面板。模型下拉只显示当前 Provider 的模型，并可在新建 Run 前切换。
-
-受管任务也可通过 CLI 诊断：
+写入仍使用 Hcanvas revision、页面内容 token 和 `.hnb.md` 文件 hash。Hadamard 审批通过后，Hcanvas 记录结构化审计，actor 为 `hadamard-agent`。CLI 的 `hcanvas agent tree/run` Worker Bridge、`hcanvas audit`、revision history 和 Advanced **Code** 保持不变。
 
 ~~~bash
-hcanvas agent tasks list --limit 20
-hcanvas agent task show <taskId> --events --after-seq 0 --limit 100
-hcanvas agent task cancel <taskId>
+hcanvas agent tree --pretty
+hcanvas agent run --target <target> --file script.js
+hcanvas audit list --action document.apply --limit 20
 ~~~
+
+受管 Agent 后端仍保留给 CLI/API 兼容；它不再出现在 Hcanvas 桌面 UI 中。
 
 每个被服务受理的 CLI、GUI、Agent、扩展和 Bridge 操作，都有结构化审计记录，包括来源、目标、request ID、revision、结果和错误元数据。本地 CLI 调用（包括离线命令和连接失败）另有独立、脱敏的生命周期记录。令牌、API Key、Prompt、代码、完整 Ops 和文档正文不会写入这些日志。
 
@@ -148,16 +151,16 @@ hcanvas doctor
 
 当另一个窗口、CLI 或 Agent 删除正在打开的页面、文件或文档时，Hcanvas 会移除对应标签页、切换到剩余页面/文档，并停止被删除页面或文件拥有的内核。磁盘上被删掉的干净文件标签会在几秒内自动关闭；有未保存修改的编辑器标签会保留，便于另存副本。删除最后一个文档后工作区会保持为空，服务重启也不会重新生成示例文档。顶栏 **刷新** 会保存并重新挂载文件/自定义 viewer、重载当前画布文档，丢弃已在别处删除的页面；当前文档被删除时切换到下一个文档。右键任意打开的标签页，可以关闭当前标签页、关闭所有标签页，或关闭其他标签页。页面图片在切换页面时会保留已解码的图片元素，返回页面时不会重新加载。删除文档会先在 `deleted/` 写入持久删除标记，再直接 unlink 文档 JSON，而不是先重命名，避免同步盘把删除识别成移动。即使云盘写回旧 JSON，删除标记也会让文档保持隐藏，并阻止通过 Hcanvas 读取、保存或修改。云盘仍可能保留自己的云端副本，因此检测到常见同步目录（WPS 云盘、OneDrive、Dropbox、iCloud Drive 等）时，删除确认会说明如何同时清除云端副本。
 
-## 0.1.26 新功能
+## 0.1.27 新功能：与 Hadamard 互联
 
-- **统一的 Agent 对话界面** — Hcanvas Agent 与 Harness 共享 Composer、工具卡、运行分歧和主题；支持 Enter 发送、Shift+Enter 换行、流式回复聚合、推理折叠、工具状态原地更新、任务列表、运行历史和 token/cost 用量。
-- **审批可以直接看差异** — 审批卡展示操作摘要与页面/块/Notebook 单元的前后对比；预览仍是 Dry Run，不修改文档。验收前可在运行历史中打开修改的文档。
-- **轻量 Agent 窗口** — 桌面 Agent 窗口改为独立的 `/agent` 入口，不再启动画布编辑器、文件浏览器、插件或文档事件流；画布选区、Library 任务和任务列表可以直接交给已打开的窗口。
-- **任务状态与 Provider 修复** — 未配置 Provider 或模型解析失败不会再留下永久 `running` 的孤儿 Run；Review 只依据当前 Run，并覆盖 `notebook_apply`；Agent 状态迁移到独立 `agent.sqlite`。
-- **DeepSeek / reasoning Provider** — Hcanvas 的 OpenAI-compatible Provider 显式开启 reasoning replay，DeepSeek Flash 等 reasoning 模型可以完成 "读取 → 工具结果 → 最终回答" 的多轮工具调用。
-- **中文界面与验收** — 新增 Agent 文案的中文翻译；Hcanvas 全量浏览器 E2E、Agent 面板/窗口/桌面恢复 E2E、Harness 浏览器与桌面 E2E 全部通过。
+- **Hcanvas 不再内置 Agent** — 顶栏 **Agent ↗**、选区 **Agent ↗**、Notebook Agent 和 Library Agent actions 会打开独立的 Hadamard 桌面应用；Hcanvas 的 Agent 面板、Agent 窗口、Provider 设置和 `/agent` 入口已移除。
+- **自动发现与连接** — 两个应用通过 `~/.hadamard/integration/peers` 的本地 peer manifest 自动连接，不需要配对码或确认。Windows 优先检测安装路径与 `hadamard://` 协议。
+- **未安装提示** — 如果 Hadamard 未安装，Hcanvas 会显示下载提示；已安装则启动或聚焦现有 Hadamard 窗口。
+- **Hadamard 获得 Hcanvas 工具** — 连接后，Hadamard Agent 自动获得 `hcanvas_context`、`hcanvas_list`、`hcanvas_read`、`hcanvas_search` 和 `hcanvas_apply`。写入使用 revision/page token，并由 Hcanvas 记录审计（actor: `hadamard-agent`）。
+- **上下文交接** — 当前页面、选中的块/单元、Library prompt 会写入 Hcanvas 的本地 integration context，Hadamard 的 `hcanvas_context` 工具可直接读取。
+- **保留 CLI 与审计** — `hcanvas agent tree/run` Worker Bridge、操作审计、revision history 和 Advanced Code 不变；受管 Agent 后端仅为 CLI/API 兼容保留，不再出现在桌面 UI。
 
-本版本建立在 0.1.25 的并发编辑与 Harness 恢复能力之上，重点补齐 Hcanvas Agent 的可用性和状态一致性。
+0.1.26 的 Agent 面板/窗口/Provider 工作是过渡实现，已由 0.1.27 的 Hadamard 互联取代。
 
 ## 继续探索
 

@@ -82,23 +82,26 @@ Agent proposals are reviewed in **Proposals**: each card summarizes the operatio
 
 <div class="hc-note"><strong>Installing with an agent?</strong> Point it at the <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> section in the README. The desktop and CLI are separate installs: the desktop installer provides the GUI, while <code>npm install -g hadamard-canvas</code> provides the CLI and launcher.</div>
 
-## Built-in Agent tasks and operation audit
+## Hadamard interoperability
 
-Open **Agent ↗** in the top bar to use the managed Hcanvas Agent instead of starting an external CLI. Choose **Current page**, **Current document**, **Workspace**, or a selection when one is active. Workspace scope enables cross-document search on demand; it does not inject every document into the prompt. Write modes are **Read only**, **Ask before write**, and **Allow edits in scope**.
+Hcanvas no longer runs its own Agent. The top-bar **Agent ↗**, selection **Agent ↗**, Notebook Agent action and Library Agent actions open the standalone Hadamard desktop app.
 
-Tasks have persistent Session/Task/Run records. The Agent panel provides a task list, run dividers, streamed replies, collapsible reasoning, tool cards, token/cost usage and a model picker; **Enter** sends and **Shift+Enter** inserts a newline. Approval cards show the operation summary and a visual before/after diff for pages, blocks and Notebook cells. Preview uses Dry Run and does not change the document; review history can open the changed document before Accept. Writes use the current document revision plus page-content tokens or `.hnb.md` file hashes. If Electron restarts while approval is pending, the same approval can be resumed without replaying the write. Selection **Agent ↗** opens a natural-language draft; **Code** remains the separate advanced Worker/JavaScript path. Library Agent actions start the same managed tasks in this panel.
+- **Hadamard not installed**: Hcanvas shows a download prompt and a Releases link.
+- **Installed but not running**: Hcanvas launches it through `hadamard://` or the detected executable.
+- **Connected**: Hadamard receives `hcanvas_context`, `hcanvas_list`, `hcanvas_read`, `hcanvas_search` and `hcanvas_apply`.
+- **Context**: the active page, selected blocks/Notebook cells and Library prompts are published to Hcanvas's local integration context, which Hadamard's `hcanvas_context` tool reads directly.
 
-Configure the built-in provider in **Project Hub → Settings → Agent Provider**. Presets cover DeepSeek, Kimi/Moonshot, GLM/Zhipu, MiniMax, Qwen/DashScope, Xiaomi MiMo and StepFun, plus custom OpenAI-compatible endpoints. Select a preset, enter its API key and choose **Save & load models** to fetch model IDs and select a recommended model automatically; no model ID typing is required. A failed fetch shows the real error, and **Save manually** accepts an explicit model ID as a fallback. Credentials are isolated by provider and endpoint and encrypted in the local profile. Settings JSON and API responses expose only a SecretRef and `hasApiKey`, never the plaintext key. New runs use the new configuration while existing runs keep their AgentSpec. Legacy `HCANVAS_LLM_*`, workspace `agent.json`, Hadamard and OpenAI configuration remains supported. No external Agent runtime is required.
+The two apps connect automatically through local peer manifests under `~/.hadamard/integration/peers`; no pairing code or confirmation is required. Hcanvas Settings → **Hadamard integration** shows install/running/version status. Hadamard Settings → **Hcanvas** shows the connection and tool contract.
 
-On desktop, Agent opens in an independent movable, resizable, always-on-top window and restores its bounds. The window boots only the lightweight Agent shell, not the canvas editor, file browser, plugins or document event stream. Selections, Library tasks and task-list entries from the main window are handed to the open Agent window; reopening restores the most recent managed task. The browser fallback uses the same floating panel. The model picker lists the active Provider's models and can switch models before a new run.
-
-Managed task diagnostics are also available from the CLI:
+Writes still use Hcanvas revisions, page-content tokens and `.hnb.md` file hashes. After Hadamard approval, Hcanvas records structured audit entries with actor `hadamard-agent`. The CLI `hcanvas agent tree/run` Worker Bridge, `hcanvas audit`, revision history and Advanced **Code** remain.
 
 ~~~bash
-hcanvas agent tasks list --limit 20
-hcanvas agent task show <taskId> --events --after-seq 0 --limit 100
-hcanvas agent task cancel <taskId>
+hcanvas agent tree --pretty
+hcanvas agent run --target <target> --file script.js
+hcanvas audit list --action document.apply --limit 20
 ~~~
+
+The managed Agent backend remains for CLI/API compatibility; it is no longer exposed in the Hcanvas desktop UI.
 
 Every service-accepted CLI, GUI, Agent, extension and Bridge operation has a structured audit record with source, target, request ID, revision, result and error metadata. Local CLI invocations, including offline commands and connection failures, have separate redacted lifecycle records. Tokens, API keys, prompts, code, full operations and document bodies are not written to these logs.
 
@@ -148,16 +151,16 @@ Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, an
 
 If another window, the CLI or an Agent deletes an open page, file or document, Hcanvas removes the affected tabs, falls back to a remaining page/document, and stops kernels owned by the deleted page or file. A clean file tab deleted on disk closes within a few seconds; a dirty editor tab stays open so you can save a copy. Deleting the last document leaves the workspace intentionally empty, and a server restart does not recreate the demo document. The top **Refresh** button flushes and remounts file/custom viewers, reloads the active canvas document, drops pages deleted elsewhere, and switches to the next document if the current one is gone. Right-click any open tab to close it, close all tabs, or close every other tab. Page images stay decoded in memory when switching between pages, so returning to a page does not reload them. Deleting a document writes a durable marker under `deleted/` and then unlinks its JSON file directly instead of renaming it first, so a cloud-sync client sees a real removal. If the provider restores the old JSON, the marker keeps the document hidden and prevents reads, saves and patches through Hcanvas. A sync provider can still retain its own cloud copy, so when Hcanvas detects a known sync folder (WPS Cloud, OneDrive, Dropbox, iCloud Drive, …), the delete confirmation explains how to remove the cloud copy as well.
 
-## What's new in 0.1.26
+## What's new in 0.1.27 — Hadamard interoperability
 
-- **One Agent chat surface** — Hcanvas Agent and Harness share the composer, tool cards, run dividers and theme; Enter sends, Shift+Enter inserts a newline, streamed text is aggregated, reasoning is collapsible, tool cards update in place, and the task list, run history and token/cost usage are visible.
-- **Approval diffs** — approval cards show the operation summary and a before/after view for pages, blocks and Notebook cells. Preview remains a non-mutating Dry Run. Review history can open the changed document before Accept.
-- **Lightweight Agent window** — desktop Agent now opens the dedicated `/agent` entry instead of booting the canvas editor, file browser, plugins or document event stream. Canvas selections, Library tasks and task-list entries hand off to the open window.
-- **Task and Provider correctness** — a missing Provider or failed model resolution can no longer leave a permanent orphan `running` run. Review is based on the current run and covers `notebook_apply`; Agent state moves to an independent `agent.sqlite`.
-- **DeepSeek / reasoning Providers** — Hcanvas OpenAI-compatible providers explicitly enable reasoning replay, so DeepSeek Flash and similar reasoning models can complete a multi-turn "read → tool result → answer" loop.
-- **Chinese UI and verification** — Agent strings are translated, and Hcanvas browser E2E, Agent panel/window/desktop-recovery E2E plus Harness browser and desktop E2E pass.
+- **No built-in Hcanvas Agent** — the top-bar **Agent ↗**, selection **Agent ↗**, Notebook Agent action and Library Agent actions now open the standalone Hadamard desktop app. Hcanvas's Agent panel, Agent window, Provider settings and `/agent` entry are removed.
+- **Automatic discovery** — the two apps connect through local peer manifests under `~/.hadamard/integration/peers`; there is no pairing code or confirmation. Windows detects the installed executable and the `hadamard://` protocol first.
+- **Install prompt** — if Hadamard is missing, Hcanvas shows a download prompt; if it is installed, Hcanvas launches it or focuses the existing window.
+- **Hcanvas tools in Hadamard** — once connected, the Hadamard agent automatically receives `hcanvas_context`, `hcanvas_list`, `hcanvas_read`, `hcanvas_search` and `hcanvas_apply`. Writes use revisions/page tokens and are recorded by Hcanvas audit with actor `hadamard-agent`.
+- **Context handoff** — the active page, selected blocks/cells and Library prompts are published to Hcanvas's local integration context, which Hadamard's `hcanvas_context` tool reads directly.
+- **CLI and audit stay** — the `hcanvas agent tree/run` Worker Bridge, operation audit, revision history and Advanced Code remain. The managed Agent backend is kept only for CLI/API compatibility and is no longer exposed in the desktop UI.
 
-This release builds on 0.1.25's concurrent-editing and Harness recovery work, focusing on Hcanvas Agent usability and state consistency.
+The 0.1.26 Agent panel/window/Provider work was transitional and is superseded by 0.1.27's Hadamard integration.
 
 ## Keep exploring
 
