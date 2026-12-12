@@ -88,7 +88,7 @@ Hcanvas 不再运行自己的 Agent。点击顶栏 **Agent ↗**、选区 **Agen
 
 - **未安装 Hadamard**：显示下载提示和 Releases 链接。
 - **已安装但未运行**：通过 `hadamard://` 或检测到的可执行文件启动。
-- **已连接**：Hadamard 会获得 `hcanvas_context`、`hcanvas_list`、`hcanvas_read`、`hcanvas_search` 和 `hcanvas_apply`。
+- **已连接**：Hadamard 会获得 `hcanvas_context`、`hcanvas_list`、`hcanvas_read`、`hcanvas_search`、`hcanvas_apply`、`hcanvas_notebook_read` 和 `hcanvas_notebook_apply`。
 - **上下文**：当前页面、选中的块/Notebook 单元和 Library prompt 会写入 Hcanvas 的本地 integration context；Hadamard 的 `hcanvas_context` 工具可直接读取。
 
 两个应用通过 `~/.hadamard/integration/peers` 的本地 peer manifest 自动连接，不需要配对码或确认。Hcanvas 设置页的 **Hadamard integration** 会显示安装/运行/版本状态；Hadamard 设置页的 **Hcanvas** 会显示连接状态和工具说明。
@@ -156,7 +156,7 @@ hcanvas doctor
 - **Hcanvas 不再内置 Agent** — 顶栏 **Agent ↗**、选区 **Agent ↗**、Notebook Agent 和 Library Agent actions 会打开独立的 Hadamard 桌面应用；Hcanvas 的 Agent 面板、Agent 窗口、Provider 设置和 `/agent` 入口已移除。
 - **自动发现与连接** — 两个应用通过 `~/.hadamard/integration/peers` 的本地 peer manifest 自动连接，不需要配对码或确认。Windows 优先检测安装路径与 `hadamard://` 协议。
 - **未安装提示** — 如果 Hadamard 未安装，Hcanvas 会显示下载提示；已安装则启动或聚焦现有 Hadamard 窗口。
-- **Hadamard 获得 Hcanvas 工具** — 连接后，Hadamard Agent 自动获得 `hcanvas_context`、`hcanvas_list`、`hcanvas_read`、`hcanvas_search` 和 `hcanvas_apply`。写入使用 revision/page token，并由 Hcanvas 记录审计（actor: `hadamard-agent`）。
+- **Hadamard 获得 Hcanvas 工具** — 连接后，Hadamard Agent 自动获得 `hcanvas_context`、`hcanvas_list`、`hcanvas_read`、`hcanvas_search`、`hcanvas_apply`、`hcanvas_notebook_read` 和 `hcanvas_notebook_apply`。写入使用 revision/page token，并由 Hcanvas 记录审计（actor: `hadamard-agent`）。
 - **上下文交接** — 当前页面、选中的块/单元、Library prompt 会写入 Hcanvas 的本地 integration context，Hadamard 的 `hcanvas_context` 工具可直接读取。
 - **保留 CLI 与审计** — `hcanvas agent tree/run` Worker Bridge、操作审计、revision history 和 Advanced Code 不变；受管 Agent 后端仅为 CLI/API 兼容保留，不再出现在桌面 UI。
 

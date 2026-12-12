@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AgentToolDefinition, CreateToolOptions } from '../../types.js';
 import type { HcDocument, HcPage } from '../../hcanvas/types.js';
+import type { NotebookEditorData } from '../../hcanvas/notebook/types.js';
 import { pageContentToken } from '../../hcanvas/pageVersion.js';
 import { tool } from '../../runtime/tools.js';
 import { HcanvasIntegrationError, HcanvasIntegrationUnavailableError, liveHcanvasClient, type HcanvasContext } from './client.js';
@@ -41,6 +42,52 @@ function describeError(error: unknown): Error {
     return new Error(error.message + (error.hint ? ' Hint: ' + error.hint : '') + (error.code ? ' (' + error.code + ')' : ''));
   }
   return error instanceof Error ? error : new Error(String(error));
+}
+
+type NotebookCell = NotebookEditorData['cells'][number];
+
+function notebookData(page: HcPage): NotebookEditorData {
+  if (page.extension?.format !== 'hadamard-notebook' || !page.extension.data || typeof page.extension.data !== 'object') {
+    throw new Error('The requested Hcanvas page is not a Notebook: ' + page.id);
+  }
+  return page.extension.data as NotebookEditorData;
+}
+
+function notebookId(): string {
+  return 'nbcell_' + Math.random().toString(36).slice(2, 14);
+}
+
+function applyNotebookOps(data: NotebookEditorData, ops: Array<Record<string, unknown>>): NotebookEditorData {
+  const cells = structuredClone(data.cells) as NotebookCell[];
+  for (const op of ops) {
+    const cellId = String(op.cellId || op.targetCellId || '');
+    const index = cells.findIndex(cell => cell.id === cellId);
+    if (op.op === 'insert_cell') {
+      const value = op.cell as Record<string, unknown> | undefined;
+      if (!value || typeof value.source !== 'string') throw new Error('insert_cell requires cell.source.');
+      const nextId = typeof value.id === 'string' && value.id ? value.id : notebookId();
+      if (cells.some(cell => cell.id === nextId)) throw new Error('Notebook cell already exists: ' + nextId);
+      const after = typeof op.afterCellId === 'string' ? cells.findIndex(cell => cell.id === op.afterCellId) : cells.length - 1;
+      cells.splice(after + 1, 0, {
+        id: nextId,
+        kind: value.kind === 'code' ? 'code' : 'markdown',
+        source: value.source,
+        ...(typeof value.language === 'string' ? { language: value.language } : {}),
+        ...(typeof value.kernelId === 'string' ? { kernelId: value.kernelId } : {}),
+        ...(value.kind === 'code' ? { executable: value.executable !== false } : {}),
+      } as NotebookCell);
+      continue;
+    }
+    if (index < 0) throw new Error('Notebook cell not found: ' + cellId);
+    if (op.op === 'delete_cell') { cells.splice(index, 1); continue; }
+    if (op.op === 'update_cell') {
+      if (typeof op.source !== 'string') throw new Error('update_cell requires source.');
+      cells[index] = { ...cells[index]!, source: op.source };
+      continue;
+    }
+    throw new Error('Unsupported Notebook operation: ' + String(op.op));
+  }
+  return { ...data, cells };
 }
 
 async function contextOrThrow(workspace?: string): Promise<{ client: Awaited<ReturnType<typeof liveHcanvasClient>>; context: HcanvasContext }> {
@@ -184,5 +231,103 @@ export function createHcanvasTools(options: { workspace?: string } = {}): AgentT
     },
   });
 
-  return [contextTool, listTool, readTool, searchTool, applyTool];
+  const notebookReadTool = defineTool({
+    name: 'hcanvas_notebook_read',
+    description: 'Read a native Hcanvas Notebook page, including cell IDs, kinds, sources and the pageToken required for a Notebook write.',
+    inputSchema: z.strictObject({
+      docId: z.string().optional(),
+      pageId: z.string().optional(),
+      cellId: z.string().optional(),
+    }),
+    isReadOnly: () => true,
+    isConcurrencySafe: () => true,
+    async execute(input: { docId?: string; pageId?: string; cellId?: string }) {
+      try {
+        const { client, context } = await contextOrThrow(options.workspace);
+        const docId = input.docId || context.active.docId;
+        if (!docId) throw new Error('No Hcanvas document is active. Open a document or pass docId.');
+        const pageId = input.pageId || context.active.pageId;
+        if (!pageId) throw new Error('pageId is required to read a Notebook.');
+        const result = await client.readDocument(docId);
+        const doc = result.doc as HcDocument;
+        const page = doc.pages.find(item => item.id === pageId);
+        if (!page) throw new Error('Hcanvas page not found: ' + pageId + ' (document revision ' + doc.revision + ')');
+        const data = notebookData(page);
+        const cells = input.cellId ? data.cells.filter(cell => cell.id === input.cellId) : data.cells;
+        return {
+          document: { id: doc.id, title: doc.title, revision: doc.revision },
+          pageId,
+          pageToken: pageContentToken(page),
+          cells,
+        };
+      } catch (error) { throw describeError(error); }
+    },
+  });
+
+  const notebookApplyTool = defineTool({
+    name: 'hcanvas_notebook_apply',
+    description: 'Insert, update or delete cells in a native Hcanvas Notebook. Read the Notebook first and pass its baseRevision/basePageToken; use dryRun=true before writing. Notebook writes are audited and preserve unrelated cells.',
+    inputSchema: z.strictObject({
+      docId: z.string().optional(),
+      pageId: z.string().optional(),
+      baseRevision: z.number().int().min(0),
+      basePageToken: z.string().min(1),
+      ops: z.array(z.record(z.string(), z.unknown())).min(1),
+      dryRun: z.boolean().optional(),
+      summary: z.string().max(500).optional(),
+      idempotencyKey: z.string().max(128).optional(),
+    }),
+    isReadOnly: () => false,
+    isDestructive: () => true,
+    isConcurrencySafe: () => false,
+    async execute(input: {
+      docId?: string;
+      pageId?: string;
+      baseRevision: number;
+      basePageToken: string;
+      ops: Array<Record<string, unknown>>;
+      dryRun?: boolean;
+      summary?: string;
+      idempotencyKey?: string;
+    }) {
+      try {
+        const { client, context } = await contextOrThrow(options.workspace);
+        const docId = input.docId || context.active.docId;
+        if (!docId) throw new Error('No Hcanvas document is active. Open a document or pass docId.');
+        const pageId = input.pageId || context.active.pageId;
+        if (!pageId) throw new Error('pageId is required for a Notebook write.');
+        const result = await client.readDocument(docId);
+        const doc = result.doc as HcDocument;
+        const page = doc.pages.find(item => item.id === pageId);
+        if (!page) throw new Error('Hcanvas page not found: ' + pageId + ' (document revision ' + doc.revision + ')');
+        const data = notebookData(page);
+        const next = applyNotebookOps(data, input.ops);
+        const dryRun = input.dryRun === true;
+        const applied = await client.apply(docId, {
+          baseRevision: input.baseRevision,
+          basePageTokens: { [pageId]: input.basePageToken },
+          ops: [{
+            op: 'update_page',
+            pageId,
+            patch: { extension: { ...page.extension, data: next } },
+          }],
+          dryRun,
+          actor: 'hadamard-agent',
+          source: 'agent',
+          ...(input.summary ? { summary: input.summary } : {}),
+          ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+        }) as { ok?: boolean; dryRun?: boolean; changed?: boolean; revision?: number; doc?: { revision?: number } };
+        return {
+          ok: applied.ok !== false,
+          dryRun: applied.dryRun === true,
+          changed: applied.changed === true,
+          revision: applied.revision ?? applied.doc?.revision ?? input.baseRevision,
+          pageId,
+          cellIds: next.cells.map(cell => cell.id),
+        };
+      } catch (error) { throw describeError(error); }
+    },
+  });
+
+  return [contextTool, listTool, readTool, searchTool, applyTool, notebookReadTool, notebookApplyTool];
 }

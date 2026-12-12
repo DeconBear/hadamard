@@ -8,6 +8,7 @@
 - Add Windows-first auto-discovery through `%USERPROFILE%\.hadamard\integration\peers`. Hcanvas publishes a token-protected peer manifest and reads Hadamard's manifest; no pairing or confirmation step is required.
 - When Hadamard is not installed, Hcanvas shows the download prompt. When it is installed, Hcanvas launches `hadamard://agent` or the detected executable and focuses the existing instance.
 - Publish page, selected block/cell and Agent prompt context to the local integration endpoint so Hadamard's `hcanvas_context` tool can pick it up.
+- Register `hcanvas_context`, `hcanvas_list`, `hcanvas_read`, `hcanvas_search`, `hcanvas_apply`, `hcanvas_notebook_read` and `hcanvas_notebook_apply` in Hadamard. Writes use revisions/page tokens and Hcanvas audit.
 - Add Settings → Hadamard integration with install/running/version status.
 
 ### Preserved surfaces

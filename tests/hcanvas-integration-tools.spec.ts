@@ -85,10 +85,77 @@ describe('Hadamard agent Hcanvas tools', () => {
     });
   });
 
+  it('reads and writes native Notebook cells through dedicated tools', async () => {
+    const original = await runTool(createHcanvasTools(), 'hcanvas_context', {});
+    const created = await hcanvas!.store.createDoc({ title: 'Notebook interop' });
+    await hcanvas!.store.applyOps(created.id, {
+      baseRevision: created.revision,
+      actor: 'test',
+      ops: [{
+        op: 'add_page',
+        page: {
+          id: 'page_notebook_interop',
+          name: 'Notebook interop',
+          mode: 'extension',
+          width: 1280,
+          height: 820,
+          background: '#fff',
+          extension: {
+            format: 'hadamard-notebook',
+            data: {
+              version: 1,
+              defaultKernelId: 'python',
+              variables: {},
+              initialVariables: {},
+              variablesInitialized: false,
+              cells: [{ id: 'nbcell_interop', kind: 'markdown', source: '# Notebook interop' }],
+            },
+          },
+        },
+      }],
+    });
+    const doc = await hcanvas!.store.readDoc(created.id);
+    const page = doc.pages.find(item => item.id === 'page_notebook_interop');
+    expect(page).toBeDefined();
+    const tools = createHcanvasTools();
+    const read = await runTool(tools, 'hcanvas_notebook_read', { docId: doc.id, pageId: page!.id });
+    const cells = read.cells as Array<Record<string, unknown>>;
+    expect(cells.length).toBeGreaterThan(0);
+    const first = cells[0]!;
+    const nextSource = String(first.source || '') + '\n\nNotebook interop.';
+    const dry = await runTool(tools, 'hcanvas_notebook_apply', {
+      docId: doc.id,
+      pageId: page!.id,
+      baseRevision: doc.revision,
+      basePageToken: read.pageToken,
+      ops: [{ op: 'update_cell', cellId: first.id, source: nextSource }],
+      dryRun: true,
+    });
+    expect(dry).toMatchObject({ ok: true, dryRun: true, changed: true });
+    const written = await runTool(tools, 'hcanvas_notebook_apply', {
+      docId: doc.id,
+      pageId: page!.id,
+      baseRevision: doc.revision,
+      basePageToken: read.pageToken,
+      ops: [{ op: 'update_cell', cellId: first.id, source: nextSource }],
+      dryRun: false,
+    });
+    expect(written).toMatchObject({ ok: true, dryRun: false, changed: true });
+    const after = await hcanvas!.store.readDoc(doc.id);
+    const afterPage = after.pages.find(item => item.id === page!.id)!;
+    expect(JSON.stringify(afterPage.extension?.data)).toContain('Notebook interop.');
+    await fetch(hcanvas!.url + 'api/integration/v1/context', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-hcanvas-token': hcanvas!.token },
+      body: JSON.stringify({ docId: original.docId, pageId: original.pageId, blockIds: [] }),
+    });
+  });
+
   it('reads a page, previews and applies an operation with audit attribution', async () => {
     const tools = createHcanvasTools();
+    const currentContext = await runTool(tools, 'hcanvas_context', {});
     const list = await runTool(tools, 'hcanvas_list', {});
-    const doc = (list.docs as Array<Record<string, unknown>>)[0]!;
+    const doc = (list.docs as Array<Record<string, unknown>>).find(item => item.id === currentContext.docId)!;
     const docId = String(doc.id);
     const revision = Number(doc.revision);
     const context = await runTool(tools, 'hcanvas_context', {});

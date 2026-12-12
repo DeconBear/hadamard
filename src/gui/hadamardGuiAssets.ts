@@ -1132,7 +1132,7 @@ export function createHadamardGuiHtml(): string {
         </div>
         <div class="settings-group">
           <h2>Agent tools</h2>
-          <p class="muted">When connected, this agent receives <code>hcanvas_context</code>, <code>hcanvas_list</code>, <code>hcanvas_read</code>, <code>hcanvas_search</code> and <code>hcanvas_apply</code>. Writes use Hcanvas revisions and audit.</p>
+          <p class="muted">When connected, this agent receives <code>hcanvas_context</code>, <code>hcanvas_list</code>, <code>hcanvas_read</code>, <code>hcanvas_search</code>, <code>hcanvas_apply</code>, <code>hcanvas_notebook_read</code> and <code>hcanvas_notebook_apply</code>. Writes use Hcanvas revisions and audit.</p>
         </div>
       </section>
       <section class="settings-panel" data-settings-panel="hooks">
