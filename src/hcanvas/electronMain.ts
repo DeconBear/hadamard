@@ -18,7 +18,8 @@ import type { HcUpdaterLike } from './desktopUpdates.js';
 
 import { startHcanvasServer, type HcServer } from './server.js';
 import { initWorkspace, projectWorkspaceDir } from './workspace.js';
-import { listProjects, registerProject, touchProject } from './projectRegistry.js';
+import { listProjects, registerProject, removeProject, touchProject } from './projectRegistry.js';
+import { deleteRegisteredProject } from './projectDeletion.js';
 import { readLivePeer } from '../integrations/peers.js';
 import { detectHadamardWindows, HADAMARD_WINDOWS_APP } from '../integrations/windowsApps.js';
 
@@ -43,6 +44,8 @@ const initialWorkspace = initialProject
   ? projectWorkspaceDir(initialProject)
   : path.resolve(argValue(process.argv, '--workspace') || process.env.HCANVAS_WORKSPACE || configuredDataRoot);
 const requestedPort = Number(argValue(process.argv, '--port') || process.env.HCANVAS_PORT || 4319);
+const explicitWorkspace = Boolean(argValue(process.argv, '--workspace') || process.env.HCANVAS_WORKSPACE);
+const openProjectHubOnStart = !initialProject && !explicitWorkspace;
 const staticDir = path.resolve(here, '..', '..', 'hcanvas');
 
 interface ProjectWindow {
@@ -191,6 +194,26 @@ if (!gotLock) {
 
   ipcMain.handle('hcanvas:list-projects', async () => listProjects());
 
+  ipcMain.handle('hcanvas:delete-project', async (_event, payload?: unknown) => {
+    const value = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : {};
+    if (typeof value.projectPath !== 'string' || typeof value.confirmName !== 'string') throw new Error('projectPath and confirmName are required.');
+    return await deleteRegisteredProject(value.projectPath, value.confirmName, {
+      listProjects,
+      removeProject,
+      homeDir: app.getPath('home'),
+      dataRoot: resolveDataRootSync(),
+      closeProjectWindows: async projectPath => {
+        for (const [workspace, entry] of [...projectWindows.entries()]) {
+          if (!entry.project || path.resolve(entry.project) !== path.resolve(projectPath)) continue;
+          projectWindows.delete(workspace);
+          if (firstWindow === entry.window) firstWindow = [...projectWindows.values()][0]?.window ?? null;
+          await entry.server.close().catch(() => undefined);
+          if (!entry.window.isDestroyed()) entry.window.destroy();
+        }
+      },
+    });
+  });
+
   ipcMain.handle('hcanvas:get-data-root', () => ({ dataRoot: resolveDataRootSync(), settingsPath: hcanvasSettingsPath() }));
 
   ipcMain.handle('hcanvas:choose-data-root', async () => {
@@ -284,7 +307,7 @@ if (!gotLock) {
           void server.close().catch(() => undefined);
         });
         window.webContents.setWindowOpenHandler(({ url }) => { void shell.openExternal(url); return { action: 'deny' }; });
-        await window.loadURL(server.url);
+        await window.loadURL(server.url + (openProjectHubOnStart ? '?hub=1' : ''));
       }
     } catch (error) {
       dialog.showErrorBox('Hadamard Canvas', error instanceof Error ? error.stack ?? error.message : String(error));

@@ -16,11 +16,19 @@ interface DiffLine {
   text: string;
 }
 
+export interface HistoryRevisionTab {
+  id: string;
+  title: string;
+  icon?: string;
+  mount(host: HTMLElement): void | { flush?(): Promise<void> | void; dispose?(): void };
+}
+
 export interface HistoryPanelOptions {
   mount: HTMLElement;
   request<T>(path: string, init?: RequestInit): Promise<T>;
   getDoc(): HcDocument | null;
   getActivePageId?(): string | null;
+  openViewTab?(tab: HistoryRevisionTab): void;
   onRestored(docId: string): Promise<void> | void;
   confirm(message: string): Promise<boolean>;
   toast(message: string, kind?: 'success' | 'error' | 'info'): void;
@@ -129,15 +137,11 @@ function relativeTime(value: string): string {
 export function installHistoryPanel(options: HistoryPanelOptions): HistoryPanelController {
   let revisions: RevisionSummary[] = [];
   let selected: number | null = null;
-  let previewPageId: string | null = null;
   let loadedDocId = '';
   let loadedRevision = -1;
   let query = '';
-  let comparison: 'edit' | 'current' = 'edit';
   let listRequest = 0;
-  let detailRequest = 0;
   let pendingDocId = '';
-  let restoring = false;
   const snapshots = new Map<string, HcDocument>();
 
   async function readSnapshot(docId: string, revision: number): Promise<HcDocument> {
@@ -163,7 +167,6 @@ export function installHistoryPanel(options: HistoryPanelOptions): HistoryPanelC
       loadedRevision = doc.revision;
       if (selected === null || !revisions.some(item => item.revision === selected)) selected = revisions.find(item => item.revision === doc.revision)?.revision ?? revisions[0]?.revision ?? null;
       paint();
-      if (selected !== null) void showRevision(selected);
     } catch (error) {
       if (requestId === listRequest && options.getDoc()?.id === doc.id) {
         const host = options.mount.querySelector('#historyList');
@@ -194,7 +197,7 @@ export function installHistoryPanel(options: HistoryPanelOptions): HistoryPanelC
     const doc = options.getDoc();
     if (!doc) { options.mount.innerHTML = '<p class="empty-state">Open a document to see history.</p>'; return; }
     if (!options.mount.querySelector('.history-head')) {
-      options.mount.innerHTML = '<div class="history-head"><div><strong>Revision history</strong><small id="historyHeadMeta"></small></div><button type="button" class="btn tiny history-refresh" title="Refresh history" aria-label="Refresh history">↻</button></div><div class="history-tools"><input id="historySearch" type="search" placeholder="Filter edits…" aria-label="Filter revision history" /><span id="historyMatchCount"></span></div><div id="historyList" class="history-list" role="list" aria-label="Saved revisions"></div><div id="historyDetail" class="history-detail"></div>';
+      options.mount.innerHTML = '<div class="history-head"><div><strong>Revision history</strong><small id="historyHeadMeta"></small></div><button type="button" class="btn tiny history-refresh" title="Refresh history" aria-label="Refresh history">↻</button></div><div class="history-tools"><input id="historySearch" type="search" placeholder="Filter edits…" aria-label="Filter revision history" /><span id="historyMatchCount"></span></div><div id="historyList" class="history-list" role="list" aria-label="Saved revisions"></div><p class="empty-state history-tab-hint">Click a revision to open its preview and diff in a tab.</p>';
       options.mount.querySelector<HTMLInputElement>('#historySearch')?.addEventListener('input', event => { query = (event.target as HTMLInputElement).value; renderList(); });
     }
     const search = options.mount.querySelector<HTMLInputElement>('#historySearch');
@@ -204,29 +207,87 @@ export function installHistoryPanel(options: HistoryPanelOptions): HistoryPanelC
     renderList();
   }
 
-  async function showRevision(revision: number): Promise<void> {
-    const doc = options.getDoc();
-    const host = options.mount.querySelector<HTMLElement>('#historyDetail');
-    if (!doc || !host) return;
-    const requestId = ++detailRequest;
-    const currentRevision = doc.revision;
-    host.innerHTML = '<p class="empty-state history-loading">Loading r' + revision + '…</p>';
-    try {
-      const snapshot = await readSnapshot(doc.id, revision);
-      const index = revisions.findIndex(item => item.revision === revision);
-      const previousRevision = comparison === 'edit' ? revisions[index + 1]?.revision : undefined;
-      const before = comparison === 'current' ? snapshot : previousRevision !== undefined ? await readSnapshot(doc.id, previousRevision) : null;
-      if (requestId !== detailRequest || selected !== revision || options.getDoc()?.id !== doc.id) return;
-      const isCurrent = currentRevision === revision;
-      const pages = snapshot.pages;
-      if (!previewPageId || !pages.some(page => page.id === previewPageId)) previewPageId = pages.find(page => page.id === options.getActivePageId?.())?.id || pages[0]?.id || null;
-      host.innerHTML = '<div class="history-detail-head"><div><strong>r' + revision + (isCurrent ? ' <span>Current</span>' : '') + '</strong><small>' + escapeHtml(new Date(snapshot.updatedAt).toLocaleString()) + '</small></div><button type="button" class="btn tiny" data-history-restore="' + revision + '"' + (isCurrent || restoring ? ' disabled' : '') + '>Restore</button></div>' + (pages.length ? '<div class="history-preview-tools"><select data-history-page aria-label="Preview page">' + pages.map(page => '<option value="' + escapeHtml(page.id) + '"' + (page.id === previewPageId ? ' selected' : '') + '>' + escapeHtml(page.name) + '</option>').join('') + '</select><span>Read-only</span></div><div id="historyPreview" class="history-preview"></div>' : '<p class="empty-state">This revision has no pages.</p>') + '<div class="history-compare" role="group" aria-label="Revision comparison"><button type="button" data-history-mode="edit" class="' + (comparison === 'edit' ? 'active' : '') + '" aria-pressed="' + (comparison === 'edit') + '">This edit</button><button type="button" data-history-mode="current" class="' + (comparison === 'current' ? 'active' : '') + '" aria-pressed="' + (comparison === 'current') + '">Vs current</button></div><div id="historyDiff" class="history-diff">' + (before ? renderRevisionDiff(before, comparison === 'edit' ? snapshot : doc) : '<p class="empty-state history-initial">Initial snapshot · no earlier version to compare.</p>') + '</div><p class="history-restore-note">Restoring creates a new revision. Your current work remains in history.</p>';
-      const preview = host.querySelector<HTMLElement>('#historyPreview');
-      const page = pages.find(item => item.id === previewPageId);
-      if (preview && page) renderHistoryPreview(preview, page);
-    } catch (error) {
-      if (requestId === detailRequest) host.innerHTML = '<p class="empty-state">' + escapeHtml(error instanceof Error ? error.message : String(error)) + '</p>';
-    }
+  function createRevisionTab(docId: string, revision: number, summary: string): HistoryRevisionTab {
+    return {
+      id: 'history:' + docId + ':' + revision,
+      title: 'r' + revision + ' · ' + (summary || 'diff'),
+      icon: 'Δ',
+      mount: host => {
+        host.classList.add('history-tab-host');
+        const local = {
+          comparison: 'edit' as 'edit' | 'current',
+          previewPageId: null as string | null,
+          restoring: false,
+          requestId: 0,
+          snapshot: null as HcDocument | null,
+        };
+        const paint = async (): Promise<void> => {
+          const requestId = ++local.requestId;
+          if (!host.querySelector('.history-tab-detail')) host.innerHTML = '<div class="history-tab-detail"><p class="empty-state history-loading">Loading r' + revision + '…</p></div>';
+          const detail = host.querySelector<HTMLElement>('.history-tab-detail');
+          if (!detail) return;
+          try {
+            const active = options.getDoc();
+            const currentDoc = active && active.id === docId ? active : (await options.request<{ doc: HcDocument }>('/api/docs/' + docId)).doc;
+            const list = await options.request<{ revisions: RevisionSummary[] }>('/api/docs/' + docId + '/revisions');
+            const snapshot = await readSnapshot(docId, revision);
+            const index = list.revisions.findIndex(item => item.revision === revision);
+            const previousRevision = local.comparison === 'edit' ? list.revisions[index + 1]?.revision : undefined;
+            const before = local.comparison === 'current' ? snapshot : previousRevision !== undefined ? await readSnapshot(docId, previousRevision) : null;
+            if (requestId !== local.requestId || !host.isConnected) return;
+            const isCurrent = currentDoc.revision === revision;
+            const pages = snapshot.pages;
+            if (!local.previewPageId || !pages.some(page => page.id === local.previewPageId)) {
+              local.previewPageId = pages.find(page => page.id === (active?.id === docId ? options.getActivePageId?.() : undefined))?.id || pages[0]?.id || null;
+            }
+            local.snapshot = snapshot;
+            const previewPageId = local.previewPageId;
+            detail.innerHTML = '<div class="history-detail-head"><div><strong>r' + revision + (isCurrent ? ' <span>Current</span>' : '') + '</strong><small>' + escapeHtml(new Date(snapshot.updatedAt).toLocaleString()) + '</small></div><button type="button" class="btn tiny" data-history-restore="' + revision + '"' + (isCurrent || local.restoring ? ' disabled' : '') + '>Restore</button></div>' +
+              (pages.length ? '<div class="history-preview-tools"><select data-history-page aria-label="Preview page">' + pages.map(page => '<option value="' + escapeHtml(page.id) + '"' + (page.id === previewPageId ? ' selected' : '') + '>' + escapeHtml(page.name) + '</option>').join('') + '</select><span>Read-only</span></div><div class="history-preview"></div>' : '<p class="empty-state">This revision has no pages.</p>') +
+              '<div class="history-compare" role="group" aria-label="Revision comparison"><button type="button" data-history-mode="edit" class="' + (local.comparison === 'edit' ? 'active' : '') + '" aria-pressed="' + (local.comparison === 'edit') + '">This edit</button><button type="button" data-history-mode="current" class="' + (local.comparison === 'current' ? 'active' : '') + '" aria-pressed="' + (local.comparison === 'current') + '">Vs current</button></div>' +
+              '<div class="history-diff">' + (before ? renderRevisionDiff(before, local.comparison === 'edit' ? snapshot : currentDoc) : '<p class="empty-state history-initial">Initial snapshot · no earlier version to compare.</p>') + '</div>' +
+              '<p class="history-restore-note">Restoring creates a new revision. Your current work remains in history.</p>';
+            const preview = detail.querySelector<HTMLElement>('.history-preview');
+            const page = pages.find(item => item.id === local.previewPageId);
+            if (preview && page) renderHistoryPreview(preview, page);
+          } catch (error) {
+            if (requestId === local.requestId) detail.innerHTML = '<p class="empty-state">' + escapeHtml(error instanceof Error ? error.message : String(error)) + '</p>';
+          }
+        };
+        const restore = async (): Promise<void> => {
+          if (local.restoring) return;
+          const active = options.getDoc();
+          const current = active && active.id === docId ? active : (await options.request<{ doc: HcDocument }>('/api/docs/' + docId)).doc;
+          if (revision === current.revision) return;
+          const ok = await options.confirm('Restore revision ' + revision + '? This creates a new revision and keeps the current one in history.');
+          if (!ok || local.restoring) return;
+          local.restoring = true;
+          try {
+            const result = await options.request<{ doc: HcDocument }>('/api/docs/' + docId + '/restore', { method: 'POST', body: JSON.stringify({ revision, baseRevision: current.revision, actor: 'human' }) });
+            options.toast('Restored r' + revision + ' as r' + result.doc.revision + '. Previous work is still in history.', 'success');
+            await options.onRestored(result.doc.id);
+            await load(true);
+          } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); }
+          finally { local.restoring = false; if (host.isConnected) await paint(); }
+        };
+        host.addEventListener('click', event => {
+          const target = event.target as HTMLElement;
+          const mode = target.closest<HTMLButtonElement>('[data-history-mode]')?.dataset.historyMode;
+          if (mode === 'edit' || mode === 'current') { local.comparison = mode; void paint(); return; }
+          if (target.closest('[data-history-restore]')) void restore();
+        });
+        host.addEventListener('change', event => {
+          const select = (event.target as HTMLElement).closest<HTMLSelectElement>('[data-history-page]');
+          if (!select) return;
+          local.previewPageId = select.value;
+          const page = local.snapshot?.pages.find(item => item.id === select.value);
+          const preview = host.querySelector<HTMLElement>('.history-preview');
+          if (preview && page) renderHistoryPreview(preview, page);
+        });
+        void paint();
+        return { dispose: () => { local.requestId += 1; } };
+      },
+    };
   }
 
   options.mount.addEventListener('click', event => {
@@ -234,25 +295,16 @@ export function installHistoryPanel(options: HistoryPanelOptions): HistoryPanelC
     const revisionButton = target.closest<HTMLButtonElement>('[data-history-rev]');
     if (revisionButton) {
       selected = Number(revisionButton.dataset.historyRev);
-      previewPageId = null;
       renderList();
       options.mount.querySelector<HTMLButtonElement>('[data-history-rev="' + selected + '"]')?.focus();
-      void showRevision(selected);
+      const doc = options.getDoc();
+      if (doc && options.openViewTab && selected !== null) {
+        const summary = revisions.find(item => item.revision === selected)?.summary || '';
+        options.openViewTab(createRevisionTab(doc.id, selected, historyEntryLabel(summary)));
+      }
       return;
     }
     if (target.closest('.history-refresh')) { void load(true); return; }
-    const mode = target.closest<HTMLButtonElement>('[data-history-mode]')?.dataset.historyMode;
-    if (mode === 'edit' || mode === 'current') { comparison = mode; if (selected !== null) void showRevision(selected); }
-  });
-  options.mount.addEventListener('change', event => {
-    const select = (event.target as HTMLElement).closest<HTMLSelectElement>('[data-history-page]');
-    const doc = options.getDoc();
-    if (!select || selected === null || !doc) return;
-    previewPageId = select.value;
-    const snapshot = snapshots.get(doc.id + ':' + selected);
-    const page = snapshot?.pages.find(item => item.id === previewPageId);
-    const preview = options.mount.querySelector<HTMLElement>('#historyPreview');
-    if (page && preview) renderHistoryPreview(preview, page);
   });
   options.mount.addEventListener('keydown', event => {
     if (!['ArrowDown', 'ArrowUp'].includes(event.key) || !(event.target as HTMLElement).matches('[data-history-rev]')) return;
@@ -263,34 +315,11 @@ export function installHistoryPanel(options: HistoryPanelOptions): HistoryPanelC
     if (next) { next.focus(); next.click(); }
   });
 
-  async function restore(revision: number): Promise<void> {
-    const doc = options.getDoc();
-    if (!doc || restoring || revision === doc.revision) return;
-    const ok = await options.confirm('Restore revision ' + revision + '? This creates a new revision and keeps the current one in history.');
-    if (!ok || restoring) return;
-    const current = options.getDoc();
-    if (!current || current.id !== doc.id) return;
-    restoring = true;
-    if (selected !== null) void showRevision(selected);
-    try {
-      const result = await options.request<{ doc: HcDocument }>('/api/docs/' + doc.id + '/restore', { method: 'POST', body: JSON.stringify({ revision, baseRevision: current.revision, actor: 'human' }) });
-      selected = result.doc.revision;
-      options.toast('Restored r' + revision + ' as r' + result.doc.revision + '. Previous work is still in history.', 'success');
-      await options.onRestored(result.doc.id);
-      await load(true);
-    } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); }
-    finally { restoring = false; if (selected !== null) void showRevision(selected); }
-  }
-  options.mount.addEventListener('click', event => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-history-restore]');
-    if (button) void restore(Number(button.dataset.historyRestore));
-  });
-
   return {
     render: () => {
       const doc = options.getDoc();
-      if (!doc) { loadedDocId = ''; loadedRevision = -1; revisions = []; selected = null; ++detailRequest; paint(); return; }
-      if (loadedDocId !== doc.id) { revisions = []; selected = null; previewPageId = null; query = ''; loadedRevision = -1; }
+      if (!doc) { loadedDocId = ''; loadedRevision = -1; revisions = []; selected = null; paint(); return; }
+      if (loadedDocId !== doc.id) { revisions = []; selected = null; query = ''; loadedRevision = -1; }
       paint();
       if (loadedDocId !== doc.id || loadedRevision !== doc.revision) void load();
     },

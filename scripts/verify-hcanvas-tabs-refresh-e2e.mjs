@@ -203,6 +203,32 @@ async function main() {
     assert('PDF preview explains when the native viewer is unavailable', (await fallback.innerText()).includes('cannot render PDFs inline') && await page.locator('[data-pdf-open]').getAttribute('href').then(href => Boolean(href?.includes('sample.pdf'))));
   }
 
+  // --- Tab cache: switching tabs keeps the live viewer/PDF DOM; only 3 inactive hours reload it ---
+  const activePdf = page.locator('.file-surface:not(.hidden) .pdf-native-preview');
+  await activePdf.evaluate(element => { element.dataset.cacheMarker = 'pdf-fresh'; });
+  await page.locator('.workspace-tab.canvas-tab').first().click();
+  await page.waitForTimeout(250);
+  await page.locator('.workspace-tab.file-tab', { hasText: 'sample.pdf' }).click();
+  await activePdf.waitFor({ timeout: 10_000 });
+  assert('Switching tabs keeps the live PDF viewer (no reload)', await activePdf.getAttribute('data-cache-marker') === 'pdf-fresh');
+  await page.locator('.workspace-tab.canvas-tab').first().click();
+  await page.waitForTimeout(250);
+  await page.evaluate(() => {
+    window.__originalDateNow = Date.now;
+    Date.now = () => window.__originalDateNow() + 3 * 60 * 60 * 1000 + 60_000;
+  });
+  await page.locator('.workspace-tab.file-tab', { hasText: 'sample.pdf' }).click();
+  await activePdf.waitFor({ timeout: 10_000 });
+  await page.waitForFunction(() => {
+    const marker = document.querySelector('.file-surface:not(.hidden) .pdf-native-preview');
+    return marker && !marker.hasAttribute('data-cache-marker');
+  }, null, { timeout: 10_000 });
+  assert('A tab inactive for more than three hours reloads on return', await activePdf.getAttribute('data-cache-marker') === null);
+  await page.evaluate(() => {
+    if (window.__originalDateNow) Date.now = window.__originalDateNow;
+    delete window.__originalDateNow;
+  });
+
   // --- Porcelain notebook background is pure white ---
   const savedAppearance = await fetch(base + '/api/settings', { method: 'PUT', headers, body: JSON.stringify({ appearance: 'porcelain' }) });
   assert('Porcelain appearance applies', savedAppearance.status === 200);

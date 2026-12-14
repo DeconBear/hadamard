@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('hcanvasDesktop', {
   openExternal: (url) => ipcRenderer.invoke('hcanvas:integration-open-external', url),
   chooseProject: () => ipcRenderer.invoke('hcanvas:choose-project'),
   listProjects: () => ipcRenderer.invoke('hcanvas:list-projects'),
+  deleteProject: (projectPath, confirmName) => ipcRenderer.invoke('hcanvas:delete-project', { projectPath, confirmName }),
   getDataRoot: () => ipcRenderer.invoke('hcanvas:get-data-root'),
   chooseDataRoot: () => ipcRenderer.invoke('hcanvas:choose-data-root'),
   restartApp: () => ipcRenderer.invoke('hcanvas:restart-app'),

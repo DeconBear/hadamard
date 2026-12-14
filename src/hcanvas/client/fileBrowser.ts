@@ -74,6 +74,12 @@ export interface WorkspaceViewTab {
   mount(host: HTMLElement): void | { flush?(): Promise<void> | void; dispose?(): void };
 }
 
+interface CachedTabElement {
+  element: HTMLElement;
+  /** Last time this tab was visible. Inactive tabs are rebuilt after the 3-hour TTL. */
+  lastActiveAt: number;
+}
+
 export interface FileBrowserOptions {
   mount: HTMLElement;
   tabs: HTMLElement;
@@ -84,6 +90,10 @@ export interface FileBrowserOptions {
   serveUrl(rootId: string, path: string): string;
   canvasLabel(): string;
   openCanvas(docId: string, pageId: string): void;
+  /** Restore a fresh canvas tab cache instead of refetching the document. */
+  restoreCanvasTab?(docId: string, pageId: string): boolean;
+  /** Capture the active canvas tab before switching away. */
+  onCanvasTabLeave?(): void;
   onShowCanvas(): void;
   /** Return true when an extension viewer took over opening this file. */
   resolveCustomViewer?(input: { rootId: string; path: string; name: string; ext: string }): boolean;
@@ -221,6 +231,9 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   let canvasTabs: CanvasTab[] = [];
   const viewTabs = new Map<string, WorkspaceViewTab>();
   const viewLifecycle = new WorkspaceViewLifecycle();
+  const fileSurfaces = new Map<string, CachedTabElement>();
+  const viewSurfaces = new Map<string, CachedTabElement>();
+  const TAB_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
   const closedCanvasTabs = new Set<string>();
   let activeId = '';
   let canvasLabel = options.canvasLabel();
@@ -350,26 +363,77 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     }
   }
 
-  function teardownActiveView(): void {
-    if (!activeId.startsWith('view:')) return;
-    viewLifecycle.dispose(activeId.slice('view:'.length));
-    document.body.classList.remove('workspace-view-mode');
+  function removeCachedView(id: string): void {
+    const cached = viewSurfaces.get(id);
+    if (!cached) return;
+    cached.element.remove();
+    viewSurfaces.delete(id);
+  }
+
+  function removeCachedFile(id: string): void {
+    const cached = fileSurfaces.get(id);
+    if (!cached) return;
+    if (surface === cached.element) surface = null;
+    cached.element.remove();
+    fileSurfaces.delete(id);
+  }
+
+  /**
+   * Hide the currently visible tab without tearing down its DOM. Kept surfaces
+   * retain scroll, PDF viewer, iframe and editor state until the 3-hour TTL.
+   */
+  function hideActiveSurface(): void {
+    if (!activeId) return;
+    if (activeId.startsWith('view:')) {
+      const cached = viewSurfaces.get(activeId.slice('view:'.length));
+      if (cached) {
+        cached.lastActiveAt = Date.now();
+        cached.element.classList.add('hidden');
+      }
+      surface = null;
+      document.body.classList.remove('workspace-view-mode');
+      return;
+    }
+    if (activeId.startsWith('canvas:')) {
+      options.onCanvasTabLeave?.();
+      surface = null;
+      return;
+    }
+    const cached = fileSurfaces.get(activeId);
+    if (cached) {
+      cached.lastActiveAt = Date.now();
+      cached.element.classList.add('hidden');
+    } else if (surface) {
+      surface.classList.add('hidden');
+    }
+    surface = null;
+    document.body.classList.remove('file-browser-mode');
   }
 
   function activateViewTab(tab: WorkspaceViewTab): void {
     hideNoTabs();
     flushActiveSave();
-    teardownActiveView();
-    activeId = 'view:' + tab.id;
-    surface?.remove();
-    surface = null;
+    const id = 'view:' + tab.id;
+    if (activeId !== id) hideActiveSurface();
+    activeId = id;
     document.body.classList.remove('file-browser-mode');
     document.body.classList.add('workspace-view-mode');
     renderTabs();
+    const now = Date.now();
+    const cached = viewSurfaces.get(tab.id);
+    if (cached && cached.element.isConnected && now - cached.lastActiveAt < TAB_CACHE_TTL_MS) {
+      cached.element.classList.remove('hidden');
+      cached.lastActiveAt = now;
+      return;
+    }
+    if (cached) {
+      viewLifecycle.dispose(tab.id);
+      removeCachedView(tab.id);
+    }
     const host = document.createElement('div');
     host.className = 'workspace-view-surface';
     options.viewport.appendChild(host);
-    surface = host;
+    viewSurfaces.set(tab.id, { element: host, lastActiveAt: now });
     try {
       const mounted = tab.mount(host);
       if (mounted && typeof mounted === 'object') viewLifecycle.track(tab.id, mounted);
@@ -383,12 +447,12 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   function closeViewTab(id: string, stopKernel = false): void {
     const tab = viewTabs.get(id);
     if (!tab) return;
+    const wasActive = activeId === 'view:' + id;
     viewLifecycle.dispose(id);
+    removeCachedView(id);
     if (stopKernel && tab.rootId && tab.path) options.onFileClosed?.(tab.rootId, tab.path);
     viewTabs.delete(id);
-    if (activeId !== 'view:' + id) { renderTabs(); return; }
-    surface?.remove();
-    surface = null;
+    if (!wasActive) { renderTabs(); return; }
     document.body.classList.remove('workspace-view-mode');
     activeId = '';
     if (canvasTabs[0]) { activateCanvasTab(canvasTabs[0]); return; }
@@ -401,13 +465,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   }
 
   function openViewTab(tab: WorkspaceViewTab): void {
-    const existing = viewTabs.get(tab.id);
     viewTabs.set(tab.id, tab);
-    if (existing && activeId === 'view:' + tab.id) {
-      teardownActiveView();
-      activateViewTab(tab);
-      return;
-    }
     activateViewTab(tab);
   }
 
@@ -426,29 +484,34 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
 
   function activateCanvasTab(tab: CanvasTab): void {
     hideNoTabs();
+    if (activeId === tab.id) { renderTabs(); return; }
     flushActiveSave();
-    teardownActiveView();
+    hideActiveSurface();
     closedCanvasTabs.delete(tab.id);
     activeId = tab.id;
-    surface?.remove();
     surface = null;
-    document.body.classList.remove('file-browser-mode');
+    document.body.classList.remove('file-browser-mode', 'workspace-view-mode');
     renderTabs();
-    if (tab.docId && tab.pageId) options.openCanvas(tab.docId, tab.pageId);
+    if (tab.docId && tab.pageId) {
+      const restored = options.restoreCanvasTab?.(tab.docId, tab.pageId) === true;
+      if (!restored) options.openCanvas(tab.docId, tab.pageId);
+    }
   }
 
   function closeCanvasTab(id: string): void {
     const index = canvasTabs.findIndex(tab => tab.id === id);
     if (index < 0) return;
+    const closing = canvasTabs[index]!;
     closedCanvasTabs.add(id);
     canvasTabs.splice(index, 1);
+    options.onCanvasTabClosed?.(closing.docId, closing.pageId);
     if (activeId !== id) { renderTabs(); return; }
+    activeId = '';
     const nextCanvas = canvasTabs[Math.min(index, canvasTabs.length - 1)];
     if (nextCanvas) { activateCanvasTab(nextCanvas); return; }
     if (tabs[0]) { void activateFile(tabs[0].id); return; }
     const nextView = [...viewTabs.values()][0];
     if (nextView) { activateViewTab(nextView); return; }
-    activeId = '';
     surface?.remove();
     surface = null;
     document.body.classList.remove('file-browser-mode');
@@ -461,11 +524,56 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     hideNoTabs();
     const tab = tabs.find(item => item.id === id);
     if (!tab) return;
+    if (activeId === id) { renderTabs(); return; }
     flushActiveSave(id);
-    teardownActiveView();
+    hideActiveSurface();
     activeId = id;
+    document.body.classList.remove('workspace-view-mode');
     document.body.classList.add('file-browser-mode');
     renderTabs();
+    const now = Date.now();
+    const cached = fileSurfaces.get(id);
+    if (cached && cached.element.isConnected && now - cached.lastActiveAt < TAB_CACHE_TTL_MS) {
+      surface = cached.element;
+      cached.element.classList.remove('hidden');
+      cached.lastActiveAt = now;
+      return;
+    }
+    if (cached) {
+      if (tab.dirty) {
+        // Never throw away unsaved edits because of the cache TTL.
+        surface = cached.element;
+        cached.element.classList.remove('hidden');
+        cached.lastActiveAt = now;
+        return;
+      }
+      try {
+        const result = await options.request<{ file: FileContent }>('/api/files/read?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path) + '&refresh=' + Date.now());
+        const file = result.file;
+        tab.name = file.name;
+        tab.language = file.language;
+        tab.content = file.content;
+        tab.size = file.size;
+        tab.binary = file.binary;
+        tab.ext = file.ext;
+        tab.preview = file.preview;
+        tab.oversized = file.oversized === true;
+        tab.hash = file.hash;
+        tab.mtime = file.mtime;
+        tab.dirty = false;
+        tab.conflict = undefined;
+        tab.missing = false;
+        tab.editor?.destroy();
+        tab.editor = undefined;
+        removeCachedFile(id);
+      } catch (error) {
+        options.toast(error instanceof Error ? error.message : String(error), 'error');
+        surface = cached.element;
+        cached.element.classList.remove('hidden');
+        cached.lastActiveAt = now;
+        return;
+      }
+    }
     renderSurface(tab);
   }
 
@@ -475,26 +583,20 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     clearAutoSave(tab);
     tab.editor?.destroy();
     tab.editor = undefined;
+    removeCachedFile(id);
     tabs = tabs.filter(item => item.id !== id);
     if (stopKernel) options.onFileClosed?.(tab.rootId, tab.path);
     if (activeId !== id) { renderTabs(); return; }
-    activeId = tabs[0]?.id || canvasTabs[0]?.id || '';
-    if (!activeId) {
-      const nextView = [...viewTabs.values()][0];
-      if (nextView) { activateViewTab(nextView); return; }
-      surface?.remove();
-      surface = null;
-      document.body.classList.remove('file-browser-mode');
-      renderTabs();
-      showNoTabs();
-      options.onShowCanvas();
-      return;
-    }
-    if (activeId.startsWith('canvas:')) {
-      const canvas = canvasTabs.find(item => item.id === activeId);
-      if (canvas) activateCanvasTab(canvas);
-      else renderTabs();
-    } else void activateFile(activeId);
+    activeId = '';
+    surface = null;
+    document.body.classList.remove('file-browser-mode');
+    if (tabs[0]) { void activateFile(tabs[0].id); return; }
+    if (canvasTabs[0]) { activateCanvasTab(canvasTabs[0]); return; }
+    const nextView = [...viewTabs.values()][0];
+    if (nextView) { activateViewTab(nextView); return; }
+    renderTabs();
+    showNoTabs();
+    options.onShowCanvas();
   }
 
   async function closeTab(id: string): Promise<void> {
@@ -594,6 +696,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       if (!view) return;
       try { await viewLifecycle.flush(viewId); } catch { /* the viewer reports save failures itself */ }
       viewLifecycle.dispose(viewId);
+      removeCachedView(viewId);
       activateViewTab(view);
       return;
     }
@@ -821,9 +924,18 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   }
 
   function renderSurface(tab: FileTab): void {
-    surface?.remove();
+    const previous = fileSurfaces.get(tab.id);
+    if (previous) {
+      if (surface === previous.element) surface = null;
+      previous.element.remove();
+      fileSurfaces.delete(tab.id);
+    }
+    if (surface && activeId === tab.id) {
+      surface.remove();
+      surface = null;
+    }
     surface = document.createElement('div');
-    surface.className = 'file-surface';
+    surface.className = 'file-surface' + (activeId === tab.id ? '' : ' hidden');
     const image = tab.preview === 'image';
     const editable = tab.preview === 'text' && tab.oversized !== true;
     const isHtml = ['.html', '.htm'].includes(tab.ext);
@@ -836,7 +948,9 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     const history = editorActive ? '<button type="button" class="btn tiny" data-file-action="undo" title="Undo (Ctrl/Cmd+Z)">Undo</button><button type="button" class="btn tiny" data-file-action="redo" title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>' : '';
     const saveStatus = tab.oversized ? '<span class="file-save-status" data-file-save-status>Preview only · ' + escapeHtml(formatBytes(tab.size)) + '</span>' : editorActive || richEditing ? '<span class="file-save-status" data-file-save-status>Auto-save on</span>' : '';
     surface.innerHTML = '<div class="file-surface-head"><div class="file-surface-title"><span class="file-type">' + escapeHtml(iconFor(tab.name)) + '</span><div><strong>' + escapeHtml(tab.name) + '</strong><small>' + escapeHtml(tab.language) + ' · ' + escapeHtml(tab.path) + '</small></div></div><div class="file-surface-actions">' + saveStatus + zoom + toggle + history + '<button type="button" class="btn tiny" data-file-action="close">Close</button></div></div><div class="file-surface-body"></div>';
+    const surfaceElement = surface;
     options.viewport.appendChild(surface);
+    fileSurfaces.set(tab.id, { element: surfaceElement, lastActiveAt: Date.now() });
     if (tab.conflict) showConflictBanner(tab);
     for (const eventName of ['pointerdown', 'mousedown', 'click', 'wheel']) {
       surface.addEventListener(eventName, event => event.stopPropagation(), { passive: eventName === 'wheel' });
@@ -1209,9 +1323,8 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       // tore down the notebook view and made refresh look like it only worked
       // after switching tabs.
       if (detail.reopen === true || (!activeFile && !activeView)) {
-        if (activeId.startsWith('view:')) teardownActiveView();
+        if (activeId && !activeId.startsWith('canvas:')) hideActiveSurface();
         activeId = tab.id;
-        surface?.remove();
         surface = null;
         document.body.classList.remove('file-browser-mode', 'workspace-view-mode');
       }

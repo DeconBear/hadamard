@@ -81,6 +81,36 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => [...document.querySelectorAll('.hub-card')].find(card => card.textContent?.includes('beta'))?.querySelector('[data-hub-favorite]')?.getAttribute('aria-pressed') === 'false');
   assert('Keyboard favorite toggle does not open the project', await page.locator('#projectHub').isVisible());
+  const homePage = await browser.newPage();
+  await homePage.addInitScript(() => {
+    window.__deletedProjects = [];
+    window.hcanvasDesktop = {
+      deleteProject: async (projectPath, confirmName) => {
+        window.__deletedProjects.push({ projectPath, confirmName });
+        return { ok: true, name: confirmName, deletedPath: projectPath };
+      },
+    };
+  });
+  const homeUrl = new URL(info.url);
+  homeUrl.searchParams.set('hub', '1');
+  await homePage.goto(homeUrl.toString(), { waitUntil: 'domcontentloaded' });
+  await homePage.locator('#projectHub .hub-card').first().waitFor();
+  assert('Project page opens directly as the Hcanvas home', await homePage.locator('#projectHub').isVisible());
+  assert('Project cards expose a delete action', await homePage.locator('.hub-delete-btn').count() === 3);
+  const alphaCard = homePage.locator('.hub-card', { hasText: 'alpha' });
+  await alphaCard.locator('.hub-delete-btn').click();
+  await homePage.locator('#hubDeleteNameInput').waitFor();
+  const deleteButton = homePage.locator('#hubDeleteConfirm');
+  assert('Delete is blocked until the project name is typed', await deleteButton.isDisabled());
+  await homePage.locator('#hubDeleteNameInput').fill('alph');
+  assert('A partial project name cannot confirm deletion', await deleteButton.isDisabled());
+  await homePage.locator('#hubDeleteNameInput').fill('alpha');
+  assert('Typing the exact project name enables deletion', await deleteButton.isEnabled());
+  await deleteButton.click();
+  await homePage.locator('#hubDeleteNameInput').waitFor({ state: 'detached' });
+  const deletedProjects = await homePage.evaluate(() => window.__deletedProjects);
+  assert('Deletion passes the confirmed project path through desktop IPC', deletedProjects.length === 1 && deletedProjects[0].confirmName === 'alpha' && deletedProjects[0].projectPath.endsWith(path.join('registered', 'alpha')), JSON.stringify(deletedProjects));
+  await homePage.close();
   assert('Project hub flow has no browser errors', errors.length === 0, errors.join('; '));
   console.log('Hcanvas project favorites and recents E2E passed');
 } finally {

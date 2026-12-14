@@ -118,7 +118,7 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   assert('Canvas section switches panels', await page.locator('#docsList').isVisible() && !(await page.locator('#pagesList').isVisible()));
   assert('Canvas list uses the full navigator height', await page.locator('#docsList').evaluate(node => node.clientHeight) > 250, 'height=' + await page.locator('#docsList').evaluate(node => node.clientHeight));
   await page.locator('.sidebar-filter input').fill('Welcome');
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => document.querySelectorAll('#docsList .doc-item:not([hidden])').length === 1, undefined, { timeout }).catch(() => undefined);
   assert('Canvas filter narrows visible rows', await page.locator('#docsList .doc-item:visible').count() === 1);
   await page.locator('.sidebar-filter input').fill('');
   await page.locator('[data-sidebar-target="pages"]').focus();
@@ -548,25 +548,34 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   const imgs = page.frameLocator('.html-page-surface iframe').locator('img');
   assert('Asset image inserted', await imgs.count() > 0 && await imgs.last().evaluate(el => el.naturalWidth > 0));
 
-  // History diff + restore.
+  // History list stays in the sidebar; preview/diff opens in a workspace tab.
   await page.locator('[data-tab="history"]').click();
   await page.waitForTimeout(800);
   const historyText = await page.locator('#historyPanel').innerText();
   assert('History lists revisions', historyText.includes('Revision history') && historyText.includes('r0'));
   assert('History describes edits instead of raw operation counts', /Edit Markdown|Add shape|Edit text/.test(historyText), historyText.slice(0, 180));
-  assert('Current revision cannot create an empty restore', await page.locator('[data-history-restore]').isDisabled());
-  assert('Revision preview is rendered read-only', await page.locator('#historyPreview iframe').count() === 1);
+  assert('History explains that diffs open in tabs', historyText.includes('open its preview and diff in a tab'), historyText.slice(-200));
   const revisionButtons = page.locator('[data-history-rev]');
   const count = await revisionButtons.count();
   assert('History has multiple revisions', count > 1, 'count=' + count);
+  const currentRevision = Number((await page.locator('#docRevision').innerText()).replace(/\D/g, ''));
+  await page.locator('[data-history-rev="' + currentRevision + '"]').click();
+  const activeHistoryDetail = page.locator('.workspace-view-surface.history-tab-host:not(.hidden) .history-tab-detail');
+  await activeHistoryDetail.waitFor();
+  await page.waitForTimeout(500);
+  assert('Revision diff opens in a workspace tab', await page.locator('.workspace-tab.view-tab.active').innerText().then(text => text.includes('r' + currentRevision)));
+  assert('Current revision cannot create an empty restore', await activeHistoryDetail.locator('[data-history-restore]').isDisabled());
+  assert('Revision preview is rendered read-only', await activeHistoryDetail.locator('.history-preview iframe').count() === 1);
   const selectedRevision = Number(await revisionButtons.nth(1).getAttribute('data-history-rev'));
   await revisionButtons.nth(1).click();
   await page.waitForTimeout(800);
-  const diffText = await page.locator('#historyDiff').innerText();
+  const revisionDetail = page.locator('.workspace-view-surface.history-tab-host:not(.hidden) .history-tab-detail');
+  await revisionDetail.waitFor();
+  const diffText = await revisionDetail.locator('.history-diff').innerText();
   assert('History compares a revision with its predecessor', diffText.includes('r' + (selectedRevision - 1) + ' → r' + selectedRevision), diffText.slice(0, 100));
-  await page.locator('[data-history-mode="current"]').click();
+  await revisionDetail.locator('[data-history-mode="current"]').click();
   await page.waitForTimeout(350);
-  assert('History can compare with current without changing the canvas', (await page.locator('#historyDiff').innerText()).includes('r' + selectedRevision + ' → r'));
+  assert('History can compare with current without changing the canvas', (await revisionDetail.locator('.history-diff').innerText()).includes('r' + selectedRevision + ' → r'));
   await page.locator('#historySearch').fill('no-such-edit');
   assert('History filter handles empty results', (await page.locator('#historyList').innerText()).includes('No revisions match'));
   await page.locator('#historySearch').fill('');
@@ -574,11 +583,12 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await page.waitForTimeout(500);
   assert('History refresh preserves the selected revision', await page.locator('[data-history-rev="' + selectedRevision + '"]').getAttribute('aria-pressed') === 'true');
   const beforeRestore = Number((await page.locator('#docRevision').innerText()).replace(/\D/g, ''));
-  await page.locator('[data-history-restore="' + selectedRevision + '"]').click();
+  await revisionDetail.locator('[data-history-restore="' + selectedRevision + '"]').click();
   await page.locator('#confirmOk').click();
   await page.waitForTimeout(1000);
   assert('Restore creates a new revision', (await page.locator('#docRevision').innerText()).includes('rev ' + (beforeRestore + 1)));
-  assert('Restore remains non-destructive', (await page.locator('#historyPanel').innerText()).includes('Restore revision ' + selectedRevision));
+  const restoredHistory = await page.locator('#historyPanel').innerText();
+  assert('Restore remains non-destructive', restoredHistory.includes('r' + selectedRevision) && restoredHistory.includes('r' + beforeRestore));
   await page.locator('[data-history-rev]').nth(1).click();
   await page.waitForTimeout(500);
   const historyFocusBefore = await page.evaluate(() => document.activeElement?.getAttribute('data-history-rev'));

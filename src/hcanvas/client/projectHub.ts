@@ -17,6 +17,7 @@ export interface ProjectHubDesktopBridge {
   openProject?(projectPath?: string): Promise<unknown>;
   chooseProject?(): Promise<unknown>;
   listProjects?(): Promise<ProjectEntry[]>;
+  deleteProject?(projectPath: string, confirmName: string): Promise<{ ok: boolean; name: string; deletedPath: string }>;
   getDataRoot?(): Promise<{ dataRoot: string; settingsPath: string }>;
   chooseDataRoot?(): Promise<{ dataRoot: string; migrated: boolean; existingData: boolean; restartRequired: boolean } | null>;
   chooseRuntimePath?(kind: 'python' | 'octave' | 'cpp'): Promise<string | null>;
@@ -77,6 +78,35 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     }
   };
 
+  const confirmDeleteProject = (project: ProjectEntry, desktop: ProjectHubDesktopBridge): void => {
+    if (!desktop.deleteProject) return;
+    const zh = getLanguage() === 'zh';
+    deps.openModal('<div class="modal small hub-delete-modal"><div class="modal-head"><div><strong>' + (zh ? '永久删除项目' : 'Delete project permanently') + '</strong><small>' + (zh ? '此操作不可撤销' : 'This cannot be undone') + '</small></div><button type="button" class="icon-btn" data-close aria-label="Close">×</button></div>' +
+      '<div class="modal-body"><p class="hub-delete-warning">' + (zh ? '这会永久删除项目文件夹内的所有文件（包括画布文档、历史、PDF、Markdown 和其他项目文件），无法恢复。' : 'This permanently deletes every file in the project folder (canvas documents, history, PDFs, Markdown and other project files). It cannot be undone.') + '</p>' +
+      '<p class="hub-delete-path"><code data-no-i18n>' + esc(project.projectPath) + '</code></p>' +
+      '<label class="field"><span>' + (zh ? '输入项目名称以确认' : 'Type the project name to confirm') + ': <strong data-no-i18n>' + esc(project.name) + '</strong></span><input id="hubDeleteNameInput" autocomplete="off" spellcheck="false" aria-label="' + esc(zh ? '项目名称' : 'Project name') + '"></label></div>' +
+      '<div class="modal-foot"><button type="button" class="btn" data-close>' + (zh ? '取消' : 'Cancel') + '</button><button type="button" class="btn danger" id="hubDeleteConfirm" disabled>' + (zh ? '永久删除' : 'Delete permanently') + '</button></div></div>');
+    const input = document.getElementById('hubDeleteNameInput') as HTMLInputElement | null;
+    const confirmButton = document.getElementById('hubDeleteConfirm') as HTMLButtonElement | null;
+    if (!input || !confirmButton) return;
+    const update = (): void => { confirmButton.disabled = input.value.trim() !== project.name; };
+    input.addEventListener('input', update);
+    confirmButton.addEventListener('click', async () => {
+      if (input.value.trim() !== project.name) return;
+      confirmButton.disabled = true;
+      try {
+        await desktop.deleteProject!(project.projectPath, input.value.trim());
+        deps.closeModal();
+        deps.toast(zh ? '项目已删除：' + project.name : 'Project deleted: ' + project.name, 'success');
+        await renderProjectHub();
+      } catch (error) {
+        confirmButton.disabled = false;
+        deps.toast(error instanceof Error ? error.message : String(error), 'error');
+      }
+    });
+    setTimeout(() => input.focus(), 0);
+  };
+
   const renderProjectHub = async (): Promise<void> => {
     const grid = byId<HTMLElement>('hubProjectGrid');
     const zh = getLanguage() === 'zh';
@@ -127,7 +157,8 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
         '<small class="hub-card-path" data-no-i18n>' + esc(project.projectPath) + '</small>' +
         '<small class="hub-card-workspace" data-no-i18n>' + esc(project.workspacePath) + '</small>' +
         (opened ? '<small class="hub-card-last">' + esc(translatePhrase('Last opened') + ' · ' + opened) + '</small>' : '') +
-        '<div class="hub-card-actions"><span class="hub-card-action">' + action + '</span><button type="button" class="hub-folder-btn" data-hub-folder="' + esc(project.projectPath) + '" title="Open project folder">📁 Open folder</button></div></article>';
+        '<div class="hub-card-actions"><span class="hub-card-action">' + action + '</span><button type="button" class="hub-folder-btn" data-hub-folder="' + esc(project.projectPath) + '" title="Open project folder">📁 ' + (zh ? '打开文件夹' : 'Open folder') + '</button>' +
+        (desktop?.deleteProject ? '<button type="button" class="hub-delete-btn" data-hub-delete="' + esc(project.projectPath) + '" title="' + esc(zh ? '永久删除项目及所有文件' : 'Delete project and all files permanently') + '">' + (zh ? '删除' : 'Delete') + '</button>' : '') + '</div></article>';
     }).join('');
     grid.querySelectorAll<HTMLElement>('[data-hub-project]').forEach(card => {
       const openProject = (): void => {
@@ -142,6 +173,11 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     grid.querySelectorAll<HTMLButtonElement>('[data-hub-folder]').forEach(button => button.addEventListener('click', event => {
       event.stopPropagation();
       void revealProjectFolder(button.dataset.hubFolder!);
+    }));
+    grid.querySelectorAll<HTMLButtonElement>('[data-hub-delete]').forEach(button => button.addEventListener('click', event => {
+      event.stopPropagation();
+      const project = projects.find(item => item.projectPath === button.dataset.hubDelete);
+      if (project) confirmDeleteProject(project, desktop || {});
     }));
     grid.querySelectorAll<HTMLButtonElement>('[data-hub-favorite]').forEach(button => button.addEventListener('click', async event => {
       event.stopPropagation();

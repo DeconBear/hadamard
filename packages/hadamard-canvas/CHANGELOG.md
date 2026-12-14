@@ -1,5 +1,27 @@
 # Hcanvas Changelog
 
+## v0.1.28 - 2026-12-14
+
+### Project manager
+
+- Desktop launches without `--project` or `--workspace` now land on the project page instead of an empty/default canvas. Choosing a card continues to open the project in a new window.
+- Project cards support permanent deletion after typing the exact project name. The desktop shell closes that project's window/server, recursively deletes the whole project folder (including `.hcanvas`, history and ordinary project files), and removes the registry entry. Failures keep the registry entry and surface an error.
+- Deletion refuses filesystem roots, the home directory, the Hcanvas data root, and folders that contain the data root.
+
+### Tabs and history
+
+- Revision previews and diffs now open in regular workspace tabs with a full-width preview, This edit / Vs current comparison, page selector and restore action; the right sidebar keeps the revision list and search.
+- File, custom viewer, PDF, Notebook and canvas page tabs keep their live DOM/state while hidden. Switching tabs preserves scroll position, PDF viewer state, editor state and canvas zoom/pan, and does not refetch documents. A clean tab reloads only after it has been inactive for more than three hours; dirty file tabs are never discarded by cache expiry.
+- History revision tabs use the same tab cache and restore without stealing focus from the open tab.
+
+### Verification
+
+- Hcanvas browser E2E: 131/131.
+- Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
+- Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
+- Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload.
+- Project deletion unit tests: 6/6.
+
 ## v0.1.27 - 2026-12-12
 
 ### Hadamard interoperability

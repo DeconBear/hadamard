@@ -118,6 +118,7 @@ declare global {
     chooseDirectory: () => Promise<string | null>;
       chooseRuntimePath?: (kind: 'python' | 'octave' | 'cpp') => Promise<string | null>;
       listProjects: () => Promise<Array<{ id: string; name: string; projectPath: string; workspacePath: string; runningUrl: string | null; workspaceExists: boolean }>>;
+      deleteProject?: (projectPath: string, confirmName: string) => Promise<{ ok: boolean; name: string; deletedPath: string }>;
       getDataRoot: () => Promise<{ dataRoot: string; settingsPath: string }>;
       chooseDataRoot: () => Promise<{ dataRoot: string; migrated: boolean; existingData: boolean; restartRequired: boolean } | null>;
       restartApp: () => Promise<boolean>;
@@ -184,6 +185,26 @@ interface PageItemCache {
   thumb: HTMLDivElement;
   info: HTMLDivElement;
   index: number;
+}
+interface CanvasTabCacheEntry {
+  activeBlockId: string | null;
+  selectedBlockIds: string[];
+  editing: { pageId: string; blockId?: string } | null;
+  selectedHtmlId: string | null;
+  zoom: number;
+  panX: number;
+  panY: number;
+  fittedPageId: string | null;
+  undoStack: HcOp[][];
+  redoStack: HcOp[][];
+  lastActiveAt: number;
+}
+const CANVAS_TAB_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
+const canvasTabCache = new Map<string, CanvasTabCacheEntry>();
+/** Latest known document snapshot, shared by every page tab and kept fresh on render. */
+const canvasDocCache = new Map<string, HcDocument>();
+function canvasTabCacheKey(docId: string, pageId: string): string {
+  return docId + ':' + pageId;
 }
 const pageItemCache = new Map<string, PageItemCache>();
 const htmlCursorCache = new Map<string, { left: number; top: number }>();
@@ -412,7 +433,72 @@ function reconcileDocumentPages(previous: HcDocument | null, next: HcDocument): 
   fileBrowser?.reconcileCanvasTabs(next.id, next.pages.map(page => page.id));
 }
 
+function captureCurrentCanvasState(): void {
+  if (!state.doc || !state.activePageId) return;
+  canvasDocCache.set(state.doc.id, state.doc);
+  canvasTabCache.set(canvasTabCacheKey(state.doc.id, state.activePageId), {
+    activeBlockId: state.activeBlockId,
+    selectedBlockIds: [...state.selectedBlockIds],
+    editing: state.editing ? { ...state.editing } : null,
+    selectedHtmlId: state.selectedHtmlId,
+    zoom: state.zoom,
+    panX: state.panX,
+    panY: state.panY,
+    fittedPageId: state.fittedPageId,
+    undoStack: undoStack.slice(),
+    redoStack: redoStack.slice(),
+    lastActiveAt: Date.now(),
+  });
+}
+
+/** Restore a tab's document and camera without refetching while its 3-hour cache is fresh. */
+function restoreCanvasTabState(docId: string, pageId: string): boolean {
+  const key = canvasTabCacheKey(docId, pageId);
+  const entry = canvasTabCache.get(key);
+  if (!entry) return false;
+  if (Date.now() - entry.lastActiveAt >= CANVAS_TAB_CACHE_TTL_MS) {
+    canvasTabCache.delete(key);
+    return false;
+  }
+  const doc = state.doc?.id === docId ? state.doc : canvasDocCache.get(docId);
+  if (!doc || !doc.pages.some(page => page.id === pageId)) {
+    canvasTabCache.delete(key);
+    return false;
+  }
+  // Returning from a file/view tab does not necessarily replace the canvas DOM.
+  // Keep the live state (including focused extension pages) when it is already
+  // the requested canvas tab.
+  if (state.doc?.id === docId && state.activePageId === pageId) {
+    entry.lastActiveAt = Date.now();
+    return true;
+  }
+  state.doc = doc;
+  state.activePageId = pageId;
+  state.activeBlockId = entry.activeBlockId;
+  state.selectedBlockIds = [...entry.selectedBlockIds];
+  state.editing = entry.editing ? { ...entry.editing } : null;
+  state.selectedHtmlId = entry.selectedHtmlId;
+  state.iframeDoc = null;
+  state.iframeElement = null;
+  state.zoom = entry.zoom;
+  state.panX = entry.panX;
+  state.panY = entry.panY;
+  state.fittedPageId = entry.fittedPageId || pageId;
+  state.pendingInsert = null;
+  state.pendingShape = null;
+  undoStack = entry.undoStack.slice();
+  redoStack = entry.redoStack.slice();
+  entry.lastActiveAt = Date.now();
+  if (doc.pages.find(page => page.id === pageId)?.mode === 'extension') invalidateExtensionPage();
+  patchDocSummary(doc);
+  renderAll();
+  notifyCanvasTab(false);
+  void syncActive();
+  return true;
+}
+
 async function openDoc(docId: string, pageId?: string, reopenTab = true): Promise<void> {
+  captureCurrentCanvasState();
   await flushExtensionPage();
   const result = await api<{ doc: HcDocument }>('/api/docs/' + docId);
   const previousDoc = state.doc;
@@ -489,6 +575,7 @@ async function initialize(): Promise<void> {
     if (state.tool !== 'hand') el('viewport').classList.remove('tool-hand');
   });
   window.addEventListener('beforeunload', () => { kernelManager?.dispose(); terminalDock?.dispose(); if (state.doc) void syncActive(); });
+  if (new URLSearchParams(window.location.search).get('hub') === '1') void openProjectHub();
 }
 const DEFAULT_VECTOR_STROKE = '#1f2430';
 const DEFAULT_VECTOR_STROKE_WIDTH = 2;
@@ -879,8 +966,13 @@ function bindStaticActions(): void {
     canvasLabel: () => activePage()?.name || state.doc?.title || 'Canvas',
     onShowCanvas: () => { renderArtboard(); },
     openCanvas: (docId, pageId) => { void openDoc(docId, pageId); },
+    restoreCanvasTab: (docId, pageId) => restoreCanvasTabState(docId, pageId),
+    onCanvasTabLeave: () => { captureCurrentCanvasState(); },
     resolveCustomViewer: input => extensionRuntime?.resolveCustomViewer(input) ?? false,
-    onCanvasTabClosed: (_docId, pageId) => { void kernelManager?.stopScope({ kind: 'page', key: pageId }); },
+    onCanvasTabClosed: (docId, pageId) => {
+      canvasTabCache.delete(canvasTabCacheKey(docId, pageId));
+      void kernelManager?.stopScope({ kind: 'page', key: pageId });
+    },
     onFileClosed: (rootId, filePath) => { void kernelManager?.stopScope({ kind: 'file', key: rootId + ':' + filePath }); },
   });
   extensionRuntime = installExtensionRuntime({
@@ -937,7 +1029,8 @@ function bindStaticActions(): void {
     request: api,
     getDoc: () => state.doc,
     getActivePageId: () => state.activePageId,
-    onRestored: async docId => { await openDoc(docId); },
+    openViewTab: tab => { fileBrowser?.openViewTab(tab as Parameters<FileBrowserController['openViewTab']>[0]); },
+    onRestored: async docId => { await openDoc(docId, undefined, false); },
     confirm: message => confirmDialog(message),
     toast,
   });
@@ -1548,6 +1641,7 @@ function renderAll(): void {
   renderTabs();
 }
 function renderTop(): void {
+  if (state.doc) canvasDocCache.set(state.doc.id, state.doc);
   const title = el<HTMLInputElement>('docTitle');
   if (document.activeElement !== title) title.value = docTitle();
   el('docRevision').textContent = 'rev ' + (state.doc?.revision ?? 0);
@@ -1648,6 +1742,7 @@ function duplicatePages(ids: string[]): void {
   if (!ops.length) return;
   void applyOps(ops, { refreshArtboard: false }).then(result => {
     if (!result) return;
+    captureCurrentCanvasState();
     state.activePageId = lastId;
     state.activeBlockId = null;
     state.selectedBlockIds = [];
@@ -1665,6 +1760,7 @@ async function deletePages(ids: string[]): Promise<void> {
   const ok = await confirmDialog(unique.length === 1 ? 'Delete this page?' : 'Delete ' + unique.length + ' pages?');
   if (!ok) return;
   const deletingActive = Boolean(state.activePageId && unique.includes(state.activePageId));
+  if (deletingActive) captureCurrentCanvasState();
   const result = await applyOps(unique.map(pageId => ({ op: 'delete_page', pageId } as HcOp)), { refreshArtboard: false });
   if (!result) return;
   if (deletingActive) state.activePageId = result.pages[0]?.id ?? null;
@@ -1835,6 +1931,7 @@ function notifyCanvasTab(reopen = true): void {
 }
 function selectPage(pageId: string): void {
   if (state.activePageId === pageId) { notifyCanvasTab(); return; }
+  captureCurrentCanvasState();
   if (state.editing) state.editing = null;
   state.pendingInsert = null;
   state.activePageId = pageId;
@@ -3494,7 +3591,7 @@ const openAddPageModal = pageMasters.openAddPageModal;
 
 async function addPluginPage(page: HcPage): Promise<void> {
   const result = await applyOps([{ op: 'add_page', page }], { refreshArtboard: false });
-  if (result) { state.activePageId = page.id; state.activeBlockId = null; state.fittedPageId = null; renderAll(); void syncActive(); }
+  if (result) { captureCurrentCanvasState(); state.activePageId = page.id; state.activeBlockId = null; state.fittedPageId = null; renderAll(); void syncActive(); }
 }
 
 function openAssetPreview(asset: HcAssetView): void {
@@ -3537,7 +3634,7 @@ async function createPage(preset: HcClientPagePreset): Promise<void> {
   if (!state.doc) return;
   await createPageFromPreset(preset, {
     applyOps: (ops, options) => applyOps(ops, options),
-    onCreated: page => { state.activePageId = page.id; state.activeBlockId = null; state.fittedPageId = null; renderAll(); void syncActive(); },
+    onCreated: page => { captureCurrentCanvasState(); state.activePageId = page.id; state.activeBlockId = null; state.fittedPageId = null; renderAll(); void syncActive(); },
   });
 }
 
