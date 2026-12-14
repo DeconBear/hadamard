@@ -278,6 +278,13 @@ const focusedWindow = (): ElectronBrowserWindow | null => {
     return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
   });
 
+  ipcMain.handle('hcanvas:reveal-in-folder', async (_event, rootId: unknown, filePath: unknown) => {
+    if (typeof rootId !== 'string' || typeof filePath !== 'string') throw new Error('rootId and filePath are required.');
+    const workspace = initialProject ? projectWorkspaceDir(initialProject) : initialWorkspace;
+    const fullPath = path.isAbsolute(filePath) ? filePath : path.join(workspace, filePath);
+    shell.showItemInFolder(fullPath);
+  });
+
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     try {

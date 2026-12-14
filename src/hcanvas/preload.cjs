@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('hcanvasDesktop', {
   restartApp: () => ipcRenderer.invoke('hcanvas:restart-app'),
   chooseDirectory: () => ipcRenderer.invoke('hcanvas:choose-directory'),
   chooseRuntimePath: (kind) => ipcRenderer.invoke('hcanvas:choose-runtime-path', kind),
+  revealInFolder: (rootId, path) => ipcRenderer.invoke('hcanvas:reveal-in-folder', rootId, path),
   getUpdateState: () => ipcRenderer.invoke('hcanvas:update-state'),
   checkForUpdates: () => ipcRenderer.invoke('hcanvas:check-updates'),
   downloadUpdate: () => ipcRenderer.invoke('hcanvas:download-update'),

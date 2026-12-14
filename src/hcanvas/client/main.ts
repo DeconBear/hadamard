@@ -988,6 +988,17 @@ function bindStaticActions(): void {
       void kernelManager?.stopScope({ kind: 'page', key: pageId });
     },
     onFileClosed: (rootId, filePath) => { void kernelManager?.stopScope({ kind: 'file', key: rootId + ':' + filePath }); },
+    revealInFolder: async (rootId, filePath) => {
+      if (!window.hcanvasDesktop?.revealInFolder) {
+        toast('Reveal in folder is only available in the desktop app.', 'info');
+        return;
+      }
+      try {
+        await window.hcanvasDesktop.revealInFolder(rootId, filePath);
+      } catch (error) {
+        toast(error instanceof Error ? error.message : String(error), 'error');
+      }
+    },
   });
   extensionRuntime = installExtensionRuntime({
     request: api,

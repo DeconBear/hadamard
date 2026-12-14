@@ -101,6 +101,8 @@ export interface FileBrowserOptions {
   onCanvasTabClosed?(docId: string, pageId: string): void;
   /** Stop kernels owned by a closed/deleted file tab or custom file viewer. */
   onFileClosed?(rootId: string, path: string): void;
+  /** Reveal a file or directory in the OS file manager (Windows Explorer, macOS Finder, Linux file manager). */
+  revealInFolder?(rootId: string, path: string): Promise<void> | void;
 }
 
 export interface FileBrowserController {
@@ -1071,6 +1073,9 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       actions.push(['New file', () => void createEntry(rootId, relative, 'file')]);
       actions.push(['New folder', () => void createEntry(rootId, relative, 'directory')]);
     } else actions.push(['Open', () => void openFile(rootId, relative)]);
+    if (options.revealInFolder) {
+      actions.push(['Reveal in folder', () => { void options.revealInFolder!(rootId, relative); }]);
+    }
     if (relative) {
       actions.push(['Rename', () => void renameEntry(rootId, relative)]);
       actions.push(['Delete', () => void deleteEntry(rootId, relative)]);

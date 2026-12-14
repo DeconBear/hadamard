@@ -54,6 +54,7 @@ const zh: Record<string, string> = {
   'New Project…': '新建项目…',
   'New Project...': '新建项目…',
   'Open folder': '打开文件夹',
+  'Reveal in folder': '打开文件所在位置',
   'Open Folder': '打开文件夹',
   'Projects': '项目',
   'Project': '项目',
