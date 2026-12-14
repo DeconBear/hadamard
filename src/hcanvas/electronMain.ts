@@ -63,15 +63,28 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  const projectWindows = new Map<string, ProjectWindow>();
-  let firstWindow: ElectronBrowserWindow | null = null;
-  const focusedWindow = (): ElectronBrowserWindow | null => BrowserWindow.getFocusedWindow() ?? firstWindow ?? [...projectWindows.values()][0]?.window ?? null;
-  app.on('second-instance', () => {
-    const window = focusedWindow();
-    if (!window || window.isDestroyed()) return;
-    if (window.isMinimized()) window.restore();
-    window.show();
-    window.focus();
+const projectWindows = new Map<string, ProjectWindow>();
+let homeEntry: ProjectWindow | null = null;
+let firstWindow: ElectronBrowserWindow | null = null;
+const focusedWindow = (): ElectronBrowserWindow | null => {
+  const focused = BrowserWindow.getFocusedWindow();
+  if (focused) return focused;
+  // Prefer the home (project-hub) window over a project window when none is focused.
+  if (homeEntry && !homeEntry.window.isDestroyed()) return homeEntry.window;
+  return firstWindow ?? [...projectWindows.values()][0]?.window ?? null;
+};
+  app.on('second-instance', (_event, argv) => {
+    const projectArg = argValue(argv, '--project') || process.env.HCANVAS_PROJECT;
+    if (projectArg) {
+      void openProjectWindow(path.resolve(projectArg)).catch(() => undefined);
+      return;
+    }
+    // Reopening the app icon with no project arg restores the home window if it exists.
+    const target = (homeEntry && !homeEntry.window.isDestroyed() ? homeEntry.window : null) ?? focusedWindow();
+    if (!target || target.isDestroyed()) return;
+    if (target.isMinimized()) target.restore();
+    target.show();
+    target.focus();
   });
   const getUpdater = (): HcUpdaterLike | null => { try { return (requireElectron('electron-updater') as { autoUpdater: HcUpdaterLike }).autoUpdater; } catch { return null; } };
   installDesktopUpdates({ app, ipcMain, shell, version: HCANVAS_VERSION, getUpdater, getWindows: () => [...projectWindows.values()].map(entry => entry.window), readSettings: readHcanvasSettingsSync });
@@ -265,19 +278,6 @@ if (!gotLock) {
     return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
   });
 
-  app.on('second-instance', (_event, argv) => {
-    const projectArg = argValue(argv, '--project') || process.env.HCANVAS_PROJECT;
-    if (projectArg) {
-      void openProjectWindow(path.resolve(projectArg)).catch(() => undefined);
-      return;
-    }
-    const window = focusedWindow();
-    if (window) {
-      if (window.isMinimized()) window.restore();
-      window.focus();
-    }
-  });
-
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     try {
@@ -298,10 +298,17 @@ if (!gotLock) {
           webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
         });
         const entry: ProjectWindow = { window, server, workspace: initialWorkspace, project: null };
-        projectWindows.set(initialWorkspace, entry);
+        if (openProjectHubOnStart) {
+          // Track the home window separately so it can be refocused on activate
+          // without registering it as a normal project window.
+          homeEntry = entry;
+        } else {
+          projectWindows.set(initialWorkspace, entry);
+        }
         firstWindow = window;
         window.once('ready-to-show', () => window.show());
         window.on('closed', () => {
+          if (homeEntry === entry) homeEntry = null;
           projectWindows.delete(initialWorkspace);
           if (firstWindow === window) firstWindow = [...projectWindows.values()][0]?.window ?? null;
           void server.close().catch(() => undefined);
@@ -316,12 +323,21 @@ if (!gotLock) {
   });
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0 && firstWindow === null && initialProject) {
-      void openProjectWindow(initialProject).catch(() => undefined);
+    // On macOS, clicking the dock icon when no windows are open should show
+    // the home (project-hub) window if it was the last one, or reopen the initial project.
+    if (BrowserWindow.getAllWindows().length === 0) {
+      if (homeEntry && !homeEntry.window.isDestroyed()) {
+        homeEntry.window.show();
+        return;
+      }
+      if (firstWindow === null && initialProject) {
+        void openProjectWindow(initialProject).catch(() => undefined);
+      }
     }
   });
 
   app.on('window-all-closed', () => {
+    if (homeEntry) void homeEntry.server.close().catch(() => undefined);
     for (const entry of projectWindows.values()) void entry.server.close().catch(() => undefined);
     app.quit();
   });
