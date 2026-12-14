@@ -11,6 +11,7 @@ import {
   notebookGroupLabel, runnableNotebookCommands, type NotebookCommand,
 } from './notebookCommands.js';
 import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, installTaskCheckboxes, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
+import { installSelectionAnnotations } from './selectionAnnotations.js';
 
 const STYLE_ID = 'hc-wysiwyg-style';
 
@@ -476,6 +477,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   // The notebook installs its own note interactions (it must commit through the
   // notebook cell model); only standalone Markdown surfaces need this copy.
   const disposeNotes = options.openFormula ? null : installNoteInteractions(doc, { onChange: () => emit() });
+  const disposeSelectionAnnotations = installSelectionAnnotations(doc, { root, pageId, language });
   doc.addEventListener('input', onInput);
   doc.addEventListener('change', onChange);
   doc.addEventListener('contextmenu', onRichContextMenu);
@@ -489,6 +491,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     closeMenu();
     disposeClipboard?.();
     disposeNotes?.();
+    disposeSelectionAnnotations();
     doc.removeEventListener('input', onInput);
     doc.removeEventListener('change', onChange);
     doc.removeEventListener('contextmenu', onRichContextMenu);

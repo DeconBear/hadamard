@@ -329,5 +329,71 @@ export function createHcanvasTools(options: { workspace?: string } = {}): AgentT
     },
   });
 
-  return [contextTool, listTool, readTool, searchTool, applyTool, notebookReadTool, notebookApplyTool];
+  const annotationsTool = defineTool({
+    name: 'hcanvas_annotations',
+    description: 'List, add, edit, complete, reopen or delete Hcanvas annotations. Use kind=todo for completable action items and kind=note for general comments. For text-selection annotations, pass selectionText and optionally pageId/hcId.',
+    inputSchema: z.strictObject({
+      action: z.enum(['list', 'add', 'edit', 'complete', 'reopen', 'delete']),
+      docId: z.string().optional(),
+      annotationId: z.string().optional(),
+      text: z.string().optional(),
+      kind: z.enum(['note', 'todo']).optional(),
+      pageId: z.string().optional(),
+      selectionText: z.string().max(2000).optional(),
+      hcId: z.string().optional(),
+    }),
+    isReadOnly: () => false,
+    isDestructive: () => true,
+    isConcurrencySafe: () => false,
+    async execute(input: {
+      action: 'list' | 'add' | 'edit' | 'complete' | 'reopen' | 'delete';
+      docId?: string;
+      annotationId?: string;
+      text?: string;
+      kind?: 'note' | 'todo';
+      pageId?: string;
+      selectionText?: string;
+      hcId?: string;
+    }) {
+      try {
+        const { client, context } = await contextOrThrow(options.workspace);
+        const docId = input.docId || context.active.docId;
+        if (!docId) throw new Error('No Hcanvas document is active. Open a document or pass docId.');
+        const base = 'api/docs/' + encodeURIComponent(docId) + '/annotations';
+        if (input.action === 'list') return await client.request(base);
+        if (input.action === 'add') {
+          if (!input.text?.trim()) throw new Error('text is required to add an annotation.');
+          return await client.request(base, {
+            method: 'POST',
+            body: JSON.stringify({
+              text: input.text,
+              kind: input.kind === 'todo' ? 'todo' : 'note',
+              actor: 'hadamard-agent',
+              ...(input.pageId ? { pageId: input.pageId } : {}),
+              ...(input.selectionText ? { selectionText: input.selectionText } : {}),
+              ...(input.hcId ? { hcId: input.hcId } : {}),
+            }),
+          });
+        }
+        if (!input.annotationId) throw new Error('annotationId is required for ' + input.action + '.');
+        const target = base + '/' + encodeURIComponent(input.annotationId);
+        if (input.action === 'edit') {
+          if (!input.text?.trim()) throw new Error('text is required to edit an annotation.');
+          return await client.request(target, {
+            method: 'PATCH',
+            body: JSON.stringify({ text: input.text, actor: 'hadamard-agent', ...(input.kind ? { kind: input.kind } : {}) }),
+          });
+        }
+        if (input.action === 'complete' || input.action === 'reopen') {
+          return await client.request(target + '/resolve', {
+            method: 'POST',
+            body: JSON.stringify({ resolved: input.action === 'complete', actor: 'hadamard-agent' }),
+          });
+        }
+        return await client.request(target, { method: 'DELETE' });
+      } catch (error) { throw describeError(error); }
+    },
+  });
+
+  return [contextTool, listTool, readTool, searchTool, applyTool, notebookReadTool, notebookApplyTool, annotationsTool];
 }

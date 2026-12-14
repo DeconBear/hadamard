@@ -90,7 +90,7 @@ Hcanvas no longer runs its own Agent. The top-bar **Agent ↗**, selection **Age
 
 - **Hadamard not installed**: Hcanvas shows a download prompt and a Releases link.
 - **Installed but not running**: Hcanvas launches it through `hadamard://` or the detected executable.
-- **Connected**: Hadamard receives `hcanvas_context`, `hcanvas_list`, `hcanvas_read`, `hcanvas_search`, `hcanvas_apply`, `hcanvas_notebook_read` and `hcanvas_notebook_apply`.
+- **Connected**: Hadamard receives `hcanvas_context`, `hcanvas_list`, `hcanvas_read`, `hcanvas_search`, `hcanvas_apply`, `hcanvas_notebook_read` , `hcanvas_notebook_apply` and `hcanvas_annotations`.
 - **Context**: the active page, selected blocks/Notebook cells and Library prompts are published to Hcanvas's local integration context, which Hadamard's `hcanvas_context` tool reads directly.
 
 The two apps connect automatically through local peer manifests under `~/.hadamard/integration/peers`; no pairing code or confirmation is required. Hcanvas Settings → **Hadamard integration** shows install/running/version status. Hadamard Settings → **Hcanvas** shows the connection and tool contract.
@@ -167,7 +167,7 @@ If another window, the CLI or an Agent deletes an open page, file or document, H
 - **No built-in Hcanvas Agent** — the top-bar **Agent ↗**, selection **Agent ↗**, Notebook Agent action and Library Agent actions now open the standalone Hadamard desktop app. Hcanvas's Agent panel, Agent window, Provider settings and `/agent` entry are removed.
 - **Automatic discovery** — the two apps connect through local peer manifests under `~/.hadamard/integration/peers`; there is no pairing code or confirmation. Windows detects the installed executable and the `hadamard://` protocol first.
 - **Install prompt** — if Hadamard is missing, Hcanvas shows a download prompt; if it is installed, Hcanvas launches it or focuses the existing window.
-- **Hcanvas tools in Hadamard** — once connected, the Hadamard agent automatically receives `hcanvas_context`, `hcanvas_list`, `hcanvas_read`, `hcanvas_search`, `hcanvas_apply`, `hcanvas_notebook_read` and `hcanvas_notebook_apply`. Writes use revisions/page tokens and are recorded by Hcanvas audit with actor `hadamard-agent`.
+- **Hcanvas tools in Hadamard** — once connected, the Hadamard agent automatically receives `hcanvas_context`, `hcanvas_list`, `hcanvas_read`, `hcanvas_search`, `hcanvas_apply`, `hcanvas_notebook_read` , `hcanvas_notebook_apply` and `hcanvas_annotations`. Writes use revisions/page tokens and are recorded by Hcanvas audit with actor `hadamard-agent`.
 - **Context handoff** — the active page, selected blocks/cells and Library prompts are published to Hcanvas's local integration context, which Hadamard's `hcanvas_context` tool reads directly.
 - **CLI and audit stay** — the `hcanvas agent tree/run` Worker Bridge, operation audit, revision history and Advanced Code remain. The managed Agent backend is kept only for CLI/API compatibility and is no longer exposed in the desktop UI.
 

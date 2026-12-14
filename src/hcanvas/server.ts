@@ -1,4 +1,4 @@
-﻿import { spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
@@ -164,8 +164,10 @@ function outlineDocument(doc: HcDocument, pageId?: string): string {
   if (openAnnotations.length) {
     lines.push('## Open annotations');
     for (const annotation of openAnnotations) {
-      const target = annotation.target.kind === 'page' ? 'page ' + annotation.target.pageId + (annotation.target.pageName ? ' (' + annotation.target.pageName + ')' : '') : 'whole document';
-      lines.push('- ' + annotation.id + ' [' + target + '] by ' + annotation.actor + ': ' + annotation.text);
+      const target = annotation.target.kind === 'selection'
+        ? 'selection "' + annotation.target.text.slice(0, 120) + '"' + (annotation.target.pageName ? ' on ' + annotation.target.pageName : '')
+        : annotation.target.kind === 'page' ? 'page ' + annotation.target.pageId + (annotation.target.pageName ? ' (' + annotation.target.pageName + ')' : '') : 'whole document';
+      lines.push('- ' + annotation.id + ' [' + (annotation.kind === 'todo' ? 'todo' : 'note') + ' · ' + target + '] by ' + annotation.actor + ': ' + annotation.text);
     }
   }
   lines.push('Edit with: hcanvas apply <doc> --ops-file ops.json --base-revision ' + doc.revision + ' --actor <name>');
@@ -645,6 +647,9 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
             text: String(body.text || ''),
             actor: typeof body.actor === 'string' ? body.actor : 'human',
             pageId: typeof body.pageId === 'string' && body.pageId ? body.pageId : undefined,
+            kind: body.kind === 'todo' ? 'todo' : 'note',
+            selectionText: typeof body.selectionText === 'string' ? body.selectionText : undefined,
+            hcId: typeof body.hcId === 'string' ? body.hcId : undefined,
           });
           json(res, 201, { ok: true, ...result });
           return;
@@ -658,6 +663,17 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         return;
       }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/annotations\/(annotation_[A-Za-z0-9]+)$/);
+      if (match && req.method === 'PATCH') {
+        const body = await readBody(req);
+        if (body.kind !== undefined && body.kind !== 'note' && body.kind !== 'todo') throw new HcValidationError('kind must be note or todo');
+        const result = await store.updateAnnotation(match[1]!, match[2]!, {
+          text: typeof body.text === 'string' ? body.text : undefined,
+          kind: body.kind === 'note' || body.kind === 'todo' ? body.kind : undefined,
+          actor: typeof body.actor === 'string' ? body.actor : 'human',
+        });
+        json(res, 200, { ok: true, ...result });
+        return;
+      }
       if (match && req.method === 'DELETE') {
         json(res, 200, { ok: true, ...await store.deleteAnnotation(match[1]!, match[2]!) });
         return;

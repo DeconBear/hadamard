@@ -2293,7 +2293,27 @@ function renderAgentCursors(container: HTMLElement, page: HcPage): void {
   }
 }
 window.addEventListener('message', event => {
-  const data = event.data as { type?: string; pageId?: string; docId?: string; syncId?: string; html?: string; blockId?: string; text?: string; hcId?: string; x?: number; y?: number; deltaMode?: number; deltaX?: number; deltaY?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; clientX?: number; clientY?: number; rect?: { left: number; top: number; width: number; height: number } } | null;
+  const data = event.data as { type?: string; pageId?: string; docId?: string; kind?: 'note' | 'todo'; selectionText?: string; syncId?: string; html?: string; blockId?: string; text?: string; hcId?: string; x?: number; y?: number; deltaMode?: number; deltaX?: number; deltaY?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; clientX?: number; clientY?: number; rect?: { left: number; top: number; width: number; height: number } } | null;
+  if (data?.type === 'hcanvas:annotation-create' && typeof data.text === 'string' && state.doc) {
+    const docId = state.doc.id;
+    const requestedPageId = typeof data.pageId === 'string' && state.doc.pages.some(page => page.id === data.pageId) ? data.pageId : state.activePageId || undefined;
+    const body = {
+      text: data.text,
+      kind: data.kind === 'todo' ? 'todo' : 'note',
+      actor: 'human',
+      ...(requestedPageId ? { pageId: requestedPageId } : {}),
+      ...(typeof data.selectionText === 'string' ? { selectionText: data.selectionText } : {}),
+      ...(typeof data.hcId === 'string' ? { hcId: data.hcId } : {}),
+    };
+    void api<{ doc: HcDocument }>('/api/docs/' + docId + '/annotations', { method: 'POST', body: JSON.stringify(body) }).then(result => {
+      state.doc = result.doc;
+      patchDocSummary(result.doc);
+      state.tab = 'annotations';
+      renderAll();
+      toast(data.kind === 'todo' ? 'Todo added' : 'Note added', 'success');
+    }).catch(error => { toast(error instanceof Error ? error.message : String(error), 'error'); });
+    return;
+  }
   if (data?.type === 'hcanvas:rich-open-document' && typeof data.docId === 'string') {
     void openDoc(data.docId, undefined, true);
     return;

@@ -342,6 +342,20 @@ button { cursor: pointer; }
 .annotations-resolved-toggle { width: 100%; margin: 9px 0 5px; padding: 4px; border: 0; background: transparent; color: var(--muted); font: 10px Inter,sans-serif; cursor: pointer; text-align: left; }
 .resolved-list { margin-top: 5px; }
 .annotation-actions .btn.danger { color: var(--red); }
+.annotations-selection-hint { margin: 0 0 12px; padding: 8px 9px; border: 1px dashed var(--border); border-radius: 7px; color: var(--muted); background: var(--surface-2); font: 9.5px/1.55 Inter, sans-serif; }
+.annotation-group-title { margin: 12px 0 6px; color: var(--ink-2); font: 650 10px/1.3 Inter, sans-serif; }
+.annotation-card-head { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 7px; }
+.annotation-kind-badge { flex: none; padding: 2px 5px; border-radius: 4px; background: #eee8fb; color: #654ea6; font: 650 8px/1.3 Inter, sans-serif; letter-spacing: .04em; }
+.annotation-card.kind-todo .annotation-kind-badge { background: #e2f2e8; color: #28704a; }
+.annotation-card.kind-note .annotation-kind-badge { background: #eee8fb; color: #654ea6; }
+.annotation-card-head .annotation-target { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; text-transform: none; letter-spacing: 0; line-height: 1.45; }
+.annotation-edit { box-sizing: border-box; width: 100%; min-height: 58px; resize: vertical; margin-bottom: 6px; padding: 7px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink-2); font: 11px/1.5 Inter, sans-serif; }
+.annotation-edit:hover { border-color: var(--border); background: var(--surface-2); }
+.annotation-edit:focus { border-color: #9b83d2; background: var(--surface); outline: none; box-shadow: 0 0 0 2px rgba(109,91,208,.09); }
+.annotation-card .annotation-meta { margin-bottom: 6px; line-height: 1.4; }
+.annotation-card .annotation-actions { flex-wrap: wrap; }
+.annotations-completed { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--border); }
+.annotations-completed .annotations-resolved-toggle { margin: 0 0 5px; font-weight: 600; }
 .empty-state { color: var(--muted); font-size: 11px; line-height: 1.6; padding: 6px 0; }
 
 /* modal */

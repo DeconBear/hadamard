@@ -22,10 +22,17 @@
 - Sync blocks with the same group ID mirror content in the current document and across open Markdown pages. Rich-block metadata survives Markdown sanitization and autosave, including task checked state and document links.
 - Notebook's + menu and the Markdown / slash menu share the same implementation, including recovery when an asynchronous edit rebuilds the target cell or document DOM.
 
+### Selection annotations
+
+- Select text in a Markdown page or Notebook to show an inline annotation composer. Choose Note or Todo, write the annotation directly, and preserve the selected text/page as its target instead of using a detached compose box.
+- Annotations remain editable in the sidebar. Todos can be completed and move into a collapsible Completed section; they can also be reopened. Legacy annotations are treated as notes.
+- Add `hcanvas annotations add/edit/complete/reopen/delete` with `--kind`, `--selection` and `--hc-id`, plus the `hcanvas_annotations` Hadamard tool. Agent outline output includes annotation type and selection target.
+
 ### Verification
 
 - Hcanvas browser E2E: 131/131.
 - Rich-block browser E2E: 26 checks across Markdown pages and Notebook, with screenshots under the local acceptance directory; rich-block unit tests: 3/3.
+- Selection-annotation E2E: note/todo creation, inline editing, completed-todo folding, Notebook selection, Agent CLI add/edit/complete/reopen and outline output; annotation unit tests: 5/5.
 - Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
 - Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
 - Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload; also verifies wheel zoom easing (55% → 54% → 53% → 52% for one notch).

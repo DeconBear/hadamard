@@ -922,23 +922,51 @@ export class HcStore {
     return doc.annotations || [];
   }
 
-  async addAnnotation(docId: string, input: { text: string; actor?: string; pageId?: string }): Promise<{ doc: HcDocument; annotation: NonNullable<HcDocument['annotations']>[number] }> {
+  async addAnnotation(docId: string, input: { text: string; actor?: string; pageId?: string; kind?: 'note' | 'todo'; selectionText?: string; hcId?: string }): Promise<{ doc: HcDocument; annotation: NonNullable<HcDocument['annotations']>[number] }> {
     return this.withLock(docId, async () => {
       const doc = await this.readDoc(docId);
       const text = typeof input.text === 'string' ? input.text.trim() : '';
       if (!text) throw new HcValidationError('Annotation text is required');
       if (text.length > 4000) throw new HcValidationError('Annotation is limited to 4000 characters');
-      let target: { kind: 'document' } | { kind: 'page'; pageId: string; pageName?: string } = { kind: 'document' };
+      let target: NonNullable<HcDocument['annotations']>[number]['target'] = { kind: 'document' };
+      const selectionText = typeof input.selectionText === 'string' ? input.selectionText.trim() : '';
+      if (selectionText.length > 2000) throw new HcValidationError('Selected text is limited to 2000 characters');
       if (input.pageId) {
         const page = doc.pages.find(item => item.id === input.pageId);
         if (!page) throw new HcValidationError('Page not found: ' + input.pageId);
-        target = { kind: 'page', pageId: page.id, pageName: page.name };
+        if (selectionText) target = { kind: 'selection', pageId: page.id, pageName: page.name, text: selectionText, ...(input.hcId ? { hcId: input.hcId } : {}) };
+        else target = { kind: 'page', pageId: page.id, pageName: page.name };
+      } else if (selectionText) {
+        target = { kind: 'selection', text: selectionText, ...(input.hcId ? { hcId: input.hcId } : {}) };
       }
-      const annotation = { id: hcId('annotation'), text, actor: input.actor || 'human', status: 'open' as const, target, createdAt: nowIso() };
+      const annotation: NonNullable<HcDocument['annotations']>[number] = {
+        id: hcId('annotation'), text, actor: input.actor || 'human', kind: input.kind === 'todo' ? 'todo' : 'note', status: 'open', target, createdAt: nowIso(),
+      };
       doc.annotations = [...(doc.annotations || []), annotation];
       doc.updatedAt = nowIso();
       await this.saveDocument(doc);
       this.emit({ type: 'annotations.changed', docId, annotationId: annotation.id });
+      return { doc, annotation };
+    });
+  }
+
+  async updateAnnotation(docId: string, annotationId: string, input: { text?: string; kind?: 'note' | 'todo'; actor?: string }): Promise<{ doc: HcDocument; annotation: NonNullable<HcDocument['annotations']>[number] }> {
+    return this.withLock(docId, async () => {
+      const doc = await this.readDoc(docId);
+      const annotation = (doc.annotations || []).find(item => item.id === annotationId);
+      if (!annotation) throw new HcNotFoundError('Annotation not found: ' + annotationId);
+      if (input.text !== undefined) {
+        const text = input.text.trim();
+        if (!text) throw new HcValidationError('Annotation text is required');
+        if (text.length > 4000) throw new HcValidationError('Annotation is limited to 4000 characters');
+        annotation.text = text;
+      }
+      if (input.kind !== undefined) annotation.kind = input.kind;
+      annotation.updatedAt = nowIso();
+      annotation.updatedBy = input.actor || 'human';
+      doc.updatedAt = nowIso();
+      await this.saveDocument(doc);
+      this.emit({ type: 'annotations.changed', docId, annotationId });
       return { doc, annotation };
     });
   }

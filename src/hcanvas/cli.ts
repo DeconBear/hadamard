@@ -72,8 +72,10 @@ function usage(): string {
     '  hcanvas proposal accept [doc] <proposalId> [--actor <name>]',
     '  hcanvas proposal reject [doc] <proposalId>',
     '  hcanvas annotations list [doc]',
-    '  hcanvas annotations add [doc] --text <text> [--page <pageId>] [--actor <name>]',
-    '  hcanvas annotations resolve [doc] <annotationId> [--open]',
+    '  hcanvas annotations add [doc] --text <text> [--kind note|todo] [--page <pageId>] [--selection <text>] [--hc-id <id>] [--actor <name>]',
+    '  hcanvas annotations edit [doc] <annotationId> --text <text> [--kind note|todo] [--actor <name>]',
+    '  hcanvas annotations complete [doc] <annotationId> [--actor <name>]  # alias: resolve',
+    '  hcanvas annotations reopen [doc] <annotationId> [--actor <name>]   # alias: resolve --open',
     '  hcanvas annotations delete [doc] <annotationId>',
     '  hcanvas import-scene <file.excalidraw> [doc] [--title <t>]',
     '  hcanvas export-scene <doc> [--page <pageId>] [--out <file.excalidraw>]',
@@ -865,17 +867,33 @@ async function dispatch(args: ParsedArgs): Promise<void> {
       const text = flagString(args, 'text');
       if (!text) throw new Error('annotations add requires --text <text>');
       const pageId = flagString(args, 'page');
+      const kind = flagString(args, 'kind') === 'todo' ? 'todo' : 'note';
+      const selectionText = flagString(args, 'selection');
+      const hcId = flagString(args, 'hc-id');
       print(await request(conn, '/api/docs/' + docId + '/annotations', {
         method: 'POST',
-        body: JSON.stringify({ text, actor, ...(pageId ? { pageId } : {}) }),
+        body: JSON.stringify({ text, actor, kind, ...(pageId ? { pageId } : {}), ...(selectionText ? { selectionText } : {}), ...(hcId ? { hcId } : {}) }),
+      }), pretty);
+      return;
+    }
+    if (sub === 'edit') {
+      const annotationId = args.positionals.slice(2).find(value => value.startsWith('annotation_'));
+      if (!annotationId) throw new Error('annotation id is required (annotation_...)');
+      const text = flagString(args, 'text');
+      if (!text) throw new Error('annotations edit requires --text <text>');
+      const kind = flagString(args, 'kind');
+      if (kind && kind !== 'note' && kind !== 'todo') throw new Error('--kind must be note or todo');
+      print(await request(conn, '/api/docs/' + docId + '/annotations/' + annotationId, {
+        method: 'PATCH',
+        body: JSON.stringify({ text, actor, ...(kind ? { kind } : {}) }),
       }), pretty);
       return;
     }
     const annotationId = args.positionals.slice(2).find(value => value.startsWith('annotation_'));
     if (!annotationId) throw new Error('annotation id is required (annotation_...)');
-    if (sub === 'resolve') {
+    if (sub === 'resolve' || sub === 'complete' || sub === 'reopen') {
       print(await request(conn, '/api/docs/' + docId + '/annotations/' + annotationId + '/resolve', {
-        method: 'POST', body: JSON.stringify({ actor, resolved: !flagBool(args, 'open') }),
+        method: 'POST', body: JSON.stringify({ actor, resolved: sub === 'reopen' ? false : sub === 'complete' ? true : !flagBool(args, 'open') }),
       }), pretty);
       return;
     }

@@ -212,9 +212,13 @@ export interface HcAnnotation {
   id: string;
   text: string;
   actor: string;
+  /** note = general comment; todo = completable action item. Legacy annotations default to note. */
+  kind?: 'note' | 'todo';
   status: 'open' | 'resolved';
-  target: { kind: 'document' } | { kind: 'page'; pageId: string; pageName?: string };
+  target: { kind: 'document' } | { kind: 'page'; pageId: string; pageName?: string } | { kind: 'selection'; pageId?: string; pageName?: string; text: string; hcId?: string };
   createdAt: string;
+  updatedAt?: string;
+  updatedBy?: string;
   resolvedAt?: string;
   resolvedBy?: string;
 }
