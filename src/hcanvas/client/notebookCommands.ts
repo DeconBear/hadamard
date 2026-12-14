@@ -32,6 +32,13 @@ export const NOTEBOOK_BLOCK_COMMANDS: NotebookCommand[] = [
   { id: 'highlight', label: 'Highlight', zh: '高亮', icon: '▮', group: 'Basic', aliases: ['mark'] },
   { id: 'note', label: 'Note block', zh: '笔记块', icon: '▤', group: 'Basic', aliases: ['notes', 'callout'] },
   { id: 'formula', label: 'Formula', zh: '公式', icon: 'fx', group: 'Basic', aliases: ['math', 'latex'] },
+  { id: 'image', label: 'Image', zh: '图片', icon: '🖼', group: 'Basic', aliases: ['img', 'picture'] },
+  { id: 'columns', label: 'Columns', zh: '分栏', icon: '▥', group: 'Basic', aliases: ['cols', 'layout'] },
+  { id: 'button', label: 'Button', zh: '按钮', icon: '▣', group: 'Basic', aliases: ['btn'] },
+  { id: 'template', label: 'Template', zh: '模板', icon: '▤', group: 'Basic', aliases: ['tpl'] },
+  { id: 'subdoc', label: 'Sub-document', zh: '子文档', icon: '📄', group: 'Basic', aliases: ['sub', 'child'] },
+  { id: 'file', label: 'File', zh: '文件', icon: '📎', group: 'Basic', aliases: ['attachment', 'upload'] },
+  { id: 'sync', label: 'Sync block', zh: '同步块', icon: '⟳', group: 'Basic', aliases: ['syncblock'] },
 ];
 
 export const NOTEBOOK_FIGURE_COMMANDS: NotebookCommand[] = [

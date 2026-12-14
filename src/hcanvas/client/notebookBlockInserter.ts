@@ -4,6 +4,7 @@ import { getLanguage } from './i18n.js';
 import { NOTEBOOK_BLOCK_COMMANDS, NOTEBOOK_FIGURE_COMMANDS, notebookCommandLabel, notebookGroupLabel, runnableNotebookCommands } from './notebookCommands.js';
 import { createNoteBlock } from './markdownNotes.js';
 import { esc } from './utils.js';
+import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, installTaskCheckboxes, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
 
 export interface NotebookBlockInserterOptions {
   kernels: KernelDescriptor[];
@@ -34,6 +35,17 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
   document.body.append(plus, menu);
   let target: InsertionTarget | null = null;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  installTaskCheckboxes(root);
+  root.addEventListener('contextmenu', event => {
+    handleRichBlockContextMenu(event, getLanguage(), () => {
+      const view = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-markdown-view]');
+      view?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }, { signal });
+  root.addEventListener('click', event => {
+    const view = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-markdown-view]');
+    if (view) handleRichBlockClick(event, view.dataset.nbMarkdownView || '');
+  }, { signal });
 
   const hide = (): void => {
     plus.classList.add('hidden');
@@ -80,7 +92,20 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     const block = directBlock(view, element || view);
     if (block && empty(block)) show(view, block);
   }, { signal });
-  root.addEventListener('input', () => { if (menu.classList.contains('hidden')) hide(); }, { signal });
+  root.addEventListener('input', event => {
+    if (menu.classList.contains('hidden')) hide();
+    const syncBlock = (event.target as Element | null)?.closest<HTMLElement>('.hc-sync-block');
+    const view = syncBlock?.closest<HTMLElement>('[data-nb-markdown-view]');
+    if (syncBlock) broadcastSyncBlockUpdate(syncBlock, view?.dataset.nbMarkdownView || '');
+  }, { signal });
+  root.addEventListener('change', event => {
+    const checkbox = (event.target as Element | null)?.closest?.('input[type="checkbox"]') as HTMLInputElement | null;
+    if (!checkbox) return;
+    const item = checkbox.closest('li');
+    if (item) item.dataset.checked = String(checkbox.checked);
+    const view = checkbox.closest<HTMLElement>('[data-nb-markdown-view]');
+    view?.dispatchEvent(new Event('input', { bubbles: true }));
+  }, { signal });
   plus.addEventListener('pointerenter', () => { if (hideTimer) clearTimeout(hideTimer); });
   plus.addEventListener('pointerleave', scheduleHide);
   plus.addEventListener('click', () => {
@@ -118,7 +143,7 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     selection?.removeAllRanges();
     selection?.addRange(range);
   };
-  const insertMarkdown = (id: string): void => {
+  const insertMarkdown = async (id: string): Promise<void> => {
     if (!target) return;
     const { view, block } = target;
     if (id === 'note') {
@@ -156,18 +181,6 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
       hide();
       return;
     }
-    if (id === 'link') {
-      const paragraph = document.createElement('p');
-      const link = document.createElement('a');
-      link.href = 'https://example.com';
-      link.textContent = 'link text';
-      paragraph.appendChild(link);
-      block.replaceWith(paragraph);
-      view.dispatchEvent(new Event('input', { bubbles: true }));
-      placeCaret(paragraph);
-      hide();
-      return;
-    }
     if (id === 'highlight') {
       const paragraph = document.createElement('p');
       const mark = document.createElement('mark');
@@ -181,6 +194,25 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
         range.selectNodeContents(mark);
         selection.removeAllRanges();
         selection.addRange(range);
+      }
+      hide();
+      return;
+    }
+    if (RICH_BLOCK_COMMAND_IDS.has(id)) {
+      const result = await createRichBlock(document, id, getLanguage());
+      if (result) {
+        // Dialog input can flush the current cell and rebuild its DOM while the
+        // prompt is open. Re-resolve the live view/block before inserting.
+        const viewId = view.dataset.nbMarkdownView || '';
+        const liveView = view.isConnected ? view : root.querySelector<HTMLElement>('[data-nb-markdown-view="' + CSS.escape(viewId) + '"]');
+        if (liveView) {
+          const liveBlock = block.isConnected ? block : liveView.children[Math.min(target.index, Math.max(0, liveView.children.length - 1))] as HTMLElement | undefined;
+          if (liveBlock) placeRichBlock(liveBlock, result);
+          else liveView.appendChild(result.element);
+          if (result.after && !result.after.isConnected) result.element.after(result.after);
+          liveView.dispatchEvent(new Event('input', { bubbles: true }));
+          placeCaret(result.caret || result.after || result.element);
+        }
       }
       hide();
       return;

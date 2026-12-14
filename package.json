@@ -305,6 +305,7 @@
     "test:hcanvas:tabs:e2e": "node scripts/verify-hcanvas-tabs-refresh-e2e.mjs",
     "test:hcanvas:tab-cache:e2e": "node scripts/verify-hcanvas-tab-cache-e2e.mjs",
     "test:hcanvas:notes:e2e": "node scripts/verify-hcanvas-document-notes-e2e.mjs",
+    "test:hcanvas:rich-blocks:e2e": "node scripts/verify-hcanvas-rich-blocks-e2e.mjs",
     "test:hcanvas:delete-tabs:e2e": "node scripts/verify-hcanvas-delete-open-tabs-e2e.mjs",
     "test:hcanvas:delete-kernel:e2e": "node scripts/verify-hcanvas-delete-kernel-e2e.mjs",
     "test:hcanvas:refresh:e2e": "node scripts/verify-hcanvas-refresh-e2e.mjs",

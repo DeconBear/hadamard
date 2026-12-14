@@ -118,6 +118,7 @@ declare global {
       chooseProject: () => Promise<{ projectPath: string | null; workspace: string } | null>;
     chooseDirectory: () => Promise<string | null>;
       chooseRuntimePath?: (kind: 'python' | 'octave' | 'cpp') => Promise<string | null>;
+      openExternal?: (url: string) => Promise<boolean>;
       listProjects: () => Promise<Array<{ id: string; name: string; projectPath: string; workspacePath: string; runningUrl: string | null; workspaceExists: boolean }>>;
       deleteProject?: (projectPath: string, confirmName: string) => Promise<{ ok: boolean; name: string; deletedPath: string }>;
       getDataRoot: () => Promise<{ dataRoot: string; settingsPath: string }>;
@@ -2292,7 +2293,34 @@ function renderAgentCursors(container: HTMLElement, page: HcPage): void {
   }
 }
 window.addEventListener('message', event => {
-  const data = event.data as { type?: string; pageId?: string; blockId?: string; text?: string; hcId?: string; x?: number; y?: number; deltaMode?: number; deltaX?: number; deltaY?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; clientX?: number; clientY?: number; rect?: { left: number; top: number; width: number; height: number } } | null;
+  const data = event.data as { type?: string; pageId?: string; docId?: string; syncId?: string; html?: string; blockId?: string; text?: string; hcId?: string; x?: number; y?: number; deltaMode?: number; deltaX?: number; deltaY?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; clientX?: number; clientY?: number; rect?: { left: number; top: number; width: number; height: number } } | null;
+  if (data?.type === 'hcanvas:rich-open-document' && typeof data.docId === 'string') {
+    void openDoc(data.docId, undefined, true);
+    return;
+  }
+  if (data?.type === 'hcanvas:open-external' && typeof (data as { url?: unknown }).url === 'string') {
+    const url = String((data as { url: string }).url);
+    if (/^https?:\/\//i.test(url) || /^mailto:/i.test(url)) {
+      if (window.hcanvasDesktop?.openExternal) void window.hcanvasDesktop.openExternal(url);
+      else window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    return;
+  }
+  if (data?.type === 'hcanvas:sync-block-update' && typeof data.syncId === 'string' && typeof data.html === 'string') {
+    document.querySelectorAll<HTMLIFrameElement>('.html-page-surface iframe').forEach(frame => {
+      if (frame.contentWindow === event.source) return;
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      doc.querySelectorAll<HTMLElement>('.hc-sync-block[data-sync-id]').forEach(block => {
+        if (block.dataset.syncId !== data.syncId) return;
+        const body = block.querySelector<HTMLElement>('.hc-sync-body');
+        if (!body || body.innerHTML === data.html) return;
+        body.innerHTML = data.html || '';
+        body.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+    return;
+  }
   if (data?.type === 'hcanvas:block-wheel' && typeof data.blockId === 'string' && activePage()?.mode !== 'html') {
     handleBlockWheelMessage(data, {
       mode: activePage()?.mode || '',

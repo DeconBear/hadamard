@@ -10,6 +10,7 @@ import {
   NOTEBOOK_BLOCK_COMMANDS, NOTEBOOK_FIGURE_COMMANDS, notebookCommandLabel, notebookCommandMatches,
   notebookGroupLabel, runnableNotebookCommands, type NotebookCommand,
 } from './notebookCommands.js';
+import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, installTaskCheckboxes, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
 
 const STYLE_ID = 'hc-wysiwyg-style';
 
@@ -29,6 +30,15 @@ function injectStyle(doc: Document): void {
     '.hc-slash-empty,.hc-slash-hint{grid-column:1/-1;}',
     '.hc-slash-empty{padding:18px 10px;text-align:center;color:#948a9c;font-size:11px;}',
     '.hc-slash-hint{margin:5px -8px -8px;padding:7px 10px;border-top:1px solid #eee8f1;color:#a094aa;font-size:9px;text-align:center;}',
+    'li[data-checked="true"]{opacity:.62;text-decoration:line-through;text-decoration-color:#a8a29a;}',
+    '.hc-image-block{margin:14px 0}.hc-image-block img{display:block;max-width:100%;height:auto;border-radius:10px}.hc-image-block figcaption{margin-top:6px;color:#8a8276;font:11px/1.5 Inter,sans-serif;outline:none;}',
+    '.hc-columns{display:flex;gap:14px;margin:14px 0;align-items:stretch}.hc-column{flex:1;min-width:0;padding:10px 12px;border:1px solid #e5def0;border-radius:9px;background:#fcfaff;outline:none}.hc-column:focus-within{border-color:#a995dd;box-shadow:0 0 0 2px rgba(109,91,208,.08)}',
+    'a.hc-button{display:inline-block;padding:8px 16px;margin:4px 0;border-radius:7px;background:#6d5bd0;color:#fff!important;font:600 12px/1.4 Inter,sans-serif;text-decoration:none!important;box-shadow:0 2px 6px rgba(77,55,160,.16)}a.hc-button:hover{background:#5d49bd;}',
+    '.hc-template{margin:14px 0;padding:14px 18px;border:1px solid #ded5f0;border-radius:10px;background:#faf8ff}.hc-template h2{color:#4d3b91}.hc-template h3{margin-bottom:4px;color:#6a579f;font-size:13px;}',
+    'a.hc-subdoc{display:flex;align-items:center;gap:9px;margin:12px 0;padding:11px 13px;border:1px solid #dfd6f1;border-radius:9px;background:#f9f7ff;color:#4a3d9e!important;font:550 13px/1.4 Inter,sans-serif;text-decoration:none!important;cursor:pointer}.hc-subdoc-icon{font-size:18px;}',
+    '.hc-file{display:flex;align-items:center;gap:10px;margin:12px 0;padding:11px 13px;border:1px solid #dce3ec;border-radius:9px;background:#f7faff}.hc-file a{color:#315b9c;font:550 12px/1.4 Inter,sans-serif;text-decoration:none;overflow-wrap:anywhere}.hc-file a:hover{text-decoration:underline;}',
+    '.hc-sync-block{margin:14px 0;border:1px solid #b9d5ec;border-radius:10px;background:#f2f9ff;overflow:hidden}.hc-sync-label{padding:6px 12px;border-bottom:1px solid #d4e6f5;color:#2b6cb0;background:#e7f3fd;font:600 10px/1.4 Inter,sans-serif;letter-spacing:.04em}.hc-sync-body{padding:4px 12px;outline:none;min-height:36px;}',
+    '.hc-rich-dialog-backdrop{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;background:rgba(24,22,35,.24);backdrop-filter:blur(2px)}.hc-rich-dialog{display:grid;grid-template-columns:1fr;gap:12px;width:min(440px,calc(100vw - 32px));padding:18px;border:1px solid #ded7eb;border-radius:14px;background:#fffdf9;box-shadow:0 22px 60px rgba(31,27,48,.22);font:12px/1.45 Inter,"Segoe UI",sans-serif;color:#292438}.hc-rich-dialog label{font-weight:600}.hc-rich-dialog input{box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:1px solid #cfc4e4;border-radius:7px;background:#fff;color:#272231;font:12px Inter,sans-serif;outline:none}.hc-rich-dialog input:focus{border-color:#8064c8;box-shadow:0 0 0 3px rgba(109,91,208,.12)}.hc-rich-dialog-actions{display:flex;justify-content:flex-end;gap:8px}.hc-rich-dialog-actions button{min-width:64px;height:30px;padding:0 12px;border:1px solid #d5cde1;border-radius:6px;background:#fff;color:#554b68;font:500 11px Inter,sans-serif;cursor:pointer}.hc-rich-dialog-actions button.primary{border-color:#6d5bd0;background:#6d5bd0;color:#fff}.hc-rich-dialog-actions button:hover{filter:brightness(.97)}',
     '.hc-formula-editor{position:fixed;z-index:2147483647;width:360px;max-width:calc(100vw - 24px);padding:10px 12px;border:1px solid rgba(80,70,55,.16);border-radius:10px;background:#fffdf9;box-shadow:0 14px 40px rgba(31,36,48,.16);font:12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:#252a34;}',
     '.hc-formula-preview{min-height:34px;max-height:120px;padding:8px 2px 9px;font-size:19px;display:flex;align-items:center;overflow:auto;}',
     '.hc-math-inline[data-tex]{cursor:pointer;border-radius:4px;padding:1px 2px;transition:background .12s,box-shadow .12s;}',
@@ -61,6 +71,7 @@ export interface MarkdownWysiwygOptions {
 export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: 'en' | 'zh' = 'en', options: MarkdownWysiwygOptions = {}): () => void {
   injectStyle(doc);
   const root = options.root || doc.body;
+  installTaskCheckboxes(root);
   let activeEditable: HTMLElement | null = null;
   root.querySelectorAll<HTMLElement>('.hc-math-inline[data-tex], .hc-math-block[data-tex]').forEach(math => {
     math.contentEditable = 'false';
@@ -179,7 +190,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     openFormula(math);
   };
 
-  function execute(id: string): void {
+  async function execute(id: string): Promise<void> {
     const block = slashBlock || blockOf(doc.getSelection()?.anchorNode || null);
     if (!block) return;
     if (id.startsWith('figure:') && options.insertFigure) {
@@ -222,23 +233,14 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
         emit();
         return;
       }
-      case 'link': {
-        const p = doc.createElement('p');
-        const link = doc.createElement('a');
-        link.href = 'https://example.com';
-        link.textContent = 'link text';
-        p.appendChild(link);
-        replaceBlock(block, p);
-        return;
-      }
       case 'task': {
         const list = doc.createElement('ul');
         const item = doc.createElement('li');
         const checkbox = doc.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.contentEditable = 'false';
-        item.appendChild(checkbox);
-        item.appendChild(doc.createTextNode(' Task'));
+        item.dataset.checked = 'false';
+        item.append(checkbox, doc.createTextNode(language === 'zh' ? ' 待办任务' : ' Task'));
         list.appendChild(item);
         replaceBlock(block, list, item);
         return;
@@ -252,7 +254,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
       case 'highlight': {
         const p = doc.createElement('p');
         const mark = doc.createElement('mark');
-        mark.textContent = 'Highlight';
+        mark.textContent = language === 'zh' ? '高亮文本' : 'Highlight';
         p.appendChild(mark);
         replaceBlock(block, p);
         const sel = doc.getSelection();
@@ -268,6 +270,32 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
         return;
       }
       case 'formula': insertFormula(block, menuQuery); return;
+      default: {
+        if (!RICH_BLOCK_COMMAND_IDS.has(id)) return;
+        const result = await createRichBlock(doc, id, language);
+        if (!result) { closeMenu(); return; }
+        closeMenu();
+        if (block.isConnected) {
+          placeRichBlock(block, result);
+        } else {
+          // Prompt input can cause the Markdown surface to flush and rerender.
+          // If the original target disappeared, append to the current document
+          // instead of inserting into a detached node and losing the new block.
+          const article = activeEditable?.matches('.hc-markdown-page')
+            ? activeEditable
+            : activeEditable?.querySelector('.hc-markdown-page') || root.querySelector('.hc-markdown-page');
+          if (article) {
+            article.appendChild(result.element);
+            if (result.after) result.element.after(result.after);
+          } else {
+            root.appendChild(result.element);
+            if (result.after) result.element.after(result.after);
+          }
+        }
+        placeCaret(result.caret || result.after || result.element);
+        emit();
+        return;
+      }
     }
   }
 
@@ -362,6 +390,8 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     if ((event as InputEvent).isComposing) return;
     const target = event.target as HTMLElement | null;
     if (!target || !root.contains(target) || target.closest('.hc-slash-menu, .nb-figure-runtime')) return;
+    const syncBlock = target.closest<HTMLElement>('.hc-sync-block');
+    if (syncBlock) broadcastSyncBlockUpdate(syncBlock, pageId);
     const editable = options.editableSelector ? target.closest<HTMLElement>(options.editableSelector) : root;
     if (!editable) return;
     activeEditable = editable;
@@ -407,6 +437,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     return math && root.contains(math) ? math : null;
   };
   const onClick = (event: MouseEvent): void => {
+    if (handleRichBlockClick(event, pageId)) return;
     const math = formulaAt(event);
     if (!math || options.openFormula) return;
     event.preventDefault();
@@ -426,6 +457,17 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     if (menu && !menu.contains(event.target as Node)) closeMenu();
     if (!(event.target as Element)?.closest?.('.hc-math')) clearMathSelection();
   };
+  const onChange = (event: Event): void => {
+    const checkbox = (event.target as Element | null)?.closest?.('input[type="checkbox"]') as HTMLInputElement | null;
+    if (!checkbox) return;
+    const item = checkbox.closest('li');
+    if (!item) return;
+    item.dataset.checked = String(checkbox.checked);
+    emit();
+  };
+  const onRichContextMenu = (event: MouseEvent): void => {
+    handleRichBlockContextMenu(event, language, emit);
+  };
   const onSelectionChange = (): void => {
     const selection = doc.getSelection();
     if (!selection || selection.isCollapsed) clearMathSelection();
@@ -435,6 +477,8 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   // notebook cell model); only standalone Markdown surfaces need this copy.
   const disposeNotes = options.openFormula ? null : installNoteInteractions(doc, { onChange: () => emit() });
   doc.addEventListener('input', onInput);
+  doc.addEventListener('change', onChange);
+  doc.addEventListener('contextmenu', onRichContextMenu);
   doc.addEventListener('keydown', onKeydown, true);
   doc.addEventListener('click', onClick);
   doc.addEventListener('dblclick', onDoubleClick);
@@ -446,6 +490,8 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     disposeClipboard?.();
     disposeNotes?.();
     doc.removeEventListener('input', onInput);
+    doc.removeEventListener('change', onChange);
+    doc.removeEventListener('contextmenu', onRichContextMenu);
     doc.removeEventListener('keydown', onKeydown, true);
     doc.removeEventListener('click', onClick);
     doc.removeEventListener('dblclick', onDoubleClick);

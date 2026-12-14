@@ -42,6 +42,7 @@ function inline(node: Node): string {
   if (tag === 'del' || tag === 's') return '~~' + Array.from(element.childNodes).map(inline).join('') + '~~';
   if (tag === 'u') return '<u>' + Array.from(element.childNodes).map(inline).join('') + '</u>';
   if (tag === 'code') return TICK + (element.textContent || '').split(TICK).join('\\' + TICK) + TICK;
+  if (tag === 'a' && (element.classList.contains('hc-button') || element.hasAttribute('data-hc-doc'))) return element.outerHTML;
   if (tag === 'a') {
     const text = Array.from(element.childNodes).map(inline).join('') || element.textContent || '';
     const href = element.getAttribute('href') || '';
@@ -146,9 +147,11 @@ function blockMarkdown(node: Node): string {
   if (tag === 'img') return inline(element);
   if (tag === 'figure') {
     if (element.dataset.figureId) return serializeNotebookFigureElement(element);
+    if (element.classList.contains('hc-image-block')) return element.outerHTML;
     const image = element.querySelector('img');
     return image ? inline(image) : '';
   }
+  if (element.classList.contains('hc-subdoc')) return element.outerHTML;
   if (tag === 'table') return tableMarkdown(element);
   if (tag === 'br') return '';
   // Chrome's contenteditable emits bare <div> wrappers for Enter; flatten those

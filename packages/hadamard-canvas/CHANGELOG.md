@@ -15,9 +15,17 @@
 - History revision tabs use the same tab cache and restore without stealing focus from the open tab.
 - Canvas mouse-wheel zoom now uses a much smaller pointer-anchored step per notch and eases toward the target over consecutive animation frames instead of snapping one large jump. Trackpad/Ctrl-wheel pinch uses the same eased path with a separately tuned step size.
 
+### Rich editor blocks
+
+- Add shared Feishu-style insertion commands to Markdown pages and Notebook: persistent task checkboxes, editable hyperlinks, captioned images, 2–4 editable columns, link buttons, meeting/project/research templates, sub-document links, downloadable file/video blocks, and grouped sync blocks.
+- Use sandbox-safe in-document input dialogs instead of browser prompts. Links, images and file blocks can be edited again from their context menu; sub-document links open the target document.
+- Sync blocks with the same group ID mirror content in the current document and across open Markdown pages. Rich-block metadata survives Markdown sanitization and autosave, including task checked state and document links.
+- Notebook's + menu and the Markdown / slash menu share the same implementation, including recovery when an asynchronous edit rebuilds the target cell or document DOM.
+
 ### Verification
 
 - Hcanvas browser E2E: 131/131.
+- Rich-block browser E2E: 26 checks across Markdown pages and Notebook, with screenshots under the local acceptance directory; rich-block unit tests: 3/3.
 - Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
 - Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
 - Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload; also verifies wheel zoom easing (55% → 54% → 53% → 52% for one notch).
