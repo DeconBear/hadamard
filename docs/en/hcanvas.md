@@ -84,6 +84,8 @@ Agent proposals are reviewed in **Proposals**: each card summarizes the operatio
 
 ## Hadamard interoperability
 
+> **Current status:** Agent entry points are hidden by default while Hcanvas and Hadamard are stabilized separately. Set `HCANVAS_AGENT_UI=1` to show the Agent buttons described below; the connection code and Hadamard settings remain.
+
 Hcanvas no longer runs its own Agent. The top-bar **Agent ↗**, selection **Agent ↗**, Notebook Agent action and Library Agent actions open the standalone Hadamard desktop app.
 
 - **Hadamard not installed**: Hcanvas shows a download prompt and a Releases link.

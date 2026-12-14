@@ -4,6 +4,7 @@
 
 ### Hadamard interoperability
 
+- Agent entry points (top bar, selection, Notebook and Library actions) are hidden by default while both apps are stabilized separately. Set `HCANVAS_AGENT_UI=1` to re-enable them; the integration backend and code remain in place.
 - Hcanvas no longer ships a built-in Agent panel, Agent window, Provider settings or `/agent` route. The top-bar **Agent ↗**, selection **Agent ↗**, Notebook Agent action and Library Agent actions now open the standalone Hadamard app.
 - Add Windows-first auto-discovery through `%USERPROFILE%\.hadamard\integration\peers`. Hcanvas publishes a token-protected peer manifest and reads Hadamard's manifest; no pairing or confirmation step is required.
 - When Hadamard is not installed, Hcanvas shows the download prompt. When it is installed, Hcanvas launches `hadamard://agent` or the detected executable and focuses the existing instance.

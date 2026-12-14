@@ -84,6 +84,8 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 
 ## 与 Hadamard 互联
 
+> **当前状态：**Agent 入口默认隐藏，先分别完善 Hcanvas 和 Hadamard。设置环境变量 `HCANVAS_AGENT_UI=1` 后，下面这些 Agent 按钮才会显示；连接代码和 Hadamard 设置页仍然保留。
+
 Hcanvas 不再运行自己的 Agent。点击顶栏 **Agent ↗**、选区 **Agent ↗**、Notebook 的 Agent 操作，或 Library 中的 Agent action，会打开独立的 Hadamard 桌面应用。
 
 - **未安装 Hadamard**：显示下载提示和 Releases 链接。

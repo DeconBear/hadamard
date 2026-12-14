@@ -56,7 +56,7 @@ async function main() {
     const fence = String.fromCharCode(96).repeat(3);
     await writeFile(path.join(workspace, 'desktop.hnb.md'), ['---', 'hcanvas: notebook', 'kernel: python', '---', '', '# Desktop notebook', '', fence + 'python exec', 'print("desktop-e2e")', fence, ''].join('\n'), 'utf8');
     await writeFile(path.join(workspace, 'sample.pdf'), ['%PDF-1.4', '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj', '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj', '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj', 'trailer<</Root 1 0 R/Size 4>>', '%%EOF', ''].join('\n'), 'utf8');
-    const childEnv = { ...process.env, HCANVAS_CONFIG_HOME: path.join(workspace, '.config'), HCANVAS_HOME: path.join(workspace, '.home'), HADAMARD_HOME: path.join(workspace, '.home') };
+    const childEnv = { ...process.env, HCANVAS_AGENT_UI: '1', HCANVAS_CONFIG_HOME: path.join(workspace, '.config'), HCANVAS_HOME: path.join(workspace, '.home'), HADAMARD_HOME: path.join(workspace, '.home') };
     delete childEnv.ELECTRON_RUN_AS_NODE;
     const profileDir = path.join(workspace, '.electron-profile');
     const commonArgs = ['--workspace', workspace, '--port', String(port), '--remote-debugging-port=' + debugPort, '--user-data-dir=' + profileDir];

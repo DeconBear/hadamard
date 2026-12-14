@@ -66,7 +66,7 @@ import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.j
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { documentCliCommand, pageCliCommand } from '../agent/targetTypes.js';
-import { installHcanvasIntegration } from './integration.js'; import { installContentWorkspace } from './contentWorkspace.js';
+import { installHcanvasIntegration, setHcanvasAgentUiEnabled, isHcanvasAgentUiEnabled } from './integration.js'; import { installContentWorkspace } from './contentWorkspace.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
 import { startShapeTextEdit } from './shapeText.js';
 import type { HcBlockPlugin } from '../blockPlugins.js';
@@ -99,7 +99,7 @@ import { esc, genId, toHex } from './utils.js';
 import { pageContentToken } from '../pageVersion.js';
 import { applyHcanvasAppearance } from './appearance.js';
 import type { HcanvasAppearance } from '../appearance.js';
-interface BootConfig { token: string; workspace: string; syncHint?: string | null; mode?: string; version?: string; language?: 'en' | 'zh'; appearance?: HcanvasAppearance; }
+interface BootConfig { token: string; workspace: string; syncHint?: string | null; mode?: string; version?: string; language?: 'en' | 'zh'; appearance?: HcanvasAppearance; agentUiEnabled?: boolean; }
 interface DocSummary { id: string; title: string; revision: number; pages: number; updatedAt: string; pendingProposals: number; }
 interface PresenceEntry { id: string; actor: string; docId: string; docTitle: string; pageId?: string; pageName: string; selection?: string[]; createdAt: string; updatedAt: string; stale: boolean; }
 interface MasterSummary { id: string; name: string; mode: string; width: number; height: number; background?: string; createdAt: string; html?: string; blocks?: HcBlock[]; }
@@ -126,6 +126,7 @@ declare global {
   }
 }
 const boot = JSON.parse(document.getElementById('hc-boot')?.textContent || '{}') as BootConfig;
+setHcanvasAgentUiEnabled(boot.agentUiEnabled === true);
 applyHcanvasAppearance(boot.appearance); startLocalization(boot.language === 'zh' ? 'zh' : 'en');
 function el<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -220,6 +221,7 @@ const notebookReferences = createNotebookReferenceController({
   openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')),
 });
 const hcanvasIntegration = installHcanvasIntegration({ request: api, getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, toast, openModal, closeModal }); hcanvasIntegration.install();
+if (!isHcanvasAgentUiEnabled()) { for (const id of ['agentBtn', 'sendSelectionToAgent']) { const button = document.getElementById(id); if (button) button.style.display = 'none'; } }
 installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, toast, onTaskSelection: (selection, target) => { void hcanvasIntegration.openSelection(selection, target); } });
 document.getElementById('agentBtn')?.addEventListener('click', () => { void hcanvasIntegration.openCurrent(); });
 const markdownPages = new MarkdownPageController({

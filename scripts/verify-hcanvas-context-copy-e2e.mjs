@@ -58,7 +58,7 @@ async function main() {
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-context-copy-'));
   try {
     server = spawn(process.execPath, ['bin/hcanvas.js', 'serve', '--workspace', workspace, '--port', String(port)], {
-      cwd: root, env: { ...process.env, HCANVAS_CONFIG_HOME: path.join(workspace, '.config'), HCANVAS_HOME: path.join(workspace, '.home'), HADAMARD_HOME: path.join(workspace, '.home') },
+      cwd: root, env: { ...process.env, HCANVAS_AGENT_UI: '1', HCANVAS_CONFIG_HOME: path.join(workspace, '.config'), HCANVAS_HOME: path.join(workspace, '.home'), HADAMARD_HOME: path.join(workspace, '.home') },
       stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
     });
     let output = '';

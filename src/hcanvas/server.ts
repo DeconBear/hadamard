@@ -266,6 +266,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       version: HCANVAS_VERSION,
       language: readHcanvasLanguageSync(),
       appearance: normalizeHcanvasAppearance(readHcanvasSettingsSync().appearance),
+      agentUiEnabled: process.env.HCANVAS_AGENT_UI === '1',
     };
     return html
       .replace('__HCANVAS_BOOT_JSON__', escapeJsonForHtml(boot))

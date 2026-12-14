@@ -4,6 +4,7 @@ import type { HcMaster } from '../types.js';
 import { listCanvasComponents } from '../canvasComponents.js';
 import { esc } from './utils.js';
 import { translatePhrase } from './i18n.js';
+import { isHcanvasAgentUiEnabled } from './integration.js';
 
 interface LibraryData {
   components: HcLibraryComponent[];
@@ -53,6 +54,7 @@ export function installLibraryDialog(deps: LibraryDialogDeps): () => void {
   const paint = (): void => {
     const host = document.getElementById('libraryContent');
     if (!host) return;
+    if (!isHcanvasAgentUiEnabled() && tab === 'actions') tab = 'pages';
     document.querySelectorAll<HTMLButtonElement>('[data-library-tab]').forEach(button => {
       const selected = button.dataset.libraryTab === tab;
       button.classList.toggle('active', selected);
@@ -132,7 +134,10 @@ export function installLibraryDialog(deps: LibraryDialogDeps): () => void {
 
   const open = (): void => {
     if (document.querySelector('.library-modal')) return;
-    deps.openModal('<div class="modal library-modal"><div class="modal-head"><div><strong>Library</strong><small>Project templates, components and reusable Agent actions.</small></div><button class="icon-btn" data-close aria-label="Close library">×</button></div><div class="library-tabs" role="tablist" aria-label="Library sections"><button type="button" role="tab" data-library-tab="pages">Pages</button><button type="button" role="tab" data-library-tab="components">Components</button><button type="button" role="tab" data-library-tab="actions">Agent actions</button></div><div id="libraryContent" class="library-content"><div class="library-empty">Loading library…</div></div></div>');
+    if (!isHcanvasAgentUiEnabled()) tab = 'pages';
+    const agentTab = isHcanvasAgentUiEnabled() ? '<button type="button" role="tab" data-library-tab="actions">Agent actions</button>' : '';
+    const subtitle = isHcanvasAgentUiEnabled() ? 'Project templates, components and reusable Agent actions.' : 'Project templates and components.';
+    deps.openModal('<div class="modal library-modal"><div class="modal-head"><div><strong>Library</strong><small>' + subtitle + '</small></div><button class="icon-btn" data-close aria-label="Close library">×</button></div><div class="library-tabs" role="tablist" aria-label="Library sections"><button type="button" role="tab" data-library-tab="pages">Pages</button><button type="button" role="tab" data-library-tab="components">Components</button>' + agentTab + '</div><div id="libraryContent" class="library-content"><div class="library-empty">Loading library…</div></div></div>');
     document.querySelectorAll<HTMLButtonElement>('[data-library-tab]').forEach(button => button.addEventListener('click', () => { tab = button.dataset.libraryTab as Tab; paint(); }));
     void load().then(paint).catch(error => {
       const host = document.getElementById('libraryContent');

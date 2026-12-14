@@ -5,6 +5,17 @@ import type { HcAgentTarget } from '../agent/targetTypes.js';
 export const HC_AGENT_DRAFT_EVENT = 'hcanvas:agent-task-draft';
 export const HC_AGENT_PROMPT_EVENT = 'hcanvas:agent-prompt';
 
+let agentUiEnabled = false;
+
+/** Connection entry points are paused while the two apps are stabilized separately. */
+export function setHcanvasAgentUiEnabled(value: boolean): void {
+  agentUiEnabled = value;
+}
+
+export function isHcanvasAgentUiEnabled(): boolean {
+  return agentUiEnabled;
+}
+
 export interface HadamardIntegrationStatus {
   supported: boolean;
   installed: boolean;
