@@ -14,6 +14,7 @@ function operationKind(doc: HcDocument, op: HcOp): { action: string; target?: st
     return { action: 'Delete page', target: page?.name, pageId: op.pageId };
   }
   if (op.op === 'reorder_page') return { action: 'Reorder pages' };
+  if (op.op === 'update_doc_notes') return { action: 'Update document notes' };
   const page = doc.pages.find(item => item.id === op.pageId);
   const pageId = op.pageId;
   const block = 'blockId' in op ? page?.blocks?.find(item => item.id === op.blockId) : undefined;

@@ -1495,6 +1495,21 @@ body.page-list-reordering { cursor:grabbing !important; user-select:none; }
 .history-restore-note { color:var(--muted); font-size:8.5px; line-height:1.5; margin:10px 0 2px; }
 .history-tab-hint { margin: 14px 2px 0; font-size: 10px; line-height: 1.5; }
 .workspace-view-surface.history-tab-host { overflow: auto; background: var(--panel); }
+.workspace-view-surface.doc-notes-host { overflow: auto; background: var(--panel); }
+.doc-notes-container { max-width: 900px; margin: 0 auto; padding: 20px 24px; }
+.doc-notes-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.doc-notes-title strong { font-size: 16px; font-weight: 650; }
+.doc-notes-title small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.doc-notes-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.doc-notes-cli-hint { margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.doc-notes-cli-hint p { margin: 0 0 8px; font-size: 11px; color: var(--muted); }
+.doc-notes-cli-cmd { padding: 8px 10px; border-radius: 6px; background: #1e1e2e; color: #a6e3a1; font: 11px/1.5 ui-monospace, Consolas, monospace; overflow-x: auto; white-space: nowrap; }
+.doc-notes-editor-host { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; min-height: 400px; background: #fff; }
+.doc-notes-editor-host .cm-editor { min-height: 400px; font-size: 13px; }
+.doc-notes-editor-host .cm-content { padding: 12px; font-family: Inter, sans-serif; line-height: 1.65; }
+.doc-notes-editor-host .cm-gutters { background: var(--surface-2); border-right: 1px solid var(--border); }
+.doc-notes-editor-host .cm-activeLineGutter { background: var(--accent-soft); }
+.doc-notes-editor-host .cm-activeLine { background: rgba(124, 92, 230, 0.04); }
 .history-tab-detail { width: 100%; max-width: 1120px; margin: 0 auto; padding: 20px 24px 30px; }
 .history-tab-detail .history-detail-head strong { font-size: 16px; }
 .history-tab-detail .history-detail-head small { font-size: 11px; }

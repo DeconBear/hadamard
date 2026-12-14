@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+﻿import { spawn } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
@@ -123,7 +123,7 @@ function openFolderInFileManager(folder: string): Promise<void> {
 function blockLine(block: HcBlock): string {
   const label = blockAgentSummary(block) || '(no label)';
   return '- block ' + block.id + ' [' + block.type + '] ' + String(label).slice(0, 100) +
-    ' at ' + block.x + ',' + block.y + ' ' + block.w + '×' + block.h + ' z=' + block.z;
+    ' at ' + block.x + ',' + block.y + ' ' + block.w + '脳' + block.h + ' z=' + block.z;
 }
 
 function outlineDocument(doc: HcDocument, pageId?: string): string {
@@ -132,7 +132,7 @@ function outlineDocument(doc: HcDocument, pageId?: string): string {
   lines.push('');
   const pages = pageId ? doc.pages.filter(page => page.id === pageId) : doc.pages;
   for (const page of pages) {
-    lines.push('## Page: ' + page.name + ' [' + page.mode + '] ' + page.width + '×' + page.height + ' (id=' + page.id + ')');
+    lines.push('## Page: ' + page.name + ' [' + page.mode + '] ' + page.width + '脳' + page.height + ' (id=' + page.id + ')');
     if (page.notes) lines.push('Notes: ' + page.notes);
     if (page.mode === 'html') {
       const rows = htmlOutline(page.html || '');
@@ -509,6 +509,15 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           json(res, 200, { ok: true, doc: await store.updateTitle(docId, body.title, typeof body.source === 'string' ? body.source : undefined) });
           return;
         }
+
+      }
+      const notesMatch = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/notes$/);
+      if (notesMatch && req.method === 'PATCH') {
+        const docId = notesMatch[1]!;
+        const body = await readBody(req);
+        if (typeof body.notes !== 'string') throw new HcValidationError('notes is required');
+        json(res, 200, { ok: true, doc: await store.updateNotes(docId, body.notes, typeof body.source === 'string' ? body.source : undefined) });
+        return;
       }
       const revisionsMatch = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/revisions$/);
       if (revisionsMatch && req.method === 'GET') {

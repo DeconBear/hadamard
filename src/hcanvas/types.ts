@@ -259,6 +259,8 @@ export interface HcDocument {
   proposals: HcProposal[];
   history: HcHistoryEntry[];
   annotations?: HcAnnotation[];
+  /** Document-level notes / description in Markdown. Agents can read this to understand the document's purpose, conventions and structure. */
+  notes?: string;
 }
 
 export interface HcHtmlPatch {
@@ -276,6 +278,7 @@ export interface HcHtmlPatch {
 }
 
 export type HcOp =
+  | { op: 'update_doc_notes'; notes: string }
   | { op: 'add_page'; page: HcPage; index?: number }
   | { op: 'update_page'; pageId: string; patch: Partial<Pick<HcPage, 'name' | 'mode' | 'width' | 'height' | 'background' | 'html' | 'notes' | 'hidden' | 'extension'>> }
   | { op: 'delete_page'; pageId: string }

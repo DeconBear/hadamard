@@ -344,6 +344,10 @@ export function applyOpsToDocument(doc: HcDocument, ops: HcOp[]): HcDocument {
   const next = clone(doc);
   for (const op of ops) {
     switch (op.op) {
+      case 'update_doc_notes': {
+        next.notes = op.notes;
+        break;
+      }
       case 'add_page': {
         const page = ensurePage(clone(op.page));
         if (next.pages.some(item => item.id === page.id)) throw new HcValidationError('Duplicate page id: ' + page.id);
@@ -838,6 +842,17 @@ export class HcStore {
     return this.withLock(docId, async () => {
       const doc = await this.readDoc(docId);
       doc.title = cleanTitle(title, doc.title);
+      doc.updatedAt = nowIso();
+      await this.saveDocument(doc);
+      this.emit({ type: 'doc.changed', docId, revision: doc.revision, source });
+      return doc;
+    });
+  }
+
+  async updateNotes(docId: string, notes: string, source?: string): Promise<HcDocument> {
+    return this.withLock(docId, async () => {
+      const doc = await this.readDoc(docId);
+      doc.notes = notes;
       doc.updatedAt = nowIso();
       await this.saveDocument(doc);
       this.emit({ type: 'doc.changed', docId, revision: doc.revision, source });

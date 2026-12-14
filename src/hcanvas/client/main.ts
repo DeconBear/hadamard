@@ -65,6 +65,7 @@ import { bindSliderWidget } from './sliderWidget.js';
 import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.js';
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
+import { createDocumentNotesTab } from './documentNotesTab.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { documentCliCommand, pageCliCommand } from '../agent/targetTypes.js';
 import { installHcanvasIntegration, setHcanvasAgentUiEnabled, isHcanvasAgentUiEnabled } from './integration.js'; import { installContentWorkspace } from './contentWorkspace.js';
 import { renderHtmlPageSurface } from './htmlPageReader.js';
@@ -576,6 +577,19 @@ async function initialize(): Promise<void> {
   });
   window.addEventListener('beforeunload', () => { kernelManager?.dispose(); terminalDock?.dispose(); if (state.doc) void syncActive(); });
   if (new URLSearchParams(window.location.search).get('hub') === '1') void openProjectHub();
+  window.addEventListener('hcanvas:open-doc-notes', event => {
+    const detail = (event as CustomEvent<{ docId: string; title: string }>).detail;
+    if (!detail?.docId) return;
+    const tab = createDocumentNotesTab({
+      docId: detail.docId,
+      title: detail.title,
+      request: api,
+      toast,
+      copyText: (text, message) => copyText(text, message),
+      workspace: boot.workspace,
+    });
+    fileBrowser?.openViewTab(tab);
+  });
 }
 const DEFAULT_VECTOR_STROKE = '#1f2430';
 const DEFAULT_VECTOR_STROKE_WIDTH = 2;

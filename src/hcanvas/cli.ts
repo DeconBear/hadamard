@@ -58,6 +58,7 @@ function usage(): string {
     '  hcanvas resolve <query>',
     '  hcanvas docs list [--query <q>] [--recent] [--limit <n>] | create --title <t> [--preset slide|a4|poster|square|canvas|infinite] | delete <doc>',
     '  hcanvas read [doc] [--format outline|layout|lint|html|json|page] [--page <id>] [--block <id>] [--limit <n>]',
+    '  hcanvas notes [doc] [--set <text>] [--pretty]  # read or update document notes (Markdown)',
     '  hcanvas lint [doc] [--page <id>] [--limit <n>]',
     '  hcanvas compose [scene.json|-|--template <name>] [doc] [--title <t>] [--base-revision <n>] [--dry-run]',
     '  hcanvas template list',
@@ -772,6 +773,26 @@ async function dispatch(args: ParsedArgs): Promise<void> {
       warnings: compiled.warnings,
       blockCount: compiled.blockCount,
     }, pretty);
+    return;
+  }
+
+  if (command === 'notes') {
+    const docId = await resolveDoc(conn, args, args.positionals[1]);
+    const setText = flagString(args, 'set');
+    if (setText !== undefined) {
+      const result = await request(conn, '/api/docs/' + docId + '/notes', {
+        method: 'PATCH',
+        body: JSON.stringify({ notes: setText }),
+      });
+      print(result, pretty);
+      return;
+    }
+    const result = await request<{ doc: { notes?: string } }>(conn, '/api/docs/' + docId);
+    if (pretty) {
+      console.log(result.doc.notes || '(no notes)');
+    } else {
+      print({ notes: result.doc.notes || '' }, pretty);
+    }
     return;
   }
 

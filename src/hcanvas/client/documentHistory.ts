@@ -11,6 +11,7 @@ function findPageInDoc(doc: HcDocument, pageId: string): HcPage | undefined {
 
 function inverseOfOp(doc: HcDocument, op: HcOp): HcOp | null {
   switch (op.op) {
+    case 'update_doc_notes': return { op: 'update_doc_notes', notes: doc.notes || '' };
     case 'add_page': return { op: 'delete_page', pageId: op.page.id };
     case 'delete_page': {
       const index = doc.pages.findIndex(page => page.id === op.pageId);
@@ -78,7 +79,9 @@ function inverseOfOp(doc: HcDocument, op: HcOp): HcOp | null {
 }
 
 export function applyOpLocally(doc: HcDocument, op: HcOp): void {
-  if (op.op === 'add_page') {
+  if (op.op === 'update_doc_notes') {
+    doc.notes = op.notes;
+  } else if (op.op === 'add_page') {
     const index = op.index === undefined ? doc.pages.length : op.index;
     doc.pages.splice(index, 0, cloneJson(op.page));
   } else if (op.op === 'delete_page') {

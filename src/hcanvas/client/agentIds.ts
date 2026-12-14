@@ -44,11 +44,15 @@ export function canvasAgentIdMenuActions(docIds: string[], copy: CopyAgentId, wo
 export function agentIdsMarkup(target: HcAgentTarget): string {
   return '<section class="inspector-section agent-id-section"><details class="agent-target-disclosure"><summary><span>' + esc(translatePhrase('Agent target')) + '</span><small>' + esc(target.document.title + ' / ' + target.page.title) + '</small></summary>' +
     '<div class="agent-target-disclosure-body"><div class="agent-target-meta">' + esc('revision ' + target.revision + (target.stale ? ' · stale' : '')) + '</div>' +
-    '<div class="agent-target-actions"><button type="button" class="btn tiny" id="copyAgentDocCliBtn">' + esc(translatePhrase('Copy document CLI')) + '</button><button type="button" class="btn tiny primary" id="copyAgentPageCliBtn">' + esc(translatePhrase('Copy page CLI')) + '</button></div>' +
+    '<div class="agent-target-actions"><button type="button" class="btn tiny" id="copyAgentDocCliBtn">' + esc(translatePhrase('Copy document CLI')) + '</button><button type="button" class="btn tiny primary" id="copyAgentPageCliBtn">' + esc(translatePhrase('Copy page CLI')) + '</button><button type="button" class="btn tiny" id="openDocNotesBtn" title="' + esc(translatePhrase('Open document notes')) + '">' + esc(translatePhrase('Document notes')) + '</button></div>' +
     '<p class="muted">' + esc(translatePhrase('Paste a command into your agent. It reads this document or page through the local hcanvas CLI.')) + '</p></div></details></section>';
 }
 
 export function bindAgentIdButtons(root: HTMLElement, target: HcAgentTarget, copy: CopyAgentId, workspace?: string): void {
   root.querySelector<HTMLButtonElement>('#copyAgentDocCliBtn')?.addEventListener('click', () => copy(documentCliCommand(target.document.id, { workspace }), copiedMessage('document')));
   root.querySelector<HTMLButtonElement>('#copyAgentPageCliBtn')?.addEventListener('click', () => copy(pageCliCommand(target.document.id, target.page.id, { workspace }), copiedMessage('page')));
+  root.querySelector<HTMLButtonElement>('#openDocNotesBtn')?.addEventListener('click', () => {
+    const event = new CustomEvent('hcanvas:open-doc-notes', { detail: { docId: target.document.id, title: target.document.title } });
+    window.dispatchEvent(event);
+  });
 }
