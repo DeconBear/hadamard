@@ -159,6 +159,7 @@ If another window, the CLI or an Agent deletes an open page, file or document, H
 - **Delete projects** — project cards have a delete action. You must type the full project name to confirm; confirming closes that project's window/server, permanently deletes every file in the project folder (canvas data, history and ordinary files) and removes it from the list. If deletion fails, the registry entry is kept and the error is shown.
 - **Revision diffs in tabs** — the history list stays in the right sidebar. Clicking a revision opens a workspace tab with the read-only preview, This edit / Vs current comparison and restore action instead of squeezing the diff into the sidebar.
 - **Three-hour tab cache** — switching tabs no longer reloads documents or remounts PDF, file and Notebook viewers. Scroll position, PDF viewer state, editor state and canvas zoom/pan are preserved. A tab reloads only after it has been inactive for more than three hours; dirty file tabs are never discarded by cache expiry. The top bar Refresh still reloads the active file or viewer immediately.
+- **Finer wheel zoom** — each mouse-wheel notch makes a much smaller pointer-anchored zoom change and the canvas eases toward the target instead of jumping in one step. Trackpad / Ctrl/Cmd-wheel pinch uses the same eased path with a separately tuned step size.
 
 
 ## What's new in 0.1.27 — Hadamard interoperability

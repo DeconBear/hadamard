@@ -13,13 +13,15 @@
 - Revision previews and diffs now open in regular workspace tabs with a full-width preview, This edit / Vs current comparison, page selector and restore action; the right sidebar keeps the revision list and search.
 - File, custom viewer, PDF, Notebook and canvas page tabs keep their live DOM/state while hidden. Switching tabs preserves scroll position, PDF viewer state, editor state and canvas zoom/pan, and does not refetch documents. A clean tab reloads only after it has been inactive for more than three hours; dirty file tabs are never discarded by cache expiry.
 - History revision tabs use the same tab cache and restore without stealing focus from the open tab.
+- Canvas mouse-wheel zoom now uses a much smaller pointer-anchored step per notch and eases toward the target over consecutive animation frames instead of snapping one large jump. Trackpad/Ctrl-wheel pinch uses the same eased path with a separately tuned step size.
 
 ### Verification
 
 - Hcanvas browser E2E: 131/131.
 - Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
 - Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
-- Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload.
+- Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload; also verifies wheel zoom easing (55% → 54% → 53% → 52% for one notch).
+- Wheel-zoom unit tests: 6/6.
 - Project deletion unit tests: 6/6.
 
 ## v0.1.27 - 2026-12-12

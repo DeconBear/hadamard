@@ -106,6 +106,37 @@ async function main() {
     if (window.__originalDateNow) Date.now = window.__originalDateNow;
     delete window.__originalDateNow;
   });
+
+  // Wheel zoom should be a small, eased step instead of one abrupt jump.
+  const wheelSamples = await page.evaluate(() => new Promise(resolve => {
+    const viewport = document.getElementById('viewport');
+    const zoomLabel = document.getElementById('zoomReset');
+    const read = () => parseFloat(zoomLabel?.textContent || '0');
+    const before = read();
+    const rect = viewport.getBoundingClientRect();
+    viewport.dispatchEvent(new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      deltaMode: 0,
+      deltaX: 0,
+      deltaY: 100,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    }));
+    const samples = [before];
+    const started = performance.now();
+    const tick = () => {
+      samples.push(read());
+      if (performance.now() - started < 450) requestAnimationFrame(tick);
+      else resolve(samples);
+    };
+    requestAnimationFrame(tick);
+  }));
+  const wheelBefore = wheelSamples[0];
+  const wheelAfter = wheelSamples[wheelSamples.length - 1];
+  assert('One wheel notch makes a small zoom change', wheelBefore > 0 && Math.abs(wheelAfter - wheelBefore) >= 1 && Math.abs(wheelAfter - wheelBefore) <= 8, String(wheelBefore) + '% -> ' + String(wheelAfter) + '%');
+  const eased = wheelSamples.slice(1, -1).some(value => value !== wheelBefore && value !== wheelAfter);
+  assert('Mouse wheel zoom eases through intermediate frames', eased, wheelSamples.join(','));
   assert('No browser page errors', errors.length === 0, errors.join('; '));
   console.log('Hcanvas canvas-tab cache E2E passed');
 }

@@ -1258,7 +1258,7 @@ function bindStaticActions(): void {
   installCanvasWheel(viewport, () => ({
     mode: activePage()?.mode || '',
     pan: (deltaX, deltaY) => { state.panX += deltaX; state.panY += deltaY; scheduleStageTransform(); },
-    zoomAt: (factor, clientX, clientY) => setZoomAt(factor, clientX, clientY),
+    zoomAt: (factor, clientX, clientY) => smoothWheelZoom(factor, clientX, clientY),
   }), '.extension-page-surface, .workspace-view-surface, .file-surface, .workspace-no-tabs, .extension-page-surface, .html-page-surface, .tool-rail, .selection-toolbar, .zoom-controls, .editing-banner, .infinite-badge, .block-toolbar, .agent-cursor, .hc-node-handle, .hc-rotate-handle');
   viewport.addEventListener('pointerdown', event => {
     if (event.button !== 0 || state.tool !== 'eraser') return;
@@ -1980,8 +1980,25 @@ function applyStageTransform(): void {
     viewport.style.backgroundPosition = state.panX + 'px ' + state.panY + 'px';
   }
 }
-function setZoomAt(next: number, clientX?: number, clientY?: number): void {
-  const target = Math.max(0.1, Math.min(3, next));
+const MIN_CANVAS_ZOOM = 0.1;
+const MAX_CANVAS_ZOOM = 3;
+const WHEEL_ZOOM_TAU_MS = 48;
+let wheelZoomTarget: number | null = null;
+let wheelZoomAnchor: { clientX: number; clientY: number } | null = null;
+let wheelZoomFrame = 0;
+let wheelZoomLastTime = 0;
+let wheelZoomLastApplied: number | null = null;
+
+function cancelWheelZoom(): void {
+  if (wheelZoomFrame) cancelAnimationFrame(wheelZoomFrame);
+  wheelZoomFrame = 0;
+  wheelZoomTarget = null;
+  wheelZoomAnchor = null;
+  wheelZoomLastApplied = null;
+}
+
+function applyZoomAt(next: number, clientX?: number, clientY?: number): void {
+  const target = Math.max(MIN_CANVAS_ZOOM, Math.min(MAX_CANVAS_ZOOM, next));
   if (clientX === undefined || clientY === undefined) {
     state.zoom = target;
     scheduleStageTransform();
@@ -1997,11 +2014,54 @@ function setZoomAt(next: number, clientX?: number, clientY?: number): void {
   state.panY = localY - worldY * target;
   scheduleStageTransform();
 }
+
+function stepWheelZoom(now: number): void {
+  wheelZoomFrame = 0;
+  const target = wheelZoomTarget;
+  const anchor = wheelZoomAnchor;
+  if (target === null || !anchor) return;
+  if (wheelZoomLastApplied !== null && Math.abs(state.zoom - wheelZoomLastApplied) > 0.00001) {
+    cancelWheelZoom();
+    return;
+  }
+  const elapsed = Math.max(1, Math.min(50, now - wheelZoomLastTime));
+  wheelZoomLastTime = now;
+  const remaining = target - state.zoom;
+  if (Math.abs(remaining) <= 0.00025) {
+    applyZoomAt(target, anchor.clientX, anchor.clientY);
+    wheelZoomLastApplied = state.zoom;
+    wheelZoomTarget = null;
+    wheelZoomAnchor = null;
+    return;
+  }
+  applyZoomAt(state.zoom + remaining * (1 - Math.exp(-elapsed / WHEEL_ZOOM_TAU_MS)), anchor.clientX, anchor.clientY);
+  wheelZoomLastApplied = state.zoom;
+  wheelZoomFrame = requestAnimationFrame(stepWheelZoom);
+}
+
+/** Ease pointer-anchored wheel zoom instead of snapping one large step per event. */
+function smoothWheelZoom(factor: number, clientX: number, clientY: number): void {
+  if (wheelZoomLastApplied !== null && Math.abs(state.zoom - wheelZoomLastApplied) > 0.00001) cancelWheelZoom();
+  const base = wheelZoomTarget ?? state.zoom;
+  wheelZoomTarget = Math.max(MIN_CANVAS_ZOOM, Math.min(MAX_CANVAS_ZOOM, base * factor));
+  wheelZoomAnchor = { clientX, clientY };
+  if (!wheelZoomFrame) {
+    wheelZoomLastApplied = state.zoom;
+    wheelZoomLastTime = performance.now();
+    wheelZoomFrame = requestAnimationFrame(stepWheelZoom);
+  }
+}
+
+function setZoomAt(next: number, clientX?: number, clientY?: number): void {
+  cancelWheelZoom();
+  applyZoomAt(next, clientX, clientY);
+}
 function setZoom(next: number): void {
   const rect = el('viewport').getBoundingClientRect();
   setZoomAt(next, rect.left + rect.width / 2, rect.top + rect.height / 2);
 }
 function fitPage(): void {
+  cancelWheelZoom();
   const page = activePage();
   if (!page) return;
   const viewport = el('viewport').getBoundingClientRect();
@@ -2032,6 +2092,7 @@ function fitPage(): void {
   applyStageTransform();
 }
 function renderArtboard(): void {
+  cancelWheelZoom();
   htmlSelectionEditor.hide();
   const artboard = el('artboard'), viewport = el('viewport');
   const page = activePage();
@@ -2211,7 +2272,7 @@ window.addEventListener('message', event => {
     handleBlockWheelMessage(data, {
       mode: activePage()?.mode || '',
       pan: (deltaX, deltaY) => { state.panX += deltaX; state.panY += deltaY; scheduleStageTransform(); },
-      zoomAt: (factor, clientX, clientY) => setZoomAt(factor, clientX, clientY),
+      zoomAt: (factor, clientX, clientY) => smoothWheelZoom(factor, clientX, clientY),
     });
     return;
   }
