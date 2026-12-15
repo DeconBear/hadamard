@@ -308,6 +308,7 @@
     "test:hcanvas:rich-blocks:e2e": "node scripts/verify-hcanvas-rich-blocks-e2e.mjs",
     "test:hcanvas:editor-continuation:e2e": "node scripts/verify-hcanvas-editor-continuation-e2e.mjs",
     "test:hcanvas:wrap:e2e": "node scripts/verify-hcanvas-wrap-e2e.mjs",
+    "test:hcanvas:jobs:e2e": "node scripts/verify-hcanvas-jobs-e2e.mjs",
     "test:hcanvas:delete-tabs:e2e": "node scripts/verify-hcanvas-delete-open-tabs-e2e.mjs",
     "test:hcanvas:delete-kernel:e2e": "node scripts/verify-hcanvas-delete-kernel-e2e.mjs",
     "test:hcanvas:refresh:e2e": "node scripts/verify-hcanvas-refresh-e2e.mjs",

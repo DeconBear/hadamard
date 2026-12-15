@@ -56,6 +56,7 @@ function descriptor(pathname: string, method: string, url: URL, workspace: strin
   if (pathname.startsWith('/api/masters')) return { action: method === 'GET' ? 'master.list' : 'master.write', target, safeArgs };
   if (pathname.startsWith('/api/sessions')) return { action: method === 'GET' ? 'session.list' : 'session.write', target, safeArgs };
   if (pathname.startsWith('/api/assets')) return { action: method === 'GET' ? 'asset.list' : 'asset.write', target, safeArgs };
+  if (pathname.startsWith('/api/jobs')) return { action: method === 'GET' ? 'job.read' : pathname.endsWith('/run') ? 'job.run' : pathname.endsWith('/toggle') ? 'job.toggle' : method === 'DELETE' ? 'job.delete' : 'job.create', target, safeArgs };
   if (pathname === '/api/agent/windows') return { action: 'agent.windows', target, safeArgs };
   if (pathname === '/api/agent/requests') return { action: method === 'GET' ? 'agent.requests' : 'agent.request', target, safeArgs };
   if (pathname.startsWith('/api/agent/tasks')) return { action: method === 'GET' ? 'agent.task.read' : 'agent.task.write', target, safeArgs };

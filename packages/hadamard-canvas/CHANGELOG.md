@@ -46,6 +46,12 @@
 - The canvas Project button now opens the project manager in a separate Electron window through hcanvas:open-project-hub, without navigating or closing the current canvas. The browser fallback opens ?hub=1 in a new tab.
 - Project cards continue to open/focus their project canvas in a separate window. Window/service ownership handles shared workspaces so closing one surface does not shut down another surface still using the same server.
 
+### Background HTTP automation
+
+- Add persistent scheduled jobs while Hcanvas is running. Jobs restore on service start, execute missed schedules once, prevent overlap, reject redirects, cap response size/time, and stop cleanly with the server. Windows logon autostart is not included.
+- Notebook's Jobs dialog creates text/JSON HTTP tasks with optional JSONPath, target document/page, append-on-change or deterministic marker replacement, enable/disable, run-now, delete and recent run history. Add hcanvas jobs list/add/run/enable/disable/delete for CLI and Agent automation.
+- Content hashes suppress no-op revisions. External HTML is escaped before Markdown output, private network URLs require an explicit allowPrivate opt-in, and all writes use revision-checked HcStore operations.
+
 ### Verification
 
 - Hcanvas browser E2E: 131/131.
@@ -54,6 +60,7 @@
 - Editor continuation E2E: 20 checks covering local image/file/video uploads, asset MIME/reload, custom-template save/reuse, enhanced-table row/column/filter/sort operations, and Notebook upload/table editing.
 - Word-wrap E2E: CSV, Markdown and Notebook toggles, icon-only controls, persistence, reload restoration and no-page-error checks; wrap unit tests: 3/3.
 - Independent-window desktop E2E: separate project window creation, no Back to canvas button, unchanged original canvas, and canvas usability after closing the project window. Project-hub registry E2E and full Hcanvas E2E: 131/131.
+- Background-job scheduler unit tests: 9/9; changing-site E2E covers Notebook creation, CLI listing, no-op deduplication, changed-content revisions, run history, disable, and automatic scheduled Markdown writes.
 - Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
 - Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
 - Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload; also verifies wheel zoom easing (55% → 54% → 53% → 52% for one notch).

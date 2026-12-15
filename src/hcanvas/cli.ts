@@ -63,6 +63,7 @@ function usage(): string {
     '  hcanvas compose [scene.json|-|--template <name>] [doc] [--title <t>] [--base-revision <n>] [--dry-run]',
     '  hcanvas template list',
     '  hcanvas assets list | upload <file> [--name <name>] | delete <assetId>',
+    '  hcanvas jobs list | add --url <url> --doc <docId> --page <pageId> [--name <name>] [--format text|json] [--json-path <path>] [--interval <seconds>] [--mode append|replace] [--allow-private] | run <jobId> | enable <jobId> | disable <jobId> | delete <jobId>',
     '  hcanvas schema [scene|ops|layout]',
     '  hcanvas apply [doc] --ops-file <file|-> --base-revision <n> [--actor <name>] [--dry-run] [--compact] [--idempotency-key <key>]',
     '  hcanvas propose [doc] --ops-file <file|-> --base-revision <n> --intent <text>',
@@ -856,6 +857,43 @@ async function dispatch(args: ParsedArgs): Promise<void> {
       method: 'POST', body: JSON.stringify({ actor }),
     }), pretty);
     return;
+  }
+  if (command === 'jobs') {
+    if (!sub || sub === 'list') {
+      print(await request(conn, '/api/jobs'), pretty);
+      return;
+    }
+    if (sub === 'add') {
+      const url = flagString(args, 'url');
+      const docId = flagString(args, 'doc');
+      const pageId = flagString(args, 'page');
+      if (!url || !docId || !pageId) throw new Error('jobs add requires --url <url> --doc <docId> --page <pageId>');
+      const format = flagString(args, 'format') === 'json' ? 'json' : 'text';
+      const jsonPath = flagString(args, 'json-path');
+      const intervalSeconds = Number(flagString(args, 'interval') || 60);
+      const mode = flagString(args, 'mode') === 'replace' ? 'replace' : 'append';
+      const name = flagString(args, 'name') || 'HTTP job';
+      print(await request(conn, '/api/jobs', {
+        method: 'POST',
+        body: JSON.stringify({ name, url, format, ...(jsonPath ? { jsonPath } : {}), intervalSeconds, allowPrivate: flagBool(args, 'allow-private'), target: { docId, pageId, mode } }),
+      }), pretty);
+      return;
+    }
+    const jobId = args.positionals[2];
+    if (!jobId || !jobId.startsWith('job_')) throw new Error('job id is required (job_...)');
+    if (sub === 'run') {
+      print(await request(conn, '/api/jobs/' + jobId + '/run', { method: 'POST', body: '{}' }), pretty);
+      return;
+    }
+    if (sub === 'enable' || sub === 'disable') {
+      print(await request(conn, '/api/jobs/' + jobId + '/toggle', { method: 'POST', body: JSON.stringify({ enabled: sub === 'enable' }) }), pretty);
+      return;
+    }
+    if (sub === 'delete') {
+      print(await request(conn, '/api/jobs/' + jobId, { method: 'DELETE' }), pretty);
+      return;
+    }
+    throw new Error('Unknown jobs command: ' + sub);
   }
   if (command === 'annotations') {
     const docId = await resolveDoc(conn, args, args.positionals.filter((value, index) => index > 1 && value.startsWith('doc_'))[0]);

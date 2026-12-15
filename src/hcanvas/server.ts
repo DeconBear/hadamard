@@ -21,6 +21,7 @@ import { installPluginManifest, listGallerySamples, uninstallProjectPlugin } fro
 import { blockAgentSummary } from './builtinBlocks.js';
 import { createPluginScaffold } from './pluginScaffold.js';
 import { validatePluginManifest } from './pluginManifest.js';
+import { HcJobManager } from './jobs.js';
 import { listProjects, setProjectFavorite } from './projectRegistry.js';
 import { HcFileConflictError, HcFileService } from './fileWorkspace.js';
 import { HcAssetService } from './assets.js';
@@ -227,6 +228,8 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   await agentTasks.recover();
   const assets = new HcAssetService(options.workspace);
   await assets.init();
+  const jobs = new HcJobManager({ store, workspace: options.workspace });
+  await jobs.start();
   const contentRoutes = await createContentRoutes({ store, files, content, json, readBody });
   const extensionHost = createExtensionHost({
     workspace: options.workspace,
@@ -678,6 +681,46 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         json(res, 200, { ok: true, ...await store.deleteAnnotation(match[1]!, match[2]!) });
         return;
       }
+      if (pathname === '/api/jobs') {
+        if (req.method === 'GET') {
+          json(res, 200, { ok: true, jobs: jobs.list(), history: jobs.history(url.searchParams.get('jobId') || undefined) });
+          return;
+        }
+        if (req.method === 'POST') {
+          const body = await readBody(req);
+          const target = body.target as { docId?: unknown; pageId?: unknown; mode?: unknown } | undefined;
+          if (!target || typeof target.docId !== 'string' || typeof target.pageId !== 'string') throw new HcValidationError('target.docId and target.pageId are required');
+          const job = await jobs.create({
+            name: typeof body.name === 'string' && body.name.trim() ? body.name.trim() : 'HTTP job',
+            url: String(body.url || ''),
+            format: body.format === 'json' ? 'json' : 'text',
+            ...(typeof body.jsonPath === 'string' && body.jsonPath.trim() ? { jsonPath: body.jsonPath.trim() } : {}),
+            intervalSeconds: Number(body.intervalSeconds) || 60,
+            allowPrivate: body.allowPrivate === true,
+            enabled: body.enabled !== false,
+            target: { docId: target.docId, pageId: target.pageId, mode: target.mode === 'replace' ? 'replace' : 'append' },
+          });
+          json(res, 201, { ok: true, job });
+          return;
+        }
+      }
+      const jobRunMatch = pathname.match(new RegExp('^/api/jobs/(job_[A-Za-z0-9]+)/run$'));
+      if (jobRunMatch && req.method === 'POST') {
+        json(res, 200, { ok: true, run: await jobs.runNow(jobRunMatch[1]!) });
+        return;
+      }
+      const jobToggleMatch = pathname.match(new RegExp('^/api/jobs/(job_[A-Za-z0-9]+)/toggle$'));
+      if (jobToggleMatch && req.method === 'POST') {
+        const body = await readBody(req);
+        json(res, 200, { ok: true, job: await jobs.setEnabled(jobToggleMatch[1]!, body.enabled !== false) });
+        return;
+      }
+      const jobDeleteMatch = pathname.match(new RegExp('^/api/jobs/(job_[A-Za-z0-9]+)$'));
+      if (jobDeleteMatch && req.method === 'DELETE') {
+        await jobs.remove(jobDeleteMatch[1]!);
+        json(res, 200, { ok: true });
+        return;
+      }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals$/);
       if (match) {
         const docId = match[1]!;
@@ -1063,6 +1106,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (closePromise) return closePromise;
       closePromise = (async () => {
         try {
+          jobs.stop();
           await agentTasks.close();
           agentRequests.close();
           await extensionHost.close();

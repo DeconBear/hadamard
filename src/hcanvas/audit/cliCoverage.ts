@@ -10,6 +10,7 @@ export const HCANVAS_CLI_COMMAND_COVERAGE: readonly HcCliCommandCoverage[] = [
   { command: 'context', transport: 'service', actions: ['context.read'], mutates: false },
   { command: 'agent', transport: 'service', actions: ['agent.windows', 'agent.tree', 'agent.run', 'agent.task.read', 'agent.task.cancel'], mutates: true },
   { command: 'assets', transport: 'service', actions: ['asset.list', 'asset.upload', 'asset.delete'], mutates: true },
+  { command: 'jobs', transport: 'service', actions: ['job.read', 'job.create', 'job.run', 'job.toggle', 'job.delete'], mutates: true },
   { command: 'resolve', transport: 'service', actions: ['document.resolve'], mutates: false },
   { command: 'docs', transport: 'service', actions: ['document.list', 'document.create', 'document.delete'], mutates: true },
   { command: 'read', transport: 'service', actions: ['document.read'], mutates: false },
