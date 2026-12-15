@@ -1277,6 +1277,10 @@ body.workspace-view-mode #viewport { background:#f4f2ec; }
 
 /* VSCode-like file editing chrome. */
 .file-surface-actions { align-items:center; }
+.hc-wrap-toggle { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; font-family:ui-monospace,monospace; line-height:1; }
+.file-surface-actions .hc-wrap-toggle { width:24px; height:24px; padding:0; border:1px solid var(--border); border-radius:5px; background:var(--surface-2); color:var(--muted); font-size:14px; }
+.hc-wrap-toggle.is-active { color:#6d5bd0; background:#eee8fb; border-color:#cbb9ea; }
+.nb-code .nb-cell-head .hc-wrap-toggle.is-active { color:#d7c5ff; background:#2d2641; border-color:#55467a; }
 .file-zoom-group { display:inline-flex; align-items:center; gap:2px; margin-right:4px; padding:1px 3px; border:1px solid var(--border); border-radius:6px; background:var(--surface-2); }
 .file-zoom-btn { border:0; background:transparent; color:var(--muted); width:18px; height:18px; padding:0; border-radius:4px; cursor:pointer; font:600 11px/1 Inter,sans-serif; }
 .file-zoom-btn:hover { background:var(--accent-soft); color:var(--accent); }

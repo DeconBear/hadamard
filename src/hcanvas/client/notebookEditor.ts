@@ -1,5 +1,7 @@
-import type { EditorView } from 'codemirror';
-import { Transaction } from '@codemirror/state';
+import { EditorView } from 'codemirror';
+import { Compartment, Transaction } from '@codemirror/state';
+import { getLanguage } from './i18n.js';
+import { readWrapPreference, syncWrapButton, wrapStorageKey, writeWrapPreference } from './wrapPreference.js';
 import { renderStoredOutputsHtml } from '../execOutputs.js';
 import type { ComputationLanguage } from '../notebook/latexCompute.js';
 import { affectedCellIds } from '../notebook/cellDependencies.js';
@@ -69,6 +71,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   const kernels = options.kernels;
   const kernelChoices = options.getKernelChoices?.() || [...kernels];
   const editors = new Map<string, EditorView>();
+  const wrapCompartments = new Map<string, Compartment>();
   const markdownRevisions = new Map<string, number>();
   const undoHistory = new NotebookUndoHistory(20);
   const consumedTaskIds = new Set<string>();
@@ -732,6 +735,8 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
             toggle.setAttribute('aria-expanded', String(!cell.hideCode));
             toggle.setAttribute('aria-label', cell.hideCode ? 'Expand code' : 'Collapse code');
           }
+          const wrapButton = section.querySelector<HTMLElement>('[data-nb-wrap-code]');
+          if (wrapButton) syncWrapButton(wrapButton, readWrapPreference(wrapStorageKey('notebook-cell', cell.id), true), getLanguage());
         } else if (forceMarkdown || section.dataset.nbRenderedSource !== cell.source) {
           const view = section.querySelector<HTMLElement>('[data-nb-markdown-view]');
           if (view) {
@@ -755,8 +760,11 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
         const container = section.querySelector<HTMLElement>('[data-nb-code]');
         if (!container) return;
         const kernel = cellKernel(data, kernels, cell);
+        const wrapCompartment = new Compartment();
+        wrapCompartments.set(cell.id, wrapCompartment);
         editor = mountNotebookCodeEditor({
           parent: container, source: cell.source, language: kernel?.language || cell.language || 'text', readOnly: cell.executable === false,
+          wordWrap: readWrapPreference(wrapStorageKey('notebook-cell', cell.id), true), wrapCompartment,
           onChange: source => {
             if (syncingEditor) return;
             beginCellChange(cell.id);
@@ -809,7 +817,16 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
   cellsHost.addEventListener('click', event => {
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>('button');
     if (!button) return;
-    if (button.dataset.nbRun) {
+    if (button.dataset.nbWrapCode) {
+      const id = button.dataset.nbWrapCode;
+      const key = wrapStorageKey('notebook-cell', id);
+      const wrapped = !readWrapPreference(key, true);
+      writeWrapPreference(key, wrapped);
+      const compartment = wrapCompartments.get(id);
+      const editor = editors.get(id);
+      if (compartment && editor) editor.dispatch({ effects: compartment.reconfigure(wrapped ? EditorView.lineWrapping : []) });
+      syncWrapButton(button, wrapped, getLanguage());
+    } else if (button.dataset.nbRun) {
       const cell = data.cells.find(item => item.id === button.dataset.nbRun);
       if (cell) void runCell(cell);
     } else if (button.dataset.nbAddCanvas) options.onAddToCanvas?.(button.dataset.nbAddCanvas);

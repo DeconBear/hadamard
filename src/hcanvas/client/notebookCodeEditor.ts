@@ -1,4 +1,4 @@
-import { EditorState, Prec, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import { basicSetup, EditorView } from 'codemirror';
 import { hoverTooltip, keymap } from '@codemirror/view';
 import { autocompletion } from '@codemirror/autocomplete';
@@ -23,6 +23,8 @@ export interface NotebookCodeEditorOptions {
   onEscape(): void;
   onFocus?(): void;
   onBlur?(): void;
+  wordWrap?: boolean;
+  wrapCompartment?: Compartment;
   complete?(source: string, position: number): Promise<{ matches: string[]; cursorStart: number; cursorEnd: number } | null>;
   inspect?(source: string, position: number): Promise<{ name?: string; signature?: string; documentation?: string } | null>;
 }
@@ -40,7 +42,7 @@ export function mountNotebookCodeEditor(options: NotebookCodeEditorOptions): Edi
   const extensions: Extension[] = [
     basicSetup,
     oneDark,
-    EditorView.lineWrapping,
+    options.wrapCompartment ? options.wrapCompartment.of(options.wordWrap === false ? [] : EditorView.lineWrapping) : EditorView.lineWrapping,
     languageSupport(options.language),
     EditorState.readOnly.of(options.readOnly === true),
     EditorView.editable.of(options.readOnly !== true),

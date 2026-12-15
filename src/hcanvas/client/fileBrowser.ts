@@ -1,5 +1,5 @@
 import { basicSetup, EditorView } from 'codemirror';
-import { EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { completeFromList } from '@codemirror/autocomplete';
 import { tabCompletionKeymap } from './completionKeys.js';
@@ -34,6 +34,8 @@ import { showFileConflictBanner } from './fileConflictUi.js';
 import { fileConflictFromError, writeFileWithVersion } from './fileSaveVersion.js';
 import { WorkspaceViewLifecycle } from './workspaceViewLifecycle.js';
 import { openTabContextMenu } from './tabContextMenu.js';
+import { getLanguage } from './i18n.js';
+import { readWrapPreference, syncWrapButton, wrapStorageKey, writeWrapPreference } from './wrapPreference.js';
 
 interface FileRoot { id: string; name: string; path: string; }
 interface FileEntry { name: string; path: string; type: 'file' | 'directory'; ext?: string; size?: number; }
@@ -62,6 +64,8 @@ interface FileTab {
   /** The backing file disappeared on disk; never repeatedly toast for it. */
   missing?: boolean;
   fontSize: number;
+  wordWrap: boolean;
+  wrapCompartment?: Compartment;
   editor?: EditorView;
 }
 
@@ -844,7 +848,8 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   }
 
   function editorExtensions(tab: FileTab, editable: boolean): Extension[] {
-    const extensions: Extension[] = [basicSetup, EditorView.lineWrapping, oneDark, EditorView.editable.of(editable), EditorState.readOnly.of(!editable), tabCompletionKeymap()];
+    if (!tab.wrapCompartment) tab.wrapCompartment = new Compartment();
+    const extensions: Extension[] = [basicSetup, tab.wrapCompartment.of(tab.wordWrap ? EditorView.lineWrapping : []), oneDark, EditorView.editable.of(editable), EditorState.readOnly.of(!editable), tabCompletionKeymap()];
     const language = languageExtension(tab.language, tab.path);
     if (language) extensions.push(language);
     const completion = completionExtension(tab.language);
@@ -947,9 +952,12 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     const richEditing = isMarkdown && tab.mode === 'view';
     const toggle = canToggle ? '<button type="button" class="btn tiny" data-file-action="toggle">' + (tab.mode === 'edit' ? 'Preview' : 'Source') + '</button>' : '';
     const zoom = editorActive ? '<span class="file-zoom-group" title="Ctrl/Cmd + wheel to zoom"><button type="button" class="file-zoom-btn" data-file-action="zoom-out">−</button><span class="file-zoom-value" data-file-zoom>' + Math.round(tab.fontSize / 13 * 100) + '%</span><button type="button" class="file-zoom-btn" data-file-action="zoom-in">+</button></span>' : '';
+    const wrap = editorActive ? '<button type="button" class="icon-btn hc-wrap-toggle" data-file-action="wrap">↵</button>' : '';
     const history = editorActive ? '<button type="button" class="btn tiny" data-file-action="undo" title="Undo (Ctrl/Cmd+Z)">Undo</button><button type="button" class="btn tiny" data-file-action="redo" title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>' : '';
     const saveStatus = tab.oversized ? '<span class="file-save-status" data-file-save-status>Preview only · ' + escapeHtml(formatBytes(tab.size)) + '</span>' : editorActive || richEditing ? '<span class="file-save-status" data-file-save-status>Auto-save on</span>' : '';
-    surface.innerHTML = '<div class="file-surface-head"><div class="file-surface-title"><span class="file-type">' + escapeHtml(iconFor(tab.name)) + '</span><div><strong>' + escapeHtml(tab.name) + '</strong><small>' + escapeHtml(tab.language) + ' · ' + escapeHtml(tab.path) + '</small></div></div><div class="file-surface-actions">' + saveStatus + zoom + toggle + history + '<button type="button" class="btn tiny" data-file-action="close">Close</button></div></div><div class="file-surface-body"></div>';
+    surface.innerHTML = '<div class="file-surface-head"><div class="file-surface-title"><span class="file-type">' + escapeHtml(iconFor(tab.name)) + '</span><div><strong>' + escapeHtml(tab.name) + '</strong><small>' + escapeHtml(tab.language) + ' · ' + escapeHtml(tab.path) + '</small></div></div><div class="file-surface-actions">' + saveStatus + zoom + wrap + toggle + history + '<button type="button" class="btn tiny" data-file-action="close">Close</button></div></div><div class="file-surface-body"></div>';
+    const wrapButton = surface.querySelector<HTMLElement>('[data-file-action="wrap"]');
+    if (wrapButton) syncWrapButton(wrapButton, tab.wordWrap, getLanguage());
     const surfaceElement = surface;
     options.viewport.appendChild(surface);
     fileSurfaces.set(tab.id, { element: surfaceElement, lastActiveAt: Date.now() });
@@ -965,6 +973,13 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     });
     surface.querySelector('[data-file-action="undo"]')?.addEventListener('click', () => { if (tab.editor) { undo(tab.editor); tab.editor.focus(); } });
     surface.querySelector('[data-file-action="redo"]')?.addEventListener('click', () => { if (tab.editor) { redo(tab.editor); tab.editor.focus(); } });
+    surface.querySelector('[data-file-action="wrap"]')?.addEventListener('click', () => {
+      tab.wordWrap = !tab.wordWrap;
+      writeWrapPreference(wrapStorageKey('file', tab.rootId + ':' + tab.path), tab.wordWrap);
+      if (tab.editor && tab.wrapCompartment) tab.editor.dispatch({ effects: tab.wrapCompartment.reconfigure(tab.wordWrap ? EditorView.lineWrapping : []) });
+      if (wrapButton) syncWrapButton(wrapButton, tab.wordWrap, getLanguage());
+      tab.editor?.focus();
+    });
     surface.querySelector('[data-file-action="zoom-out"]')?.addEventListener('click', () => setEditorZoom(tab, tab.fontSize - 1));
     surface.querySelector('[data-file-action="zoom-in"]')?.addEventListener('click', () => setEditorZoom(tab, tab.fontSize + 1));
     surface.addEventListener('wheel', event => {
@@ -1030,7 +1045,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       if (options.resolveCustomViewer?.({ rootId, path: relative, name: file.name, ext: file.ext })) return;
       const oversized = file.oversized === true;
       const viewOnly = oversized || file.preview !== 'text' || ['.html', '.htm', '.md', '.markdown'].includes(file.ext);
-      const tab: FileTab = { id: 'file_' + rootId + '_' + relative, rootId, path: relative, name: file.name, language: file.language, content: file.content, size: file.size, binary: file.binary, ext: file.ext, preview: file.preview, mode: viewOnly ? 'view' : 'edit', dirty: false, ...(oversized ? { oversized: true } : {}), ...(file.hash === undefined ? {} : { hash: file.hash }), ...(file.mtime === undefined ? {} : { mtime: file.mtime }), fontSize: 13 };
+    const tab: FileTab = { id: 'file_' + rootId + '_' + relative, rootId, path: relative, name: file.name, language: file.language, content: file.content, size: file.size, binary: file.binary, ext: file.ext, preview: file.preview, mode: viewOnly ? 'view' : 'edit', dirty: false, ...(oversized ? { oversized: true } : {}), ...(file.hash === undefined ? {} : { hash: file.hash }), ...(file.mtime === undefined ? {} : { mtime: file.mtime }), fontSize: 13, wordWrap: readWrapPreference(wrapStorageKey('file', rootId + ':' + relative), true) };
       if (oversized && ['.html', '.htm'].includes(file.ext)) options.toast('Previewing ' + formatBytes(file.size) + ' HTML without the source editor (4 MB inline limit).', 'info');
       tabs.push(tab);
       await activateFile(tab.id);

@@ -21,7 +21,7 @@ const DROP_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link
 const KEEP_ATTRS = new Set(['class', 'title', 'alt', 'width', 'height', 'colspan', 'rowspan', 'start', 'type', 'checked', 'disabled', 'open', 'href', 'src', 'data-tex', 'data-display', 'data-hc-note', 'contenteditable',
   'data-figure-id', 'data-figure-kind', 'data-figure-src', 'data-figure-source', 'data-figure-revision', 'data-figure-doc', 'data-figure-page', 'data-figure-cell', 'data-figure-output', 'data-figure-blocks', 'data-figure-width', 'data-figure-delete',
   'data-notebook-kind', 'data-notebook-doc', 'data-notebook-page', 'data-notebook-root', 'data-notebook-path', 'data-notebook-cell', 'data-figure-tab', 'data-output-id', 'data-output-mime', 'aria-label', 'aria-selected', 'aria-expanded', 'tabindex',
-  'data-checked', 'data-sync-id', 'data-hc-doc', 'data-template', 'data-template-name', 'data-columns', 'data-media-mime', 'target', 'rel', 'download', 'controls', 'poster', 'preload', 'playsinline']);
+  'data-checked', 'data-sync-id', 'data-hc-doc', 'data-template', 'data-template-name', 'data-columns', 'data-media-mime', 'data-wrap', 'target', 'rel', 'download', 'controls', 'poster', 'preload', 'playsinline']);
 
 function safeUrl(value: string, image: boolean): string | null {
   const url = value.trim();

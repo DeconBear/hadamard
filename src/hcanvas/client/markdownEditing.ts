@@ -9,6 +9,10 @@ function escapeMarkdownText(value: string): string {
   return value.replace(/\u00a0/g, ' ').replace(/\u200B/g, '').replace(/([\\*_[\]])/g, '\\$1');
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 function isTransientUi(element: HTMLElement): boolean {
   return element.classList.contains('hc-slash-menu') || element.classList.contains('hc-formula-editor');
 }
@@ -140,8 +144,14 @@ function blockMarkdown(node: Node): string {
   if (tag === 'pre') {
     const code = element.querySelector('code');
     const language = code?.className.match(/(?:language-|lang-)([A-Za-z0-9_-]+)/)?.[1] || '';
-    return FENCE + language + '\n' + (code?.textContent || element.textContent || '').replace(/\n$/, '') + '\n' + FENCE;
+    const content = code?.textContent || element.textContent || '';
+    const clean = content.endsWith(String.fromCharCode(10)) ? content.slice(0, -1) : content;
+    if (element.dataset.wrap === 'true') {
+      return '<pre data-wrap="true"><code' + (language ? ' class="language-' + escapeHtml(language) + '"' : '') + '>' + escapeHtml(clean) + '</code></pre>';
+    }
+    return FENCE + language + String.fromCharCode(10) + clean + String.fromCharCode(10) + FENCE;
   }
+
   if (tag === 'ul') return listMarkdown(element, false);
   if (tag === 'ol') return listMarkdown(element, true);
   if (tag === 'hr') return '---';

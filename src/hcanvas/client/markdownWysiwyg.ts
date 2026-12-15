@@ -13,6 +13,7 @@ import {
 import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, handleTemplateClick, installTaskCheckboxes, installTemplateToolbars, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
 import { installSelectionAnnotations } from './selectionAnnotations.js';
 import { installEnhancedTables } from './enhancedTable.js';
+import { installCodeBlockWrap } from './codeBlockWrap.js';
 
 const STYLE_ID = 'hc-wysiwyg-style';
 
@@ -44,6 +45,7 @@ function injectStyle(doc: Document): void {
     'a.hc-subdoc{display:flex;align-items:center;gap:9px;margin:12px 0;padding:11px 13px;border:1px solid #dfd6f1;border-radius:9px;background:#f9f7ff;color:#4a3d9e!important;font:550 13px/1.4 Inter,sans-serif;text-decoration:none!important;cursor:pointer}.hc-subdoc-icon{font-size:18px;}',
     '.hc-file{display:flex;align-items:center;gap:10px;margin:12px 0;padding:11px 13px;border:1px solid #dce3ec;border-radius:9px;background:#f7faff}.hc-file a{color:#315b9c;font:550 12px/1.4 Inter,sans-serif;text-decoration:none;overflow-wrap:anywhere}.hc-file a:hover{text-decoration:underline;}',
     '.hc-sync-block{margin:14px 0;border:1px solid #b9d5ec;border-radius:10px;background:#f2f9ff;overflow:hidden}.hc-sync-label{padding:6px 12px;border-bottom:1px solid #d4e6f5;color:#2b6cb0;background:#e7f3fd;font:600 10px/1.4 Inter,sans-serif;letter-spacing:.04em}.hc-sync-body{padding:4px 12px;outline:none;min-height:36px;}',
+    'pre{position:relative}pre.hc-code-wrap{white-space:pre-wrap;overflow-x:hidden}pre.hc-code-wrap code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}.hc-code-wrap-toggle{position:absolute;right:6px;top:6px;z-index:2;display:grid;place-items:center;width:22px;height:20px;padding:0;border:1px solid rgba(150,150,160,.25);border-radius:4px;background:rgba(250,250,252,.88);color:#777183;font:13px/1 ui-monospace,monospace;cursor:pointer}.hc-code-wrap-toggle.is-active{border-color:#a78bd4;color:#6d4db1;background:#f2eafa}',
     '.hc-rich-dialog-backdrop{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;background:rgba(24,22,35,.24);backdrop-filter:blur(2px)}.hc-rich-dialog{display:grid;grid-template-columns:1fr;gap:12px;width:min(440px,calc(100vw - 32px));padding:18px;border:1px solid #ded7eb;border-radius:14px;background:#fffdf9;box-shadow:0 22px 60px rgba(31,27,48,.22);font:12px/1.45 Inter,"Segoe UI",sans-serif;color:#292438}.hc-rich-dialog label{font-weight:600}.hc-rich-dialog input{box-sizing:border-box;width:100%;height:36px;padding:0 10px;border:1px solid #cfc4e4;border-radius:7px;background:#fff;color:#272231;font:12px Inter,sans-serif;outline:none}.hc-rich-dialog input:focus{border-color:#8064c8;box-shadow:0 0 0 3px rgba(109,91,208,.12)}.hc-rich-dialog-actions{display:flex;justify-content:flex-end;gap:8px}.hc-rich-dialog-actions button{min-width:64px;height:30px;padding:0 12px;border:1px solid #d5cde1;border-radius:6px;background:#fff;color:#554b68;font:500 11px Inter,sans-serif;cursor:pointer}.hc-rich-dialog-actions button.primary{border-color:#6d5bd0;background:#6d5bd0;color:#fff}.hc-rich-dialog-actions button:hover{filter:brightness(.97)}',
     '.hc-formula-editor{position:fixed;z-index:2147483647;width:360px;max-width:calc(100vw - 24px);padding:10px 12px;border:1px solid rgba(80,70,55,.16);border-radius:10px;background:#fffdf9;box-shadow:0 14px 40px rgba(31,36,48,.16);font:12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:#252a34;}',
     '.hc-formula-preview{min-height:34px;max-height:120px;padding:8px 2px 9px;font-size:19px;display:flex;align-items:center;overflow:auto;}',
@@ -82,6 +84,11 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   let activeEditable: HTMLElement | null = null;
   const disposeEnhancedTables = installEnhancedTables(root, language, wrapper => {
     const editable = options.editableSelector ? wrapper.closest<HTMLElement>(options.editableSelector) : null;
+    if (editable) activeEditable = editable;
+    emit();
+  });
+  const disposeCodeBlockWrap = installCodeBlockWrap(root, language, pre => {
+    const editable = options.editableSelector ? pre.closest<HTMLElement>(options.editableSelector) : null;
     if (editable) activeEditable = editable;
     emit();
   });
@@ -502,6 +509,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     disposeNotes?.();
     disposeSelectionAnnotations();
     disposeEnhancedTables();
+    disposeCodeBlockWrap();
     doc.removeEventListener('input', onInput);
     doc.removeEventListener('change', onChange);
     doc.removeEventListener('contextmenu', onRichContextMenu);
