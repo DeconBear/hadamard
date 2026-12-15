@@ -115,6 +115,7 @@ declare global {
   interface Window {
     hcanvasDesktop?: {
       openProject: (projectPath?: string) => Promise<{ projectPath: string | null; workspace: string } | null>;
+      openProjectHub?: () => Promise<{ ok: boolean; workspace: string }>;
       chooseProject: () => Promise<{ projectPath: string | null; workspace: string } | null>;
     chooseDirectory: () => Promise<string | null>;
       chooseRuntimePath?: (kind: 'python' | 'octave' | 'cpp') => Promise<string | null>;
@@ -926,7 +927,6 @@ function bindStaticActions(): void {
   el('newDocMini').addEventListener('click', () => openNewDocModal());
   el('projectMenuBtn').addEventListener('click', event => { event.stopPropagation(); void openProjectHub(); });
   el('openProjectFolderBtn').addEventListener('click', () => { void revealProjectFolder(undefined, 'project'); });
-  qs<HTMLButtonElement>('#hubCloseBtn')?.addEventListener('click', () => closeProjectHub());
   qs<HTMLButtonElement>('#hubRefreshBtn')?.addEventListener('click', () => { void renderProjectHub(); });
   qs<HTMLButtonElement>('#hubNewProjectBtn')?.addEventListener('click', () => {
     if (window.hcanvasDesktop) void window.hcanvasDesktop.chooseProject();
@@ -3880,7 +3880,15 @@ const projectHub = createProjectHub({
 });
 
 function closeProjectHub(): void { projectHub.closeProjectHub(); }
-function openProjectHub(): Promise<void> { return projectHub.openProjectHub(); }
+function openProjectHub(): Promise<void> {
+  const isHub = new URLSearchParams(window.location.search).get('hub') === '1';
+  if (!isHub && window.hcanvasDesktop?.openProjectHub) return window.hcanvasDesktop.openProjectHub().then(() => undefined);
+  if (!isHub && !window.hcanvasDesktop) {
+    window.open(window.location.pathname + '?hub=1', '_blank', 'noopener,noreferrer');
+    return Promise.resolve();
+  }
+  return projectHub.openProjectHub();
+}
 function renderProjectHub(): Promise<void> { return projectHub.renderProjectHub(); }
 function revealProjectFolder(projectPath?: string, kind?: 'project' | 'workspace' | 'documents'): Promise<void> { return projectHub.revealProjectFolder(projectPath, kind); }
 function openWorkspaceModal(): Promise<void> { return projectHub.openWorkspaceModal(); }

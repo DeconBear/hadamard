@@ -88,6 +88,25 @@ async function main() {
     await page.waitForLoadState('domcontentloaded');
     await page.waitForTimeout(800);
     assert('Electron desktop window loads', await page.locator('body').count() === 1);
+    const outDir = path.join(root, 'plan', 'project-window-acceptance');
+    await mkdir(outDir, { recursive: true });
+    const originalUrl = page.url();
+    await page.locator('#projectMenuBtn').click();
+    let hubPage;
+    const hubDeadline = Date.now() + 20000;
+    while (!hubPage && Date.now() < hubDeadline) {
+      hubPage = browser.contexts().flatMap(context => context.pages()).find(candidate => candidate !== page && candidate.url().includes('hub=1'));
+      if (!hubPage) await page.waitForTimeout(250);
+    }
+    assert('Canvas Project button opens a separate project window', Boolean(hubPage));
+    await hubPage.waitForLoadState('domcontentloaded');
+    await hubPage.locator('#projectHub').waitFor();
+    assert('Project window has no Return to canvas button', await hubPage.locator('#hubCloseBtn').count() === 0);
+    assert('Opening project manager does not navigate or close the canvas', page.url() === originalUrl && await page.locator('body').count() === 1);
+    await hubPage.screenshot({ path: path.join(outDir, 'project-window.png') });
+    await page.screenshot({ path: path.join(outDir, 'canvas-window.png') });
+    await hubPage.close();
+    assert('Closing the project window leaves the canvas window usable', await page.locator('#projectMenuBtn').isVisible());
     const integration = await page.evaluate(() => window.hcanvasDesktop?.integrationStatus?.());
     assert('Desktop exposes Hadamard integration status', integration?.supported === true && integration?.installed === false && String(integration?.downloadUrl).includes('github.com'), JSON.stringify(integration));
     await page.locator('#agentBtn').click();

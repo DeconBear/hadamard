@@ -40,6 +40,12 @@
 - Markdown fenced code blocks, including blocks inside Notebook Markdown cells, have the same per-block control. Wrapped blocks persist as safe HTML with data-wrap and reopen with the same layout; button chrome is never serialized.
 - Notebook code cells provide a visible ↵ action in the cell header and remember the preference per cell using a CodeMirror compartment, preserving the current editor and cursor state.
 
+### Independent project and canvas windows
+
+- The project home no longer shows a Back to canvas button. Project management is a standalone surface instead of a temporary overlay that replaces the current canvas.
+- The canvas Project button now opens the project manager in a separate Electron window through hcanvas:open-project-hub, without navigating or closing the current canvas. The browser fallback opens ?hub=1 in a new tab.
+- Project cards continue to open/focus their project canvas in a separate window. Window/service ownership handles shared workspaces so closing one surface does not shut down another surface still using the same server.
+
 ### Verification
 
 - Hcanvas browser E2E: 131/131.
@@ -47,6 +53,7 @@
 - Selection-annotation E2E: note/todo creation, inline editing, completed-todo folding, Notebook selection, Agent CLI add/edit/complete/reopen and outline output; annotation unit tests: 5/5.
 - Editor continuation E2E: 20 checks covering local image/file/video uploads, asset MIME/reload, custom-template save/reuse, enhanced-table row/column/filter/sort operations, and Notebook upload/table editing.
 - Word-wrap E2E: CSV, Markdown and Notebook toggles, icon-only controls, persistence, reload restoration and no-page-error checks; wrap unit tests: 3/3.
+- Independent-window desktop E2E: separate project window creation, no Back to canvas button, unchanged original canvas, and canvas usability after closing the project window. Project-hub registry E2E and full Hcanvas E2E: 131/131.
 - Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
 - Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
 - Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload; also verifies wheel zoom easing (55% → 54% → 53% → 52% for one notch).

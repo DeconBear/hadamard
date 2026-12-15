@@ -53,6 +53,7 @@ interface ProjectWindow {
   server: HcServer;
   workspace: string;
   project: string | null;
+  ownsServer: boolean;
 }
 
 app.setName('Hadamard Canvas');
@@ -122,20 +123,59 @@ const focusedWindow = (): ElectronBrowserWindow | null => {
         plugins: true,
       },
     });
-    const entry: ProjectWindow = { window, server, workspace, project };
+    const entry: ProjectWindow = { window, server, workspace, project, ownsServer: true };
     projectWindows.set(workspace, entry);
     if (!firstWindow) firstWindow = window;
     window.once('ready-to-show', () => window.show());
     window.on('closed', () => {
       projectWindows.delete(workspace);
       if (firstWindow === window) firstWindow = [...projectWindows.values()][0]?.window ?? null;
-      void server.close().catch(() => undefined);
+      if (homeEntry?.server === server) homeEntry.ownsServer = true;
+      else void server.close().catch(() => undefined);
     });
     window.webContents.setWindowOpenHandler(({ url }) => {
       void shell.openExternal(url);
       return { action: 'deny' };
     });
     await window.loadURL(server.url);
+    return entry;
+  };
+
+  const openHomeWindow = async (showHub: boolean, port = 0): Promise<ProjectWindow> => {
+    if (showHub && homeEntry && !homeEntry.window.isDestroyed()) {
+      if (homeEntry.window.isMinimized()) homeEntry.window.restore();
+      homeEntry.window.focus();
+      return homeEntry;
+    }
+    const workspace = showHub ? configuredDataRoot : initialWorkspace;
+    await initWorkspace(workspace);
+    const shared = projectWindows.get(workspace);
+    const server = shared?.server || await startHcanvasServer({ workspace, host: '127.0.0.1', port, staticDir, ...(await agentTestOptions()) });
+    const window = new BrowserWindow({
+      width: 1500,
+      height: 940,
+      minWidth: 1024,
+      minHeight: 680,
+      title: showHub ? 'Hadamard Canvas — Projects' : 'Hadamard Canvas',
+      backgroundColor: '#f1efe9',
+      icon: appIcon,
+      show: false,
+      autoHideMenuBar: true,
+      webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
+    });
+    const entry: ProjectWindow = { window, server, workspace, project: null, ownsServer: !shared };
+    if (showHub) homeEntry = entry;
+    else projectWindows.set(workspace, entry);
+    if (!firstWindow) firstWindow = window;
+    window.once('ready-to-show', () => window.show());
+    window.on('closed', () => {
+      if (homeEntry === entry) homeEntry = null;
+      if (!showHub) projectWindows.delete(workspace);
+      if (firstWindow === window) firstWindow = [...projectWindows.values()][0]?.window ?? null;
+      if (entry.ownsServer) void server.close().catch(() => undefined);
+    });
+    window.webContents.setWindowOpenHandler(({ url }) => { void shell.openExternal(url); return { action: 'deny' }; });
+    await window.loadURL(server.url + (showHub ? '?hub=1' : ''));
     return entry;
   };
 
@@ -154,6 +194,11 @@ const focusedWindow = (): ElectronBrowserWindow | null => {
     if (!selected) return null;
     const entry = await openProjectWindow(selected);
     return { id: entry.project ? path.basename(entry.project) : entry.workspace, projectPath: entry.project, workspace: entry.workspace };
+  });
+
+  ipcMain.handle('hcanvas:open-project-hub', async () => {
+    const entry = await openHomeWindow(true);
+    return { ok: true, workspace: entry.workspace };
   });
 
   const hadamardIntegrationStatus = async () => {
@@ -289,40 +334,7 @@ const focusedWindow = (): ElectronBrowserWindow | null => {
     Menu.setApplicationMenu(null);
     try {
       if (initialProject) await openProjectWindow(initialProject, Number.isFinite(requestedPort) ? requestedPort : 4319);
-      else {
-        await initWorkspace(initialWorkspace);
-        const server = await startHcanvasServer({ workspace: initialWorkspace, host: '127.0.0.1', port: Number.isFinite(requestedPort) ? requestedPort : 4319, staticDir, ...(await agentTestOptions()) });
-        const window = new BrowserWindow({
-          width: 1500,
-          height: 940,
-          minWidth: 1024,
-          minHeight: 680,
-          title: 'Hadamard Canvas',
-          backgroundColor: '#f1efe9',
-          icon: appIcon,
-          show: false,
-          autoHideMenuBar: true,
-          webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true },
-        });
-        const entry: ProjectWindow = { window, server, workspace: initialWorkspace, project: null };
-        if (openProjectHubOnStart) {
-          // Track the home window separately so it can be refocused on activate
-          // without registering it as a normal project window.
-          homeEntry = entry;
-        } else {
-          projectWindows.set(initialWorkspace, entry);
-        }
-        firstWindow = window;
-        window.once('ready-to-show', () => window.show());
-        window.on('closed', () => {
-          if (homeEntry === entry) homeEntry = null;
-          projectWindows.delete(initialWorkspace);
-          if (firstWindow === window) firstWindow = [...projectWindows.values()][0]?.window ?? null;
-          void server.close().catch(() => undefined);
-        });
-        window.webContents.setWindowOpenHandler(({ url }) => { void shell.openExternal(url); return { action: 'deny' }; });
-        await window.loadURL(server.url + (openProjectHubOnStart ? '?hub=1' : ''));
-      }
+      else await openHomeWindow(openProjectHubOnStart, Number.isFinite(requestedPort) ? requestedPort : 4319);
     } catch (error) {
       dialog.showErrorBox('Hadamard Canvas', error instanceof Error ? error.stack ?? error.message : String(error));
       app.quit();

@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('hcanvasDesktop', {
   openProject: (projectPath) => ipcRenderer.invoke('hcanvas:open-project', projectPath),
+  openProjectHub: () => ipcRenderer.invoke('hcanvas:open-project-hub'),
   integrationStatus: () => ipcRenderer.invoke('hcanvas:integration-status'),
   openHadamard: () => ipcRenderer.invoke('hcanvas:integration-open-hadammand'),
   openExternal: (url) => ipcRenderer.invoke('hcanvas:integration-open-external', url),

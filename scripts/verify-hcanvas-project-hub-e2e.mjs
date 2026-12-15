@@ -43,13 +43,20 @@ try {
   const candidates = [process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright', 'chromium-1234', 'chrome-win64', 'chrome.exe')].filter(Boolean);
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], executablePath: candidates.find(candidate => existsSync(candidate)) });
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  // Keep the existing registry assertions on one page; the real Electron
+  // multi-window behavior is covered by the desktop E2E.
+  await page.addInitScript(() => { window.open = url => { window.location.href = String(url); return window; }; });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(info.url, { waitUntil: 'domcontentloaded' });
   await page.locator('.page-open').first().waitFor();
-  const openHub = async () => { await page.locator('#projectMenuBtn').click(); await page.locator('#hubProjectGrid .hub-card').first().waitFor(); };
+  const openHub = async () => {
+    if (!page.url().includes('hub=1')) await page.locator('#projectMenuBtn').click();
+    await page.locator('#hubProjectGrid .hub-card').first().waitFor();
+  };
   const names = async () => page.locator('#hubProjectGrid .hub-card-top > strong').allInnerTexts();
   await openHub();
+  assert('Project hub has no Return to canvas button', await page.locator('#hubCloseBtn').count() === 0);
   assert('Projects list favorites before recent entries', JSON.stringify(await names()) === JSON.stringify(['alpha', 'beta', 'gamma']), JSON.stringify(await names()));
   assert('Project cards omit server running/closed status badges', await page.locator('.hub-badge.running, .hub-badge.idle').count() === 0 && !/Running:|Closed:|运行中|已关闭/u.test(await page.locator('#hubFootNote').innerText()));
   assert('Project cards expose favorite state and last-opened time', await page.locator('[data-hub-favorite][aria-pressed="true"]').count() === 1 && (await page.locator('.hub-card').first().innerText()).includes('Last opened'));

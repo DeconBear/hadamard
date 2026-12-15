@@ -148,7 +148,7 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     }
     grid.innerHTML = visible.map(project => {
       const active = current.current.project === project.projectPath;
-      const action = active ? 'Return to this canvas →' : desktop ? 'Open in new window ↗' : 'Desktop app required';
+      const action = desktop ? 'Open in new window ↗' : 'Desktop app required';
       const badge = active ? '<span class="hub-badge current" title="' + esc(zh ? '当前窗口正在显示此项目' : 'This project is open in the current window') + '">' + (zh ? '当前' : 'current') + '</span>' : '';
       const favoriteLabel = project.favorite ? 'Remove from favorites' : 'Add to favorites';
       const opened = project.lastOpenedAt ? new Date(project.lastOpenedAt).toLocaleString() : '';
@@ -163,7 +163,6 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     grid.querySelectorAll<HTMLElement>('[data-hub-project]').forEach(card => {
       const openProject = (): void => {
         const projectPath = card.dataset.hubProject!;
-        if (current.current.project === projectPath) { closeProjectHub(); return; }
         if (deps.desktop()) { void deps.desktop()?.openProject?.(projectPath); return; }
         deps.toast('Open projects from Hcanvas desktop.', 'info');
       };
