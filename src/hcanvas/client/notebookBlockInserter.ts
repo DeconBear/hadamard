@@ -4,7 +4,7 @@ import { getLanguage } from './i18n.js';
 import { NOTEBOOK_BLOCK_COMMANDS, NOTEBOOK_FIGURE_COMMANDS, notebookCommandLabel, notebookGroupLabel, runnableNotebookCommands } from './notebookCommands.js';
 import { createNoteBlock } from './markdownNotes.js';
 import { esc } from './utils.js';
-import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, installTaskCheckboxes, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
+import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, handleTemplateClick, installTaskCheckboxes, installTemplateToolbars, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
 
 export interface NotebookBlockInserterOptions {
   kernels: KernelDescriptor[];
@@ -36,6 +36,7 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
   let target: InsertionTarget | null = null;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   installTaskCheckboxes(root);
+  installTemplateToolbars(root, getLanguage());
   root.addEventListener('contextmenu', event => {
     handleRichBlockContextMenu(event, getLanguage(), () => {
       const view = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-markdown-view]');
@@ -43,6 +44,7 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     });
   }, { signal });
   root.addEventListener('click', event => {
+    if (handleTemplateClick(event, getLanguage())) return;
     const view = (event.target as Element | null)?.closest<HTMLElement>('[data-nb-markdown-view]');
     if (view) handleRichBlockClick(event, view.dataset.nbMarkdownView || '');
   }, { signal });

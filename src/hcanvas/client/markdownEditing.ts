@@ -1,5 +1,6 @@
 /** Convert contenteditable HTML back into the Markdown source used by document pages. */
 import { serializeNotebookFigureElement } from '../notebook/figures.js';
+import { serializeEnhancedTable } from './enhancedTable.js';
 
 const TICK = String.fromCharCode(96);
 const FENCE = TICK + TICK + TICK;
@@ -147,11 +148,17 @@ function blockMarkdown(node: Node): string {
   if (tag === 'img') return inline(element);
   if (tag === 'figure') {
     if (element.dataset.figureId) return serializeNotebookFigureElement(element);
-    if (element.classList.contains('hc-image-block')) return element.outerHTML;
+    if (element.classList.contains('hc-image-block') || element.classList.contains('hc-video-block')) return element.outerHTML;
     const image = element.querySelector('img');
     return image ? inline(image) : '';
   }
   if (element.classList.contains('hc-subdoc')) return element.outerHTML;
+  if (element.classList.contains('hc-table-block')) return serializeEnhancedTable(element);
+  if (element.classList.contains('hc-template')) {
+    const clone = element.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('.hc-template-toolbar').forEach(toolbar => toolbar.remove());
+    return clone.outerHTML;
+  }
   if (tag === 'table') return tableMarkdown(element);
   if (tag === 'br') return '';
   // Chrome's contenteditable emits bare <div> wrappers for Enter; flatten those

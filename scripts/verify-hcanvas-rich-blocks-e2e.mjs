@@ -80,7 +80,7 @@ async function main() {
       const value = answers.shift();
       const dialog = host.locator('.hc-rich-dialog');
       await dialog.waitFor();
-      await dialog.locator('input').fill(value);
+      await dialog.locator('input[type="text"]').fill(value);
       await dialog.locator('button.primary').click();
       await page.waitForTimeout(120);
     }

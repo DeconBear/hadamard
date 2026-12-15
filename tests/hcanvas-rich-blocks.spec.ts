@@ -4,7 +4,7 @@ import { NOTEBOOK_BLOCK_COMMANDS, notebookCommandMatches } from '../src/hcanvas/
 
 describe('Hcanvas rich blocks', () => {
   it('exposes every rich block command to both insertion surfaces', () => {
-    for (const id of ['link', 'image', 'columns', 'button', 'template', 'subdoc', 'file', 'sync']) {
+    for (const id of ['link', 'image', 'columns', 'button', 'template', 'subdoc', 'file', 'video', 'table', 'sync']) {
       expect(RICH_BLOCK_COMMAND_IDS.has(id)).toBe(true);
       expect(NOTEBOOK_BLOCK_COMMANDS.some(command => command.id === id)).toBe(true);
     }

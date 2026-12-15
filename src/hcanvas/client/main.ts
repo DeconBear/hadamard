@@ -2293,7 +2293,28 @@ function renderAgentCursors(container: HTMLElement, page: HcPage): void {
   }
 }
 window.addEventListener('message', event => {
-  const data = event.data as { type?: string; pageId?: string; docId?: string; kind?: 'note' | 'todo'; selectionText?: string; syncId?: string; html?: string; blockId?: string; text?: string; hcId?: string; x?: number; y?: number; deltaMode?: number; deltaX?: number; deltaY?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; clientX?: number; clientY?: number; rect?: { left: number; top: number; width: number; height: number } } | null;
+  const data = event.data as { type?: string; pageId?: string; docId?: string; requestId?: string; mime?: string; data?: string; name?: string; kind?: 'note' | 'todo'; selectionText?: string; syncId?: string; html?: string; blockId?: string; text?: string; hcId?: string; x?: number; y?: number; deltaMode?: number; deltaX?: number; deltaY?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; clientX?: number; clientY?: number; rect?: { left: number; top: number; width: number; height: number } } | null;
+  if (data?.type === 'hcanvas:editor-asset-upload' && typeof data.requestId === 'string') {
+    const requestId = data.requestId;
+    const respond = (payload: { asset?: unknown; error?: string }): void => {
+      const message = { type: 'hcanvas:editor-asset-upload-result', requestId, ...payload };
+      window.postMessage(message, '*');
+      document.querySelectorAll<HTMLIFrameElement>('iframe').forEach(frame => frame.contentWindow?.postMessage(message, '*'));
+    };
+    const encoded = typeof data.data === 'string' ? data.data : '';
+    if (!encoded || encoded.length > Math.ceil(32 * 1024 * 1024 / 3) * 4) {
+      respond({ error: 'Asset payload is empty or exceeds the 32 MB limit' });
+      return;
+    }
+    void api<{ asset: { id: string; name: string; mime: string; size: number; url: string } }>('/api/assets', {
+      method: 'POST',
+      body: JSON.stringify({ name: typeof data.name === 'string' ? data.name : 'asset', mime: data.mime || 'application/octet-stream', data: encoded }),
+    }).then(result => {
+      respond({ asset: result.asset });
+      document.dispatchEvent(new CustomEvent('hcanvas:assets-changed'));
+    }).catch(error => { respond({ error: error instanceof Error ? error.message : String(error) }); });
+    return;
+  }
   if (data?.type === 'hcanvas:annotation-create' && typeof data.text === 'string' && state.doc) {
     const docId = state.doc.id;
     const requestedPageId = typeof data.pageId === 'string' && state.doc.pages.some(page => page.id === data.pageId) ? data.pageId : state.activePageId || undefined;

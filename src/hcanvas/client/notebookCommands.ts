@@ -38,6 +38,7 @@ export const NOTEBOOK_BLOCK_COMMANDS: NotebookCommand[] = [
   { id: 'template', label: 'Template', zh: '模板', icon: '▤', group: 'Basic', aliases: ['tpl'] },
   { id: 'subdoc', label: 'Sub-document', zh: '子文档', icon: '📄', group: 'Basic', aliases: ['sub', 'child'] },
   { id: 'file', label: 'File', zh: '文件', icon: '📎', group: 'Basic', aliases: ['attachment', 'upload'] },
+  { id: 'video', label: 'Video', zh: '视频', icon: '🎬', group: 'Basic', aliases: ['movie', 'mp4', 'media'] },
   { id: 'sync', label: 'Sync block', zh: '同步块', icon: '⟳', group: 'Basic', aliases: ['syncblock'] },
 ];
 

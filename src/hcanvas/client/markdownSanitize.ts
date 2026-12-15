@@ -11,17 +11,17 @@ import { parseContentLink } from '../contentLinks.js';
  */
 const ALLOWED_TAGS = new Set([
   'a', 'b', 'blockquote', 'br', 'caption', 'code', 'dd', 'del', 'details', 'div',
-  'dl', 'dt', 'em', 'figcaption', 'figure', 'section', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'dl', 'dt', 'em', 'figcaption', 'figure', 'section', 'video', 'source', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'hr', 'i', 'img', 'input', 'kbd', 'li', 'mark', 'nav', 'ol', 'p', 'pre', 's', 'small',
   'button',
   'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'tfoot',
   'th', 'thead', 'tr', 'u', 'ul',
 ]);
-const DROP_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'svg', 'math', 'canvas', 'audio', 'video', 'source', 'track']);
+const DROP_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'svg', 'math', 'canvas', 'audio', 'track']);
 const KEEP_ATTRS = new Set(['class', 'title', 'alt', 'width', 'height', 'colspan', 'rowspan', 'start', 'type', 'checked', 'disabled', 'open', 'href', 'src', 'data-tex', 'data-display', 'data-hc-note', 'contenteditable',
   'data-figure-id', 'data-figure-kind', 'data-figure-src', 'data-figure-source', 'data-figure-revision', 'data-figure-doc', 'data-figure-page', 'data-figure-cell', 'data-figure-output', 'data-figure-blocks', 'data-figure-width', 'data-figure-delete',
   'data-notebook-kind', 'data-notebook-doc', 'data-notebook-page', 'data-notebook-root', 'data-notebook-path', 'data-notebook-cell', 'data-figure-tab', 'data-output-id', 'data-output-mime', 'aria-label', 'aria-selected', 'aria-expanded', 'tabindex',
-  'data-checked', 'data-sync-id', 'data-hc-doc', 'data-template', 'data-template-name', 'data-columns', 'target', 'rel', 'download']);
+  'data-checked', 'data-sync-id', 'data-hc-doc', 'data-template', 'data-template-name', 'data-columns', 'data-media-mime', 'target', 'rel', 'download', 'controls', 'poster', 'preload', 'playsinline']);
 
 function safeUrl(value: string, image: boolean): string | null {
   const url = value.trim();

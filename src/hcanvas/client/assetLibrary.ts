@@ -167,6 +167,7 @@ export function installAssetLibrary(options: AssetLibraryOptions): void {
     onDuplicate: ids => { void duplicateAssets(ids); },
   });
 
+  document.addEventListener('hcanvas:assets-changed', () => { void load(); });
   document.getElementById('uploadAssetBtn')?.addEventListener('click', () => input.click());
   input.addEventListener('change', () => { if (input.files) void uploadFiles(input.files); input.value = ''; });
   options.mount.addEventListener('dragover', event => {

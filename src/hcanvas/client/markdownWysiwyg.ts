@@ -10,8 +10,9 @@ import {
   NOTEBOOK_BLOCK_COMMANDS, NOTEBOOK_FIGURE_COMMANDS, notebookCommandLabel, notebookCommandMatches,
   notebookGroupLabel, runnableNotebookCommands, type NotebookCommand,
 } from './notebookCommands.js';
-import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, installTaskCheckboxes, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
+import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, handleTemplateClick, installTaskCheckboxes, installTemplateToolbars, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
 import { installSelectionAnnotations } from './selectionAnnotations.js';
+import { installEnhancedTables } from './enhancedTable.js';
 
 const STYLE_ID = 'hc-wysiwyg-style';
 
@@ -33,9 +34,13 @@ function injectStyle(doc: Document): void {
     '.hc-slash-hint{margin:5px -8px -8px;padding:7px 10px;border-top:1px solid #eee8f1;color:#a094aa;font-size:9px;text-align:center;}',
     'li[data-checked="true"]{opacity:.62;text-decoration:line-through;text-decoration-color:#a8a29a;}',
     '.hc-image-block{margin:14px 0}.hc-image-block img{display:block;max-width:100%;height:auto;border-radius:10px}.hc-image-block figcaption{margin-top:6px;color:#8a8276;font:11px/1.5 Inter,sans-serif;outline:none;}',
+    '.hc-video-block{margin:14px 0}.hc-video-block video{display:block;width:100%;max-height:480px;border-radius:10px;background:#111}.hc-video-block figcaption{margin-top:6px;color:#8a8276;font:11px/1.5 Inter,sans-serif;outline:none;}',
+    '.hc-rich-upload-row{display:flex;align-items:center;gap:8px}.hc-rich-upload-row button{padding:6px 10px;border:1px solid #cfc4e4;border-radius:6px;background:#f7f3fc;color:#654ea6;font:500 10px Inter,sans-serif;cursor:pointer}.hc-rich-upload-row button:disabled{opacity:.5}.hc-rich-asset-status{color:#8a8276;font-size:10px;min-height:14px}.hc-rich-asset-status[data-uploaded="true"]{color:#28704a}.hc-rich-asset-status[data-uploaded="false"]{color:#b94a48}',
     '.hc-columns{display:flex;gap:14px;margin:14px 0;align-items:stretch}.hc-column{flex:1;min-width:0;padding:10px 12px;border:1px solid #e5def0;border-radius:9px;background:#fcfaff;outline:none}.hc-column:focus-within{border-color:#a995dd;box-shadow:0 0 0 2px rgba(109,91,208,.08)}',
     'a.hc-button{display:inline-block;padding:8px 16px;margin:4px 0;border-radius:7px;background:#6d5bd0;color:#fff!important;font:600 12px/1.4 Inter,sans-serif;text-decoration:none!important;box-shadow:0 2px 6px rgba(77,55,160,.16)}a.hc-button:hover{background:#5d49bd;}',
-    '.hc-template{margin:14px 0;padding:14px 18px;border:1px solid #ded5f0;border-radius:10px;background:#faf8ff}.hc-template h2{color:#4d3b91}.hc-template h3{margin-bottom:4px;color:#6a579f;font-size:13px;}',
+    '.hc-table-block{margin:14px 0;border:1px solid #e0d9e8;border-radius:10px;background:#fff;overflow:hidden}.hc-table-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid #ece5f1;background:#faf8fc;flex-wrap:wrap}.hc-table-toolbar input{width:130px;min-width:90px;padding:5px 7px;border:1px solid #d8cfe2;border-radius:5px;background:#fff;color:#40374d;font:10px Inter,sans-serif;outline:none}.hc-table-actions{display:flex;gap:4px;flex-wrap:wrap}.hc-table-actions button{padding:4px 6px;border:1px solid #ddd3e7;border-radius:5px;background:#fff;color:#665a75;font:500 9px Inter,sans-serif;cursor:pointer}.hc-table-actions button:hover{background:#f0e9f8}.hc-enhanced-table{width:100%;border-collapse:collapse;table-layout:auto}.hc-enhanced-table th,.hc-enhanced-table td{position:relative;min-width:72px;padding:8px 9px;border-right:1px solid #eee7f1;border-bottom:1px solid #eee7f1;text-align:left;vertical-align:top;font-size:11px;line-height:1.45;outline:none}.hc-enhanced-table th{background:#f5f1f8;color:#5a4d68;font-weight:650}.hc-enhanced-table td:focus,.hc-enhanced-table th:focus{background:#f6f0ff;box-shadow:inset 0 0 0 1px #9d82cf}.hc-table-sort{position:absolute;right:4px;top:4px;padding:0 3px;border:0;background:transparent;color:#998da5;font:10px Inter,sans-serif;cursor:pointer}.hc-enhanced-table tr[hidden]{display:none}',
+    '.hc-template{position:relative;margin:14px 0;padding:14px 18px;border:1px solid #ded5f0;border-radius:10px;background:#faf8ff}.hc-template h2{color:#4d3b91}.hc-template h3{margin-bottom:4px;color:#6a579f;font-size:13px;}.hc-template-toolbar{display:flex;justify-content:flex-end;margin:-4px -4px 8px 0}.hc-template-toolbar button{padding:3px 7px;border:1px solid #d5c8e8;border-radius:5px;background:#fff;color:#6b559b;font:500 9px Inter,sans-serif;cursor:pointer}.hc-template-toolbar button:hover{background:#eee6fa}',
+    '.hc-rich-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;padding:8px 14px;border-radius:8px;background:#2f2940;color:#fff;box-shadow:0 8px 28px rgba(24,20,35,.22);font:500 11px Inter,sans-serif;pointer-events:none;}',
     'a.hc-subdoc{display:flex;align-items:center;gap:9px;margin:12px 0;padding:11px 13px;border:1px solid #dfd6f1;border-radius:9px;background:#f9f7ff;color:#4a3d9e!important;font:550 13px/1.4 Inter,sans-serif;text-decoration:none!important;cursor:pointer}.hc-subdoc-icon{font-size:18px;}',
     '.hc-file{display:flex;align-items:center;gap:10px;margin:12px 0;padding:11px 13px;border:1px solid #dce3ec;border-radius:9px;background:#f7faff}.hc-file a{color:#315b9c;font:550 12px/1.4 Inter,sans-serif;text-decoration:none;overflow-wrap:anywhere}.hc-file a:hover{text-decoration:underline;}',
     '.hc-sync-block{margin:14px 0;border:1px solid #b9d5ec;border-radius:10px;background:#f2f9ff;overflow:hidden}.hc-sync-label{padding:6px 12px;border-bottom:1px solid #d4e6f5;color:#2b6cb0;background:#e7f3fd;font:600 10px/1.4 Inter,sans-serif;letter-spacing:.04em}.hc-sync-body{padding:4px 12px;outline:none;min-height:36px;}',
@@ -73,7 +78,13 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
   injectStyle(doc);
   const root = options.root || doc.body;
   installTaskCheckboxes(root);
+  installTemplateToolbars(root, language);
   let activeEditable: HTMLElement | null = null;
+  const disposeEnhancedTables = installEnhancedTables(root, language, wrapper => {
+    const editable = options.editableSelector ? wrapper.closest<HTMLElement>(options.editableSelector) : null;
+    if (editable) activeEditable = editable;
+    emit();
+  });
   root.querySelectorAll<HTMLElement>('.hc-math-inline[data-tex], .hc-math-block[data-tex]').forEach(math => {
     math.contentEditable = 'false';
   });
@@ -246,12 +257,6 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
         replaceBlock(block, list, item);
         return;
       }
-      case 'table': {
-        const table = doc.createElement('table');
-        table.innerHTML = '<thead><tr><th>Column</th><th>Column</th></tr></thead><tbody><tr><td>Value</td><td>Value</td></tr></tbody>';
-        replaceBlock(block, table);
-        return;
-      }
       case 'highlight': {
         const p = doc.createElement('p');
         const mark = doc.createElement('mark');
@@ -282,16 +287,19 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
           // Prompt input can cause the Markdown surface to flush and rerender.
           // If the original target disappeared, append to the current document
           // instead of inserting into a detached node and losing the new block.
-          const article = activeEditable?.matches('.hc-markdown-page')
+          const activeViewId = activeEditable?.dataset.nbMarkdownView || '';
+          const liveEditable = activeEditable?.isConnected
             ? activeEditable
-            : activeEditable?.querySelector('.hc-markdown-page') || root.querySelector('.hc-markdown-page');
-          if (article) {
-            article.appendChild(result.element);
-            if (result.after) result.element.after(result.after);
-          } else {
-            root.appendChild(result.element);
-            if (result.after) result.element.after(result.after);
-          }
+            : activeViewId
+              ? root.querySelector<HTMLElement>('[data-nb-markdown-view="' + CSS.escape(activeViewId) + '"]')
+              : null;
+          if (liveEditable) activeEditable = liveEditable;
+          const article = liveEditable?.matches('.hc-markdown-page')
+            ? liveEditable
+            : liveEditable?.querySelector('.hc-markdown-page') || (!liveEditable ? root.querySelector('.hc-markdown-page') : null);
+          const destination = article || liveEditable || root;
+          destination.appendChild(result.element);
+          if (result.after) result.element.after(result.after);
         }
         placeCaret(result.caret || result.after || result.element);
         emit();
@@ -438,6 +446,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     return math && root.contains(math) ? math : null;
   };
   const onClick = (event: MouseEvent): void => {
+    if (handleTemplateClick(event, language)) return;
     if (handleRichBlockClick(event, pageId)) return;
     const math = formulaAt(event);
     if (!math || options.openFormula) return;
@@ -492,6 +501,7 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
     disposeClipboard?.();
     disposeNotes?.();
     disposeSelectionAnnotations();
+    disposeEnhancedTables();
     doc.removeEventListener('input', onInput);
     doc.removeEventListener('change', onChange);
     doc.removeEventListener('contextmenu', onRichContextMenu);

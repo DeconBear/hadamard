@@ -28,11 +28,18 @@
 - Annotations remain editable in the sidebar. Todos can be completed and move into a collapsible Completed section; they can also be reopened. Legacy annotations are treated as notes.
 - Add `hcanvas annotations add/edit/complete/reopen/delete` with `--kind`, `--selection` and `--hc-id`, plus the `hcanvas_annotations` Hadamard tool. Agent outline output includes annotation type and selection target.
 
+### Media uploads, reusable templates and enhanced tables
+
+- Image, file and the new Video insertion commands accept either a URL or a local file upload (up to 32 MB). Files are stored in the existing Hcanvas asset library, retain their MIME type, and survive Markdown/Notebook save and reload. Uploaded videos render as native controls-enabled video blocks.
+- Template blocks now offer Save as template. Named custom templates persist locally, appear in the template picker and can be inserted repeatedly; template toolbars are excluded from saved Markdown.
+- The shared Table command now creates an enhanced table with editable headers/cells, add/delete row/column controls, row filtering and per-column sorting. Table structure persists while transient controls and filter state stay out of Markdown.
+
 ### Verification
 
 - Hcanvas browser E2E: 131/131.
 - Rich-block browser E2E: 26 checks across Markdown pages and Notebook, with screenshots under the local acceptance directory; rich-block unit tests: 3/3.
 - Selection-annotation E2E: note/todo creation, inline editing, completed-todo folding, Notebook selection, Agent CLI add/edit/complete/reopen and outline output; annotation unit tests: 5/5.
+- Editor continuation E2E: 20 checks covering local image/file/video uploads, asset MIME/reload, custom-template save/reuse, enhanced-table row/column/filter/sort operations, and Notebook upload/table editing.
 - Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
 - Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
 - Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload; also verifies wheel zoom easing (55% → 54% → 53% → 52% for one notch).
