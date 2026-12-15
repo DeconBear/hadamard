@@ -30,6 +30,7 @@ export interface NotebookEditorOptions {
 export interface NotebookEditorHandle {
   dispose(): void;
   flush(force?: boolean): Promise<void>;
+  isDirty(): boolean;
   runAll(): Promise<void>;
   /** Keep the toolbar title in sync when the page is renamed elsewhere (F2/Inspector). */
   setTitle?(name: string): void;

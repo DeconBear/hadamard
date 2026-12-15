@@ -24,6 +24,7 @@ export interface BuiltinViewerContext {
 export interface BuiltinViewerMounted {
   flush?(): Promise<void> | void;
   dispose?(): void;
+  isDirty?(): boolean;
 }
 
 export interface BuiltinViewer {

@@ -206,8 +206,61 @@ const CANVAS_TAB_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
 const canvasTabCache = new Map<string, CanvasTabCacheEntry>();
 /** Latest known document snapshot, shared by every page tab and kept fresh on render. */
 const canvasDocCache = new Map<string, HcDocument>();
+/** External revisions received while a document snapshot is inactive or being edited. */
+const staleCanvasDocRevisions = new Map<string, number>();
+/** Mirror FileBrowser's open/closed canvas-tab keys so snapshots have an explicit owner. */
+const openCanvasTabKeys = new Set<string>();
+const closedCanvasTabKeys = new Set<string>();
+let canvasRestoreVersion = 0;
 function canvasTabCacheKey(docId: string, pageId: string): string {
   return docId + ':' + pageId;
+}
+function syncCanvasTabKey(docId: string, pageId: string, reopen: boolean): void {
+  if (!docId || !pageId) return;
+  const key = canvasTabCacheKey(docId, pageId);
+  if (reopen) closedCanvasTabKeys.delete(key);
+  if (reopen || !closedCanvasTabKeys.has(key)) openCanvasTabKeys.add(key);
+}
+function hasOpenCanvasDocument(docId: string): boolean {
+  const prefix = docId + ':';
+  for (const key of openCanvasTabKeys) if (key.startsWith(prefix)) return true;
+  return false;
+}
+function noteCanvasDocumentFresh(doc: HcDocument): void {
+  if (hasOpenCanvasDocument(doc.id)) canvasDocCache.set(doc.id, doc);
+  const staleRevision = staleCanvasDocRevisions.get(doc.id);
+  if (staleRevision === undefined || staleRevision === 0 || doc.revision >= staleRevision) staleCanvasDocRevisions.delete(doc.id);
+}
+function markCanvasDocumentStale(docId: string, revision: number): void {
+  const doc = state.doc?.id === docId ? state.doc : canvasDocCache.get(docId);
+  if (!doc || (revision > 0 && doc.revision >= revision)) return;
+  staleCanvasDocRevisions.set(docId, Math.max(staleCanvasDocRevisions.get(docId) || 0, revision));
+}
+function canvasDocumentNeedsRefresh(docId: string, doc: HcDocument | null): boolean {
+  if (!doc) return true;
+  const staleRevision = staleCanvasDocRevisions.get(docId);
+  if (staleRevision === undefined) return false;
+  if (staleRevision > 0 && doc.revision >= staleRevision) {
+    staleCanvasDocRevisions.delete(docId);
+    return false;
+  }
+  return true;
+}
+function evictCanvasDocument(docId: string): void {
+  canvasDocCache.delete(docId);
+  staleCanvasDocRevisions.delete(docId);
+  const prefix = docId + ':';
+  for (const key of canvasTabCache.keys()) if (key.startsWith(prefix)) canvasTabCache.delete(key);
+  for (const key of openCanvasTabKeys) {
+    if (!key.startsWith(prefix)) continue;
+    openCanvasTabKeys.delete(key);
+    closedCanvasTabKeys.add(key);
+  }
+}
+async function refetchCanvasDocument(docId: string): Promise<HcDocument> {
+  const result = await api<{ doc: HcDocument }>('/api/docs/' + encodeURIComponent(docId));
+  noteCanvasDocumentFresh(result.doc);
+  return result.doc;
 }
 const pageItemCache = new Map<string, PageItemCache>();
 const htmlCursorCache = new Map<string, { left: number; top: number }>();
@@ -438,8 +491,10 @@ function reconcileDocumentPages(previous: HcDocument | null, next: HcDocument): 
 
 function captureCurrentCanvasState(): void {
   if (!state.doc || !state.activePageId) return;
+  const key = canvasTabCacheKey(state.doc.id, state.activePageId);
+  if (!openCanvasTabKeys.has(key)) return;
   canvasDocCache.set(state.doc.id, state.doc);
-  canvasTabCache.set(canvasTabCacheKey(state.doc.id, state.activePageId), {
+  canvasTabCache.set(key, {
     activeBlockId: state.activeBlockId,
     selectedBlockIds: [...state.selectedBlockIds],
     editing: state.editing ? { ...state.editing } : null,
@@ -454,17 +509,20 @@ function captureCurrentCanvasState(): void {
   });
 }
 
-/** Restore a tab's document and camera without refetching while its 3-hour cache is fresh. */
-function restoreCanvasTabState(docId: string, pageId: string): boolean {
+/** Restore a tab's document and view state, refreshing stale/expired snapshots first. */
+async function restoreCanvasTabState(docId: string, pageId: string): Promise<boolean> {
+  const restoreVersion = ++canvasRestoreVersion;
   const key = canvasTabCacheKey(docId, pageId);
   const entry = canvasTabCache.get(key);
   if (!entry) return false;
-  if (Date.now() - entry.lastActiveAt >= CANVAS_TAB_CACHE_TTL_MS) {
-    canvasTabCache.delete(key);
-    return false;
+  let doc = state.doc?.id === docId ? state.doc : canvasDocCache.get(docId) || null;
+  const expired = Date.now() - entry.lastActiveAt >= CANVAS_TAB_CACHE_TTL_MS;
+  if (expired || canvasDocumentNeedsRefresh(docId, doc) || !doc?.pages.some(page => page.id === pageId)) {
+    try { doc = await refetchCanvasDocument(docId); }
+    catch { return false; }
+    if (restoreVersion !== canvasRestoreVersion || !openCanvasTabKeys.has(key)) return true;
   }
-  const doc = state.doc?.id === docId ? state.doc : canvasDocCache.get(docId);
-  if (!doc || !doc.pages.some(page => page.id === pageId)) {
+  if (!doc.pages.some(page => page.id === pageId)) {
     canvasTabCache.delete(key);
     return false;
   }
@@ -475,7 +533,10 @@ function restoreCanvasTabState(docId: string, pageId: string): boolean {
     entry.lastActiveAt = Date.now();
     return true;
   }
+  const previousDoc = state.doc?.id === docId ? state.doc : canvasDocCache.get(docId) || null;
   state.doc = doc;
+  noteCanvasDocumentFresh(doc);
+  if (previousDoc && previousDoc !== doc) reconcileDocumentPages(previousDoc, doc);
   state.activePageId = pageId;
   state.activeBlockId = entry.activeBlockId;
   state.selectedBlockIds = [...entry.selectedBlockIds];
@@ -501,9 +562,12 @@ function restoreCanvasTabState(docId: string, pageId: string): boolean {
 }
 
 async function openDoc(docId: string, pageId?: string, reopenTab = true): Promise<void> {
+  canvasRestoreVersion += 1;
+  await flushPendingHtmlEdit();
   captureCurrentCanvasState();
   await flushExtensionPage();
-  const result = await api<{ doc: HcDocument }>('/api/docs/' + docId);
+  const result = await api<{ doc: HcDocument }>('/api/docs/' + encodeURIComponent(docId));
+  noteCanvasDocumentFresh(result.doc);
   const previousDoc = state.doc;
   state.doc = result.doc;
   state.activePageId = pageId && result.doc.pages.some(page => page.id === pageId) ? pageId : result.doc.pages[0]?.id || null;
@@ -982,10 +1046,14 @@ function bindStaticActions(): void {
     onShowCanvas: () => { renderArtboard(); },
     openCanvas: (docId, pageId) => { void openDoc(docId, pageId); },
     restoreCanvasTab: (docId, pageId) => restoreCanvasTabState(docId, pageId),
-    onCanvasTabLeave: () => { captureCurrentCanvasState(); },
+    onCanvasTabLeave: async () => { await flushPendingHtmlEdit(); captureCurrentCanvasState(); },
     resolveCustomViewer: input => extensionRuntime?.resolveCustomViewer(input) ?? false,
-    onCanvasTabClosed: (docId, pageId) => {
+    onCanvasTabClosed: (docId, pageId, remainingForDocument) => {
+      const key = canvasTabCacheKey(docId, pageId);
+      openCanvasTabKeys.delete(key);
+      closedCanvasTabKeys.add(key);
       canvasTabCache.delete(canvasTabCacheKey(docId, pageId));
+      if (remainingForDocument === 0 || !hasOpenCanvasDocument(docId)) evictCanvasDocument(docId);
       void kernelManager?.stopScope({ kind: 'page', key: pageId });
     },
     onFileClosed: (rootId, filePath) => { void kernelManager?.stopScope({ kind: 'file', key: rootId + ':' + filePath }); },
@@ -1667,7 +1735,8 @@ function renderAll(): void {
   renderTabs();
 }
 function renderTop(): void {
-  if (state.doc) canvasDocCache.set(state.doc.id, state.doc);
+  if (state.doc && state.activePageId) syncCanvasTabKey(state.doc.id, state.activePageId, false);
+  if (state.doc && hasOpenCanvasDocument(state.doc.id)) canvasDocCache.set(state.doc.id, state.doc);
   const title = el<HTMLInputElement>('docTitle');
   if (document.activeElement !== title) title.value = docTitle();
   el('docRevision').textContent = 'rev ' + (state.doc?.revision ?? 0);
@@ -1953,6 +2022,8 @@ function renderPages(): void {
   });
 }
 function notifyCanvasTab(reopen = true): void {
+  if (state.doc && state.activePageId) syncCanvasTabKey(state.doc.id, state.activePageId, reopen);
+  if (state.doc && hasOpenCanvasDocument(state.doc.id)) canvasDocCache.set(state.doc.id, state.doc);
   window.dispatchEvent(new CustomEvent('hcanvas:canvas-opened', { detail: { docId: state.doc?.id, pageId: state.activePageId, label: activePage()?.name || 'Canvas', reopen } }));
 }
 function selectPage(pageId: string): void {
@@ -2765,6 +2836,7 @@ async function applyOpsNow(ops: HcOp[], options: ApplyOptions = {}): Promise<HcD
       body: JSON.stringify({ ops: finalOps, baseRevision: state.doc.revision, ...(options.basePageTokens ? { basePageTokens: options.basePageTokens } : {}), actor: options.actor || 'human', source: clientId }),
     });
     state.doc = result.doc;
+    noteCanvasDocumentFresh(result.doc);
     for (const pageId of new Set(finalOps.map(op => op.pageId))) {
       const page = result.doc.pages.find(item => item.id === pageId);
       if (page) markdownPages.rememberPage(page);
@@ -2822,6 +2894,7 @@ async function applyOpsNow(ops: HcOp[], options: ApplyOptions = {}): Promise<HcD
 function adoptLatestDoc(latest: HcDocument, refreshArtboard: boolean): void {
   const previousDoc = state.doc;
   state.doc = latest;
+  noteCanvasDocumentFresh(latest);
   if (state.activePageId && !latest.pages.some(page => page.id === state.activePageId)) state.activePageId = latest.pages[0]?.id || null;
   if (previousDoc) reconcileDocumentPages(previousDoc, latest);
   patchDocSummary(latest);
@@ -2838,6 +2911,7 @@ function adoptLatestDoc(latest: HcDocument, refreshArtboard: boolean): void {
 let deletedDocInFlight = '';
 async function handleDeletedDocument(docId: string): Promise<void> {
   if (deletedDocInFlight === docId) return;
+  evictCanvasDocument(docId);
   if (state.doc?.id !== docId) {
     fileBrowser?.removeDocumentTabs(docId);
     state.docs = state.docs.filter(doc => doc.id !== docId);
@@ -3105,16 +3179,19 @@ function startInlineTextEdit(element: Element): void {
 
 let htmlCommitTimer: ReturnType<typeof setTimeout> | undefined;
 let htmlCommitElement: HTMLElement | null = null;
+let htmlCommitInFlight: { element: HTMLElement; promise: Promise<void> } | null = null;
 function scheduleHtmlCommit(element: HTMLElement): void {
   htmlCommitElement = element;
   if (htmlCommitTimer) clearTimeout(htmlCommitTimer);
   htmlCommitTimer = setTimeout(() => { if (htmlCommitElement) void commitHtmlElement(htmlCommitElement); }, 700);
 }
 async function commitHtmlElement(element: HTMLElement): Promise<void> {
+  if (htmlCommitInFlight?.element === element) return htmlCommitInFlight.promise;
+  if (htmlCommitElement === element) htmlCommitElement = null;
+  if (htmlCommitTimer) { clearTimeout(htmlCommitTimer); htmlCommitTimer = undefined; }
   if (!state.doc || !state.editing || !element.isConnected) return;
   const targetId = element.getAttribute('data-hc-id');
   if (!targetId) return;
-  if (htmlCommitTimer) { clearTimeout(htmlCommitTimer); htmlCommitTimer = undefined; }
   renderLatexInElement(element, genId);
   const clone = element.cloneNode(true) as HTMLElement;
   clone.removeAttribute('contenteditable');
@@ -3123,7 +3200,25 @@ async function commitHtmlElement(element: HTMLElement): Promise<void> {
   const pageId = state.editing.pageId;
   const blockId = state.editing.blockId;
   const op: HcOp = { op: 'html_patch', pageId, ...(blockId ? { blockId } : {}), patches: [{ op: 'set_html', target: targetId, html: clone.innerHTML }] };
-  await applyOps([op], { refreshArtboard: false });
+  const promise = applyOps([op], { refreshArtboard: false }).then(() => undefined);
+  htmlCommitInFlight = { element, promise };
+  try { await promise; }
+  finally { if (htmlCommitInFlight?.promise === promise) htmlCommitInFlight = null; }
+}
+/** Commit pending DOM text before a tab switch can detach its editing iframe. */
+async function flushPendingHtmlEdit(): Promise<void> {
+  while (htmlCommitInFlight || htmlCommitElement) {
+    const inFlight = htmlCommitInFlight;
+    if (inFlight) { await inFlight.promise; continue; }
+    const element = htmlCommitElement;
+    if (!element) continue;
+    if (!element.isConnected) {
+      if (htmlCommitElement === element) htmlCommitElement = null;
+      if (htmlCommitTimer) { clearTimeout(htmlCommitTimer); htmlCommitTimer = undefined; }
+      continue;
+    }
+    await commitHtmlElement(element);
+  }
 }
 function selectedHtmlElement(): Element | null {
   if (!state.iframeDoc || !state.selectedHtmlId) return null;
@@ -3487,11 +3582,16 @@ function connectEvents(): void {
     source.addEventListener('canvas', event => {
       let payload: Record<string, unknown> = {};
       try { payload = JSON.parse((event as MessageEvent).data) as Record<string, unknown>; } catch { return; }
-      if (payload.type === 'doc.changed' && payload.docId === state.doc?.id) {
+      if (payload.type === 'doc.changed' && typeof payload.docId === 'string') {
         if (payload.source === clientId) return;
-        if (state.editing) { toast('Canvas changed elsewhere. Exit HTML edit to reload.', 'info'); return; }
-        const docId = state.doc.id;
+        const docId = payload.docId;
         const revision = Number(payload.revision) || 0;
+        // Inactive page tabs share this snapshot too; mark every matching cached
+        // document so returning to any of them refetches before restoring its view.
+        markCanvasDocumentStale(docId, revision);
+        if (docId !== state.doc?.id) return;
+        // Keep a pending remote revision while HTML editing. reloadActiveDoc's
+        // editing path adopts the latest document without replacing the live DOM.
         pendingRemoteDocId = docId;
         pendingRemoteRevision = Math.max(pendingRemoteRevision, revision);
         if (remoteReloadTimer) clearTimeout(remoteReloadTimer);

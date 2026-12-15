@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.24</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.28</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -18,6 +18,8 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
   <img src="../assets/screenshots/hcanvas-canvas.png" alt="Hcanvas 工作区，包含页面检查器、画布块和 Agent 插件面板" />
   <p>同一份 Hcanvas 文档：Canvas 页面、可编辑 HTML、Markdown、代码块，以及人和 Agent 共用的检查器。</p>
 </div>
+
+> 想按真实界面一步一步操作？先读 [Hcanvas 图解教程：从项目到自动化文档](./hcanvas-tutorial.md)。
 
 ## 可以做什么
 
@@ -158,7 +160,7 @@ hcanvas doctor
 - **项目页作为首页** — 桌面版在未指定 `--project` 或 `--workspace` 启动时直接进入项目页；项目卡片仍在新窗口打开。显式传入参数时直接进入对应画布。
 - **删除项目** — 项目卡片提供删除操作。必须输入完整项目名称才能确认；确认后会关闭该项目的窗口/服务，永久删除项目文件夹内的全部文件（画布数据、历史和普通文件），并把项目从列表中移除。删除失败时保留注册记录并显示错误，不会直接把记录删掉。
 - **Revision diff 以标签页打开** — 历史列表保留在右侧；点击 revision 会在工作区标签页中打开只读预览、This edit / Vs current 对比和恢复操作，不再挤在侧栏中。
-- **3 小时标签缓存** — 切换标签时不会重新加载文档或重新挂载 PDF、文件和 Notebook viewer；滚动位置、PDF 查看器状态、编辑器状态以及画布的缩放/平移都会保留。只有某个标签超过 3 小时没有打开后再次打开时才会重新加载；有未保存修改的文件标签不会被缓存过期丢弃。顶栏刷新仍会立即重新加载当前文件或 viewer。
+- **3 小时标签缓存** — 切换标签时不会重新加载文档或重新挂载 PDF、文件和 Notebook viewer；滚动位置、PDF 查看器状态、编辑器状态以及画布的缩放/平移都会保留。返回超过 3 小时未打开的标签时会检查版本并尽量保留视图；外部变更会刷新干净页面，未保存修改的文件和 Notebook 不会被缓存过期或外部删除丢弃。顶栏刷新仍会立即重新加载当前文件或 viewer。
 - **更细的滚轮缩放** — 画布中标滚轮每格只做小幅缩放，并会向目标值平滑过渡，不会再一格跳很大一截；触控板或 Ctrl/Cmd+滚轮使用同一平滑路径，缩放步长单独调校。
 
 

@@ -17,6 +17,7 @@ export interface MountedView {
   /** Persist pending viewer state before the host switches documents/pages. */
   flush?(): Promise<void> | void;
   dispose?(): void;
+  isDirty?(): boolean;
 }
 
 export interface ExtensionRuntimeOptions {
@@ -351,6 +352,7 @@ export function installExtensionRuntime(options: ExtensionRuntimeOptions): Exten
       });
       return {
         ...(mounted?.flush ? { flush: () => mounted.flush!() } : {}),
+        ...(mounted?.isDirty ? { isDirty: () => mounted.isDirty!() } : {}),
         dispose: () => mounted?.dispose?.(),
       };
     } catch (error) {

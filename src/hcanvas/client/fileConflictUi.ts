@@ -7,7 +7,7 @@ export interface FileConflictBannerOptions {
   message: string;
   rootId: string;
   path: string;
-  content: string;
+  getContent(): string;
   request: FileConflictBannerRequest;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
   onReload(file: { content: string; hash?: string; mtime?: number }): void;
@@ -43,7 +43,7 @@ export function showFileConflictBanner(options: FileConflictBannerOptions): void
       const suffix = new Date().toISOString().replace(/[:.]/g, '-');
       const copyPath = options.path + '.conflict-copy-' + suffix;
       try {
-        await options.request('/api/files/write', { method: 'POST', body: JSON.stringify({ root: options.rootId, path: copyPath, content: options.content }) });
+        await options.request('/api/files/write', { method: 'POST', body: JSON.stringify({ root: options.rootId, path: copyPath, content: options.getContent() }) });
         options.toast('Saved a local copy at ' + copyPath, 'success');
       } catch (error) {
         options.toast(error instanceof Error ? error.message : String(error), 'error');

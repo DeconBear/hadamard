@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.24</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.28</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -18,6 +18,8 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
   <img src="../assets/screenshots/hcanvas-canvas.png" alt="Hcanvas workspace showing the page inspector, canvas blocks and agent plugin panels" />
   <p>The same document in Hcanvas: canvas pages, editable HTML, Markdown, code blocks and an inspector for people and agents.</p>
 </div>
+
+> Prefer a screenshot-led walkthrough? Start with the [Hcanvas Illustrated Guide](./hcanvas-tutorial.md).
 
 ## What you can build
 
@@ -158,7 +160,7 @@ If another window, the CLI or an Agent deletes an open page, file or document, H
 - **Projects as the home page** — the desktop app opens directly on the project page when launched without `--project` or `--workspace`; project cards still open in a new window. Explicit flags continue to open the requested canvas directly.
 - **Delete projects** — project cards have a delete action. You must type the full project name to confirm; confirming closes that project's window/server, permanently deletes every file in the project folder (canvas data, history and ordinary files) and removes it from the list. If deletion fails, the registry entry is kept and the error is shown.
 - **Revision diffs in tabs** — the history list stays in the right sidebar. Clicking a revision opens a workspace tab with the read-only preview, This edit / Vs current comparison and restore action instead of squeezing the diff into the sidebar.
-- **Three-hour tab cache** — switching tabs no longer reloads documents or remounts PDF, file and Notebook viewers. Scroll position, PDF viewer state, editor state and canvas zoom/pan are preserved. A tab reloads only after it has been inactive for more than three hours; dirty file tabs are never discarded by cache expiry. The top bar Refresh still reloads the active file or viewer immediately.
+- **Three-hour tab cache** — switching tabs does not refetch documents or remount PDF, file and Notebook viewers. Scroll positions, PDF state, editor state and canvas zoom/pan are preserved. Returning to an inactive tab checks versions and preserves view state where possible; changed clean content refreshes, while dirty files and Notebooks are never discarded by cache expiry or external deletion. Top-bar Refresh still reloads the current file or viewer immediately.
 - **Finer wheel zoom** — each mouse-wheel notch makes a much smaller pointer-anchored zoom change and the canvas eases toward the target instead of jumping in one step. Trackpad / Ctrl/Cmd-wheel pinch uses the same eased path with a separately tuned step size.
 
 

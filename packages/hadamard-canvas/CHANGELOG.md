@@ -52,6 +52,13 @@
 - Notebook's Jobs dialog creates text/JSON HTTP tasks with optional JSONPath, target document/page, append-on-change or deterministic marker replacement, enable/disable, run-now, delete and recent run history. Add hcanvas jobs list/add/run/enable/disable/delete for CLI and Agent automation.
 - Content hashes suppress no-op revisions. External HTML is escaped before Markdown output, private network URLs require an explicit allowPrivate opt-in, and all writes use revision-checked HcStore operations.
 
+### Illustrated guides and cache reliability
+
+- Add Chinese and English illustrated Hcanvas tutorials with real UI screenshots covering projects, rich Markdown, annotations, Notebook, background jobs, files and tab-state behavior. Regenerate screenshots with scripts/capture-hcanvas-tutorial.mjs.
+- File and custom-viewer activation now revalidates disk versions in the background without discarding unchanged live DOM. Dirty files and Notebooks keep their conflict recovery UI; isDirty is forwarded through extension mounts so expired/deleted custom viewers are not destroyed.
+- Canvas snapshots refetch externally changed revisions while restoring camera/selection/history, flush pending HTML edits before every document/tab switch, and release snapshots when the last document tab closes.
+- File refresh handles small/oversized transitions and all metadata; conflict Save-copy uses the latest editor content, and explicit reload recreates the editor instead of producing a false dirty autosave.
+
 ### Verification
 
 - Hcanvas browser E2E: 131/131.
@@ -61,6 +68,7 @@
 - Word-wrap E2E: CSV, Markdown and Notebook toggles, icon-only controls, persistence, reload restoration and no-page-error checks; wrap unit tests: 3/3.
 - Independent-window desktop E2E: separate project window creation, no Back to canvas button, unchanged original canvas, and canvas usability after closing the project window. Project-hub registry E2E and full Hcanvas E2E: 131/131.
 - Background-job scheduler unit tests: 9/9; changing-site E2E covers Notebook creation, CLI listing, no-op deduplication, changed-content revisions, run history, disable, and automatic scheduled Markdown writes.
+- Cache regression E2E: 12 checks covering external text/custom-viewer/canvas changes, background conflict recovery, latest save-copy content, oversized transitions, dirty Notebook deletion, camera preservation and rapid HTML-edit switching; existing canvas/tab and full Hcanvas E2E: 131/131.
 - Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
 - Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
 - Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload; also verifies wheel zoom easing (55% → 54% → 53% → 52% for one notch).

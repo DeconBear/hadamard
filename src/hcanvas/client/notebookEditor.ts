@@ -1156,6 +1156,7 @@ export function mountNotebookEditor(options: NotebookEditorOptions): NotebookEdi
 
   return {
     flush,
+    isDirty: () => editVersion !== savedVersion || [...markdownRevisions.values()].some(value => value > 0),
     runAll,
     setTitle,
     dispose() {

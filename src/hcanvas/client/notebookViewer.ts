@@ -175,7 +175,7 @@ export function createNotebookViewer(deps: NotebookViewerDeps): BuiltinViewer {
   };
 }
 
-function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: NotebookFileContext): { dispose(): void; flush(): Promise<void> } {
+function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: NotebookFileContext): { dispose(): void; flush(): Promise<void>; isDirty(): boolean } {
   const source: NotebookSource = { kind: 'file', rootId: file.rootId, path: file.path };
   let disposed = false;
   let editor: NotebookEditorHandle | null = null;
@@ -324,6 +324,7 @@ function mountFileNotebook(host: HTMLElement, deps: NotebookViewerDeps, file: No
   void boot();
   return {
     async flush() { await editor?.flush(); },
+    isDirty: () => editor?.isDirty() ?? false,
     dispose() {
       disposed = true;
       editor?.dispose();

@@ -1,6 +1,7 @@
 export interface WorkspaceViewMount {
   flush?(): Promise<void> | void;
   dispose?(): void;
+  isDirty?(): boolean;
 }
 
 export class WorkspaceViewLifecycle {
@@ -12,6 +13,10 @@ export class WorkspaceViewLifecycle {
 
   async flush(id: string): Promise<void> {
     await this.mounted.get(id)?.flush?.();
+  }
+
+  isDirty(id: string): boolean {
+    return this.mounted.get(id)?.isDirty?.() === true;
   }
 
   dispose(id: string): void {

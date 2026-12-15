@@ -95,14 +95,14 @@ export interface FileBrowserOptions {
   canvasLabel(): string;
   openCanvas(docId: string, pageId: string): void;
   /** Restore a fresh canvas tab cache instead of refetching the document. */
-  restoreCanvasTab?(docId: string, pageId: string): boolean;
+  restoreCanvasTab?(docId: string, pageId: string): boolean | Promise<boolean>;
   /** Capture the active canvas tab before switching away. */
-  onCanvasTabLeave?(): void;
+  onCanvasTabLeave?(): Promise<void> | void;
   onShowCanvas(): void;
   /** Return true when an extension viewer took over opening this file. */
   resolveCustomViewer?(input: { rootId: string; path: string; name: string; ext: string }): boolean;
   /** Stop kernels owned by a closed page tab. */
-  onCanvasTabClosed?(docId: string, pageId: string): void;
+  onCanvasTabClosed?(docId: string, pageId: string, remainingForDocument?: number): void;
   /** Stop kernels owned by a closed/deleted file tab or custom file viewer. */
   onFileClosed?(rootId: string, path: string): void;
   /** Reveal a file or directory in the OS file manager (Windows Explorer, macOS Finder, Linux file manager). */
@@ -237,7 +237,9 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
   let canvasTabs: CanvasTab[] = [];
   const viewTabs = new Map<string, WorkspaceViewTab>();
   const viewLifecycle = new WorkspaceViewLifecycle();
-  const fileSurfaces = new Map<string, CachedTabElement>();
+const fileSurfaces = new Map<string, CachedTabElement>();
+const fileRevalidations = new Set<string>();
+const viewVersions = new Map<string, number>();
   const viewSurfaces = new Map<string, CachedTabElement>();
   const TAB_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
   const closedCanvasTabs = new Set<string>();
@@ -388,7 +390,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
    * Hide the currently visible tab without tearing down its DOM. Kept surfaces
    * retain scroll, PDF viewer, iframe and editor state until the 3-hour TTL.
    */
-  function hideActiveSurface(): void {
+  async function hideActiveSurface(): Promise<void> {
     if (!activeId) return;
     if (activeId.startsWith('view:')) {
       const cached = viewSurfaces.get(activeId.slice('view:'.length));
@@ -401,7 +403,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       return;
     }
     if (activeId.startsWith('canvas:')) {
-      options.onCanvasTabLeave?.();
+      await options.onCanvasTabLeave?.();
       surface = null;
       return;
     }
@@ -416,11 +418,38 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     document.body.classList.remove('file-browser-mode');
   }
 
-  function activateViewTab(tab: WorkspaceViewTab): void {
+  async function recordViewVersion(tab: WorkspaceViewTab): Promise<void> {
+    if (!tab.rootId || !tab.path) return;
+    try {
+      const stat = await options.request<{ mtime?: number }>('/api/files/stat?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path));
+      if (stat.mtime !== undefined) viewVersions.set(tab.id, stat.mtime);
+    } catch { /* retry on a later activation */ }
+  }
+
+  async function revalidateViewTab(tab: WorkspaceViewTab): Promise<void> {
+    if (!tab.rootId || !tab.path) return;
+    try {
+      const stat = await options.request<{ mtime?: number }>('/api/files/stat?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path));
+      if (stat.mtime === undefined) return;
+      const previous = viewVersions.get(tab.id);
+      if (previous === undefined) { viewVersions.set(tab.id, stat.mtime); return; }
+      if (previous === stat.mtime) return;
+      if (viewLifecycle.isDirty(tab.id)) {
+        await viewLifecycle.flush(tab.id);
+        if (viewLifecycle.isDirty(tab.id)) return;
+      }
+      viewVersions.set(tab.id, stat.mtime);
+      viewLifecycle.dispose(tab.id);
+      removeCachedView(tab.id);
+      await activateViewTab(tab);
+    } catch { /* keep the current viewer on transient stat/read failures */ }
+  }
+
+  async function activateViewTab(tab: WorkspaceViewTab): Promise<void> {
     hideNoTabs();
     flushActiveSave();
     const id = 'view:' + tab.id;
-    if (activeId !== id) hideActiveSurface();
+    if (activeId !== id) await hideActiveSurface();
     activeId = id;
     document.body.classList.remove('file-browser-mode');
     document.body.classList.add('workspace-view-mode');
@@ -430,9 +459,15 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     if (cached && cached.element.isConnected && now - cached.lastActiveAt < TAB_CACHE_TTL_MS) {
       cached.element.classList.remove('hidden');
       cached.lastActiveAt = now;
+      void revalidateViewTab(tab);
       return;
     }
     if (cached) {
+      if (viewLifecycle.isDirty(tab.id)) {
+        cached.element.classList.remove('hidden');
+        cached.lastActiveAt = now;
+        return;
+      }
       viewLifecycle.dispose(tab.id);
       removeCachedView(tab.id);
     }
@@ -440,6 +475,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     host.className = 'workspace-view-surface';
     options.viewport.appendChild(host);
     viewSurfaces.set(tab.id, { element: host, lastActiveAt: now });
+    void recordViewVersion(tab);
     try {
       const mounted = tab.mount(host);
       if (mounted && typeof mounted === 'object') viewLifecycle.track(tab.id, mounted);
@@ -450,10 +486,14 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
 
   async function flushActiveView(): Promise<void> { if (activeId.startsWith('view:')) await viewLifecycle.flush(activeId.slice('view:'.length)); }
 
-  function closeViewTab(id: string, stopKernel = false): void {
+  async function closeViewTab(id: string, stopKernel = false): Promise<void> {
     const tab = viewTabs.get(id);
     if (!tab) return;
     const wasActive = activeId === 'view:' + id;
+    if (viewLifecycle.isDirty(id)) {
+      await viewLifecycle.flush(id);
+      if (viewLifecycle.isDirty(id)) { options.toast('Resolve the viewer save conflict before closing this tab.', 'error'); return; }
+    }
     viewLifecycle.dispose(id);
     removeCachedView(id);
     if (stopKernel && tab.rootId && tab.path) options.onFileClosed?.(tab.rootId, tab.path);
@@ -472,7 +512,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
 
   function openViewTab(tab: WorkspaceViewTab): void {
     viewTabs.set(tab.id, tab);
-    activateViewTab(tab);
+    void activateViewTab(tab);
   }
 
   function syncCanvasTab(docId: string, pageId: string, label: string, reopen = false): void {
@@ -488,18 +528,18 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     renderTabs();
   }
 
-  function activateCanvasTab(tab: CanvasTab): void {
+  async function activateCanvasTab(tab: CanvasTab): Promise<void> {
     hideNoTabs();
     if (activeId === tab.id) { renderTabs(); return; }
     flushActiveSave();
-    hideActiveSurface();
+    await hideActiveSurface();
     closedCanvasTabs.delete(tab.id);
     activeId = tab.id;
     surface = null;
     document.body.classList.remove('file-browser-mode', 'workspace-view-mode');
     renderTabs();
     if (tab.docId && tab.pageId) {
-      const restored = options.restoreCanvasTab?.(tab.docId, tab.pageId) === true;
+      const restored = await options.restoreCanvasTab?.(tab.docId, tab.pageId) === true;
       if (!restored) options.openCanvas(tab.docId, tab.pageId);
     }
   }
@@ -510,7 +550,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     const closing = canvasTabs[index]!;
     closedCanvasTabs.add(id);
     canvasTabs.splice(index, 1);
-    options.onCanvasTabClosed?.(closing.docId, closing.pageId);
+    options.onCanvasTabClosed?.(closing.docId, closing.pageId, canvasTabs.filter(tab => tab.docId === closing.docId).length);
     if (activeId !== id) { renderTabs(); return; }
     activeId = '';
     const nextCanvas = canvasTabs[Math.min(index, canvasTabs.length - 1)];
@@ -526,13 +566,71 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     options.onShowCanvas();
   }
 
+  function reconcileFileResponse(tab: FileTab, file: FileContent, force = false): void {
+    const sameContent = file.content === tab.content;
+    const sameMode = file.preview === tab.preview && file.oversized === tab.oversized;
+    const sameVersion = file.hash ? file.hash === tab.hash : file.mtime === tab.mtime;
+    tab.name = file.name;
+    tab.language = file.language;
+    tab.content = file.content;
+    tab.size = file.size;
+    tab.binary = file.binary;
+    tab.ext = file.ext;
+    tab.preview = file.preview;
+    tab.oversized = file.oversized === true;
+    tab.hash = file.hash;
+    tab.mtime = file.mtime;
+    tab.dirty = false;
+    tab.conflict = undefined;
+    tab.missing = false;
+    if (!force && sameContent && sameMode && sameVersion) return;
+    tab.editor?.destroy();
+    tab.editor = undefined;
+    removeCachedFile(tab.id);
+    if (activeId === tab.id) renderSurface(tab);
+  }
+
+  /** Reuse the live tab immediately, then reconcile disk changes in the background. */
+  async function revalidateFileTab(tab: FileTab): Promise<void> {
+    if (fileRevalidations.has(tab.id)) return;
+    fileRevalidations.add(tab.id);
+    const previousContent = tab.content;
+    try {
+      const stat = await options.request<{ exists?: boolean; mtime?: number }>('/api/files/stat?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path));
+      if (stat.exists === false) {
+        if (tab.dirty) tab.missing = true;
+        else removeFileTab(tab.id, true);
+        return;
+      }
+      tab.missing = false;
+      if (stat.mtime !== undefined && tab.mtime !== undefined && stat.mtime === tab.mtime) return;
+      if (tab.dirty) {
+        tab.conflict = { message: 'File changed on disk. Reload, overwrite, or save a copy before saving again.', ...(stat.mtime !== undefined ? { mtime: stat.mtime } : {}) };
+        if (activeId === tab.id) showConflictBanner(tab);
+        return;
+      }
+      const result = await options.request<{ file: FileContent }>('/api/files/read?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path) + '&refresh=' + Date.now());
+      const file = result.file;
+      if (tab.dirty || tab.content !== previousContent) {
+        tab.conflict = { message: 'File changed on disk. Reload, overwrite, or save a copy before saving again.', ...(file.hash ? { hash: file.hash } : {}), ...(file.mtime !== undefined ? { mtime: file.mtime } : {}) };
+        if (activeId === tab.id) showConflictBanner(tab);
+        return;
+      }
+      reconcileFileResponse(tab, file);
+    } catch {
+      // Keep the cached tab on transient server/read failures; the next activation retries.
+    } finally {
+      fileRevalidations.delete(tab.id);
+    }
+  }
+
   async function activateFile(id: string): Promise<void> {
     hideNoTabs();
     const tab = tabs.find(item => item.id === id);
     if (!tab) return;
     if (activeId === id) { renderTabs(); return; }
     flushActiveSave(id);
-    hideActiveSurface();
+    await hideActiveSurface();
     activeId = id;
     document.body.classList.remove('workspace-view-mode');
     document.body.classList.add('file-browser-mode');
@@ -543,6 +641,8 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       surface = cached.element;
       cached.element.classList.remove('hidden');
       cached.lastActiveAt = now;
+      if (tab.conflict) showConflictBanner(tab);
+      void revalidateFileTab(tab);
       return;
     }
     if (cached) {
@@ -551,27 +651,13 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
         surface = cached.element;
         cached.element.classList.remove('hidden');
         cached.lastActiveAt = now;
+        if (tab.conflict) showConflictBanner(tab);
         return;
       }
       try {
         const result = await options.request<{ file: FileContent }>('/api/files/read?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path) + '&refresh=' + Date.now());
         const file = result.file;
-        tab.name = file.name;
-        tab.language = file.language;
-        tab.content = file.content;
-        tab.size = file.size;
-        tab.binary = file.binary;
-        tab.ext = file.ext;
-        tab.preview = file.preview;
-        tab.oversized = file.oversized === true;
-        tab.hash = file.hash;
-        tab.mtime = file.mtime;
-        tab.dirty = false;
-        tab.conflict = undefined;
-        tab.missing = false;
-        tab.editor?.destroy();
-        tab.editor = undefined;
-        removeCachedFile(id);
+        reconcileFileResponse(tab, file);
       } catch (error) {
         options.toast(error instanceof Error ? error.message : String(error), 'error');
         surface = cached.element;
@@ -609,6 +695,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     const tab = tabs.find(item => item.id === id);
     if (!tab) return;
     if (activeId === id) flushRichMarkdown(tab);
+    if (tab.conflict) { showConflictBanner(tab); return; }
     if (tab.dirty) {
       const saved = await saveTab(tab);
       if (!saved) return;
@@ -623,7 +710,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     if (!removed.length) return;
     const removedIds = new Set(removed.map(tab => tab.id));
     canvasTabs = canvasTabs.filter(tab => !removedIds.has(tab.id));
-    for (const tab of removed) options.onCanvasTabClosed?.(tab.docId, tab.pageId);
+    for (const tab of removed) options.onCanvasTabClosed?.(tab.docId, tab.pageId, canvasTabs.filter(item => item.docId === tab.docId).length);
     const activeRemoved = removedIds.has(activeId);
     if (activeRemoved) {
       activeId = '';
@@ -639,7 +726,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     const removed = canvasTabs.filter(tab => tab.docId === docId);
     const removedIds = new Set(removed.map(tab => tab.id));
     canvasTabs = canvasTabs.filter(tab => tab.docId !== docId);
-    for (const tab of removed) options.onCanvasTabClosed?.(tab.docId, tab.pageId);
+    for (const tab of removed) options.onCanvasTabClosed?.(tab.docId, tab.pageId, canvasTabs.filter(item => item.docId === tab.docId).length);
     const removedViews = [...viewTabs.values()].filter(tab => tab.docId === docId);
     for (const tab of removedViews) closeViewTab(tab.id);
     if (!removedIds.has(activeId)) { renderTabs(); return; }
@@ -680,7 +767,8 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
         try {
           const result = await options.request<{ exists?: boolean }>('/api/files/stat?root=' + encodeURIComponent(view.rootId) + '&path=' + encodeURIComponent(view.path));
           if (result.exists === false) {
-            closeViewTab(view.id, true);
+            if (viewLifecycle.isDirty(view.id)) continue;
+            void closeViewTab(view.id, true);
             options.toast('File deleted on disk; closed ' + view.title + '.', 'info');
           }
         } catch { /* retry later */ }
@@ -701,6 +789,7 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       const view = viewTabs.get(viewId);
       if (!view) return;
       try { await viewLifecycle.flush(viewId); } catch { /* the viewer reports save failures itself */ }
+      if (viewLifecycle.isDirty(viewId)) { options.toast('Resolve the viewer save conflict before refreshing this tab.', 'error'); return; }
       viewLifecycle.dispose(viewId);
       removeCachedView(viewId);
       activateViewTab(view);
@@ -708,24 +797,11 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
     }
     const tab = tabs.find(item => item.id === activeId);
     if (!tab) return;
-    if (tab.oversized) { renderSurface(tab); return; }
     flushRichMarkdown(tab);
     if (tab.dirty && !(await saveTab(tab))) return;
     try {
       const result = await options.request<{ file: FileContent }>('/api/files/read?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path) + '&refresh=' + Date.now());
-      const file = result.file;
-      tab.content = file.content;
-      tab.binary = file.binary;
-      tab.language = file.language;
-      tab.preview = file.preview;
-      tab.ext = file.ext;
-      tab.hash = file.hash;
-      tab.mtime = file.mtime;
-      tab.dirty = false;
-      tab.conflict = undefined;
-      tab.editor?.destroy();
-      tab.editor = undefined;
-      if (activeId === tab.id) renderSurface(tab);
+      reconcileFileResponse(tab, result.file, true);
     } catch (error) { options.toast(error instanceof Error ? error.message : String(error), 'error'); }
   }
   function flushRichMarkdown(tab: FileTab): void {
@@ -825,10 +901,12 @@ export function installFileBrowser(options: FileBrowserOptions): FileBrowserCont
       message: tab.conflict.message,
       rootId: tab.rootId,
       path: tab.path,
-      content: tab.content,
+      getContent: () => tab.content,
       request: options.request,
       toast: options.toast,
       onReload: file => {
+        tab.editor?.destroy();
+        tab.editor = undefined;
         tab.content = file.content;
         tab.hash = file.hash;
         tab.mtime = file.mtime;
