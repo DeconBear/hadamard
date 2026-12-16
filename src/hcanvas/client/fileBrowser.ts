@@ -418,31 +418,27 @@ const viewVersions = new Map<string, number>();
     document.body.classList.remove('file-browser-mode');
   }
 
-  async function recordViewVersion(tab: WorkspaceViewTab): Promise<void> {
-    if (!tab.rootId || !tab.path) return;
-    try {
-      const stat = await options.request<{ mtime?: number }>('/api/files/stat?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path));
-      if (stat.mtime !== undefined) viewVersions.set(tab.id, stat.mtime);
-    } catch { /* retry on a later activation */ }
-  }
-
-  async function revalidateViewTab(tab: WorkspaceViewTab): Promise<void> {
+  async function revalidateViewTab(tab: WorkspaceViewTab, initializeOnly = false): Promise<void> {
     if (!tab.rootId || !tab.path) return;
     try {
       const stat = await options.request<{ mtime?: number }>('/api/files/stat?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path));
       if (stat.mtime === undefined) return;
       const previous = viewVersions.get(tab.id);
       if (previous === undefined) { viewVersions.set(tab.id, stat.mtime); return; }
-      if (previous === stat.mtime) return;
-      if (viewLifecycle.isDirty(tab.id)) {
-        await viewLifecycle.flush(tab.id);
-        if (viewLifecycle.isDirty(tab.id)) return;
-      }
-      viewVersions.set(tab.id, stat.mtime);
-      viewLifecycle.dispose(tab.id);
-      removeCachedView(tab.id);
-      await activateViewTab(tab);
+      if (initializeOnly || previous === stat.mtime) return;
+      await remountViewTab(tab);
     } catch { /* keep the current viewer on transient stat/read failures */ }
+  }
+
+  async function remountViewTab(tab: WorkspaceViewTab): Promise<boolean> {
+    if (viewLifecycle.isDirty(tab.id)) {
+      await viewLifecycle.flush(tab.id);
+      if (viewLifecycle.isDirty(tab.id)) return false;
+    }
+    viewLifecycle.dispose(tab.id);
+    removeCachedView(tab.id);
+    await activateViewTab(tab);
+    return true;
   }
 
   async function activateViewTab(tab: WorkspaceViewTab): Promise<void> {
@@ -475,7 +471,7 @@ const viewVersions = new Map<string, number>();
     host.className = 'workspace-view-surface';
     options.viewport.appendChild(host);
     viewSurfaces.set(tab.id, { element: host, lastActiveAt: now });
-    void recordViewVersion(tab);
+    void revalidateViewTab(tab, true);
     try {
       const mounted = tab.mount(host);
       if (mounted && typeof mounted === 'object') viewLifecycle.track(tab.id, mounted);
@@ -788,11 +784,7 @@ const viewVersions = new Map<string, number>();
       const viewId = activeId.slice('view:'.length);
       const view = viewTabs.get(viewId);
       if (!view) return;
-      try { await viewLifecycle.flush(viewId); } catch { /* the viewer reports save failures itself */ }
-      if (viewLifecycle.isDirty(viewId)) { options.toast('Resolve the viewer save conflict before refreshing this tab.', 'error'); return; }
-      viewLifecycle.dispose(viewId);
-      removeCachedView(viewId);
-      activateViewTab(view);
+      if (!(await remountViewTab(view))) { options.toast('Resolve the viewer save conflict before refreshing this tab.', 'error'); }
       return;
     }
     const tab = tabs.find(item => item.id === activeId);
@@ -905,15 +897,8 @@ const viewVersions = new Map<string, number>();
       request: options.request,
       toast: options.toast,
       onReload: file => {
-        tab.editor?.destroy();
-        tab.editor = undefined;
-        tab.content = file.content;
-        tab.hash = file.hash;
-        tab.mtime = file.mtime;
-        tab.dirty = false;
-        tab.conflict = undefined;
         clearAutoSave(tab);
-        renderSurface(tab);
+        reconcileFileResponse(tab, file, true);
       },
       onOverwrite: () => {
         tab.conflict = undefined;
