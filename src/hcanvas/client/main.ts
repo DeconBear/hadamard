@@ -98,6 +98,7 @@ import { installNotebookTableActions } from './notebookTableActions.js';
 import { refreshWorkspace } from './workspaceRefresh.js';
 import { esc, genId, toHex } from './utils.js';
 import { pageContentToken } from '../pageVersion.js';
+import { applyCanvasViewState, captureCanvasViewState, resetCanvasViewState } from './canvasViewState.js';
 import { applyHcanvasAppearance } from './appearance.js';
 import type { HcanvasAppearance } from '../appearance.js';
 interface BootConfig { token: string; workspace: string; syncHint?: string | null; mode?: string; version?: string; language?: 'en' | 'zh'; appearance?: HcanvasAppearance; agentUiEnabled?: boolean; }
@@ -488,28 +489,13 @@ function reconcileDocumentPages(previous: HcDocument | null, next: HcDocument): 
   }
   fileBrowser?.reconcileCanvasTabs(next.id, next.pages.map(page => page.id));
 }
-
 function captureCurrentCanvasState(): void {
   if (!state.doc || !state.activePageId) return;
   const key = canvasTabCacheKey(state.doc.id, state.activePageId);
   if (!openCanvasTabKeys.has(key)) return;
-  canvasDocCache.set(state.doc.id, state.doc);
-  canvasTabCache.set(key, {
-    activeBlockId: state.activeBlockId,
-    selectedBlockIds: [...state.selectedBlockIds],
-    editing: state.editing ? { ...state.editing } : null,
-    selectedHtmlId: state.selectedHtmlId,
-    zoom: state.zoom,
-    panX: state.panX,
-    panY: state.panY,
-    fittedPageId: state.fittedPageId,
-    undoStack: undoStack.slice(),
-    redoStack: redoStack.slice(),
-    lastActiveAt: Date.now(),
-  });
+  noteCanvasDocumentFresh(state.doc);
+  canvasTabCache.set(key, captureCanvasViewState(state, undoStack, redoStack, Date.now()));
 }
-
-/** Restore a tab's document and view state, refreshing stale/expired snapshots first. */
 async function restoreCanvasTabState(docId: string, pageId: string): Promise<boolean> {
   const restoreVersion = ++canvasRestoreVersion;
   const key = canvasTabCacheKey(docId, pageId);
@@ -538,20 +524,9 @@ async function restoreCanvasTabState(docId: string, pageId: string): Promise<boo
   noteCanvasDocumentFresh(doc);
   if (previousDoc && previousDoc !== doc) reconcileDocumentPages(previousDoc, doc);
   state.activePageId = pageId;
-  state.activeBlockId = entry.activeBlockId;
-  state.selectedBlockIds = [...entry.selectedBlockIds];
-  state.editing = entry.editing ? { ...entry.editing } : null;
-  state.selectedHtmlId = entry.selectedHtmlId;
-  state.iframeDoc = null;
-  state.iframeElement = null;
-  state.zoom = entry.zoom;
-  state.panX = entry.panX;
-  state.panY = entry.panY;
-  state.fittedPageId = entry.fittedPageId || pageId;
-  state.pendingInsert = null;
-  state.pendingShape = null;
-  undoStack = entry.undoStack.slice();
-  redoStack = entry.redoStack.slice();
+  const history = applyCanvasViewState(state, entry, pageId);
+  undoStack = history.undoStack;
+  redoStack = history.redoStack;
   entry.lastActiveAt = Date.now();
   if (doc.pages.find(page => page.id === pageId)?.mode === 'extension') invalidateExtensionPage();
   patchDocSummary(doc);
@@ -566,21 +541,12 @@ async function openDoc(docId: string, pageId?: string, reopenTab = true): Promis
   await flushPendingHtmlEdit();
   captureCurrentCanvasState();
   await flushExtensionPage();
-  const result = await api<{ doc: HcDocument }>('/api/docs/' + encodeURIComponent(docId));
-  noteCanvasDocumentFresh(result.doc);
+  const result = { doc: await refetchCanvasDocument(docId) };
   const previousDoc = state.doc;
   state.doc = result.doc;
   state.activePageId = pageId && result.doc.pages.some(page => page.id === pageId) ? pageId : result.doc.pages[0]?.id || null;
   if (result.doc.pages.find(page => page.id === state.activePageId)?.mode === 'extension') invalidateExtensionPage();
-  state.activeBlockId = null;
-  state.selectedBlockIds = [];
-  state.pendingInsert = null;
-  state.pendingShape = null;
-  state.editing = null;
-  state.selectedHtmlId = null;
-  state.iframeDoc = null;
-  state.iframeElement = null;
-  state.fittedPageId = null;
+  resetCanvasViewState(state);
   undoStack = [];
   redoStack = [];
   reconcileDocumentPages(previousDoc, result.doc);
@@ -1736,7 +1702,7 @@ function renderAll(): void {
 }
 function renderTop(): void {
   if (state.doc && state.activePageId) syncCanvasTabKey(state.doc.id, state.activePageId, false);
-  if (state.doc && hasOpenCanvasDocument(state.doc.id)) canvasDocCache.set(state.doc.id, state.doc);
+  if (state.doc) noteCanvasDocumentFresh(state.doc);
   const title = el<HTMLInputElement>('docTitle');
   if (document.activeElement !== title) title.value = docTitle();
   el('docRevision').textContent = 'rev ' + (state.doc?.revision ?? 0);
@@ -2023,7 +1989,7 @@ function renderPages(): void {
 }
 function notifyCanvasTab(reopen = true): void {
   if (state.doc && state.activePageId) syncCanvasTabKey(state.doc.id, state.activePageId, reopen);
-  if (state.doc && hasOpenCanvasDocument(state.doc.id)) canvasDocCache.set(state.doc.id, state.doc);
+  if (state.doc) noteCanvasDocumentFresh(state.doc);
   window.dispatchEvent(new CustomEvent('hcanvas:canvas-opened', { detail: { docId: state.doc?.id, pageId: state.activePageId, label: activePage()?.name || 'Canvas', reopen } }));
 }
 function selectPage(pageId: string): void {

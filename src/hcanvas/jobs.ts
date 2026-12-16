@@ -426,20 +426,27 @@ export class HcJobManager {
     });
   }
 
+  private async updateJob(id: string, update: (job: HcJob) => HcJob, required = true): Promise<HcJob | null> {
+    const job = this.jobs.get(id);
+    if (!job) {
+      if (required) throw new Error('Job not found: ' + id);
+      return null;
+    }
+    const updated = update(job);
+    this.jobs.set(id, updated);
+    await this.persistJobs();
+    return clone(updated);
+  }
+
   async setEnabled(id: string, enabled: boolean): Promise<HcJob> {
     await this.ensureLoaded();
     return this.enqueue(async () => {
-      const job = this.jobs.get(id);
-      if (!job) throw new Error('Job not found: ' + id);
-      const updated = {
+      return (await this.updateJob(id, job => ({
         ...job,
         enabled,
         updatedAt: nowIso(),
         nextRunAt: new Date(Date.now() + job.intervalSeconds * 1000).toISOString(),
-      };
-      this.jobs.set(id, updated);
-      await this.persistJobs();
-      return clone(updated);
+      })))!;
     });
   }
 
@@ -453,22 +460,17 @@ export class HcJobManager {
 
   private defer(id: string): Promise<void> {
     return this.enqueue(async () => {
-      const job = this.jobs.get(id);
-      if (!job) return;
-      this.jobs.set(id, {
+      await this.updateJob(id, job => ({
         ...job,
         updatedAt: nowIso(),
         nextRunAt: new Date(Date.now() + job.intervalSeconds * 1000).toISOString(),
-      });
-      await this.persistJobs();
+      }), false);
     });
   }
 
   private complete(id: string, run: HcJobRun, hash?: string): Promise<void> {
     return this.enqueue(async () => {
-      const job = this.jobs.get(id);
-      if (job) {
-        this.jobs.set(id, {
+      await this.updateJob(id, job => job ? ({
           ...job,
           updatedAt: run.finishedAt,
           nextRunAt: new Date(Date.parse(run.finishedAt) + job.intervalSeconds * 1000).toISOString(),
@@ -477,10 +479,9 @@ export class HcJobManager {
           lastMessage: run.message,
           ...(run.status === 'success' && hash !== undefined ? { lastHash: hash } : {}),
           runCount: job.runCount + 1,
-        });
-      }
+        }) : job, false);
       this.runs = [...this.runs, run].slice(-HISTORY_LIMIT);
-      await Promise.all([this.persistJobs(), this.persistHistory()]);
+      await this.persistHistory();
     });
   }
 

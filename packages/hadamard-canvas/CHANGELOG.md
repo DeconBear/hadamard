@@ -64,6 +64,7 @@
 - Consolidate ordinary rich-text prompts and local asset upload prompts into one sandbox-safe dialog implementation, preserving keyboard, focus, upload status and error behavior while removing duplicated code.
 - Share ordinary block construction and asynchronous rich-block commit/recovery logic between Markdown slash commands and Notebook + insertion, preserving surface-specific caret and target-resolution behavior.
 - Unify custom-viewer baseline initialization and clean remounts, route conflict reloads through the canonical file-response reconciler, and remove duplicate metadata/state branches while keeping dirty-view protection intact.
+- Consolidate queued job state transitions without changing missing-job handling, rescheduling or run-history persistence.
 
 ### Verification
 
