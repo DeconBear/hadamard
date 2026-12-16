@@ -3,17 +3,19 @@
 import { renderMathHtml } from '../markdown.js';
 import { MarkdownFormulaEditor } from './formulaEditor.js';
 import { installMathClipboard } from './mathClipboard.js';
-import { createNoteBlock, installNoteInteractions } from './markdownNotes.js';
+import { installNoteInteractions } from './markdownNotes.js';
 import { esc } from './utils.js';
 import { notebookFigurePosition } from './notebookFigurePosition.js';
 import {
   NOTEBOOK_BLOCK_COMMANDS, NOTEBOOK_FIGURE_COMMANDS, notebookCommandLabel, notebookCommandMatches,
   notebookGroupLabel, runnableNotebookCommands, type NotebookCommand,
 } from './notebookCommands.js';
-import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, handleTemplateClick, installTaskCheckboxes, installTemplateToolbars, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
+import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, handleTemplateClick, installTaskCheckboxes, installTemplateToolbars } from './notebookRichBlocks.js';
 import { installSelectionAnnotations } from './selectionAnnotations.js';
 import { installEnhancedTables } from './enhancedTable.js';
 import { installCodeBlockWrap } from './codeBlockWrap.js';
+import { createBasicRichBlock } from './richBlockFactory.js';
+import { commitRichBlockResult } from './richBlockCommit.js';
 
 const STYLE_ID = 'hc-wysiwyg-style';
 
@@ -227,21 +229,6 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
       return;
     }
     switch (id) {
-      case 'text': { const p = doc.createElement('p'); p.appendChild(doc.createElement('br')); replaceBlock(block, p); return; }
-      case 'h1': case 'h2': case 'h3': {
-        const heading = doc.createElement(id);
-        heading.appendChild(doc.createElement('br'));
-        replaceBlock(block, heading);
-        return;
-      }
-      case 'ol': case 'ul': replaceBlock(block, makeList(id === 'ol')); return;
-      case 'code': {
-        const pre = doc.createElement('pre');
-        pre.appendChild(doc.createElement('code')).appendChild(doc.createElement('br'));
-        replaceBlock(block, pre, pre.querySelector('code') as HTMLElement);
-        return;
-      }
-      case 'quote': { const quote = doc.createElement('blockquote'); quote.appendChild(doc.createElement('br')); replaceBlock(block, quote); return; }
       case 'divider': {
         const hr = doc.createElement('hr');
         const after = doc.createElement('p');
@@ -252,48 +239,14 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
         emit();
         return;
       }
-      case 'task': {
-        const list = doc.createElement('ul');
-        const item = doc.createElement('li');
-        const checkbox = doc.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.contentEditable = 'false';
-        item.dataset.checked = 'false';
-        item.append(checkbox, doc.createTextNode(language === 'zh' ? ' 待办任务' : ' Task'));
-        list.appendChild(item);
-        replaceBlock(block, list, item);
-        return;
-      }
-      case 'highlight': {
-        const p = doc.createElement('p');
-        const mark = doc.createElement('mark');
-        mark.textContent = language === 'zh' ? '高亮文本' : 'Highlight';
-        p.appendChild(mark);
-        replaceBlock(block, p);
-        const sel = doc.getSelection();
-        if (sel) { const range = doc.createRange(); range.selectNodeContents(mark); sel.removeAllRanges(); sel.addRange(range); }
-        return;
-      }
-      case 'note': {
-        const details = createNoteBlock(doc, language);
-        block.replaceWith(details);
-        closeMenu();
-        placeCaret(details.querySelector<HTMLElement>('.hc-note-body') || details);
-        emit();
-        return;
-      }
       case 'formula': insertFormula(block, menuQuery); return;
       default: {
-        if (!RICH_BLOCK_COMMAND_IDS.has(id)) return;
+        const basic = createBasicRichBlock(doc, id, language);
+        if (basic) { closeMenu(); replaceBlock(block, basic.element, basic.caret); return; }
         const result = await createRichBlock(doc, id, language);
         if (!result) { closeMenu(); return; }
         closeMenu();
-        if (block.isConnected) {
-          placeRichBlock(block, result);
-        } else {
-          // Prompt input can cause the Markdown surface to flush and rerender.
-          // If the original target disappeared, append to the current document
-          // instead of inserting into a detached node and losing the new block.
+        commitRichBlockResult(block, result, () => {
           const activeViewId = activeEditable?.dataset.nbMarkdownView || '';
           const liveEditable = activeEditable?.isConnected
             ? activeEditable
@@ -303,13 +256,9 @@ export function attachMarkdownWysiwyg(doc: Document, pageId: string, language: '
           if (liveEditable) activeEditable = liveEditable;
           const article = liveEditable?.matches('.hc-markdown-page')
             ? liveEditable
-            : liveEditable?.querySelector('.hc-markdown-page') || (!liveEditable ? root.querySelector('.hc-markdown-page') : null);
-          const destination = article || liveEditable || root;
-          destination.appendChild(result.element);
-          if (result.after) result.element.after(result.after);
-        }
-        placeCaret(result.caret || result.after || result.element);
-        emit();
+            : liveEditable?.querySelector<HTMLElement>('.hc-markdown-page') || (!liveEditable ? root.querySelector<HTMLElement>('.hc-markdown-page') : null);
+          return { editable: article || liveEditable || root, view: liveEditable || root };
+        }, placeCaret, () => emit());
         return;
       }
     }

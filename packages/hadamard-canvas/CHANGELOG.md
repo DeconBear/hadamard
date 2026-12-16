@@ -62,6 +62,7 @@
 ### Behavior-preserving simplification
 
 - Consolidate ordinary rich-text prompts and local asset upload prompts into one sandbox-safe dialog implementation, preserving keyboard, focus, upload status and error behavior while removing duplicated code.
+- Share ordinary block construction and asynchronous rich-block commit/recovery logic between Markdown slash commands and Notebook + insertion, preserving surface-specific caret and target-resolution behavior.
 
 ### Verification
 

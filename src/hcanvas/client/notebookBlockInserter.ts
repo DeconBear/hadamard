@@ -2,9 +2,10 @@ import type { KernelDescriptor } from './kernelManager.js';
 import { renderMathHtml } from '../markdown.js';
 import { getLanguage } from './i18n.js';
 import { NOTEBOOK_BLOCK_COMMANDS, NOTEBOOK_FIGURE_COMMANDS, notebookCommandLabel, notebookGroupLabel, runnableNotebookCommands } from './notebookCommands.js';
-import { createNoteBlock } from './markdownNotes.js';
+import { createBasicRichBlock } from './richBlockFactory.js';
+import { commitRichBlockResult } from './richBlockCommit.js';
 import { esc } from './utils.js';
-import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, handleTemplateClick, installTaskCheckboxes, installTemplateToolbars, placeRichBlock, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
+import { broadcastSyncBlockUpdate, createRichBlock, handleRichBlockClick, handleRichBlockContextMenu, handleTemplateClick, installTaskCheckboxes, installTemplateToolbars, RICH_BLOCK_COMMAND_IDS } from './notebookRichBlocks.js';
 
 export interface NotebookBlockInserterOptions {
   kernels: KernelDescriptor[];
@@ -148,15 +149,7 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
   const insertMarkdown = async (id: string): Promise<void> => {
     if (!target) return;
     const { view, block } = target;
-    if (id === 'note') {
-      const details = createNoteBlock(document, getLanguage());
-      block.replaceWith(details);
-      view.focus({ preventScroll: true });
-      view.dispatchEvent(new Event('input', { bubbles: true }));
-      placeCaret(details.querySelector<HTMLElement>('.hc-note-body') || details);
-      hide();
-      return;
-    }
+    const targetIndex = target.index;
     if (id === 'formula') {
       const math = document.createElement('div');
       math.className = 'hc-math hc-math-block';
@@ -203,40 +196,24 @@ export function installNotebookBlockInserter(root: HTMLElement, options: Noteboo
     if (RICH_BLOCK_COMMAND_IDS.has(id)) {
       const result = await createRichBlock(document, id, getLanguage());
       if (result) {
-        // Dialog input can flush the current cell and rebuild its DOM while the
-        // prompt is open. Re-resolve the live view/block before inserting.
-        const viewId = view.dataset.nbMarkdownView || '';
-        const liveView = view.isConnected ? view : root.querySelector<HTMLElement>('[data-nb-markdown-view="' + CSS.escape(viewId) + '"]');
-        if (liveView) {
-          const liveBlock = block.isConnected ? block : liveView.children[Math.min(target.index, Math.max(0, liveView.children.length - 1))] as HTMLElement | undefined;
-          if (liveBlock) placeRichBlock(liveBlock, result);
-          else liveView.appendChild(result.element);
-          if (result.after && !result.after.isConnected) result.element.after(result.after);
-          liveView.dispatchEvent(new Event('input', { bubbles: true }));
-          placeCaret(result.caret || result.after || result.element);
-        }
+        commitRichBlockResult(block, result, () => {
+          const viewId = view.dataset.nbMarkdownView || '';
+          const liveView = view.isConnected ? view : root.querySelector<HTMLElement>('[data-nb-markdown-view="' + CSS.escape(viewId) + '"]');
+          if (!liveView) return {};
+          const liveBlock = block.isConnected ? block : liveView.children[Math.min(targetIndex, Math.max(0, liveView.children.length - 1))] as HTMLElement | undefined;
+          return { block: liveBlock, editable: liveView, view: liveView };
+        }, placeCaret, liveView => liveView?.dispatchEvent(new Event('input', { bubbles: true })));
       }
       hide();
       return;
     }
-    let replacement: HTMLElement;
-    if (id === 'h1' || id === 'h2' || id === 'h3') replacement = document.createElement(id);
-    else if (id === 'ul' || id === 'ol') replacement = document.createElement(id);
-    else if (id === 'quote') replacement = document.createElement('blockquote');
-    else if (id === 'code') replacement = document.createElement('pre');
-    else if (id === 'table') replacement = document.createElement('table');
-    else replacement = document.createElement(id === 'task' ? 'ul' : 'p');
-    if (id === 'ul' || id === 'ol') {
-      const item = document.createElement('li'); item.appendChild(document.createElement('br')); replacement.appendChild(item);
-    } else if (id === 'task') {
-      const item = document.createElement('li'); const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.contentEditable = 'false';
-      item.append(checkbox, document.createTextNode(' Task')); replacement.appendChild(item);
-    } else if (id === 'code') replacement.appendChild(document.createElement('code')).appendChild(document.createElement('br'));
-    else if (id === 'table') replacement.innerHTML = '<thead><tr><th>Column</th><th>Column</th></tr></thead><tbody><tr><td>Value</td><td>Value</td></tr></tbody>';
-    else replacement.appendChild(document.createElement('br'));
-    block.replaceWith(replacement);
-    view.dispatchEvent(new Event('input', { bubbles: true }));
-    placeCaret(replacement.querySelector<HTMLElement>('td,li,code') || replacement);
+    const basic = createBasicRichBlock(document, id, getLanguage());
+    if (basic) {
+      block.replaceWith(basic.element);
+      if (basic.after) basic.element.after(basic.after);
+      view.dispatchEvent(new Event('input', { bubbles: true }));
+      placeCaret(basic.caret || basic.after || basic.element);
+    }
     hide();
   };
   menu.addEventListener('click', event => {
