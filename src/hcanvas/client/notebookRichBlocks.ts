@@ -1,4 +1,4 @@
-import { uploadEditorAsset } from './editorAssetBridge.js';
+import { promptRichAsset, promptRichText } from './richInputDialogs.js';
 import { sanitizeMarkdownHtml } from './markdownSanitize.js';
 import { createEnhancedTable } from './enhancedTable.js';
 
@@ -31,60 +31,7 @@ export function normalizeRichUrl(value: string): string {
 }
 
 function prompt(doc: Document, language: RichBlockLanguage, zh: string, en: string, fallback = ''): Promise<string | null> {
-  return new Promise(resolve => {
-    const overlay = doc.createElement('div');
-    overlay.className = 'hc-rich-dialog-backdrop';
-    overlay.contentEditable = 'false';
-    const form = doc.createElement('form');
-    form.className = 'hc-rich-dialog';
-    const title = doc.createElement('label');
-    title.textContent = language === 'zh' ? zh : en;
-    const input = doc.createElement('input');
-    input.type = 'text';
-    input.value = fallback;
-    input.setAttribute('aria-label', language === 'zh' ? zh : en);
-    const actions = doc.createElement('div');
-    actions.className = 'hc-rich-dialog-actions';
-    const cancel = doc.createElement('button');
-    cancel.type = 'button';
-    cancel.textContent = language === 'zh' ? '取消' : 'Cancel';
-    const ok = doc.createElement('button');
-    // Sandboxed Markdown iframes do not allow form submission; use a direct
-    // button action instead of relying on the form submit event.
-    ok.type = 'button';
-    ok.className = 'primary';
-    ok.textContent = language === 'zh' ? '确定' : 'OK';
-    actions.append(cancel, ok);
-    form.append(title, input, actions);
-    overlay.appendChild(form);
-    const finish = (value: string | null): void => {
-      overlay.remove();
-      resolve(value);
-    };
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      event.stopPropagation();
-      finish(input.value);
-    });
-    cancel.addEventListener('click', () => finish(null));
-    ok.addEventListener('click', event => {
-      event.preventDefault();
-      event.stopPropagation();
-      finish(input.value);
-    });
-    input.addEventListener('keydown', event => {
-      if (event.key === 'Enter') { event.preventDefault(); finish(input.value); }
-      if (event.key === 'Escape') { event.preventDefault(); finish(null); }
-      event.stopPropagation();
-    });
-    overlay.addEventListener('pointerdown', event => {
-      event.stopPropagation();
-      if (event.target === overlay) finish(null);
-    });
-    form.addEventListener('pointerdown', event => event.stopPropagation());
-    doc.body.appendChild(overlay);
-    setTimeout(() => { input.focus(); input.select(); }, 0);
-  });
+  return promptRichText(doc, language === 'zh' ? zh : en, language, fallback);
 }
 
 interface AssetPromptValue {
@@ -94,94 +41,12 @@ interface AssetPromptValue {
 }
 
 function promptAsset(doc: Document, language: RichBlockLanguage, accept: string, fallback: string): Promise<AssetPromptValue | null> {
-  const zh = language === 'zh';
-  return new Promise(resolve => {
-    const overlay = doc.createElement('div');
-    overlay.className = 'hc-rich-dialog-backdrop';
-    overlay.contentEditable = 'false';
-    const form = doc.createElement('form');
-    form.className = 'hc-rich-dialog hc-rich-asset-dialog';
-    const title = doc.createElement('label');
-    title.textContent = zh ? '输入资源地址，或选择本地文件上传' : 'Enter a URL or upload a local file';
-    const input = doc.createElement('input');
-    input.type = 'text';
-    input.value = fallback;
-    input.setAttribute('aria-label', zh ? '资源地址' : 'Asset URL');
-    const uploadRow = doc.createElement('div');
-    uploadRow.className = 'hc-rich-upload-row';
-    const uploadButton = doc.createElement('button');
-    uploadButton.type = 'button';
-    uploadButton.textContent = zh ? '选择本地文件' : 'Choose local file';
-    const picker = doc.createElement('input');
-    picker.type = 'file';
-    picker.accept = accept;
-    picker.hidden = true;
-    const status = doc.createElement('small');
-    status.className = 'hc-rich-asset-status';
-    status.textContent = zh ? '单个文件最大 32 MB' : 'Maximum 32 MB per file';
-    uploadRow.append(uploadButton, picker);
-    const actions = doc.createElement('div');
-    actions.className = 'hc-rich-dialog-actions';
-    const cancel = doc.createElement('button');
-    cancel.type = 'button';
-    cancel.textContent = zh ? '取消' : 'Cancel';
-    const ok = doc.createElement('button');
-    ok.type = 'button';
-    ok.className = 'primary';
-    ok.textContent = zh ? '确定' : 'OK';
-    actions.append(cancel, ok);
-    form.append(title, input, uploadRow, status, actions);
-    overlay.appendChild(form);
-    let uploadedName = '';
-    let uploadedMime = '';
-    let finished = false;
-    const finish = (value: AssetPromptValue | null): void => {
-      if (finished) return;
-      finished = true;
-      overlay.remove();
-      resolve(value);
-    };
-    cancel.addEventListener('click', () => finish(null));
-    ok.addEventListener('click', event => {
-      event.preventDefault();
-      event.stopPropagation();
-      const url = normalizeRichUrl(input.value);
-      if (url) finish({ url, ...(uploadedName ? { name: uploadedName } : {}), ...(uploadedMime ? { mime: uploadedMime } : {}) });
-    });
-    uploadButton.addEventListener('click', () => picker.click());
-    picker.addEventListener('change', () => {
-      const file = picker.files?.[0];
-      if (!file) return;
-      uploadButton.disabled = true;
-      ok.disabled = true;
-      status.textContent = zh ? '正在上传 ' + file.name + '…' : 'Uploading ' + file.name + '…';
-      void uploadEditorAsset(doc, file).then(asset => {
-        uploadedName = asset.name;
-        uploadedMime = asset.mime;
-        input.value = asset.url;
-        status.textContent = (zh ? '已上传 · ' : 'Uploaded · ') + asset.name;
-        status.dataset.uploaded = 'true';
-      }).catch(error => {
-        status.textContent = error instanceof Error ? error.message : String(error);
-        status.dataset.uploaded = 'false';
-      }).finally(() => {
-        uploadButton.disabled = false;
-        ok.disabled = false;
-      });
-    });
-    input.addEventListener('keydown', event => {
-      if (event.key === 'Enter') { event.preventDefault(); ok.click(); }
-      if (event.key === 'Escape') { event.preventDefault(); finish(null); }
-      event.stopPropagation();
-    });
-    overlay.addEventListener('pointerdown', event => {
-      event.stopPropagation();
-      if (event.target === overlay) finish(null);
-    });
-    form.addEventListener('pointerdown', event => event.stopPropagation());
-    doc.body.appendChild(overlay);
-    setTimeout(() => { input.focus(); input.select(); }, 0);
-  });
+  const title = language === 'zh' ? '输入资源地址，或选择本地文件上传' : 'Enter a URL or upload a local file';
+  return promptRichAsset(doc, title, language, accept, fallback, normalizeRichUrl).then(result => result ? {
+    url: result.value,
+    ...(result.name ? { name: result.name } : {}),
+    ...(result.mime ? { mime: result.mime } : {}),
+  } : null);
 }
 
 async function linkedText(doc: Document, language: RichBlockLanguage, kind: 'link' | 'button'): Promise<{ text: string; url: string } | null> {

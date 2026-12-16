@@ -59,6 +59,10 @@
 - Canvas snapshots refetch externally changed revisions while restoring camera/selection/history, flush pending HTML edits before every document/tab switch, and release snapshots when the last document tab closes.
 - File refresh handles small/oversized transitions and all metadata; conflict Save-copy uses the latest editor content, and explicit reload recreates the editor instead of producing a false dirty autosave.
 
+### Behavior-preserving simplification
+
+- Consolidate ordinary rich-text prompts and local asset upload prompts into one sandbox-safe dialog implementation, preserving keyboard, focus, upload status and error behavior while removing duplicated code.
+
 ### Verification
 
 - Hcanvas browser E2E: 131/131.
