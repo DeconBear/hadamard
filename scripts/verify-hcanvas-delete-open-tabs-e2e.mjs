@@ -100,7 +100,7 @@ if (await rootHead.count()) {
     await tab.waitForTimeout(800);
     // Trigger focus refresh / files refresh through the actual Refresh button.
     await tab.locator('#refreshWorkspaceBtn').click();
-    await tab.waitForTimeout(800);
+    await tab.waitForFunction(() => !Array.from(document.querySelectorAll('.workspace-tab')).some(node => node.textContent?.includes('open-me.md')), null, { timeout: 15000 });
     const afterFile = await tab.evaluate(() => ({
       tabs: Array.from(document.querySelectorAll('.workspace-tab')).map(n => n.textContent?.trim()),
       activeTab: document.querySelector('.workspace-tab.active')?.textContent?.trim() || null,
@@ -111,6 +111,7 @@ if (await rootHead.count()) {
     }));
     console.log('after file delete:', JSON.stringify(afterFile));
 assert('deleting an open file closes its tab without a 404 loop', !afterFile.tabs.some(text => text?.includes('open-me.md')) && afterFile.activeTab?.includes('B') === true, JSON.stringify(afterFile));
+    await tab.waitForFunction(() => !document.querySelector('#refreshWorkspaceBtn')?.disabled, null, { timeout: 15000 });
     console.log('page errors after file delete:', pageErrors);
     console.log('console errors after file delete:', consoleErrors.slice(-10));
   } else console.log('file node not found');
