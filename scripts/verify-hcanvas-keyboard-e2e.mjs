@@ -86,7 +86,8 @@ try {
   await page.keyboard.press('Escape');
   assert('Layout and advanced canvas actions are separated', await page.locator('#autoLayoutSelect option[value="theme-neon"]').count() === 0 && await page.locator('#canvasAdvancedSelect option[value="theme-neon"]').count() === 1);
 
-  await page.locator('#projectMenuBtn').click();
+  await page.goto(info.url.replace(/\/$/, '') + '/?hub=1', { waitUntil: 'domcontentloaded' });
+  await page.locator('#projectHub:not(.hidden)').waitFor();
   await page.locator('#hubSettingsBtn').click();
   await page.locator('.settings-modal').waitFor();
   assert('Settings has modal semantics and receives focus', await page.locator('.settings-modal').getAttribute('role') === 'dialog' && await page.locator('.settings-modal').getAttribute('aria-modal') === 'true' && await page.evaluate(() => Boolean(document.activeElement?.closest('.settings-modal'))));
