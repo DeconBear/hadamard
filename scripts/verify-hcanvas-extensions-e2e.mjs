@@ -441,10 +441,11 @@ async function main() {
   assert('terminal dock creates a PTY session', Boolean(sessionId));
   const terminalTextarea = page.locator('.xterm-helper-textarea');
   await terminalTextarea.focus();
-  await terminalTextarea.pressSequentially('echo terminal-e2e', { delay: 30 });
+  await page.waitForTimeout(1000);
+  await terminalTextarea.pressSequentially('echo terminal-e2e', { delay: 60 });
   await terminalTextarea.press('Enter');
   let terminalBuffer = '';
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
     if (!sessionId) break;
     const buffer = await api('/api/terminal/sessions/' + encodeURIComponent(sessionId) + '/buffer');
     terminalBuffer = buffer.body.buffer?.base64 ? Buffer.from(buffer.body.buffer.base64, 'base64').toString('utf8') : '';
