@@ -157,7 +157,9 @@ async function main() {
   await page.waitForTimeout(300);
   assert('Saved Settings stays closed instead of reopening over the workspace', await page.locator('.settings-modal').count() === 0);
   await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+  await page.locator('#pagesList .page-item').first().waitFor();
   await page.locator('#addPageMini').click();
+  await page.locator('[data-notebook-page]').waitFor();
   await page.locator('[data-notebook-page]').click();
   await page.waitForFunction(() => Boolean(document.querySelector('.notebook-page-host')), null, { timeout: 15_000 });
   await page.waitForFunction(() => document.querySelector('[data-nb-runall]')?.textContent === '全部运行');
