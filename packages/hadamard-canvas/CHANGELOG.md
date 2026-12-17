@@ -76,6 +76,7 @@
 - Independent-window desktop E2E: separate project window creation, no Back to canvas button, unchanged original canvas, and canvas usability after closing the project window. Project-hub registry E2E and full Hcanvas E2E: 131/131.
 - Background-job scheduler unit tests: 9/9; changing-site E2E covers Notebook creation, CLI listing, no-op deduplication, changed-content revisions, run history, disable, and automatic scheduled Markdown writes.
 - Cache regression E2E: 12 checks covering external text/custom-viewer/canvas changes, background conflict recovery, latest save-copy content, oversized transitions, dirty Notebook deletion, camera preservation and rapid HTML-edit switching; existing canvas/tab and full Hcanvas E2E: 131/131.
+- Full video acceptance: nine MP4 recordings from assertion-based browser/Electron suites, including 131/131 full-editor coverage, rich blocks, uploads/templates/tables, annotations, wrapping, jobs, caching, project management and desktop windows; every MP4 passed an end-to-end decode check.
 - Hcanvas project-hub E2E: home-by-default page, type-to-confirm deletion and desktop IPC handoff.
 - Hcanvas tabs/refresh E2E: PDF tab cache hit, three-hour cache expiry, Notebook scroll restoration.
 - Hcanvas canvas-tab cache E2E: no document fetch on fresh tab switches, camera restoration, three-hour expiry reload; also verifies wheel zoom easing (55% → 54% → 53% → 52% for one notch).

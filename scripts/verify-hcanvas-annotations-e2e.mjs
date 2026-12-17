@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { createE2EPage } from './e2eVideo.mjs';
 
 const root = process.cwd();
 const outDir = path.join(root, 'plan', 'annotation-acceptance');
@@ -46,7 +47,9 @@ try {
   await api('/api/context/activate', { method: 'POST', body: JSON.stringify({ docId: doc.id, pageId: doc.pages[0].id }) });
 
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
-  const tab = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+  const recording = await createE2EPage(browser, { viewport: { width: 1500, height: 1000 } });
+  globalThis.saveHcanvasVideo = recording.saveVideo;
+  const tab = recording.page;
   tab.setDefaultTimeout(20000);
   const pageErrors = [];
   tab.on('pageerror', error => pageErrors.push(error.message));
@@ -132,6 +135,7 @@ try {
   assert('No browser page errors in annotations flow', pageErrors.length === 0, pageErrors.join('; '));
   console.log('Hcanvas selection annotations E2E passed');
 } finally {
+  await globalThis.saveHcanvasVideo?.('annotations');
   await browser?.close().catch(() => undefined);
   server.kill();
   await rm(workspace, { recursive: true, force: true }).catch(() => undefined);

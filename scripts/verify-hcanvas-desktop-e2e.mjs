@@ -78,10 +78,16 @@ async function main() {
     try { cdpReady = (await fetch('http://127.0.0.1:' + debugPort + '/json/version')).ok; } catch { cdpReady = false; }
     if (!cdpReady) throw new Error('Electron debug port did not open: ' + launchError);
     browser = await chromium.connectOverCDP('http://127.0.0.1:' + debugPort);
-    const pages = browser.contexts().flatMap(context => context.pages());
-    const page = pages.find(item => item.url().startsWith('http://127.0.0.1')) || pages[0];
+    let page;
+    const pageDeadline = Date.now() + 20000;
+    while (!page && Date.now() < pageDeadline) {
+      const pages = browser.contexts().flatMap(context => context.pages());
+      page = pages.find(item => item.url().startsWith('http://127.0.0.1')) || pages[0];
+      if (!page) await new Promise(resolve => setTimeout(resolve, 250));
+    }
     if (!page) throw new Error('Electron desktop window did not expose a page: ' + launchError);
     page.setDefaultTimeout(60_000);
+    const settleVideo = () => page.waitForTimeout(Number(process.env.HCANVAS_DESKTOP_VIDEO_DELAY || 0));
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push('console: ' + message.text()); });
@@ -160,6 +166,7 @@ async function main() {
     await page.locator('.file-tree-node', { hasText: 'desktop.hnb.md' }).first().click();
     await page.waitForSelector('.nb-code');
     assert('desktop opens the .hnb.md notebook', await page.locator('.nb-markdown-body').count() > 0);
+    await settleVideo();
     await page.locator('.nb-code').first().locator('[data-nb-run]').click();
     try {
       await page.waitForFunction(() => Array.from(document.querySelectorAll('.nb-output')).some(output => output.textContent?.includes('desktop-e2e')), undefined, { timeout: 60_000 });
@@ -169,6 +176,7 @@ async function main() {
       throw new Error('Notebook output timeout: outputs=' + JSON.stringify(await page.locator('.nb-output').allInnerTexts()) + ' statuses=' + JSON.stringify(await page.locator('[data-nb-cell-status]').allInnerTexts()) + ' kernel=' + JSON.stringify(kernel && { enabled: kernel.enabled, trusted: kernel.trusted, diagnostics: kernel.diagnostics }) + ' errors=' + JSON.stringify(errors));
     }
     assert('desktop Notebook executes a Python cell', true);
+    await settleVideo();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(500);
     await page.locator('[data-sidebar-target="files"]').click();
@@ -177,10 +185,12 @@ async function main() {
     await page.locator('.file-tree-node', { hasText: 'desktop.hnb.md' }).first().click();
     await page.waitForSelector('.nb-code');
     assert('desktop Notebook reopens after reload', await page.locator('.nb-markdown-body').count() > 0);
+    await settleVideo();
     await page.locator('.file-tree-node', { hasText: 'sample.pdf' }).first().click();
     await page.waitForSelector('.pdf-native-frame', { timeout: 15_000 });
     const pdfState = await page.evaluate(() => ({ viewer: navigator.pdfViewerEnabled, plugins: Array.from(navigator.plugins || []).map(plugin => plugin.name) }));
     assert('desktop PDF opens in the native viewer', pdfState.viewer === true && await page.locator('.pdf-native-fallback').count() === 0, JSON.stringify(pdfState));
+    await settleVideo();
     console.log('Windows desktop-shell Notebook + PDF E2E passed');
   } finally {
     if (browser) await browser.close().catch(() => undefined);

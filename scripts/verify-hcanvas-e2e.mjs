@@ -10,6 +10,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { createE2EPage } from './e2eVideo.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const port = Number(process.env.HCANVAS_E2E_PORT || 4361);
@@ -75,9 +76,10 @@ async function main() {
   ].filter(Boolean);
   const executablePath = executableCandidates.find(candidate => existsSync(candidate));
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], ...(executablePath ? { executablePath } : {}) });
-  const context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const recording = await createE2EPage(browser, { viewport: { width: 1500, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  globalThis.saveHcanvasVideo = recording.saveVideo;
   const pageErrors = [];
-  page = await context.newPage();
+  page = recording.page;
   page.setDefaultTimeout(timeout);
   page.on('dialog', async dialog => { await dialog.accept(); });
   page.on('pageerror', error => { pageErrors.push(error.message); console.error('Browser page error:', error.message); });
@@ -654,6 +656,7 @@ try {
   console.error('\nHcanvas E2E failed: ' + (error instanceof Error ? error.stack : String(error)));
   process.exitCode = 1;
 } finally {
+  await globalThis.saveHcanvasVideo?.('full-editor');
   await browser?.close().catch(() => undefined);
   server?.kill();
 }

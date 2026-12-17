@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { createE2EPage } from './e2eVideo.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const outDir = path.join(root, 'plan', 'rich-blocks-acceptance');
@@ -59,7 +60,9 @@ async function main() {
   const candidates = [process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright', 'chromium-1234', 'chrome-win64', 'chrome.exe')].filter(Boolean);
   const executablePath = candidates.find(candidate => existsSync(candidate));
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], ...(executablePath ? { executablePath } : {}) });
-  const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+  const recording = await createE2EPage(browser, { viewport: { width: 1500, height: 1000 } });
+  globalThis.saveHcanvasVideo = recording.saveVideo;
+  const page = recording.page;
   page.setDefaultTimeout(20_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -182,6 +185,8 @@ async function main() {
 
   queue('acceptance-sync');
   await slash('sync', '同步块');
+  await frame.locator('.hc-sync-block[data-sync-id="acceptance-sync"]').first().waitFor();
+  await waitSaved('acceptance-sync');
   queue('acceptance-sync');
   await slash('sync', '同步块');
   const syncBodies = frame.locator('.hc-sync-block[data-sync-id="acceptance-sync"] .hc-sync-body');
@@ -242,6 +247,7 @@ try { await main(); } catch (error) {
   console.error(error instanceof Error ? error.stack : error);
   process.exitCode = 1;
 } finally {
+  await globalThis.saveHcanvasVideo?.('rich-blocks');
   await browser?.close().catch(() => undefined);
   server?.kill();
   if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => undefined);

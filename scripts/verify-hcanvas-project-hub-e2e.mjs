@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { createE2EPage } from './e2eVideo.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const port = Number(process.env.HCANVAS_PROJECTS_E2E_PORT || 4396);
@@ -42,7 +43,9 @@ try {
   });
   const candidates = [process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright', 'chromium-1234', 'chrome-win64', 'chrome.exe')].filter(Boolean);
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], executablePath: candidates.find(candidate => existsSync(candidate)) });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const recording = await createE2EPage(browser, { viewport: { width: 1440, height: 960 } });
+  globalThis.saveHcanvasVideo = recording.saveVideo;
+  const page = recording.page;
   // Keep the existing registry assertions on one page; the real Electron
   // multi-window behavior is covered by the desktop E2E.
   await page.addInitScript(() => { window.open = url => { window.location.href = String(url); return window; }; });
@@ -121,6 +124,7 @@ try {
   assert('Project hub flow has no browser errors', errors.length === 0, errors.join('; '));
   console.log('Hcanvas project favorites and recents E2E passed');
 } finally {
+  await globalThis.saveHcanvasVideo?.('project-manager');
   await browser?.close().catch(() => undefined);
   server?.kill();
   if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => undefined);

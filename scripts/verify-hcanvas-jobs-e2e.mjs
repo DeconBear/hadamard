@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { createE2EPage } from './e2eVideo.mjs';
 const root = process.cwd();
 const outDir = path.join(root, 'plan', 'background-jobs-acceptance');
 await mkdir(outDir, { recursive: true });
@@ -58,7 +59,9 @@ try {
     throw new Error('Markdown did not contain: ' + fragment + '\n' + (await markdown()));
   }
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
-  const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+  const recording = await createE2EPage(browser, { viewport: { width: 1500, height: 1000 } });
+  globalThis.saveHcanvasVideo = recording.saveVideo;
+  const page = recording.page;
   page.setDefaultTimeout(20000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -119,6 +122,7 @@ try {
   assert('No browser page errors in background job flow', errors.length === 0, errors.join('; '));
   console.log('Hcanvas background jobs E2E passed');
 } finally {
+  await globalThis.saveHcanvasVideo?.('background-jobs');
   await browser?.close().catch(() => undefined);
   server.kill();
   await new Promise(resolve => source.close(resolve));
