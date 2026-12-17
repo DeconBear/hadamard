@@ -407,6 +407,7 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await page.waitForTimeout(250);
   await page.keyboard.press('Control+C');
   await page.waitForTimeout(350);
+  await page.bringToFront();
   const copiedFormula = await page.evaluate(() => navigator.clipboard.readText());
   assert('Copying a selected formula yields only LaTeX', copiedFormula.trim() === 'x^2 + y^2' && !copiedFormula.includes('##') && !copiedFormula.includes('$'), copiedFormula);
   await frame.locator('body').click();
