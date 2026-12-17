@@ -1012,7 +1012,7 @@ function bindStaticActions(): void {
     onShowCanvas: () => { renderArtboard(); },
     openCanvas: (docId, pageId) => { void openDoc(docId, pageId); },
     restoreCanvasTab: (docId, pageId) => restoreCanvasTabState(docId, pageId),
-    onCanvasTabLeave: async () => { await flushPendingHtmlEdit(); captureCurrentCanvasState(); },
+    onCanvasTabLeave: async () => { await flushPendingHtmlEdit(); await flushExtensionPage(); captureCurrentCanvasState(); },
     resolveCustomViewer: input => extensionRuntime?.resolveCustomViewer(input) ?? false,
     onCanvasTabClosed: (docId, pageId, remainingForDocument) => {
       const key = canvasTabCacheKey(docId, pageId);

@@ -391,9 +391,11 @@ const viewVersions = new Map<string, number>();
    * retain scroll, PDF viewer, iframe and editor state until the 3-hour TTL.
    */
   async function hideActiveSurface(): Promise<void> {
-    if (!activeId) return;
-    if (activeId.startsWith('view:')) {
-      const cached = viewSurfaces.get(activeId.slice('view:'.length));
+    const id = activeId;
+    if (!id) return;
+    if (id.startsWith('view:')) {
+      try { await flushActiveView(); } catch { /* keep the dirty cached viewer available without blocking navigation */ }
+      const cached = viewSurfaces.get(id.slice('view:'.length));
       if (cached) {
         cached.lastActiveAt = Date.now();
         cached.element.classList.add('hidden');
@@ -402,12 +404,12 @@ const viewVersions = new Map<string, number>();
       document.body.classList.remove('workspace-view-mode');
       return;
     }
-    if (activeId.startsWith('canvas:')) {
+    if (id.startsWith('canvas:')) {
       await options.onCanvasTabLeave?.();
       surface = null;
       return;
     }
-    const cached = fileSurfaces.get(activeId);
+    const cached = fileSurfaces.get(id);
     if (cached) {
       cached.lastActiveAt = Date.now();
       cached.element.classList.add('hidden');
@@ -1393,7 +1395,7 @@ const viewVersions = new Map<string, number>();
     tab.mode = 'edit';
     renderSurface(tab);
   });
-  window.addEventListener('hcanvas:canvas-opened', event => {
+  window.addEventListener('hcanvas:canvas-opened', async event => {
     const detail = (event as CustomEvent<{ docId?: string; pageId?: string; label?: string; reopen?: boolean }>).detail || {};
     if (!detail.docId || !detail.pageId) return;
     const id = 'canvas:' + detail.docId + ':' + detail.pageId;
@@ -1407,7 +1409,7 @@ const viewVersions = new Map<string, number>();
       // tore down the notebook view and made refresh look like it only worked
       // after switching tabs.
       if (detail.reopen === true || (!activeFile && !activeView)) {
-        if (activeId && !activeId.startsWith('canvas:')) hideActiveSurface();
+        if (activeId && !activeId.startsWith('canvas:')) await hideActiveSurface();
         activeId = tab.id;
         surface = null;
         document.body.classList.remove('file-browser-mode', 'workspace-view-mode');
