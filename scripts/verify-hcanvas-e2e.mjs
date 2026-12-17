@@ -391,13 +391,14 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await page.waitForTimeout(300);
   assert('Clicking a formula selects it instead of opening the editor', await frame.locator('.hc-formula-editor').count() === 0 && await frame.locator('.hc-math-selected').count() === 1);
   await frame.locator('.hc-math-block').first().dblclick();
-  await page.waitForTimeout(400);
+  await frame.locator('.hc-formula-editor').waitFor();
   assert('Double-clicking formula opens the editor', await frame.locator('.hc-formula-editor').count() > 0);
   await frame.locator('.hc-formula-input').fill('x^2 + y^2');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   assert('Existing formula can be edited', await frame.locator('.hc-math-block').getAttribute('data-tex') === 'x^2 + y^2');
   await frame.locator('.hc-math-block').first().dblclick();
+  await frame.locator('.hc-formula-input').waitFor();
   await frame.locator('.hc-formula-input').fill('cancel = true');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
