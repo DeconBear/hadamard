@@ -424,16 +424,17 @@ const viewVersions = new Map<string, number>();
       const stat = await options.request<{ mtime?: number }>('/api/files/stat?root=' + encodeURIComponent(tab.rootId) + '&path=' + encodeURIComponent(tab.path));
       if (stat.mtime === undefined) return;
       const previous = viewVersions.get(tab.id);
-      if (previous === undefined) { viewVersions.set(tab.id, stat.mtime); return; }
-      if (initializeOnly || previous === stat.mtime) return;
-      await remountViewTab(tab);
+      if (previous === undefined || initializeOnly) { viewVersions.set(tab.id, stat.mtime); return; }
+      if (previous === stat.mtime || activeId !== 'view:' + tab.id) return;
+      if (await remountViewTab(tab)) viewVersions.set(tab.id, stat.mtime);
     } catch { /* keep the current viewer on transient stat/read failures */ }
   }
 
   async function remountViewTab(tab: WorkspaceViewTab): Promise<boolean> {
+    if (activeId !== 'view:' + tab.id) return false;
     if (viewLifecycle.isDirty(tab.id)) {
       await viewLifecycle.flush(tab.id);
-      if (viewLifecycle.isDirty(tab.id)) return false;
+      if (activeId !== 'view:' + tab.id || viewLifecycle.isDirty(tab.id)) return false;
     }
     viewLifecycle.dispose(tab.id);
     removeCachedView(tab.id);
