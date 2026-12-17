@@ -4,7 +4,7 @@ import { normalizeAuditAction, pickSafeAuditArgs, redactAuditText } from '../src
 
 describe('Hcanvas Audit v1 contracts', () => {
   it('covers every current CLI command exactly once and resolves aliases', () => {
-    const expected = ['status', 'context', 'agent', 'assets', 'resolve', 'docs', 'read', 'lint', 'compose', 'apply', 'propose', 'proposal', 'annotations', 'import-scene', 'export-scene', 'export', 'masters', 'sessions', 'audit', 'serve', 'desktop', 'extension', 'doctor', 'workspace', 'projects', 'guide', 'schema', 'template'];
+    const expected = ['status', 'context', 'agent', 'assets', 'jobs', 'resolve', 'docs', 'read', 'lint', 'compose', 'apply', 'propose', 'proposal', 'annotations', 'import-scene', 'export-scene', 'export', 'masters', 'sessions', 'audit', 'serve', 'desktop', 'extension', 'doctor', 'workspace', 'projects', 'guide', 'schema', 'template'];
     expect(HCANVAS_CLI_COMMAND_COVERAGE.map(entry => entry.command).sort()).toEqual(expected.sort());
     expect(new Set(HCANVAS_CLI_COMMAND_COVERAGE.map(entry => entry.command)).size).toBe(expected.length);
     expect(hcanvasCliCoverage('plugin')?.command).toBe('extension');
