@@ -1,5 +1,23 @@
 # Hcanvas Changelog
 
+## v0.1.29 - 2026-12-18
+
+### Documentation and editor workflows
+
+- Add illustrated Chinese and English guides with real project, Markdown, annotation, Notebook, background-job and file-tab screenshots.
+- Add selection notes/todos, scheduled background jobs, enhanced tables, reusable templates and persistent word wrapping across CSV, Markdown and Notebook surfaces.
+
+### Cache reliability and simplification
+
+- Revalidate externally changed files, Notebooks and canvases without waiting for cache expiry; preserve live DOM and camera state when content is unchanged.
+- Restore background save-conflict actions, preserve dirty editors/viewers, and commit pending HTML before rapid document switches.
+- Consolidate rich dialogs, block creation/commit recovery, viewer remounts, canvas view-state and queued job transitions without changing behavior.
+
+### Verification and privacy
+
+- Record nine assertion-based MP4 acceptance videos covering the full editor, rich blocks, uploads/templates/tables, annotations, wrapping, jobs, cache, project management and real Electron windows; all videos pass decode checks.
+- Remove local workspace paths from tutorial screenshots and their capture workflow. Local plans, videos, credentials and user Hcanvas documents remain excluded from Git/npm/desktop artifacts.
+
 ## v0.1.28 - 2026-12-14
 
 ### Project manager

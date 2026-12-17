@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.28</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.29</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -154,6 +154,14 @@ Use **Add to canvas** in a code cell header to reference the whole cell, source 
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
 
 If another window, the CLI or an Agent deletes an open page, file or document, Hcanvas removes the affected tabs, falls back to a remaining page/document, and stops kernels owned by the deleted page or file. A clean file tab deleted on disk closes within a few seconds; a dirty editor tab stays open so you can save a copy. Deleting the last document leaves the workspace intentionally empty, and a server restart does not recreate the demo document. The top **Refresh** button flushes and remounts file/custom viewers, reloads the active canvas document, drops pages deleted elsewhere, and switches to the next document if the current one is gone. Right-click any open tab to close it, close all tabs, or close every other tab. Page images stay decoded in memory when switching between pages, so returning to a page does not reload them. Deleting a document writes a durable marker under `deleted/` and then unlinks its JSON file directly instead of renaming it first, so a cloud-sync client sees a real removal. If the provider restores the old JSON, the marker keeps the document hidden and prevents reads, saves and patches through Hcanvas. A sync provider can still retain its own cloud copy, so when Hcanvas detects a known sync folder (WPS Cloud, OneDrive, Dropbox, iCloud Drive, …), the delete confirmation explains how to remove the cloud copy as well.
+
+## What's new in 0.1.29 — Illustrated guides, background jobs and reliable caching
+
+- **Illustrated guides** — new Chinese and English tutorials use real screenshots to explain projects, rich Markdown, selection annotations, Notebooks, background jobs and file tabs.
+- **Stronger document workflows** — add selection notes/todos, scheduled background jobs, enhanced tables, reusable templates and persistent wrapping across CSV, Markdown and Notebook surfaces.
+- **More reliable caching** — external file, Notebook and canvas changes are revalidated in the background and refresh clean pages; unchanged pages retain their DOM, scroll position and canvas camera. Background conflicts, dirty viewers and rapid HTML-edit switches are protected explicitly.
+- **Behavior-preserving simplification** — shared input dialogs, rich-block creation/commit recovery, viewer remounting, canvas view-state and queued job updates remove duplicated implementations.
+- **Video acceptance and privacy** — nine real-operation MP4 videos cover the major feature families and pass both assertions and decode checks; tutorial screenshots and their generator hide local workspace paths.
 
 ## What's new in 0.1.28 — Project home, safe deletion and tab cache
 

@@ -51,7 +51,7 @@ try {
   await page.locator('#settingsBtn').waitFor({ timeout: 30_000 });
   await page.locator('#settingsBtn').click();
   await page.locator('[data-settings-tab="hcanvas"]').click();
-  await page.getByText('Connected · Hcanvas 0.1.28').waitFor({ timeout: 20_000 });
+  await page.getByText('Connected · Hcanvas 0.1.29').waitFor({ timeout: 20_000 });
   assert('Hadamard Settings shows the automatically connected Hcanvas', true);
   assert('Hadamard Settings exposes the Hcanvas tool contract', (await page.locator('[data-settings-panel="hcanvas"]').innerText()).includes('hcanvas_apply'));
   const state = await (await fetch(gui.url + 'api/state', { headers: { 'x-hadamard-token': gui.token } })).json();
