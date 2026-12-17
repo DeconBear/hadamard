@@ -347,7 +347,8 @@ async function main() {
     await secondWindowBody.click();
     await secondWindow.keyboard.press('Control+End');
     await secondWindow.keyboard.type(' MULTI-WINDOW-B');
-    await secondWindow.waitForTimeout(1800);
+    await secondWindow.waitForFunction(() => document.querySelector('.workspace-view-surface:not(.hidden) .nb-markdown-body')?.textContent?.includes('MULTI-WINDOW-B'));
+    await secondWindow.locator('.file-conflict-banner, .notebook-save-conflict').first().waitFor({ timeout: 15000 }).catch(() => undefined);
     const secondConflict = await secondWindow.locator('.file-conflict-banner, .notebook-save-conflict').count();
     assert('a second window gets a conflict instead of silently overwriting', secondConflict > 0);
     await secondContext.close();
