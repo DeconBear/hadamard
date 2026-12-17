@@ -80,7 +80,8 @@ async function main() {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
-  await page.locator('#projectMenuBtn').click();
+  await page.goto(base + '/?hub=1', { waitUntil: 'domcontentloaded' });
+  await page.locator('#projectHub:not(.hidden)').waitFor();
   assert('Project Hub no longer duplicates language and data-location settings', await page.locator('#hubLanguageSelect, .hub-data-root').count() === 0);
   await page.locator('#hubSettingsBtn').click();
   await page.locator('.settings-modal').waitFor();
@@ -101,7 +102,7 @@ async function main() {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
   assert('Appearance survives a full page reload through boot config', await page.evaluate(() => document.documentElement.dataset.hcanvasTheme) === 'midnight');
-  await page.locator('#projectMenuBtn').click();
+  await page.locator('#projectHub:not(.hidden)').waitFor();
   await page.locator('#hubSettingsBtn').click();
   await page.locator('.settings-modal').waitFor();
   assert('Settings restores the selected appearance card', await page.locator('[data-appearance="midnight"]').getAttribute('aria-pressed') === 'true');
@@ -141,7 +142,9 @@ async function main() {
   await page.locator('#settings-default-kernel').selectOption('cpp');
   await page.locator('#settings-output-cache').fill('8');
   await page.locator('#settings-html-export-outputs').uncheck();
+  const saveResponsePromise = page.waitForResponse(response => response.url().endsWith('/api/settings') && response.request().method() === 'PUT', { timeout: 10000 }).catch(() => null);
   await page.locator('#settings-save').click();
+  const saveResponse = await saveResponsePromise;
   await page.waitForFunction(() => document.querySelector('#settings-save-status')?.classList.contains('success'), null, { timeout: 10_000 });
   assert('Settings save reports success', (await page.locator('#settings-save-status').innerText()).length > 0);
   const saved = await (await fetch(base + '/api/settings', { headers })).json();
@@ -153,7 +156,7 @@ async function main() {
   await page.locator('.settings-modal [data-close]').first().click();
   await page.waitForTimeout(300);
   assert('Saved Settings stays closed instead of reopening over the workspace', await page.locator('.settings-modal').count() === 0);
-  await page.locator('#hubCloseBtn').click();
+  await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
   await page.locator('#addPageMini').click();
   await page.locator('[data-notebook-page]').click();
   await page.waitForFunction(() => Boolean(document.querySelector('.notebook-page-host')), null, { timeout: 15_000 });
