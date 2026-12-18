@@ -548,10 +548,10 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await page.locator('[data-sidebar-target="assets"]').click();
   const assetInput = page.locator('input[type=file]').last();
   await assetInput.setInputFiles(path.join(root, 'assets', 'hcanvas-icon.png'));
-  await page.waitForTimeout(900);
+  await page.locator('.asset-row').first().waitFor();
   assert('Asset uploaded', await page.locator('.asset-row').count() > 0);
   await page.locator('.asset-row').first().dblclick();
-  await page.waitForTimeout(300);
+  await page.locator('.asset-preview-modal .asset-preview-image').waitFor();
   assert('Asset row opens an image preview', await page.locator('.asset-preview-modal .asset-preview-image').count() === 1);
   await page.locator('.asset-preview-modal [data-close]').first().click();
   await page.waitForTimeout(200);
