@@ -81,6 +81,7 @@ export function detectWindowsApp(options: {
   displayName?: string;
 }): WindowsAppDetection {
   if (process.platform !== 'win32') return { supported: false, installed: false };
+  if (process.env.HADAMARD_DISABLE_APP_DETECTION === '1') return { supported: true, installed: false };
   const protocol = protocolExecutable(options.protocol);
   const fromAppPath = options.exeNames.map(appPathExecutable).find(Boolean);
   const fromKnown = knownInstallPaths(options.exeNames, options.installDirs);
@@ -121,9 +122,11 @@ function envOverride(envName: string): WindowsAppDetection | null {
 }
 
 export function detectHadamardWindows(): WindowsAppDetection {
+  if (process.env.HADAMARD_DISABLE_APP_DETECTION === '1') return { supported: true, installed: false };
   return envOverride('HADAMARD_APP_PATH') ?? detectWindowsApp(HADAMARD_WINDOWS_APP);
 }
 
 export function detectHcanvasWindows(): WindowsAppDetection {
+  if (process.env.HADAMARD_DISABLE_APP_DETECTION === '1') return { supported: true, installed: false };
   return envOverride('HCANVAS_APP_PATH') ?? detectWindowsApp(HCANVAS_WINDOWS_APP);
 }

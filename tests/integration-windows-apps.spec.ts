@@ -19,4 +19,16 @@ describe('Windows app detection', () => {
     expect(detectHadamardWindows()).toMatchObject({ installed: true, path: process.execPath });
     expect(detectHcanvasWindows()).toMatchObject({ installed: true, path: process.execPath });
   });
+
+  it('can disable OS app scanning for deterministic environments', () => {
+    const previous = process.env.HADAMARD_DISABLE_APP_DETECTION;
+    process.env.HADAMARD_DISABLE_APP_DETECTION = '1';
+    try {
+      expect(detectHadamardWindows()).toMatchObject({ installed: false, supported: process.platform === 'win32' });
+      expect(detectHcanvasWindows()).toMatchObject({ installed: false, supported: process.platform === 'win32' });
+    } finally {
+      if (previous === undefined) delete process.env.HADAMARD_DISABLE_APP_DETECTION;
+      else process.env.HADAMARD_DISABLE_APP_DETECTION = previous;
+    }
+  });
 });
