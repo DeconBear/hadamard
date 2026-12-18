@@ -111,7 +111,7 @@ assert('file refresh keeps the tab and reloads the external body', afterFileRefr
 const del = await api('/api/files/delete', { method: 'POST', body: JSON.stringify({ root: 'root_default', path: 'refresh-me.md' }) });
 assert('external file delete succeeds', del.status === 200, JSON.stringify(del.body));
 await tab.locator('#refreshWorkspaceBtn').click();
-await tab.waitForTimeout(1200);
+await tab.waitForFunction(() => !document.querySelector('#refreshWorkspaceBtn')?.disabled && !Array.from(document.querySelectorAll('.workspace-tab')).some(node => node.textContent?.includes('refresh-me.md')), null, { timeout: 15000 });
 const afterFileDelete = await tab.evaluate(() => ({
   tabs: Array.from(document.querySelectorAll('.workspace-tab')).map(n => n.textContent?.trim()),
   activeTab: document.querySelector('.workspace-tab.active')?.textContent?.trim() || null,
