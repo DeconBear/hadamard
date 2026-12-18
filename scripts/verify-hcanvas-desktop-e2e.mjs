@@ -64,7 +64,9 @@ async function main() {
     electronProcess = spawn(electronExe, launchArgs, {
       cwd: root,
       env: childEnv,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      // Electron can log heavily at startup; an unread stdout pipe can fill and
+      // deadlock CI. Only consume stderr, which we surface in launch errors.
+      stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
     });
     let launchError = '';
@@ -193,7 +195,12 @@ async function main() {
     await settleVideo();
     console.log('Windows desktop-shell Notebook + PDF E2E passed');
   } finally {
-    if (browser) await browser.close().catch(() => undefined);
+    if (browser) {
+      await Promise.race([
+        browser.close().catch(() => undefined),
+        new Promise(resolve => setTimeout(resolve, 5000)),
+      ]);
+    }
     if (electronProcess?.pid) {
       await new Promise(resolve => {
         const killer = spawn(process.platform === 'win32' ? 'taskkill' : 'kill', process.platform === 'win32' ? ['/pid', String(electronProcess.pid), '/T', '/F'] : ['-TERM', String(electronProcess.pid)], { stdio: 'ignore', windowsHide: true });
