@@ -142,23 +142,6 @@ async function main() {
     const connected = await integrationStatus();
     await new Promise(resolve => health.close(resolve));
     assert('Desktop detects a running Hadamard peer automatically', connected?.running === true && connected?.version === '0.5.0', JSON.stringify(connected));
-    const originalUrl = page.url();
-    await page.locator('#projectMenuBtn').click();
-    let hubPage;
-    const hubDeadline = Date.now() + 20000;
-    while (!hubPage && Date.now() < hubDeadline) {
-      hubPage = browser.contexts().flatMap(context => context.pages()).find(candidate => candidate !== page && candidate.url().includes('hub=1'));
-      if (!hubPage) await page.waitForTimeout(250);
-    }
-    assert('Canvas Project button opens a separate project window', Boolean(hubPage));
-    await hubPage.waitForLoadState('domcontentloaded');
-    await hubPage.locator('#projectHub').waitFor();
-    assert('Project window has no Return to canvas button', await hubPage.locator('#hubCloseBtn').count() === 0);
-    assert('Opening project manager does not navigate or close the canvas', page.url() === originalUrl && await page.locator('body').count() === 1);
-    await hubPage.screenshot({ path: path.join(outDir, 'project-window.png') });
-    await page.screenshot({ path: path.join(outDir, 'canvas-window.png') });
-    await hubPage.close();
-    assert('Closing the project window leaves the canvas window usable', await page.locator('#projectMenuBtn').isVisible());
     await page.waitForTimeout(500);
     const boot = await page.evaluate(() => JSON.parse(document.getElementById('hc-boot')?.textContent || '{}'));
     const apiStatus = await page.evaluate(async (token) => {
@@ -201,6 +184,23 @@ async function main() {
     await page.waitForSelector('.pdf-native-frame', { timeout: 15_000 });
     const pdfState = await page.evaluate(() => ({ viewer: navigator.pdfViewerEnabled, plugins: Array.from(navigator.plugins || []).map(plugin => plugin.name) }));
     assert('desktop PDF opens in the native viewer', pdfState.viewer === true && await page.locator('.pdf-native-fallback').count() === 0, JSON.stringify(pdfState));
+    const originalUrl = page.url();
+    await page.locator('#projectMenuBtn').click();
+    let hubPage;
+    const hubDeadline = Date.now() + 20000;
+    while (!hubPage && Date.now() < hubDeadline) {
+      hubPage = browser.contexts().flatMap(context => context.pages()).find(candidate => candidate !== page && candidate.url().includes('hub=1'));
+      if (!hubPage) await page.waitForTimeout(250);
+    }
+    assert('Canvas Project button opens a separate project window', Boolean(hubPage));
+    await hubPage.waitForLoadState('domcontentloaded');
+    await hubPage.locator('#projectHub').waitFor();
+    assert('Project window has no Return to canvas button', await hubPage.locator('#hubCloseBtn').count() === 0);
+    assert('Opening project manager does not navigate or close the canvas', page.url() === originalUrl && await page.locator('body').count() === 1);
+    await hubPage.screenshot({ path: path.join(outDir, 'project-window.png') });
+    await page.screenshot({ path: path.join(outDir, 'canvas-window.png') });
+    await hubPage.close();
+    assert('Closing the project window leaves the canvas window usable', await page.locator('#projectMenuBtn').isVisible());
     await settleVideo();
     console.log('Windows desktop-shell Notebook + PDF E2E passed');
   } finally {
