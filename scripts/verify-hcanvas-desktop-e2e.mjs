@@ -23,6 +23,7 @@ const debugPort = Number(process.env.HCANVAS_DESKTOP_DEBUG_PORT || 9223);
 let electronProcess;
 let browser;
 let workspace;
+let watchdog;
 
 function assert(name, condition, detail = '') {
   if (!condition) throw new Error(name + (detail ? ': ' + detail : ''));
@@ -50,6 +51,10 @@ async function assembleApp() {
 
 async function main() {
   workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-desktop-'));
+  watchdog = setTimeout(() => {
+    console.error('Desktop E2E exceeded its 9 minute hard limit.');
+    process.exit(1);
+  }, 9 * 60 * 1000);
   try {
     if (!existsSync(electronExe)) throw new Error('Electron binary is missing: ' + electronExe + '. Run `node node_modules/electron/install.js` before the desktop E2E.');
     if (!packagedExe) await assembleApp();
@@ -195,6 +200,7 @@ async function main() {
     await settleVideo();
     console.log('Windows desktop-shell Notebook + PDF E2E passed');
   } finally {
+    clearTimeout(watchdog);
     if (browser) {
       await Promise.race([
         browser.close().catch(() => undefined),
@@ -218,10 +224,15 @@ async function main() {
       });
     }
     if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => undefined);
+    // A surviving Electron helper can keep an inherited stderr pipe open even
+    // after taskkill returns. Release the handles so the Node test can exit.
+    try { electronProcess?.stderr?.destroy(); electronProcess?.stdout?.destroy(); electronProcess?.unref(); } catch { /* already gone */ }
   }
 }
 
-main().catch(error => {
+main().then(() => {
+  process.exit(process.exitCode ?? 0);
+}).catch(error => {
   console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+  process.exit(1);
 });
