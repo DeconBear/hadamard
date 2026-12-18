@@ -433,8 +433,12 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.locator('.workspace-tab.view-tab', { hasText: 'figures.hnb.md' }).click();
     await fileSurface.locator('[data-nb-cell="cell_file_code"]').click({ button: 'right', position: { x: 12, y: 12 } });
     await page.locator('.context-copy-menu [data-context-delete]').click();
-    await page.waitForTimeout(1400);
-    const afterCellDelete = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
+    let afterCellDelete = '';
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      afterCellDelete = (await api('/api/files/read?root=root_default&path=figures.hnb.md')).body.file.content;
+      if (!afterCellDelete.includes('cell_file_code')) break;
+      await page.waitForTimeout(300);
+    }
     assert('Notebook cell right-click delete removes the cell', !afterCellDelete.includes('cell_file_code'), afterCellDelete);
     assert('no browser page errors', errors.length === 0, errors.join('; '));
     console.log('Notebook Figure SVG/HTML/Canvas/Agent/offline E2E passed');
