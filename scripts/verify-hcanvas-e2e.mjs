@@ -466,6 +466,14 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await page.locator('.markdown-workspace .cm-content').click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\n\nAuto-save source verification');
+  await page.waitForFunction(async () => {
+    const boot = JSON.parse(document.getElementById('hc-boot').textContent);
+    const headers = { 'x-hcanvas-token': boot.token };
+    const context = await (await fetch('/api/state', { headers })).json();
+    const result = await (await fetch('/api/docs/' + context.active.docId, { headers })).json();
+    const active = result.doc.pages.find(item => item.id === context.active.pageId) || result.doc.pages[0];
+    return active.markdown?.includes('Auto-save source verification');
+  });
   await page.evaluate(async () => {
     const boot = JSON.parse(document.getElementById('hc-boot').textContent);
     const headers = { 'x-hcanvas-token': boot.token, 'content-type': 'application/json' };
