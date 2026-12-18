@@ -280,8 +280,12 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await fileFrame.locator('h1', { hasText: 'external refresh' }).click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\n\nRich file marker');
-  await page.waitForTimeout(1300);
-  const richSavedMarkdown = await readFile(path.join(workspace, 'external-refresh.md'), 'utf8');
+  let richSavedMarkdown = '';
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    richSavedMarkdown = await readFile(path.join(workspace, 'external-refresh.md'), 'utf8');
+    if (richSavedMarkdown.includes('Rich file marker')) break;
+    await page.waitForTimeout(250);
+  }
   assert('Markdown rich file edits auto-save', richSavedMarkdown.includes('Rich file marker'));
   assert('Markdown YAML frontmatter survives rich file editing', richSavedMarkdown.startsWith(externalFrontmatter), JSON.stringify(richSavedMarkdown.slice(0, 120)));
   assert('Raw HTML blocks survive rich file editing', richSavedMarkdown.includes('<details>') && richSavedMarkdown.includes('<summary>Raw HTML block</summary>') && richSavedMarkdown.includes('Raw HTML detail body.'), JSON.stringify(richSavedMarkdown.slice(-200)));
