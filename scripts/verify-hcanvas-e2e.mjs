@@ -314,7 +314,15 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await conflictFrame.locator('body[contenteditable="true"]').waitFor();
   await conflictFrame.locator('body').click();
   await page.keyboard.type('\n\nLocal conflict edit');
+  let conflictLocalSaved = '';
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    conflictLocalSaved = await readFile(path.join(workspace, 'conflict.md'), 'utf8');
+    if (conflictLocalSaved.includes('Local conflict edit')) break;
+    await page.waitForTimeout(250);
+  }
   await writeFile(path.join(workspace, 'conflict.md'), '# external conflict version\n', 'utf8');
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('!');
   await page.locator('.file-conflict-banner').waitFor({ state: 'visible' });
   assert('file save reports disk conflict instead of overwriting', (await page.locator('.file-conflict-banner').innerText()).includes('changed on disk'));
   await page.locator('[data-file-conflict-reload]').click();
