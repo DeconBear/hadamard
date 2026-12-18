@@ -121,8 +121,12 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     const savedSvg = await page.evaluate(async src => (await fetch(src)).text(), inserted.payload.result.src);
     assert('SVG sanitizer removes scripts, events and external resources', !savedSvg.includes('<script') && !savedSvg.includes('onload') && !savedSvg.includes('example.com') && savedSvg.includes('Principle diagram'), savedSvg);
     assert('Figure remains inside the existing Markdown segment', await page.locator('[data-nb-cell]').count() === 4 && await page.locator('[data-nb-cell="markdown_figure"] [data-figure-id="' + figureId + '"]').count() === 1);
-    await page.waitForTimeout(1000);
-    const firstPersistedSource = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
+    let firstPersistedSource = '';
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      firstPersistedSource = (await api('/api/docs/' + doc.id)).body.doc.pages.find(item => item.id === 'page_figures').extension.data.cells.find(cell => cell.id === 'markdown_figure').source;
+      if (firstPersistedSource.includes(figureId)) break;
+      await page.waitForTimeout(250);
+    }
     assert('first Figure is persisted before any later action', firstPersistedSource.includes(figureId), firstPersistedSource);
 
     const outside = await page.evaluate(async ({ selectionId }) => {
