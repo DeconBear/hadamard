@@ -166,7 +166,15 @@ async function main() {
 
   await openFile('sample.geojson');
   frame = activeFrame();
-  assert('GeoJSON map viewer renders canvas', frame ? (await frame.locator('canvas#map').count()) === 1 : false);
+  let mapRendered = false;
+  if (frame) {
+    try {
+      await frame.waitForSelector('canvas#map', { timeout: 8000 });
+      await frame.waitForFunction(() => document.querySelector('#meta')?.textContent?.includes('2'), null, { timeout: 8000 });
+      mapRendered = true;
+    } catch { mapRendered = false; }
+  }
+  assert('GeoJSON map viewer renders canvas', mapRendered && frame ? (await frame.locator('canvas#map').count()) === 1 : false);
   assert('map viewer reports feature count', frame ? (await frame.locator('#meta').innerText()).includes('2') : false);
 
   await openFile('sample.hnb.md');
