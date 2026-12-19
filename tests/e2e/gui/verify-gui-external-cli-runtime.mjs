@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { _electron as electron } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const ARTIFACTS = path.join(ROOT, 'output', 'playwright', 'gui-external-cli-runtime');
+const ARTIFACTS = path.join(ROOT, 'plan', 'acceptance', 'gui', 'gui-external-cli-runtime');
 const TMP = await mkdtemp(path.join(os.tmpdir(), 'hadamard-external-cli-e2e-'));
 const HOME = path.join(TMP, 'home');
 const WORK = path.join(TMP, 'workspace');

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const ARTIFACTS = path.join(ROOT, 'output', 'playwright', 'agents-ui-audit');
+const ARTIFACTS = path.join(ROOT, 'plan', 'acceptance', 'gui', 'agents-ui-audit');
 const TMP = await mkdtemp(path.join(os.tmpdir(), 'hadamard-agents-ui-e2e-'));
 const HOME = path.join(TMP, 'home');
 const WORK = path.join(TMP, 'work');

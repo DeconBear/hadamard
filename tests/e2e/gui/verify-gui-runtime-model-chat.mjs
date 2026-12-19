@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const ARTIFACTS = path.join(ROOT, 'output', 'playwright', 'gui-runtime-model-chat');
+const ARTIFACTS = path.join(ROOT, 'plan', 'acceptance', 'gui', 'gui-runtime-model-chat');
 const TMP = await mkdtemp(path.join(os.tmpdir(), 'hadamard-gui-e2e-'));
 const HOME = path.join(TMP, 'home');
 const WORK = path.join(TMP, 'work');
@@ -144,7 +144,10 @@ async function selectAgent(page, name) {
     response.url().endsWith('/api/agent/activate') && response.request().method() === 'POST');
   await page.locator(`#modelPickerItems .picker-item[data-picker-value="agent:${name}"]`).click();
   const response = await responsePromise;
-  assert.equal(response.status(), 200, `agent activation failed for ${name}`);
+  if (response.status() !== 200) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(`agent activation failed for ${name}: ${response.status()} ${detail}`);
+  }
   const body = await response.json();
   assert.equal(body.activeAgent?.name, name, `expected activeAgent ${name}`);
   await page.locator('#modelPickerBtn').waitFor({ state: 'visible' });
@@ -219,7 +222,7 @@ try {
       HADAMARD_API_KEY: 'test-key',
       HADAMARD_BASE_URL: baseURL,
       HADAMARD_MODEL: 'model-default',
-    } }, null, 2), 'utf8'),
+    }, bridge: { enabled: true } }, null, 2), 'utf8'),
     writeFile(path.join(HOME, 'bridge-configs.json'), JSON.stringify({ configs: bridgeConfigs }, null, 2), 'utf8'),
     writeFile(path.join(HOME, 'agent-configs.json'), JSON.stringify({ version: 1, profiles }, null, 2), 'utf8'),
   ]);
@@ -308,12 +311,13 @@ try {
     return text.includes('model-default') || text.includes('Auto') || text.includes('Choose');
   });
   assert.equal(await page.locator('#transcript .message-row').count(), 0);
-  await send(page, `/resume ${previousSessionId}`);
+  await page.locator('.sr-session-row').filter({ hasText: alphaPrompt }).first().click();
   await page.waitForFunction(() => document.getElementById('modelPickerBtn')?.textContent?.includes('model-beta'));
   const resumed = await apiState(page);
+  assert.equal(resumed.session?.id, previousSessionId);
   assert.equal(resumed.activeAgent?.name, 'codex-beta');
   await page.locator('#workspace').filter({ hasText: 'model-beta' }).waitFor();
-  await page.locator('.row-system, .row-notice').filter({ hasText: previousSessionId }).waitFor();
+  await page.locator('.row-assistant .message.assistant').filter({ hasText: 'BETA_DONE' }).waitFor();
   await shot(page, '06-resumed-runtime-selection.png');
 
   await selectAgent(page, 'codex-error');
