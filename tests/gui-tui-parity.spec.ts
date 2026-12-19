@@ -999,9 +999,9 @@ describe('TUI and GUI parity', () => {
     };
     expect(packageJson.build?.win?.icon).toBe('assets/hadamard-icon.ico');
     expect(packageJson.build?.win?.signAndEditExecutable).not.toBe(false);
-    expect(packageJson.files).toContain('scripts/prepare-gui-launcher.mjs');
+    expect(packageJson.files).toContain('scripts/build/prepare-gui-launcher.mjs');
 
-    const iconGenerator = readFileSync(join(root, 'scripts', 'generate-gui-icon.mjs'), 'utf8');
+    const iconGenerator = readFileSync(join(root, 'scripts', 'build', 'generate-gui-icon.mjs'), 'utf8');
     expect(iconGenerator).toContain('const TILE_START = [0x52, 0x52, 0x5b];');
     expect(iconGenerator).toContain('const TILE_END = [0x71, 0x71, 0x7a];');
     expect(iconGenerator).toContain('const LOGO_STROKE_WIDTH = 1.8;');
@@ -1019,7 +1019,7 @@ describe('TUI and GUI parity', () => {
     expect(launcher).toContain('HADAMARD_GUI_APP_USER_MODEL_ID: developmentIdentity.appUserModelId');
     expect(launcher).toContain('HADAMARD_GUI_NODE: process.execPath');
 
-    const prepareLauncher = readFileSync(join(root, 'scripts', 'prepare-gui-launcher.mjs'), 'utf8');
+    const prepareLauncher = readFileSync(join(root, 'scripts', 'build', 'prepare-gui-launcher.mjs'), 'utf8');
     expect(prepareLauncher).toContain("createHash('sha256')");
     expect(prepareLauncher).toContain(".digest('hex').slice(0, 12)");
     expect(prepareLauncher).toContain('const launcherName = `Hadamard-${iconFingerprint}.exe`');

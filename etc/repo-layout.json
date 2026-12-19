@@ -65,5 +65,13 @@
     "coverage/",
     "plan/"
   ],
-  "forbidVerifyScriptsAtScriptsRoot": false
+  "forbidVerifyScriptsAtScriptsRoot": true,
+  "allowedScriptSubdirectories": [
+    "build",
+    "checks",
+    "dev",
+    "lib",
+    "media",
+    "release"
+  ]
 }

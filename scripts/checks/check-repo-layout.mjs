@@ -27,8 +27,16 @@ for (const entry of readdirSync(root)) {
   if (!allowedLocal.has(entry)) errors.push('unexpected root entry (archive or remove it, or add it to etc/repo-layout.json): ' + entry);
 }
 
+const allowedScriptSubdirs = new Set(layout.allowedScriptSubdirectories || []);
 for (const file of tracked) {
-  if (file.startsWith('scripts/') && /^scripts\/verify-[^/]+\.mjs$/.test(file) && layout.forbidVerifyScriptsAtScriptsRoot) {
+  if (!file.startsWith('scripts/')) continue;
+  const parts = file.split('/');
+  if (parts.length === 2) {
+    if (parts[1] !== 'README.md') errors.push('script must live in an allowed scripts/ subdirectory: ' + file);
+  } else if (parts.length > 2 && !allowedScriptSubdirs.has(parts[1])) {
+    errors.push('script directory is not allowed: scripts/' + parts[1] + '/');
+  }
+  if (/^scripts\/verify-[^/]+\.mjs$/.test(file) && layout.forbidVerifyScriptsAtScriptsRoot) {
     errors.push('browser E2E script belongs under tests/e2e, not scripts/: ' + file);
   }
 }

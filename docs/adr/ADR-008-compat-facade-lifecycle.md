@@ -103,7 +103,7 @@ Root 在兼容期冻结：只接受安全修复、类型修复和必要 deprecat
 - [`tests/compat-provider-runtime.spec.ts`](../../tests/compat-provider-runtime.spec.ts)：新 provider 通过 adapter 驱动旧 `createAgentSdk`，输出保持旧形状。
 - [`tests/provider-v2-legacy.spec.ts`](../../tests/provider-v2-legacy.spec.ts)：双向 provider adapter。
 - [`tests/surface-run-events.spec.ts`](../../tests/surface-run-events.spec.ts) 与 [`tests/runtime-bridge-adapter.spec.ts`](../../tests/runtime-bridge-adapter.spec.ts)：事件/Bridge adapter。
-- [`etc/public-api.json`](../../etc/public-api.json) 与 `scripts/public-api.mjs`：公开 API snapshot/diff gate。
+- [`etc/public-api.json`](../../etc/public-api.json) 与 `scripts/checks/public-api.mjs`：公开 API snapshot/diff gate。
 - 既有 root compatibility suite 覆盖旧行为。
 
 仍缺的 2.0 删除证据：主要旧 symbol 的全量 diagnostic、真实发布后的采用/弃用数据，以及依赖外部凭据或服务的旧示例在 release 环境中的矩阵结果。1.0 已具备 API diff gate、离线迁移矩阵和 adapter 测试，但这些不能替代真实迁移数据；因此不得宣称 2.0 可以删除 façade。

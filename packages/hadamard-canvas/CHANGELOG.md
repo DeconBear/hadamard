@@ -72,7 +72,7 @@
 
 ### Illustrated guides and cache reliability
 
-- Add Chinese and English illustrated Hcanvas tutorials with real UI screenshots covering projects, rich Markdown, annotations, Notebook, background jobs, files and tab-state behavior. Regenerate screenshots with scripts/capture-hcanvas-tutorial.mjs.
+- Add Chinese and English illustrated Hcanvas tutorials with real UI screenshots covering projects, rich Markdown, annotations, Notebook, background jobs, files and tab-state behavior. Regenerate screenshots with scripts/media/capture-hcanvas-tutorial.mjs.
 - File and custom-viewer activation now revalidates disk versions in the background without discarding unchanged live DOM. Dirty files and Notebooks keep their conflict recovery UI; isDirty is forwarded through extension mounts so expired/deleted custom viewers are not destroyed.
 - Canvas snapshots refetch externally changed revisions while restoring camera/selection/history, flush pending HTML edits before every document/tab switch, and release snapshots when the last document tab closes.
 - File refresh handles small/oversized transitions and all metadata; conflict Save-copy uses the latest editor content, and explicit reload recreates the editor instead of producing a false dirty autosave.

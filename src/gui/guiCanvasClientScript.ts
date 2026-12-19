@@ -312,7 +312,7 @@ function canvasLoadEditorScript() {
       if (window.HadamardExcalidraw) resolve(window.HadamardExcalidraw);
       else reject(new Error('Excalidraw global missing after load.'));
     };
-    script.onerror = function () { reject(new Error('Could not load the Excalidraw bundle. Run: node scripts/build-gui-canvas.mjs')); };
+    script.onerror = function () { reject(new Error('Could not load the Excalidraw bundle. Run: node scripts/build/build-gui-canvas.mjs')); };
     document.head.appendChild(script);
   });
   return canvasState.scriptPromise;
@@ -323,7 +323,7 @@ function canvasShowError(message) {
   if (error) {
     error.hidden = false;
     error.textContent = message.indexOf('build-gui-canvas') >= 0
-      ? 'Canvas editor assets are missing. Run: node scripts/build-gui-canvas.mjs, then press Reload.'
+      ? 'Canvas editor assets are missing. Run: node scripts/build/build-gui-canvas.mjs, then press Reload.'
       : message;
   }
   var loading = el('cvxLoading');

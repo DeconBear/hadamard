@@ -57,7 +57,7 @@ export function registerGuiCanvasAssetsHttpController(router: GuiHttpRouter): vo
     const directory = await resolveAssetDir();
     if (!directory) {
       res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
-      res.end('Canvas editor assets are not built yet. Run: node scripts/build-gui-canvas.mjs');
+      res.end('Canvas editor assets are not built yet. Run: node scripts/build/build-gui-canvas.mjs');
       return;
     }
     const relative = decodeURIComponent(assetPath(url.pathname) || '');

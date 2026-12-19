@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { glob } from 'glob';
 
-import { inspectSolidBoundaries } from '../scripts/check-solid-boundaries.mjs';
+import { inspectSolidBoundaries } from '../scripts/checks/check-solid-boundaries.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -16,7 +16,7 @@ describe('source architecture', () => {
     const root = path.resolve(import.meta.dirname, '..');
     const { stdout } = await execFileAsync(
       process.execPath,
-      [path.join(root, 'scripts', 'check-source-cycles.mjs'), path.join(root, 'src')],
+      [path.join(root, 'scripts', 'checks', 'check-source-cycles.mjs'), path.join(root, 'src')],
       { cwd: root },
     );
     expect(JSON.parse(stdout)).toMatchObject({ passed: true, cycles: [] });
@@ -26,7 +26,7 @@ describe('source architecture', () => {
     const root = path.resolve(import.meta.dirname, '..');
     const { stdout } = await execFileAsync(
       process.execPath,
-      [path.join(root, 'scripts', 'check-solid-boundaries.mjs'), path.join(root, 'src')],
+      [path.join(root, 'scripts', 'checks', 'check-solid-boundaries.mjs'), path.join(root, 'src')],
       { cwd: root },
     );
     expect(JSON.parse(stdout)).toMatchObject({ passed: true, violations: [] });

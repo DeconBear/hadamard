@@ -141,7 +141,7 @@ jobs:
             echo "Expected exactly one updater artifact, found ${#files[@]}."
             exit 1
           fi
-          node scripts/validate-gui-update-metadata.mjs \
+          node scripts/release/validate-gui-update-metadata.mjs \
             "${{ needs.ensure-release.outputs.tag }}" \
             "dist_electron/${{ matrix.update_metadata }}" \
             "${files[0]}" \

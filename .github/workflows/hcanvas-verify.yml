@@ -34,7 +34,7 @@ jobs:
         run: npx vitest run tests/hcanvas-*.spec.ts --reporter=dot
       - run: npm run build
       - name: Verify clean npm package tarball
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:package
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:package
 
   browser:
     name: Hcanvas, Notebook and extension browser E2E
@@ -59,69 +59,69 @@ jobs:
       - name: Build Hcanvas
         run: npm run build
       - name: Run Hcanvas browser E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:e2e
       - name: Run Notebook interaction E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:notebook:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:notebook:e2e
       - name: Run Notebook bold/italic E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:notebook-formatting:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:notebook-formatting:e2e
       - name: Run Notebook canvas links E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:notebook:links:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:notebook:links:e2e
       - name: Run Notebook multi-window stress E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:notebook:stress:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:notebook:stress:e2e
       - name: Run semantic Agent Bridge E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:agent-bridge:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:agent-bridge:e2e
       - name: Run Agent CLI context copy E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:context:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:context:e2e
       - name: Run Notebook execution/edit E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:notebook:execute-edit:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:notebook:execute-edit:e2e
       - name: Run extension E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:extensions:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:extensions:e2e
       - name: Run NPM extension GUI E2E (fake registry)
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:npm-extension:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:npm-extension:e2e
       - name: Run Settings E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:settings:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:settings:e2e
       - name: Run Notebook figures E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:figures:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:figures:e2e
       - name: Run Agent target E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:target:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:target:e2e
       - name: Run responsive layout E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:responsive:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:responsive:e2e
       - name: Run keyboard and context-menu E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:keyboard:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:keyboard:e2e
       - name: Run content search and backlinks E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:content-search:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:content-search:e2e
       - name: Run project Library E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:library:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:library:e2e
       - name: Run project favorites and recents E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:projects:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:projects:e2e
       - name: Run desktop shell E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:desktop:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:desktop:e2e
       - name: Run Refresh and tab E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:tabs:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:tabs:e2e
       - name: Run tab context menu E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:tab-menu:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:tab-menu:e2e
       - name: Run image page cache E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:image-cache:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:image-cache:e2e
       - name: Run proposal preview/feedback E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:proposals:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:proposals:e2e
       - name: Run document annotations E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:annotations:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:annotations:e2e
       - name: Run concurrent page editor E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:concurrency:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:concurrency:e2e
       - name: Run deleted open tab E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:delete-tabs:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:delete-tabs:e2e
       - name: Run deleted Notebook kernel E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:delete-kernel:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:delete-kernel:e2e
       - name: Run document refresh E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:refresh:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:refresh:e2e
       - name: Run empty workspace restart E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:empty-workspace:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:empty-workspace:e2e
       - name: Build packaged Hcanvas
         run: npm run build:hcanvas:package
       - name: Run installed-package Notebook E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:package:notebook
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:package:notebook
       - name: Record Notebook performance baseline
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:performance
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:performance
       - name: Upload screenshots on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -158,4 +158,4 @@ jobs:
       - name: Build Hcanvas
         run: npm run build
       - name: Run Maxwell E2E
-        run: node scripts/run-e2e-retry.mjs test:hcanvas:maxwell:e2e
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:maxwell:e2e

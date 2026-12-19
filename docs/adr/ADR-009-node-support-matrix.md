@@ -79,7 +79,7 @@ SDK/runtime 与 Electron desktop build 支持 Node 22.13+ 和 Node 24 LTS。Node
 - [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)：精确最低 Node 22.13.0/24.0.0、Node 22/24 Linux/Windows、macOS nightly、package dry-run。
 - [`tests/storage-v2.spec.ts`](../../tests/storage-v2.spec.ts)：默认 Node SQLite driver 的行为（在具备模块的运行时）。
 - [`tests/workflow-executor-v2-security.spec.ts`](../../tests/workflow-executor-v2-security.spec.ts)：Node permission-model local executor。
-- `scripts/pty-spike`：desktop native smoke harness。
+- `scripts/dev/pty-spike`：desktop native smoke harness。
 
 本地 `npm pack --dry-run` 已通过；外部发布仍必须附实际 CI run URL/结果。文档/配置文件和本机结果不能替代远端 OS matrix 证据。
 
