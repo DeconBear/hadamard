@@ -9,7 +9,7 @@ module.exports = {
   ],
   nsis: {
     ...(pkg.build.nsis || {}),
-    include: 'build/nsis/hcanvas-option.nsh',
+    include: 'packaging/nsis/hcanvas-option.nsh',
     warningsAsErrors: false,
   },
 };

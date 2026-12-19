@@ -27,6 +27,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Check repository layout
+        run: npm run check:repo-layout
       - run: npm run architecture:check
       - name: Run Hcanvas unit tests
         run: npx vitest run tests/hcanvas-*.spec.ts --reporter=dot

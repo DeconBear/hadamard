@@ -187,6 +187,8 @@
   },
   "scripts": {
     "clean": "node scripts/clean-dist.mjs",
+    "check:repo-layout": "node scripts/checks/check-repo-layout.mjs",
+    "clean:local": "node scripts/dev/clean-local.mjs",
     "build:hcanvas": "node scripts/build-hcanvas.mjs",
     "build:harness": "node scripts/build-harness.mjs",
     "test:harness:e2e": "node scripts/verify-harness-e2e.mjs",
