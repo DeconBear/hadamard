@@ -138,6 +138,7 @@ Each project keeps its data in .hcanvas/ inside the project folder.
 
 - Hcanvas full guide: [docs/en/hadamard-canvas.md](./docs/en/hadamard-canvas.md)
 - Hcanvas 中文文档: [docs/zh/hadamard-canvas.md](./docs/zh/hadamard-canvas.md)
+- Developer guide and repository map: [docs/developer/README.md](./docs/developer/README.md) · [docs/developer/repository-map.md](./docs/developer/repository-map.md)
 - Hadamard harness installation and development: [docs/en/hadamard-harness.md](./docs/en/hadamard-harness.md) · [中文](./docs/zh/hadamard-harness.md)
 - Docs site: https://deconbear.github.io/hadamard/
 - Harness tutorial: [docs/en/README.md](./docs/en/README.md) · [docs/zh/README.md](./docs/zh/README.md)

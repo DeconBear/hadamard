@@ -17,8 +17,7 @@
     "scripts",
     "src",
     "tests",
-    "vendor",
-    "wiki"
+    "vendor"
   ],
   "allowedTopLevelFiles": [
     ".gitattributes",

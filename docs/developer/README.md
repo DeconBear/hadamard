@@ -1,8 +1,14 @@
-# Hadamard Agent SDK — Repository Wiki
+# Hadamard SDK Architecture Reference
 
-Internal design documentation. Each page covers one module across three
-dimensions: **architecture** (why it exists), **module design** (how it
-connects), and **code details** (how it's implemented).
+Architecture reference for the Hadamard Agent SDK and related runtime surfaces.
+Each page covers one module across three dimensions: **architecture** (why it
+exists), **module design** (how it connects), and **code details** (how it is
+implemented).
+
+Languages: [English](/developer/README) · [中文](/zh/developer/README)
+
+Start with the [Repository Map](/developer/repository-map) for directory layout,
+commands and contribution rules.
 
 ## Module Index
 
@@ -43,7 +49,8 @@ connects), and **code details** (how it's implemented).
 
 ## Relationship to Other Docs
 
+- `docs/developer/` — architecture reference (this section), including the [Repository Map](/developer/repository-map)
 - `docs/en/` / `docs/zh/` — user-facing tutorials
-- `wiki/` — internal design reference (this directory)
-- `plan/` — time-bound implementation plans
-- `AGENTS.md` — AI agent session instructions
+- `docs/adr/` — architecture decision records
+- `plan/` — local-only, time-bound implementation plans (not published)
+- `AGENTS.md` — canonical AI agent and contributor instructions

@@ -1,7 +1,11 @@
-# Hadamard Agent SDK — 仓库 Wiki（中文版）
+# Hadamard SDK 架构参考
 
-面向人类读者和 AI 智能体的内部设计文档库。
+面向人类读者和 AI 智能体的架构参考文档。
 阅读本文档可以理解仓库的构建方式、设计理念，以及在新增功能或审查设计缺陷时应该从哪里入手。
+
+语言：[English](/developer/README) · [中文](/zh/developer/README)
+
+先看[仓库地图](/zh/developer/repository-map)，了解目录职责、常用命令和贡献规则。
 
 ## 模块索引
 
@@ -42,8 +46,9 @@
 
 ## 文档体系
 
+- `docs/developer/` — 英文架构参考
+- `docs/zh/developer/` — 中文架构参考（本目录），含[仓库地图](/zh/developer/repository-map)
 - `docs/en/` / `docs/zh/` — 面向用户的上手指南
-- `wiki/` — 内部设计参考（本目录），含英文原版
-- `wiki/zh/` — 中文翻译版（本目录）
-- `plan/` — 有时限的实现计划
-- `AGENTS.md` — AI agent 会话指令
+- `docs/adr/` — 架构决策记录
+- `plan/` — 仅保存在本地、不发布的有时限实施计划
+- `AGENTS.md` — 供 AI agent 与贡献者遵循的统一规则

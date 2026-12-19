@@ -78,6 +78,7 @@ async function isGitWorkspaceDirty(workDir: string): Promise<boolean> {
     return false; // Git 不可用 → 视为干净（防止 worktree 泄漏）
   }
 }
+```
 
 ---
 
@@ -121,5 +122,4 @@ async function isGitWorkspaceDirty(workDir: string): Promise<boolean> {
 
 ```
 /worktree enter <name> | exit | list
-```
 ```

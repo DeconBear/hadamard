@@ -142,6 +142,7 @@ node bin/hcanvas-desktop.js --workspace ./hcanvas-demo
 
 - Hcanvas 完整指南：[docs/zh/hadamard-canvas.md](./docs/zh/hadamard-canvas.md)
 - Hcanvas English docs: [docs/en/hadamard-canvas.md](./docs/en/hadamard-canvas.md)
+- 开发者文档与仓库地图：[docs/zh/developer/README.md](./docs/zh/developer/README.md) · [docs/zh/developer/repository-map.md](./docs/zh/developer/repository-map.md)
 - Hadamard harness 安装与开发：[docs/zh/hadamard-harness.md](./docs/zh/hadamard-harness.md) · [English](./docs/en/hadamard-harness.md)
 - 文档站：https://deconbear.github.io/hadamard/
 - Harness 教程：[docs/zh/README.md](./docs/zh/README.md) · [docs/en/README.md](./docs/en/README.md)
