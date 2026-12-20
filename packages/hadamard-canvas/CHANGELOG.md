@@ -1,24 +1,24 @@
 # Hcanvas Changelog
 
-## Unreleased — Git history UX
+## v0.1.31 - 2026-12-21
 
-- Redesign the Git sidebar: repo summary card, clickable branch pill (opens branch management), segmented Changes/History tabs, and grouped compare/sync actions.
-- History now draws one continuous commit graph across rows (fixing disconnected lanes), with selected rows, a commit detail card (message, refs, parents), **View changes**, **Compare to worktree** and **Copy SHA** actions, plus Arrow/Home/End selection and Enter/double-click to open a diff. Compare defaults to the selected commit.
-
-## Unreleased — Skill file browser
-
-- Each skill in the Skills panel now has a **View files** entry. It opens a read-only browser for the whole skill directory: SKILL.md by default, a full tree with nested folders/hidden files/scripts/references/assets, text views, inline image previews and binary metadata, with capped-tree and large-text notices.
-- Add `GET /api/skills/files` and `GET /api/skills/file` for listing and reading skill files with traversal and symlink protection.
-
-## Unreleased — Git v1
-
-### Git sidebar and browser diffing
+### Git workspace, history and diffs
 
 - Add a seventh **Git** sidebar section and top-bar branch/dirty chip for projects inside a Git worktree; Initialize Git stays manual and creates no commit.
 - Add file-level staging, discard, commit/amend, ignore (file/directory/extension → root .gitignore), branch create/switch/rename/safe delete, merge via dialog, conflict Continue/Abort, revert, restore file to a version, and read-only remote hints.
-- Add a commit graph across local/remote branches and tags, arbitrary ref comparison (including WORKTREE), commit first-parent diffs, unified/side-by-side layout, Hcanvas document semantic diff with Raw JSON toggle, rendered `.hnb.md` previews, image before/after, and large-diff truncation with Load full.
+- Add a connected commit graph across local/remote branches and tags, arbitrary ref comparison (including WORKTREE), first-parent commit diffs, unified/side-by-side layout, Hcanvas document semantic diff with Raw JSON toggle, rendered `.hnb.md` previews, image before/after, and large-diff truncation with Load full.
 - Add fetch/pull/push through system Git credentials with upstream setup and non-fast-forward rejection; no force push, reset --hard, rebase or cherry-pick. Commit guide links existing repo guidance and recent commits; missing identity prompts and saves repo-local git config.
+- Redesign Git history: a continuous graph across rows (fixing disconnected lanes), selectable rows with a commit detail card (message, refs, parents), **View changes**, **Compare to worktree** and **Copy SHA** actions, Arrow/Home/End selection, Enter/double-click to open a diff, a clickable branch pill and grouped compare/sync controls.
 - Add `hcanvas git` CLI/API surface and audit actions for Git operations.
+
+### Skills file browser
+
+- Every skill in the Skills panel now has a **View files** entry for its whole directory: SKILL.md by default, nested folders, hidden files, scripts, references and assets, text views, inline image previews and binary metadata, with capped-tree and large-text notices.
+- Add `GET /api/skills/files` and `GET /api/skills/file` for listing and reading skill files with traversal and symlink protection.
+
+### Verification tooling
+
+- Add the project-local `verify-hcanvas` skill: isolated seeded launch, read-only doctor, Playwright drive for the Git Changes flow, durable evidence and PID-recorded cleanup.
 
 ## v0.1.30 - 2026-12-20
 

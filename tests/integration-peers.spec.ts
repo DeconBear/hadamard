@@ -37,7 +37,7 @@ describe('integration peer manifests', () => {
   it('writes a 0600 peer manifest with the current protocol version', async () => {
     const peer = await writePeerManifest({
       app: 'hcanvas',
-      appVersion: '0.1.30',
+      appVersion: '0.1.31',
       url: 'http://127.0.0.1:4319/',
       token: 'a'.repeat(32),
       workspace: 'C:\\work\\canvas',
@@ -66,7 +66,7 @@ describe('integration peer manifests', () => {
     try {
       const peer = await writePeerManifest({
         app: 'hcanvas',
-        appVersion: '0.1.30',
+        appVersion: '0.1.31',
         url: 'http://127.0.0.1:' + port + '/',
         token: 'b'.repeat(32),
         workspace: 'C:\\work\\health',
@@ -75,7 +75,7 @@ describe('integration peer manifests', () => {
       await removePeerManifest('hcanvas');
       await writePeerManifest({
         app: 'hcanvas',
-        appVersion: '0.1.30',
+        appVersion: '0.1.31',
         url: 'http://127.0.0.1:' + port + '/',
         token: 'c'.repeat(32),
         workspace: 'C:\\work\\dead',

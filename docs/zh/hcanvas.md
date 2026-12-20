@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.30</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.31</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -188,6 +188,13 @@ hcanvas doctor
 `.hnb.md` 的输出缓存在本地 Hcanvas 配置中，Notebook 页面的输出保存在原生文档中。HTML 导出会内联当前可见输出（包括图片资源），可以在 Hcanvas 之外打开。不导入或导出 Jupyter `.ipynb` 文件。
 
 当另一个窗口、CLI 或 Agent 删除正在打开的页面、文件或文档时，Hcanvas 会移除对应标签页、切换到剩余页面/文档，并停止被删除页面或文件拥有的内核。磁盘上被删掉的干净文件标签会在几秒内自动关闭；有未保存修改的编辑器标签会保留，便于另存副本。删除最后一个文档后工作区会保持为空，服务重启也不会重新生成示例文档。顶栏 **刷新** 会保存并重新挂载文件/自定义 viewer、重载当前画布文档，丢弃已在别处删除的页面；当前文档被删除时切换到下一个文档。右键任意打开的标签页，可以关闭当前标签页、关闭所有标签页，或关闭其他标签页。页面图片在切换页面时会保留已解码的图片元素，返回页面时不会重新加载。删除文档会先在 `deleted/` 写入持久删除标记，再直接 unlink 文档 JSON，而不是先重命名，避免同步盘把删除识别成移动。即使云盘写回旧 JSON，删除标记也会让文档保持隐藏，并阻止通过 Hcanvas 读取、保存或修改。云盘仍可能保留自己的云端副本，因此检测到常见同步目录（WPS 云盘、OneDrive、Dropbox、iCloud Drive 等）时，删除确认会说明如何同时清除云端副本。
+
+## 0.1.31 新功能：Git 工作区、skill 文件浏览与更清晰的历史
+
+- **Hcanvas 内置 Git** — 新增 **Git** 侧栏与顶栏分支指示，提供文件级暂存、commit/amend、discard、ignore、分支创建/切换/重命名/删除、带冲突「继续/中止」的合并、revert、单文件恢复、任意 ref 或工作区比较，以及通过系统 Git CLI 的 fetch/pull/push。Diff 支持统一/并排、Hcanvas 文档语义 diff + Raw JSON、Notebook 渲染预览、图片前后对比与大 diff 截断；`hcanvas git` 提供同样的 CLI 操作和审计记录。Hcanvas 永不自动提交。
+- **选择并查看提交** — History 绘制跨本地/远程分支与 tag 的连续提交图。点击提交查看信息、refs、作者与父提交，再用 **查看改动**、**与工作区比较** 或 **复制 SHA**；↑↓ 切换选择，Enter 或双击打开 diff。分支 pill 打开分支管理，比较默认从所选提交开始。
+- **每个 skill 的全部文件** — Skills 面板的每个 skill 都有 **查看文件** 按钮，打开该 skill 目录的只读浏览器：默认选中 SKILL.md，目录树包含全部子目录、隐藏文件、脚本、references 与 assets，并支持文本原文、图片预览和二进制元数据。
+- **验证工具** — 仓库新增项目级 `verify-hcanvas` skill，用于隔离启动、只读 doctor 与带证据的 Git Changes 驱动验证。
 
 ## 0.1.30 新功能：Agent Skill、桌面内置 CLI 与远程浏览器 UI
 
