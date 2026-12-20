@@ -48,6 +48,17 @@ export function agentIdsMarkup(target: HcAgentTarget): string {
     '<p class="muted">' + esc(translatePhrase('Paste a command into your agent. It reads this document or page through the local hcanvas CLI.')) + '</p></div></details></section>';
 }
 
+export function skillsAgentIdsMarkup(target: HcAgentTarget): string {
+  return '<section class="inspector-section agent-id-section skills-agent-id-section"><details class="agent-target-disclosure" open><summary><span>' + esc(translatePhrase('Skills guide')) + '</span><small>' + esc(target.document.title + ' / ' + target.page.title) + '</small></summary>' +
+    '<div class="agent-target-disclosure-body"><div class="agent-target-meta">' + esc('revision ' + target.revision + (target.stale ? ' · stale' : '')) + '</div>' +
+    '<div class="agent-target-actions"><button type="button" class="btn tiny primary" id="copySkillsGuideCliBtn">' + esc(translatePhrase('Copy Skills CLI')) + '</button></div>' +
+    '<p class="muted">' + esc(translatePhrase('Copy this command into an agent to update the Skills guide and its maintenance notes.')) + '</p></div></details></section>';
+}
+
+export function bindSkillsAgentIdButton(root: HTMLElement, command: string, copy: CopyAgentId): void {
+  root.querySelector<HTMLButtonElement>('#copySkillsGuideCliBtn')?.addEventListener('click', () => copy(command, translatePhrase('Copied Skills CLI')));
+}
+
 export function bindAgentIdButtons(root: HTMLElement, target: HcAgentTarget, copy: CopyAgentId, workspace?: string): void {
   root.querySelector<HTMLButtonElement>('#copyAgentDocCliBtn')?.addEventListener('click', () => copy(documentCliCommand(target.document.id, { workspace }), copiedMessage('document')));
   root.querySelector<HTMLButtonElement>('#copyAgentPageCliBtn')?.addEventListener('click', () => copy(pageCliCommand(target.document.id, target.page.id, { workspace }), copiedMessage('page')));

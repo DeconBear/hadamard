@@ -52,6 +52,10 @@ hcanvas skill install     # writes ~/.agents/skills/hcanvas/SKILL.md
 
 Agents that scan `.agents/skills` discover it automatically. Use `--project <dir>` for a project-level copy, or `--dest <dir>` for another skills root.
 
+## Skills panel and the Skills guide
+
+The **Skills** tab lists installed skills from global `~/.agents/skills` and the current project's `.agents/skills` only. Open the dedicated Notebook-format **Skills guide** to maintain each skill's purpose, trigger mode (model-invoked or manual-only), usage example, dependencies and known source. Its Inspector exposes one **Copy Skills CLI** command: `hcanvas skills guide --workspace <workspace>` returns the guide summary, coverage, current skill metadata and maintenance instructions. `hcanvas skills list` returns a fresh scan.
+
 ## Notebooks
 
 Create a **Notebook page** in the app, or open a `.hnb.md` file from **Files**. Markdown is edited directly in the document, code cells run through enabled kernel extensions, and variables keep separate initial/current values. Bundled Python, C++ and GNU Octave kernel extensions are included; install the matching language runtime on PATH and trust the workspace before running process kernels. Jupyter `.ipynb` files are not imported or exported.

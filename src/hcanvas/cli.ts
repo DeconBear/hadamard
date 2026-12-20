@@ -107,6 +107,8 @@ function usage(): string {
   '  hcanvas plugin list|install|uninstall ...   # alias for extension, same implementation',
   '  hcanvas doctor [--json]',
     '  hcanvas guide',
+    '  hcanvas skills list [--pretty]',
+    '  hcanvas skills guide [--pretty]   # maintenance brief for the dedicated Skills guide',
     '  hcanvas skill install [--project <dir> | --dest <dir>] [--force] [--dry-run]',
     '',
     'Global flags: --project <dir> --workspace <dir> --home <dir> --url <url> --token <token> --session <id> --actor <name> --pretty',
@@ -570,6 +572,19 @@ async function doctorCommand(args: ParsedArgs, pretty: boolean): Promise<void> {
   print({ ok: checks.every(check => check.ok === true || check.required !== true), workspace, dataRoot: resolveDataRootSync(), checks }, pretty);
 }
 
+async function skillsCommand(conn: Connection, args: ParsedArgs, pretty: boolean): Promise<void> {
+  const sub = args.positionals[1] || 'list';
+  if (sub === 'list') {
+    print(await request(conn, '/api/skills'), pretty);
+    return;
+  }
+  if (sub === 'guide' || sub === 'doc' || sub === 'context') {
+    print(await request(conn, '/api/skills/guide'), pretty);
+    return;
+  }
+  throw new Error('Unknown skills command: ' + sub + ' (expected list or guide)');
+}
+
 function skillCommand(args: ParsedArgs, pretty: boolean): void {
   const action = args.positionals[1];
   if (action !== 'install') {
@@ -620,9 +635,9 @@ async function dispatch(args: ParsedArgs): Promise<void> {
     print({ ok: true, projects: await listProjects(), registry: registryFilePath() }, pretty);
     return;
   }
-  if (command === 'skill' || command === 'skills') { skillCommand(args, pretty); return; }
+  if (command === 'skill') { skillCommand(args, pretty); return; }
   if (command === 'guide') {
-    process.stdout.write(usage() + '\n\nAgent notes:\n- Always run "hcanvas context --json" first when the user refers to "this canvas".\n- If context is absent or ambiguous, list documents and ask the user; never guess for writes.\n- All writes are revision-checked; read, then apply with --base-revision.\n- HTML edits should patch data-hc-id targets, not rewrite whole documents.\n- Prefer "hcanvas read --format layout" for a compact page/block view, and "hcanvas lint" before presenting a result.\n- Prefer "hcanvas compose scene.json" for new pages instead of hand-computing x/y/w/h.\n- Install the portable agent skill with "hcanvas skill install" (writes ~/.agents/skills/hcanvas).\n- Use "hcanvas schema scene|ops|layout" for exact JSON shapes.\n');
+    process.stdout.write(usage() + '\n\nAgent notes:\n- Always run "hcanvas context --json" first when the user refers to "this canvas".\n- If context is absent or ambiguous, list documents and ask the user; never guess for writes.\n- All writes are revision-checked; read, then apply with --base-revision.\n- HTML edits should patch data-hc-id targets, not rewrite whole documents.\n- Prefer "hcanvas read --format layout" for a compact page/block view, and "hcanvas lint" before presenting a result.\n- Prefer "hcanvas compose scene.json" for new pages instead of hand-computing x/y/w/h.\n- Install the portable agent skill with "hcanvas skill install" (writes ~/.agents/skills/hcanvas).\n- Use "hcanvas schema scene|ops|layout" for exact JSON shapes.\n- Use "hcanvas skills list" / "hcanvas skills guide" to inspect installed skills and maintain the dedicated Skills guide document.\n');
     return;
   }
   if (command === 'schema') {
@@ -646,6 +661,7 @@ async function dispatch(args: ParsedArgs): Promise<void> {
   if (command === 'audit' && sub === 'local') { await runHcanvasAuditLocal(args, pretty, print); return; }
   const conn = await findConnection(args);
   const actor = flagString(args, 'actor') || process.env.HCANVAS_ACTOR || 'cli';
+  if (command === 'skills') { await skillsCommand(conn, args, pretty); return; }
   if (command === 'agent') { await runHcanvasAgentCommand(conn, args, pretty, request, print); return; }
   if (command === 'audit') { await runHcanvasAuditCommand(conn, args, pretty, request, print); return; }
   if (command === 'assets' || command === 'asset') { await assetCommand(conn, args, pretty); return; }

@@ -92,6 +92,12 @@ Agent proposals are reviewed in **Proposals**: each card summarizes the operatio
 
 <div class="hc-note"><strong>Installing with an agent?</strong> Point it at the <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> section in the README. The desktop and CLI are separate installs: the desktop installer provides the GUI, while <code>npm install -g hadamard-canvas</code> provides the CLI and launcher.</div>
 
+## Skills panel and the Skills guide
+
+The **Skills** tab in the left sidebar lists installed skills from two roots only for now: global `~/.agents/skills` and the current project's `.agents/skills`. Each entry shows its description and whether it is model-invoked (its description is available to the agent and the full `SKILL.md` is loaded on demand) or manual-only (`disable-model-invocation: true`). Expand an entry for its usage, dependencies, source (omitted when unknown) and path.
+
+Open the **Skills guide** card to edit the dedicated Notebook-format guide. It is independent from ordinary documents and is not listed under Documents. Hcanvas generates an initial guide covering every discovered skill's purpose, usage, example, dependencies and known source. The guide's Agent target shows only one **Copy Skills CLI** button. The copied command, `hcanvas skills guide --workspace <workspace>`, returns the guide summary, scan coverage, current skill metadata and maintenance instructions; `hcanvas skills list` returns a fresh scan. Edits still go through `hcanvas read` / `hcanvas apply` with `--base-revision`.
+
 ## Hadamard interoperability
 
 > **Current status:** Agent entry points are hidden by default while Hcanvas and Hadamard are stabilized separately. Set `HCANVAS_AGENT_UI=1` to show the Agent buttons described below; the connection code and Hadamard settings remain.

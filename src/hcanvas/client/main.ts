@@ -64,7 +64,9 @@ import { installColorPickers } from './colorPicker.js';
 import { bindSliderWidget } from './sliderWidget.js';
 import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.js';
 import { wrapBlockHtml } from './htmlBlockSurface.js';
-import { agentIdsMarkup, bindAgentIdButtons, canvasAgentIdMenuActions, pageAgentIdMenuActions } from './agentIds.js';
+import { agentIdsMarkup, bindAgentIdButtons, bindSkillsAgentIdButton, canvasAgentIdMenuActions, pageAgentIdMenuActions, skillsAgentIdsMarkup } from './agentIds.js';
+import { installSkillsPanel } from './skillsPanel.js';
+import { isHcanvasSkillsDocId, skillsGuideCliCommand } from '../skillsShared.js';
 import { createDocumentNotesTab } from './documentNotesTab.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { documentCliCommand, pageCliCommand } from '../agent/targetTypes.js';
 import { installHcanvasIntegration, setHcanvasAgentUiEnabled, isHcanvasAgentUiEnabled } from './integration.js'; import { installContentWorkspace } from './contentWorkspace.js';
@@ -414,6 +416,7 @@ function setSaveStatus(message: string, kind: UiState['saveKind'] = 'idle'): voi
   node.className = 'save-status' + (kind === 'saving' ? ' saving' : kind === 'error' ? ' error' : '');
 }
 function patchDocSummary(doc: HcDocument): void {
+  if (isHcanvasSkillsDocId(doc.id)) return;
   const pendingProposals = doc.proposals.filter(proposal => proposal.status === 'pending').length;
   const index = state.docs.findIndex(summary => summary.id === doc.id);
   const summary: DocSummary = { id: doc.id, title: doc.title, revision: doc.revision, pages: doc.pages.length, updatedAt: doc.updatedAt, pendingProposals };
@@ -3245,7 +3248,8 @@ function renderPageInspector(): void {
   const page = activePage();
   if (!page) { root.innerHTML = '<p class="empty-state">No canvas open.</p>'; return; }
   const blocks = page.blocks || [];
-  let html = state.doc ? agentIdsMarkup(agentTargetForPage(state.doc, page, windowSessionId)) : '';
+  const skillsGuide = Boolean(state.doc && isHcanvasSkillsDocId(state.doc.id));
+  let html = state.doc ? (skillsGuide ? skillsAgentIdsMarkup(agentTargetForPage(state.doc, page, windowSessionId)) : agentIdsMarkup(agentTargetForPage(state.doc, page, windowSessionId))) : '';
   html += '<section class="inspector-section"><div class="inspector-title">Page</div>';
   // Notebook pages have an inline-editable toolbar title, so the Inspector's
   // duplicate Name field is unnecessary there. Other page modes still need it.
@@ -3276,7 +3280,8 @@ function bindPageInspector(page: HcPage): void {
   const applyPage = async (patch: Record<string, unknown>, refresh = false): Promise<void> => {
     await applyOps([{ op: 'update_page', pageId: page.id, patch } as HcOp], { refreshArtboard: refresh });
   };
-  if (state.doc) bindAgentIdButtons(el('inspectorPanel'), agentTargetForPage(state.doc, page, windowSessionId), (text, message) => { void copyText(text, message); }, boot.workspace);
+  if (state.doc && isHcanvasSkillsDocId(state.doc.id)) bindSkillsAgentIdButton(el('inspectorPanel'), skillsGuideCliCommand({ workspace: boot.workspace }), (text, message) => { void copyText(text, message); });
+  else if (state.doc) bindAgentIdButtons(el('inspectorPanel'), agentTargetForPage(state.doc, page, windowSessionId), (text, message) => { void copyText(text, message); }, boot.workspace);
   qs<HTMLInputElement>('#pageName')?.addEventListener('change', event => { void applyPage({ name: (event.target as HTMLInputElement).value }); });
   qs<HTMLInputElement>('#pageWidth')?.addEventListener('change', event => { void applyPage({ width: Math.max(100, Number((event.target as HTMLInputElement).value) || page.width) }, true); });
   qs<HTMLInputElement>('#pageHeight')?.addEventListener('change', event => { void applyPage({ height: Math.max(100, Number((event.target as HTMLInputElement).value) || page.height) }, true); });
@@ -3979,4 +3984,5 @@ installContentWorkspace({
   saveCurrentPage: page => openSaveMasterModal(page),
   genId,
 });
+installSkillsPanel({ request: api, openDoc: (docId, pageId) => openDoc(docId, pageId), toast });
 void initialize();

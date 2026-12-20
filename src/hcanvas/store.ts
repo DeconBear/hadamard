@@ -6,6 +6,7 @@ import { summarizeHistoryOps } from './historySummary.js';
 import { HcFileDeleteError, deleteFileDurably } from './fileDeletion.js';
 import { hasDeletionMarker, persistDeletionMarker } from './deletionMarkers.js';
 import { pageContentToken } from './pageVersion.js';
+import { HCANVAS_SKILLS_DOC_ID, isHcanvasSkillsDocId } from './skillsShared.js';
 
 import { excalidrawSceneToNativePage } from './sceneBridge.js';
 import { applyHtmlPatches, normalizeHtml } from './html.js';
@@ -650,6 +651,7 @@ export class HcStore {
       try {
         const doc = JSON.parse(await readFile(path.join(this.docsDir, entry), 'utf8')) as HcDocument;
         if (doc.schema !== HCANVAS_SCHEMA) continue;
+        if (isHcanvasSkillsDocId(doc.id)) continue;
         summaries.push({
           id: doc.id, title: doc.title, revision: doc.revision, pages: doc.pages.length,
           updatedAt: doc.updatedAt,
@@ -791,7 +793,28 @@ export class HcStore {
     return doc;
   }
 
+  async readSkillsGuideDoc(): Promise<HcDocument | null> {
+    try { return await this.readDoc(HCANVAS_SKILLS_DOC_ID); }
+    catch (error) { if (error instanceof HcNotFoundError) return null; throw error; }
+  }
+
+  /** Lazily create the dedicated Skills guide without making it the active document. */
+  async ensureSkillsGuideDoc(build: () => HcDocument): Promise<{ doc: HcDocument; created: boolean }> {
+    return this.withLock(HCANVAS_SKILLS_DOC_ID, async () => {
+      const existing = await this.readSkillsGuideDoc();
+      if (existing) return { doc: existing, created: false };
+      const doc = build();
+      doc.id = HCANVAS_SKILLS_DOC_ID;
+      doc.revision = 0;
+      await this.saveDocument(doc);
+      await this.saveRevisionSnapshot(doc);
+      this.emit({ type: 'doc.created', docId: doc.id, skillsGuide: true });
+      return { doc, created: true };
+    });
+  }
+
   async duplicateDoc(docId: string): Promise<HcDocument> {
+    if (isHcanvasSkillsDocId(docId)) throw new HcValidationError('The Skills guide is managed by Hcanvas and cannot be duplicated.');
     const source = await this.readDoc(docId);
     const now = nowIso();
     const doc = clone(source);
@@ -811,6 +834,7 @@ export class HcStore {
   }
 
   async deleteDoc(docId: string): Promise<void> {
+    if (isHcanvasSkillsDocId(docId)) throw new HcValidationError('The Skills guide is managed by Hcanvas and cannot be deleted.');
     await this.withLock(docId, async () => {
       await this.readDoc(docId);
       await persistDeletionMarker(this.deletedDir, docId, nowIso());

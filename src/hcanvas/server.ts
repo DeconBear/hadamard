@@ -34,6 +34,8 @@ import { buildLayoutRead, buildLintReport } from './agentLayout.js';
 import { compactApplyResult } from './agentApply.js';
 import { createExtensionHost } from './extensionHost.js';
 import { HCANVAS_VERSION } from './version.js';
+import { scanHcanvasSkills } from './skillsCatalog.js';
+import { buildSkillsGuideDocument, buildSkillsGuidePayload, skillsGuideCoverage, skillsGuideSummary } from './skillsGuide.js';
 import { createHcanvasIntegrationRoutes } from './integrationRoutes.js';
 import { removePeerManifest, writePeerManifest } from '../integrations/peers.js';
 import { HcAgentRequestBroker, HcAgentRequestError } from './agent/requestBroker.js';
@@ -277,6 +279,15 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       .replace('__HCANVAS_BOOT_JSON__', escapeJsonForHtml(boot))
       .replace('<html lang="en">', '<html lang="' + (boot.language === 'zh' ? 'zh-CN' : 'en') + '" data-hcanvas-theme="' + boot.appearance + '">');
   };
+  const scanSkills = async () => {
+    const workspace = await workspaceInfo(store.root);
+    return scanHcanvasSkills({ workspace: store.root, projectRoot: workspace.project || store.root });
+  };
+  const ensureSkillsGuide = async (scan: Awaited<ReturnType<typeof scanSkills>>) => {
+    const language = readHcanvasLanguageSync();
+    const result = await store.ensureSkillsGuideDoc(() => buildSkillsGuideDocument(scan, { language }));
+    return { ...result, language };
+  };
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', 'http://' + host);
@@ -465,6 +476,30 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (pathname === '/api/state' && req.method === 'GET') {
         const context = await store.getContext(typeof url.searchParams.get('session') === 'string' ? url.searchParams.get('session')! : undefined);
         json(res, 200, { ok: true, ...context });
+        return;
+      }
+      if (pathname === '/api/skills' && req.method === 'GET') {
+        const scan = await scanSkills();
+        const guide = await ensureSkillsGuide(scan);
+        json(res, 200, {
+          ok: true,
+          scannedAt: scan.scannedAt,
+          workspace: store.root,
+          projectRoot: scan.projectRoot,
+          roots: scan.roots,
+          counts: scan.counts,
+          duplicates: scan.duplicates,
+          diagnostics: scan.diagnostics,
+          skills: scan.skills,
+          document: skillsGuideSummary(guide.doc),
+          coverage: skillsGuideCoverage(scan, guide.doc),
+        });
+        return;
+      }
+      if (pathname === '/api/skills/guide' && req.method === 'GET') {
+        const scan = await scanSkills();
+        const guide = await ensureSkillsGuide(scan);
+        json(res, 200, buildSkillsGuidePayload(scan, guide.doc, guide.language));
         return;
       }
       if (pathname === '/api/docs' && req.method === 'GET') {

@@ -7,6 +7,7 @@ const SECTION_ICONS: Record<string, string> = {
   files: '<path d="M3 7V4h6l2 3h7v11H3z"/><path d="M3 9h15"/>',
   assets: '<rect x="3" y="3" width="16" height="16" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 3 3 3-5 3 4"/>',
   plugins: '<path d="M8 3v4m6-4v4M6 7h10v4a5 5 0 0 1-10 0zM11 16v3"/>',
+  skills: '<path d="m12 3 1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7z"/><path d="M18.5 15.5v4m-2-2h4"/>',
 };
 
 export function nextSidebarSection(current: number, key: string, count: number): number {
@@ -78,7 +79,7 @@ export function installSidebarLayout(container: HTMLElement): void {
   const updateCounts = (): void => {
     for (const button of Array.from(navigation.querySelectorAll<HTMLButtonElement>('[data-sidebar-target]'))) {
       const id = button.dataset.sidebarTarget;
-      const count = id === 'pages' ? container.querySelectorAll('.page-item').length : id === 'canvases' ? container.querySelectorAll('.doc-item').length : 0;
+      const count = id === 'pages' ? container.querySelectorAll('.page-item').length : id === 'canvases' ? container.querySelectorAll('.doc-item').length : id === 'skills' ? container.querySelectorAll('.skill-item').length : 0;
       const badge = button.querySelector<HTMLElement>('.workspace-nav-count')!;
       badge.textContent = count ? String(count) : '';
       badge.hidden = !count;
@@ -154,7 +155,7 @@ export function installSidebarLayout(container: HTMLElement): void {
     if (refreshFrame) return;
     refreshFrame = requestAnimationFrame(() => { refreshFrame = 0; updateCounts(); applyFilter(); });
   });
-  for (const id of ['docsList', 'pagesList']) {
+  for (const id of ['docsList', 'pagesList', 'skillsPanel']) {
     const root = doc.getElementById(id);
     if (root) observer.observe(root, { childList: true, subtree: true });
   }
