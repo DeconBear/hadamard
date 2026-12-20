@@ -114,7 +114,8 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await fetch(base + '/api/context/activate', { method: 'POST', headers: refreshHeaders, body: JSON.stringify({ docId: originalContext.active.docId, pageId: originalContext.active.pageId }) });
   await page.locator('#refreshWorkspaceBtn').click();
   await page.waitForFunction(title => document.querySelector('#docTitle')?.value === title, originalContext.active.title);
-  assert('Workspace navigator renders all sections', await page.locator('.workspace-nav-item').count() === 5);
+  assert('Workspace navigator renders all sections', await page.locator('.workspace-nav-item').count() === 6);
+  assert('Skills is a workspace navigator section', await page.locator('[data-sidebar-target="skills"]').count() === 1);
   assert('Pages panel is the focused default', await page.locator('[data-sidebar-section="pages"]').isVisible() && !(await page.locator('[data-sidebar-section="canvases"]').isVisible()));
   await page.locator('[data-sidebar-target="canvases"]').click();
   assert('Canvas section switches panels', await page.locator('#docsList').isVisible() && !(await page.locator('#pagesList').isVisible()));
