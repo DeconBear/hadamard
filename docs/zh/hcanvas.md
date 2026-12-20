@@ -113,7 +113,7 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 
 - **更改与提交** — 文件级 stage/unstage、discard、commit/amend。Ignore 会为文件、目录或后缀写入 `.gitignore` 规则。提交必须有非空 message；输入框附近有简短写作指南、仓库内规范文件链接（`CONTRIBUTING.md`、`AGENTS.md` 等）与最近提交示例。身份读取 Git 配置，缺失时提示并写入 `git config --local`。Hcanvas 文档 revision 继续自动保存，Git commit 始终显式触发，不会自动提交。
 - **分支与合并** — 从 HEAD 或任一 ref 新建并切换分支，支持重命名、删除已合并分支，以及把另一个本地分支合并到当前分支。冲突文件出现在「更改」中，**编辑文件** 会在 Hcanvas 编辑器中打开冲突文件；**标记已解决** 后 **继续** 或 **中止** 完成或退出操作。
-- **历史与比较** — History 绘制本地分支、远程分支和 tag 的提交图（可切只看当前分支），每次 200 条。点提交可看提交信息与第一父提交差异；可比较任意两个 ref（或一个 ref 与工作区）；可撤销提交，也可把某个文件恢复到所选版本。
+- **历史与比较** — History 绘制本地分支、远程分支和 tag 的连续提交图（可切只看当前分支），每次 200 条。点提交可选中并查看详情卡（提交信息、refs、作者、父提交）；卡片提供 **查看改动**（第一父提交差异）、**与工作区比较** 和 **复制 SHA**。↑↓ 键切换选择，Enter 或双击打开差异。分支 pill 可打开分支管理；也可比较任意两个 ref、撤销提交或把某个文件恢复到所选版本。
 - **差异** — 默认统一行内 diff，可切并排。`.hcanvas/docs/*.json` 以页面/block/文本语义 diff 呈现，并可切换 Raw JSON；`.hnb.md` 额外提供渲染前后预览；图片显示前后对比；二进制只给元数据。大补丁先显示截断视图（1 MB / 2000 行），可「加载完整补丁」。
 - **远程** — Fetch、Pull（merge，`--no-rebase`）与 Push。缺少 upstream 时选择 remote 并设置 `-u`；non-fast-forward 推送会被拒绝，不会静默 force push。凭据由系统 Git 的 credential helper / SSH agent 处理，Hcanvas 不保存 token；UI 中 remote 为只读。
 - **CLI 与安全** — 同一组操作可通过 `hcanvas git status|log|compare|diff|stage|unstage|discard|commit|branch|merge|revert|continue|abort|fetch|pull|push|ignore|restore|init|identity|remotes` 使用；运行 `hcanvas git --help`。Git 写操作进入审计。Hcanvas 不提供 force push、`reset --hard`、rebase 或 cherry-pick；破坏性操作需要确认。

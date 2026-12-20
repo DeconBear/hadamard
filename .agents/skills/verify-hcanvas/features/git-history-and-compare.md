@@ -6,10 +6,16 @@ manage local branches, merge, revert and restore one file from an older commit.
 
 ## Sub-features
 
-- `history-graph` draws all local/remote branches and tags, with an all-branches
-  / current-branch scope toggle and 200-commit pages plus Load more.
-- `commit-detail` opens a commit tab with message, author/date, changed files and
-  first-parent diff; Hcanvas documents get the same semantic/raw diff toggle.
+- `history-graph` draws a connected commit graph (one `.git-history-graph`
+  overlay) for all local/remote branches and tags, with an all-branches /
+  current-branch scope toggle and 200-commit pages plus Load more.
+- `history-select` selects a commit row without leaving History and shows the
+  `#gitCommitInspector` card (subject, refs, body, author, parents). ArrowUp/Down
+  and Home/End move selection; Enter or double-click opens the diff.
+- `commit-detail` opens a commit tab from `#gitCommitViewBtn` with message,
+  author/date, changed files and first-parent diff; Hcanvas documents get the
+  same semantic/raw diff toggle. `#gitCommitCompareBtn` compares the selected
+  commit to WORKTREE and `#gitCommitCopyShaBtn` copies its full SHA.
 - `compare-refs` opens a Compare dialog for any two refs or `WORKTREE`, swaps
   them, and renders the same file list and diff views.
 - `branch-manager` creates a branch from HEAD or a ref (with switch-after-create),
@@ -25,13 +31,16 @@ manage local branches, merge, revert and restore one file from an older commit.
 ## How to get to it (user POV)
 
 - In the **Git** sidebar choose the **History** tab (`#gitHistoryTab`).
-- Click any commit row to open its detail tab; click a file in its changed-file
-  list to see that file's diff.
+- Click any commit row to select it; the inspector above the list offers
+  **View changes** (`#gitCommitViewBtn`), **Compare to worktree**
+  (`#gitCommitCompareBtn`) and **Copy SHA** (`#gitCommitCopyShaBtn`).
+  Double-click a row or press Enter to open its detail tab; click a file in its
+  changed-file list to see that file's diff.
 - Choose **Compare…** (`#gitCompareBtn`), pick base and head (including
-  `WORKTREE`), then Compare.
-- Choose **Branches** (`#gitBranchManagerBtn`) for create/switch/rename/delete and
-  per-branch **Merge…**; or choose the always-visible **Merge…** button
-  (`#gitMergeBtn`) in the state header.
+  `WORKTREE`), then Compare. The dialog starts from the selected commit.
+- Click the branch pill (`#gitBranchManagerBtn`) in the state header for
+  create/switch/rename/delete and per-branch **Merge…**; or choose the
+  always-visible **Merge…** button (`#gitMergeBtn`) in the state header.
 - Inside a commit diff, use **Revert commit** or **Restore file to this version**.
 - From a terminal: `node bin/hcanvas.js git log --project <project> --pretty` and
   `node bin/hcanvas.js git compare ...`.
@@ -62,26 +71,36 @@ Preconditions:
   `.git-commit-graph`. On the default all-branches scope
   (`[data-git-scope="all"]`, active) there are 6 rows; the toggles that filter
   out `experiment/pending` to 5 use `[data-git-scope="current"]`. Confirm the tag
-  badge `verify-v1` and the branch badges in `.git-ref-badge`. Switch back to all
-  before comparing.
-- **Open a commit.** Click the `.git-commit-row` whose text contains
-  `Merge verification timeline into main`. Wait for
-  `.git-diff-shell[data-git-diff-kind="commit"]`, `.git-commit-subject` and at
-  least one `.git-diff-file`; assert the subject and that the changed-file list
-  includes `session.docPath`. Screenshot this state. Clicking the doc row must
-  show `.git-semantic-diff`; Raw JSON is
+  badge `verify-v1` and the branch badges in `.git-ref-badge`. The graph is one
+  `.git-history-graph` overlay measured from row centers; rows still expose
+  `.git-commit-row[data-git-lane]` and the HEAD node has `.git-graph-head-ring`.
+  Switch back to all before comparing.
+- **Select a commit.** On opening History the HEAD commit is selected by default:
+  `.git-commit-row.selected[data-git-selected="true"]` and
+  `#gitCommitInspector:not(.hidden)` show its subject. Click the row containing
+  `Initial Hcanvas verification workspace`: `#gitCommitInspectorSubject` becomes
+  that subject and the selected row changes, but History stays visible and no
+  `.git-diff-shell` appears. Press ArrowUp: selection returns to the newer row
+  and focus follows it. Assert `#gitCommitViewBtn`, `#gitCommitCompareBtn` and
+  `#gitCommitCopyShaBtn` exist.
+- **Open the commit diff.** Click `#gitCommitViewBtn` (or double-click the row /
+  press Enter). Wait for `.git-diff-shell[data-git-diff-kind="commit"]`,
+  `.git-commit-subject` and at least one `.git-diff-file`; assert the subject and
+  that the changed-file list includes `session.docPath`. Screenshot this state.
+  Clicking the doc row must show `.git-semantic-diff`; Raw JSON is
   `[data-git-diff-format="raw"]`. Close with
   `.workspace-tab.view-tab .tab-close` and wait for `.git-diff-shell` to detach.
 - **Compare refs.** From History click `#gitCompareBtn`; wait for
-  `.git-compare-modal`. Read the full SHAs from
+  `.git-compare-modal`. The dialog opens with the selected commit as base (or
+  HEAD) and `WORKTREE` as head. Read the full SHAs from
   `GET /api/git/log?scope=all&limit=20` (do not type a truncated SHA from the
   row). Fill `#gitCompareBase` with the initial commit SHA and
-  `#gitCompareHead` with the latest main SHA (or `WORKTREE`); click
+  `#gitCompareHead` with the latest main SHA; click
   `#gitCompareRunBtn`. Wait for
   `.git-diff-shell[data-git-diff-kind="compare"]` and a non-empty
   `.git-diff-file` list, which includes `session.docPath`. Screenshot and close.
-- **Branch manager.** Click `#gitBranchManagerBtn's` History toolbar control
-  `#gitBranchManagerBtn`; wait for `.git-branch-modal` and rows
+- **Branch manager.** Click the branch pill `#gitBranchManagerBtn` in the state
+  header (not a History toolbar button); wait for `.git-branch-modal` and rows
   `.git-branch-row[data-git-branch-row="main"]` /
   `[data-git-branch-row="experiment/pending"]`. A non-current row exposes
   `[data-git-branch-action="switch|rename|delete|merge"]`. Click
@@ -111,8 +130,16 @@ Preconditions:
 
 ## Gotchas
 
-- `#gitCompareBtn`, `#gitBranchManagerBtn`, `#gitFetchBtn`, `#gitPullBtn` and
-  `#gitPushBtn` exist only in the History view; switch `#gitHistoryTab` first.
+- `#gitCompareBtn`, `#gitFetchBtn`, `#gitPullBtn` and `#gitPushBtn` exist only in
+  the History view; switch `#gitHistoryTab` first. `#gitBranchManagerBtn` is now
+  the branch pill in the state header and is visible in both tabs.
+- A single click only selects a commit. Use `#gitCommitViewBtn`, Enter, or
+  double-click to open `.git-diff-shell[data-git-diff-kind="commit"]`; the old
+  click-row-opens-tab behaviour is intentionally gone.
+- The commit graph is one absolute `.git-history-graph` overlay, not one SVG per
+  row. It is measured only when History is visible; hidden render skips it and
+  window resize recomputes it. Do not assert `.git-commit-graph` count equals the
+  row count.
 - The all-branches graph includes commits on unmerged branches, so its row count
   is larger than the current-branch scope. Do not compare those numbers blindly.
 - A Compare dialog accepts refs, full SHAs and `WORKTREE`, not the UI's truncated

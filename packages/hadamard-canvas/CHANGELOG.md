@@ -1,5 +1,10 @@
 # Hcanvas Changelog
 
+## Unreleased — Git history UX
+
+- Redesign the Git sidebar: repo summary card, clickable branch pill (opens branch management), segmented Changes/History tabs, and grouped compare/sync actions.
+- History now draws one continuous commit graph across rows (fixing disconnected lanes), with selected rows, a commit detail card (message, refs, parents), **View changes**, **Compare to worktree** and **Copy SHA** actions, plus Arrow/Home/End selection and Enter/double-click to open a diff. Compare defaults to the selected commit.
+
 ## Unreleased — Skill file browser
 
 - Each skill in the Skills panel now has a **View files** entry. It opens a read-only browser for the whole skill directory: SKILL.md by default, a full tree with nested folders/hidden files/scripts/references/assets, text views, inline image previews and binary metadata, with capped-tree and large-text notices.

@@ -57,9 +57,10 @@ matching feature file as the recipe. Record every run's evidence under
   `#gitPanel[aria-busy="false"]` before the next click.
 - Close a `.workspace-tab.view-tab` diff with its `.tab-close` and wait for
   `.git-diff-shell` to detach before using a Git Changes control.
-- The Git History toolbar (`#gitCompareBtn`, `#gitBranchManagerBtn`,
-  `#gitFetchBtn`, `#gitPullBtn`, `#gitPushBtn`) exists only while
-  `#gitHistoryTab` is active. `#gitMergeBtn` lives in the state header.
+- The Git History toolbar (`#gitCompareBtn`, `#gitFetchBtn`, `#gitPullBtn`,
+  `#gitPushBtn`) exists only while `#gitHistoryTab` is active.
+  `#gitBranchManagerBtn` is the state-header branch pill; `#gitMergeBtn` also
+  lives in the state header.
 - Prefer the helper: `drive git-changes --run-id "$RUN"` runs one mapped user flow
   with screenshots and result checks. The committed suites are the canonical deep
   harness: `npm run test:hcanvas:git:e2e`, `npm run test:hcanvas:e2e`,

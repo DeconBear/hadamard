@@ -254,7 +254,17 @@ async function run() {
   await page.waitForFunction(() => document.querySelectorAll('.git-commit-row').length >= 2);
   assert('history lists both commits in the graph', await page.locator('.git-commit-row').count() >= 2 && await page.locator('.git-commit-graph').count() >= 1 && await page.locator('.git-commit-row[data-git-lane]').count() >= 2);
   assert('history exposes HEAD and branch ref badges', await page.locator('.git-ref-badge.git-ref-head').count() >= 1 && await page.locator('.git-ref-badge.git-ref-branch').count() >= 1);
-  await page.locator('.git-commit-row').filter({ hasText: 'Rename the welcome page' }).first().click();
+  await page.waitForSelector('#gitCommitInspector:not(.hidden)');
+  assert('history selects HEAD by default and shows its inspector', await page.locator('.git-commit-row.selected').getAttribute('data-git-sha') === secondSha && (await page.locator('#gitCommitInspectorSubject').innerText()).includes('Rename the welcome page'));
+  assert('commit inspector exposes view, compare and copy actions', await page.locator('#gitCommitViewBtn, #gitCommitCompareBtn, #gitCommitCopyShaBtn').count() === 3);
+  assert('the HEAD graph node is marked with a ring', await page.locator('.git-graph-head-ring').count() === 1);
+  await page.locator('.git-commit-row').filter({ hasText: 'Initial Hcanvas Git commit' }).first().click();
+  await page.waitForFunction(() => document.querySelector('#gitCommitInspectorSubject')?.textContent?.includes('Initial Hcanvas Git commit'));
+  assert('clicking a commit selects it without leaving History', await page.locator('.git-commit-row.selected').getAttribute('data-git-sha') === firstSha && await page.locator('#gitHistoryList').isVisible() && await page.locator('.git-diff-shell').count() === 0);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => document.querySelector('#gitCommitInspectorSubject')?.textContent?.includes('Rename the welcome page'));
+  assert('ArrowUp moves commit selection to the newer row', await page.locator('.git-commit-row.selected').getAttribute('data-git-sha') === secondSha);
+  await page.locator('#gitCommitViewBtn').click();
   await page.waitForSelector('.git-diff-shell[data-git-diff-kind="commit"]');
   await page.waitForSelector('.git-diff-file');
   assert('commit tab shows commit metadata and changed files', (await page.locator('.git-commit-subject').innerText()).includes('Rename the welcome page') && await page.locator('.git-diff-file').count() >= 1);

@@ -104,9 +104,10 @@ Preconditions:
 ## Gotchas
 
 - `#gitBranchChip` is hidden below ~1100 px; use a 1500×1000 viewport.
-- The Git History toolbar (`#gitCompareBtn`, `#gitBranchManagerBtn`,
-  `#gitFetchBtn`, `#gitPullBtn`, `#gitPushBtn`) is only in History view; switch
-  `#gitHistoryTab` first. `#gitMergeBtn` is in the state head and always visible.
+- The Git History toolbar (`#gitCompareBtn`, `#gitFetchBtn`, `#gitPullBtn`,
+  `#gitPushBtn`) is only in History view; switch `#gitHistoryTab` first.
+  `#gitBranchManagerBtn` is the state-header branch pill (opens branch
+  management from either tab); `#gitMergeBtn` is also in the state head.
 - `#gitCommitGuide` is a collapsed `<details>`; its examples are not visible
   until `#gitCommitGuide summary` is clicked.
 - After a UI write, wait for `#gitPanel[aria-busy="false"]`. Reading

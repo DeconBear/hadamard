@@ -10,9 +10,10 @@ import {
   openIgnoreDialog, openMergeDialog, openPushDialog, type GitDialogHost,
 } from './gitDialogs.js';
 import {
-  gitDate, gitDateTime, gitErrorInfo, gitErrorText, gitKindClass, gitKindLabel,
-  gitKindLetter, gitRefBadgesHtml, gitShortSha, gitStateChangeCount, gitT,
+  gitErrorInfo, gitErrorText, gitKindClass, gitKindLabel,
+  gitKindLetter, gitShortSha, gitStateChangeCount, gitT,
 } from './gitFormat.js';
+import { advanceGitGraph, gitCommitInspectorHtml, gitCommitRowHtml, gitGraphColumns, gitHistoryGraphSvg, type GitGraphRow } from './gitHistoryView.js';
 import { esc } from './utils.js';
 import { getLanguage } from './i18n.js';
 
@@ -37,9 +38,6 @@ export interface GitPanelController {
   setTab(tab: 'changes' | 'history'): void;
 }
 
-interface GraphRow { incoming: string[]; outgoing: string[]; lane: number }
-
-const LANE_COLORS = ['#6d5bd0', '#0f766e', '#b45309', '#be123c', '#2563eb', '#7c3aed', '#0891b2', '#65a30d', '#c026d3', '#475569'];
 const CHANGES_VISIBLE_CAP = 500;
 const HISTORY_PAGE = 200;
 
@@ -62,8 +60,9 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
   let tab: 'changes' | 'history' = 'changes';
   let logScope: 'all' | 'current' = 'all';
   let logCommits: HcGitLogCommit[] = [];
-  let graphRows: GraphRow[] = [];
-  let graphLanes: string[] = [];
+  let graphRows: GitGraphRow[] = [];
+  let graphLanes: Array<string | null> = [];
+  let selectedSha: string | null = null;
   let logHasMore = false;
   let logLoaded = false;
   let logStale = true;
@@ -144,19 +143,25 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
               '<button type="button" class="git-toolbtn active" data-git-scope="all" aria-pressed="true">' + esc(gitT('All branches', '全部分支')) + '</button>' +
               '<button type="button" class="git-toolbtn" data-git-scope="current" aria-pressed="false">' + esc(gitT('Current branch', '当前分支')) + '</button>' +
             '</div>' +
-            '<button type="button" id="gitCompareBtn" class="btn tiny">' + esc(gitT('Compare…', '比较…')) + '</button>' +
+            '<div class="git-history-actions">' +
+              '<button type="button" id="gitCompareBtn" class="git-action-btn" title="' + esc(gitT('Compare two refs or the working tree', '比较两个引用或工作区')) + '">' + esc(gitT('Compare…', '比较…')) + '</button>' +
+            '</div>' +
           '</div>' +
           '<div class="git-remote-row">' +
-            '<button type="button" id="gitBranchManagerBtn" class="btn tiny">' + esc(gitT('Branches', '分支')) + '</button>' +
+            '<span id="gitRemoteLabel" class="git-remote-label"></span>' +
             '<span class="git-remote-spacer"></span>' +
-            '<button type="button" id="gitFetchBtn" class="btn tiny">' + esc(gitT('Fetch', '获取')) + '</button>' +
-            '<button type="button" id="gitPullBtn" class="btn tiny">' + esc(gitT('Pull', '拉取')) + '</button>' +
-            '<button type="button" id="gitPushBtn" class="btn tiny">' + esc(gitT('Push', '推送')) + '</button>' +
+            '<div class="git-remote-actions">' +
+              '<button type="button" id="gitFetchBtn" class="git-sync-btn" title="' + esc(gitT('Fetch from remotes', '从远程获取')) + '">' + esc(gitT('Fetch', '获取')) + '</button>' +
+              '<button type="button" id="gitPullBtn" class="git-sync-btn" title="' + esc(gitT('Pull changes', '拉取更改')) + '">' + esc(gitT('Pull', '拉取')) + '</button>' +
+              '<button type="button" id="gitPushBtn" class="git-sync-btn" title="' + esc(gitT('Push changes', '推送更改')) + '">' + esc(gitT('Push', '推送')) + '</button>' +
+            '</div>' +
           '</div>' +
+          '<div id="gitCommitInspector" class="git-commit-inspector hidden" aria-live="polite"></div>' +
           '<div id="gitHistoryList" class="git-history-list" role="list"></div>' +
           '<div class="git-history-foot">' +
             '<button type="button" id="gitLoadMoreBtn" class="btn tiny hidden">' + esc(gitT('Load more commits', '加载更多提交')) + '</button>' +
             '<span id="gitHistoryMeta" class="git-hint"></span>' +
+            '<span id="gitHistoryHint" class="git-history-hint"></span>' +
           '</div>' +
         '</div>' +
       '</div>'
@@ -166,21 +171,24 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
   /* ----------------------------- state / rendering ----------------------------- */
 
   function applyState(next: HcGitState): void {
+    const previousHead = state?.repo?.sha ?? null;
     state = next;
     loadError = '';
     loading = false;
     logStale = true;
-    if (!next.repo) resetLog();
+    if (!next.repo) { selectedSha = null; resetLog(); }
+    else if (!selectedSha || (previousHead && selectedSha === previousHead && next.repo.sha !== previousHead)) selectedSha = next.repo.sha;
     if (next.operation?.inProgress && tab === 'history') tab = 'changes';
     renderAll();
     void loadExamples();
-    if (tab === 'history' && next.repo && logLoaded) void loadLog(true);
+    if (tab === 'history' && next.repo && logLoaded && logStale) void loadLog(true);
   }
 
   function resetLog(): void {
     logCommits = [];
     graphRows = [];
     graphLanes = [];
+    selectedSha = null;
     logHasMore = false;
     logLoaded = false;
     logStale = true;
@@ -277,17 +285,21 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
         (repo.ahead ? ' <span class="git-ahead" title="' + esc(gitT('Commits to push', '待推送提交')) + '">↑' + repo.ahead + '</span>' : '') +
         (repo.behind ? ' <span class="git-behind" title="' + esc(gitT('Commits to pull', '待拉取提交')) + '">↓' + repo.behind + '</span>' : '')
       : '<span class="git-no-upstream">' + esc(gitT('no upstream', '无上游')) + '</span>';
+    const dirtyLabel = gitT(dirty === 1 ? 'change' : 'changes', '处更改');
     head.innerHTML =
       '<div class="git-state-line">' +
         '<span class="git-repo-name" title="' + esc(repo.root) + '">' + esc(repo.name) + '</span>' +
-        '<span class="git-branch-pill" title="' + esc(gitT('Current branch', '当前分支')) + '">⎇ ' + esc(branchLabel) + '</span>' +
         (repo.detached ? '<span class="git-detached-pill">' + esc(gitT('detached', '游离')) + '</span>' : '') +
-        (dirty
-          ? '<span class="git-dirty-pill" title="' + esc(gitT('Uncommitted changes', '未提交的更改')) + '">● ' + dirty + '</span>'
-          : '<span class="git-clean-pill">' + esc(gitT('clean', '干净')) + '</span>') +
         (state.identity.complete ? '' : '<span class="git-identity-inline">' + esc(gitT('identity missing', '未设置身份')) + '</span>') +
+        (dirty
+          ? '<span class="git-dirty-pill" title="' + esc(gitT('Uncommitted changes', '未提交的更改')) + '">● ' + dirty + ' ' + esc(dirtyLabel) + '</span>'
+          : '<span class="git-clean-pill">✓ ' + esc(gitT('clean', '干净')) + '</span>') +
       '</div>' +
-      '<div class="git-state-sub">' + upstreamHtml +
+      '<div class="git-state-sub">' +
+        '<button type="button" id="gitBranchManagerBtn" class="git-branch-pill" title="' + esc(gitT('Manage branches', '管理分支')) + '" aria-label="' + esc(gitT('Current branch', '当前分支') + ': ' + branchLabel + ' — ' + gitT('manage branches', '管理分支')) + '"' + (writing ? ' disabled' : '') + '>' +
+          '<span class="git-branch-glyph" aria-hidden="true">⎇</span><span class="git-branch-label">' + esc(branchLabel) + '</span><span class="git-branch-caret" aria-hidden="true">▾</span>' +
+        '</button>' +
+        upstreamHtml +
         '<button type="button" id="gitMergeBtn" class="git-state-btn" title="' + esc(gitT('Merge another local branch into the current branch', '将另一个本地分支合并到当前分支')) + '"' + (writing ? ' disabled' : '') + '>' + esc(gitT('Merge…', '合并…')) + '</button>' +
       '</div>';
   }
@@ -504,73 +516,78 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
     renderGuide();
   }
 
-  /* ----------------------------- history graph ----------------------------- */
+  /* ----------------------------- history selection / inspector ----------------------------- */
 
-  function appendGraph(commits: HcGitLogCommit[]): void {
-    let lanes = graphLanes.slice();
-    for (const commit of commits) {
-      let lane = lanes.indexOf(commit.sha);
-      if (lane < 0) { lane = lanes.length; lanes.push(commit.sha); }
-      const incoming = lanes.slice();
-      const outgoing = lanes.slice();
-      outgoing.splice(lane, 1);
-      for (let i = 0; i < commit.parents.length; i += 1) {
-        const parent = commit.parents[i]!;
-        if (outgoing.includes(parent)) continue;
-        if (i === 0) outgoing.splice(Math.min(lane, outgoing.length), 0, parent);
-        else outgoing.push(parent);
-      }
-      graphRows.push({ incoming, outgoing, lane });
-      lanes = outgoing;
-    }
-    graphLanes = lanes;
+  function selectedCommit(): HcGitLogCommit | undefined {
+    return logCommits.find(commit => commit.sha === selectedSha);
   }
 
-  function graphSvg(row: GraphRow, columns: number): string {
-    const width = columns * 11 + 12;
-    const height = 44;
-    const mid = height / 2;
-    const x = (index: number): number => index * 11 + 7;
-    const nodeX = row.lane < columns ? x(row.lane) : x(0);
-    let body = '';
-    const count = Math.min(columns, Math.max(row.incoming.length, row.outgoing.length));
-    for (let i = 0; i < count; i += 1) {
-      const top = row.incoming[i];
-      const bottom = row.outgoing[i];
-      if (top !== undefined && bottom === top) {
-        body += '<line x1="' + x(i) + '" y1="0" x2="' + x(i) + '" y2="' + height + '" stroke="' + LANE_COLORS[i % LANE_COLORS.length] + '" stroke-width="1.6" stroke-linecap="round"/>';
-      }
-    }
-    for (let i = 0; i < Math.min(columns, row.incoming.length); i += 1) {
-      const top = row.incoming[i];
-      if (top === undefined) continue;
-      if (row.outgoing[i] === top) continue;
-      if (i === row.lane) continue;
-      body += '<path d="M ' + x(i) + ' 0 C ' + x(i) + ' ' + (mid - 6) + ', ' + nodeX + ' ' + (mid + 2) + ', ' + nodeX + ' ' + mid + '" fill="none" stroke="' + LANE_COLORS[i % LANE_COLORS.length] + '" stroke-width="1.6"/>';
-    }
-    for (let i = 0; i < Math.min(columns, row.outgoing.length); i += 1) {
-      const bottom = row.outgoing[i];
-      if (bottom === undefined) continue;
-      if (row.incoming[i] === bottom) continue;
-      if (i === row.lane) continue;
-      body += '<path d="M ' + nodeX + ' ' + mid + ' C ' + nodeX + ' ' + (mid + 6) + ', ' + x(i) + ' ' + (mid - 2) + ', ' + x(i) + ' ' + height + '" fill="none" stroke="' + LANE_COLORS[i % LANE_COLORS.length] + '" stroke-width="1.6"/>';
-    }
-    if (row.lane < columns) {
-      body += '<circle cx="' + nodeX + '" cy="' + mid + '" r="4" fill="' + LANE_COLORS[row.lane % LANE_COLORS.length] + '" stroke="#fff" stroke-width="1.4"/>';
-    }
-    return '<svg class="git-commit-graph" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" aria-hidden="true">' + body + '</svg>';
+  function ensureCommitSelection(): void {
+    if (selectedSha && logCommits.some(commit => commit.sha === selectedSha)) return;
+    selectedSha = logCommits.find(commit => commit.sha === state?.repo?.sha)?.sha
+      || logCommits.find(commit => commit.refs?.head)?.sha
+      || logCommits[0]?.sha
+      || null;
   }
 
-  function commitRowHtml(commit: HcGitLogCommit, row: GraphRow, columns: number): string {
-    const refs = gitRefBadgesHtml(commit);
-    const shortSha = commit.shortSha || gitShortSha(commit.sha);
-    return '<div class="git-commit-row" role="button" tabindex="0" data-git-sha="' + esc(commit.sha) + '" data-git-lane="' + row.lane + '" title="' + esc(commit.message) + '">' +
-      graphSvg(row, columns) +
-      '<div class="git-commit-copy">' +
-        '<div class="git-commit-subjectline">' + (refs ? '<span class="git-commit-refs">' + refs + '</span>' : '') + '<span class="git-commit-subject-text">' + esc(commit.subject) + '</span></div>' +
-        '<div class="git-commit-meta"><code>' + esc(shortSha) + '</code> · ' + esc(commit.author) + ' · <span title="' + esc(gitDateTime(commit.date)) + '">' + esc(gitDate(commit.date)) + '</span></div>' +
-      '</div>' +
-      '</div>';
+  function syncCommitSelection(): void {
+    const list = byId('gitHistoryList');
+    if (!list) return;
+    for (const row of Array.from(list.querySelectorAll<HTMLElement>('.git-commit-row[data-git-sha]'))) {
+      const active = row.dataset.gitSha === selectedSha;
+      row.classList.toggle('selected', active);
+      row.setAttribute('aria-pressed', active ? 'true' : 'false');
+      if (active) row.dataset.gitSelected = 'true'; else delete row.dataset.gitSelected;
+    }
+  }
+
+  function renderCommitInspector(): void {
+    const host = byId('gitCommitInspector');
+    if (!host) return;
+    const commit = selectedCommit();
+    if (!commit) { host.classList.add('hidden'); host.innerHTML = ''; host.removeAttribute('data-git-inspector-sha'); return; }
+    host.innerHTML = gitCommitInspectorHtml(commit);
+    host.classList.remove('hidden');
+    host.dataset.gitInspectorSha = commit.sha;
+  }
+
+  function commitRowElement(sha: string): HTMLElement | null {
+    const list = byId('gitHistoryList');
+    if (!list) return null;
+    return Array.from(list.querySelectorAll<HTMLElement>('.git-commit-row[data-git-sha]')).find(row => row.dataset.gitSha === sha) || null;
+  }
+
+  function selectCommit(sha: string, focus = false): void {
+    if (!logCommits.some(commit => commit.sha === sha)) return;
+    selectedSha = sha;
+    syncCommitSelection();
+    renderCommitInspector();
+    if (focus) { const row = commitRowElement(sha); row?.focus(); row?.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  function moveCommitSelection(direction: 'next' | 'previous' | 'first' | 'last'): void {
+    if (!logCommits.length) return;
+    const current = Math.max(0, logCommits.findIndex(commit => commit.sha === selectedSha));
+    let next = current;
+    if (direction === 'first') next = 0;
+    else if (direction === 'last') next = logCommits.length - 1;
+    else if (direction === 'next') next = Math.min(logCommits.length - 1, current + 1);
+    else next = Math.max(0, current - 1);
+    selectCommit(logCommits[next]!.sha, true);
+  }
+
+  function drawHistoryGraph(list: HTMLElement, columns: number): void {
+    list.querySelectorAll('.git-history-graph').forEach(element => element.remove());
+    if (!list.getClientRects().length) return;
+    const rows = Array.from(list.querySelectorAll<HTMLElement>('.git-commit-row[data-git-sha]'));
+    if (!rows.length) return;
+    const listRect = list.getBoundingClientRect();
+    const centers = rows.map(row => {
+      const rect = row.getBoundingClientRect();
+      return Math.round(rect.top - listRect.top + rect.height / 2);
+    });
+    const headIndex = logCommits.findIndex(commit => commit.sha === state?.repo?.sha);
+    list.insertAdjacentHTML('afterbegin', gitHistoryGraphSvg(graphRows, columns, centers, Math.max(1, Math.ceil(list.scrollHeight)), headIndex));
   }
 
   function renderHistory(): void {
@@ -583,7 +600,12 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
       button.disabled = logLoading && logCommits.length === 0;
     }
-    if (!state?.repo) { list.innerHTML = ''; return; }
+    const remoteLabel = byId('gitRemoteLabel');
+    if (remoteLabel) remoteLabel.textContent = state?.remotes?.[0]?.name
+      ? gitT('Sync · ' + state.remotes[0].name, '同步 · ' + state.remotes[0].name)
+      : gitT('Remote', '远程');
+    if (!state?.repo) { list.innerHTML = ''; renderCommitInspector(); return; }
+    ensureCommitSelection();
     if (!logCommits.length) {
       list.innerHTML = logLoading
         ? '<p class="git-empty-small">' + esc(gitT('Loading commits…', '正在加载提交…')) + '</p>'
@@ -591,10 +613,16 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
           ? '<p class="git-empty-small git-error-text">' + esc(logError) + '</p>'
           : '<p class="git-empty-small">' + esc(gitT('No commits yet. Stage files and make the first commit.', '还没有提交。请暂存文件并创建第一个提交。')) + '</p>';
     } else {
-      const columns = Math.max(1, Math.min(10, graphRows.reduce((max, row) => Math.max(max, row.incoming.length, row.outgoing.length), 1)));
+      const columns = gitGraphColumns(graphRows);
+      list.style.setProperty('--git-graph-width', (columns * 12 + 12) + 'px');
       list.innerHTML = (logError ? '<p class="git-empty-small git-error-text">' + esc(logError) + '</p>' : '') +
-        logCommits.map((commit, index) => commitRowHtml(commit, graphRows[index] || { incoming: [], outgoing: [], lane: 0 }, columns)).join('');
+        logCommits.map((commit, index) => {
+          const row = graphRows[index] || { lane: 0, hasTop: false, incoming: [], outgoing: [], parentLanes: [] };
+          return gitCommitRowHtml(commit, row, commit.sha === selectedSha);
+        }).join('');
+      drawHistoryGraph(list, columns);
     }
+    renderCommitInspector();
     const loadMore = byId<HTMLButtonElement>('gitLoadMoreBtn');
     if (loadMore) {
       loadMore.classList.toggle('hidden', !logHasMore);
@@ -610,6 +638,8 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
         meta.textContent = gitT('Showing ' + logCommits.length + ' commits' + tailEn, '显示 ' + logCommits.length + ' 个提交' + tailZh) + ' · ' + (logScope === 'all' ? gitT('all branches', '全部分支') : gitT('current branch', '当前分支'));
       }
     }
+    const hint = byId('gitHistoryHint');
+    if (hint) hint.textContent = logCommits.length ? gitT('↑↓ select · Enter view', '↑↓ 选择 · Enter 查看') : '';
   }
 
   async function loadLog(reset: boolean): Promise<void> {
@@ -625,7 +655,9 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
       if (seq !== logSeq || disposed) return;
       if (reset) { logCommits = []; graphRows = []; graphLanes = []; }
       logCommits = logCommits.concat(response.commits || []);
-      appendGraph(response.commits || []);
+      const advanced = advanceGitGraph(response.commits || [], graphLanes);
+      graphRows = graphRows.concat(advanced.rows);
+      graphLanes = advanced.lanes;
       logHasMore = Boolean(response.hasMore);
       logLoaded = true;
       logStale = false;
@@ -871,7 +903,8 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
     if (target.closest('#gitContinueBtn')) { await continueOperation(); return; }
     if (target.closest('#gitAbortBtn')) { await abortOperation(); return; }
     if (target.closest('#gitCompareBtn')) {
-      openCompareDialog(host, { base: 'HEAD', head: 'WORKTREE', onCompare: (base, head) => diff.openCompare(base, head) });
+      const commit = selectedCommit();
+      openCompareDialog(host, { base: commit?.sha || 'HEAD', head: 'WORKTREE', onCompare: (base, head) => diff.openCompare(base, head) });
       return;
     }
     if (target.closest('#gitBranchManagerBtn')) { openBranchManagerDialog(host); return; }
@@ -879,6 +912,9 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
     if (target.closest('#gitPullBtn')) { await pullNow(); return; }
     if (target.closest('#gitPushBtn')) { await pushNow(); return; }
     if (target.closest('#gitLoadMoreBtn')) { if (!logLoading && logHasMore) await loadLog(false); return; }
+    if (target.closest('#gitCommitViewBtn')) { const commit = selectedCommit(); if (commit) diff.openCommit(commit); return; }
+    if (target.closest('#gitCommitCompareBtn')) { const commit = selectedCommit(); if (commit) diff.openCompare(commit.sha, 'WORKTREE'); return; }
+    if (target.closest('#gitCommitCopyShaBtn')) { const commit = selectedCommit(); if (commit) void options.copyText(commit.sha, gitT('Commit SHA copied', '已复制提交 SHA')); return; }
 
     const guide = target.closest<HTMLElement>('[data-git-guide]');
     if (guide) { await openGuide(guide.dataset.gitGuide || ''); return; }
@@ -908,14 +944,17 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
     }
 
     const commitRow = target.closest<HTMLElement>('.git-commit-row[data-git-sha]');
-    if (commitRow) {
-      const commit = logCommits.find(item => item.sha === commitRow.dataset.gitSha);
-      if (commit) diff.openCommit(commit);
-      return;
-    }
+    if (commitRow) { selectCommit(commitRow.dataset.gitSha || '', true); return; }
   }
 
   mount.addEventListener('click', event => { void handleClick(event); });
+
+  mount.addEventListener('dblclick', event => {
+    const row = (event.target as HTMLElement | null)?.closest<HTMLElement>('.git-commit-row[data-git-sha]');
+    if (!row) return;
+    const commit = logCommits.find(item => item.sha === row.dataset.gitSha);
+    if (commit) diff.openCommit(commit);
+  });
 
   mount.addEventListener('input', event => {
     const target = event.target as HTMLElement;
@@ -945,9 +984,13 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
       void commitNow();
       return;
     }
-    if (event.key !== 'Enter' && event.key !== ' ') return;
     const row = target.closest<HTMLElement>('.git-commit-row[data-git-sha]');
     if (!row || target !== row) return;
+    if (event.key === 'ArrowDown') { event.preventDefault(); moveCommitSelection('next'); return; }
+    if (event.key === 'ArrowUp') { event.preventDefault(); moveCommitSelection('previous'); return; }
+    if (event.key === 'Home') { event.preventDefault(); moveCommitSelection('first'); return; }
+    if (event.key === 'End') { event.preventDefault(); moveCommitSelection('last'); return; }
+    if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     const commit = logCommits.find(item => item.sha === row.dataset.gitSha);
     if (commit) diff.openCommit(commit);
@@ -976,6 +1019,11 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
   });
   window.addEventListener('focus', () => { if (!document.hidden) scheduleRefresh(200); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRefresh(200); });
+  window.addEventListener('resize', () => {
+    if (tab !== 'history' || !logCommits.length) return;
+    const list = byId('gitHistoryList');
+    if (list) drawHistoryGraph(list, gitGraphColumns(graphRows));
+  });
 
   let lang = getLanguage();
   const langObserver = new MutationObserver(() => {
