@@ -55,7 +55,14 @@ Node.js 22.13+ or Node.js 24 is required for the npm CLI. The interactive UI run
 hcanvas desktop --workspace ~/.hcanvas  # Electron desktop window
 ~~~
 
-Without the desktop app, `hcanvas serve --workspace <dir> --port 4319` starts the local server and prints a browser URL; `workspace init`, `skill install`, `doctor`, `schema`, `extension`, `template list` and `--version` also work offline.
+### Headless server and remote browser UI
+
+Without a desktop app, `hcanvas serve --workspace <dir> --port 4319` starts a headless server and serves the browser UI. Add `--open` to launch your local browser. The JSON startup line contains `url` (local/CLI), `token`, `urls`, `accessUrls` (tokenized browser links) and `requiresUiToken`. `workspace init`, `skill install`, `doctor`, `schema`, `extension`, `template list`, `audit local` and `--version` also work offline.
+
+- **Local:** open `url`.
+- **Remote via SSH (recommended):** run `hcanvas serve --workspace /srv/hcanvas --port 4319` on the server, then `ssh -N -L 4319:127.0.0.1:4319 user@host` locally and open `http://127.0.0.1:4319/`.
+- **Direct LAN:** `hcanvas serve --workspace <dir> --port 4319 --host 0.0.0.0` prints `accessUrls` with `?token=...`. The UI requires that tokenized URL (then sets an HttpOnly cookie) whenever the server is bound beyond loopback or reached through a non-loopback Host. Anyone with an access URL can read and edit the workspace; use SSH, TLS or an authenticated reverse proxy on untrusted networks.
+- **Browser mode:** one server serves one workspace. The Projects hub shows the `hcanvas serve --project <dir>` command for another project; data-root changes, update installs and native folder reveal remain desktop-only.
 
 ## First 10 minutes
 

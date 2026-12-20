@@ -99,6 +99,7 @@ import { SHORTCUTS_MODAL_HTML } from './shortcuts.js';
 import { installNotebookTableActions } from './notebookTableActions.js';
 import { refreshWorkspace } from './workspaceRefresh.js';
 import { esc, genId, toHex } from './utils.js';
+import { writeClipboardText } from './clipboard.js';
 import { pageContentToken } from '../pageVersion.js';
 import { applyCanvasViewState, captureCanvasViewState, resetCanvasViewState } from './canvasViewState.js';
 import { applyHcanvasAppearance } from './appearance.js';
@@ -963,7 +964,7 @@ function bindStaticActions(): void {
   qs<HTMLButtonElement>('#hubRefreshBtn')?.addEventListener('click', () => { void renderProjectHub(); });
   qs<HTMLButtonElement>('#hubNewProjectBtn')?.addEventListener('click', () => {
     if (window.hcanvasDesktop) void window.hcanvasDesktop.chooseProject();
-    else toast('Hcanvas desktop is required to create projects.', 'info');
+    else projectHub.showBrowserProjectHelp();
   });
   el('workspacePath').addEventListener('click', () => { void openWorkspaceModal(); });
   el('addPageMini').addEventListener('click', () => openAddPageModal());
@@ -3900,8 +3901,8 @@ function openCodeModal(options: SourceModalOptions): void {
 }
 
 async function copyText(text: string, successMessage = 'Copied to clipboard'): Promise<void> {
-  try { await navigator.clipboard.writeText(text); toast(translatePhrase(successMessage), 'success'); }
-  catch { toast('Clipboard unavailable', 'error'); }
+  if (await writeClipboardText(text)) toast(translatePhrase(successMessage), 'success');
+  else toast('Clipboard unavailable', 'error');
 }
 
 

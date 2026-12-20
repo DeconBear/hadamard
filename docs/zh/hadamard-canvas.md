@@ -404,7 +404,7 @@ HTML patch 示例：
 
 提案：agent 用 `hcanvas propose` 提交 ops，人在 Proposals 面板接受/拒绝；接受后成为新 revision，冲突会显式提示而不是覆盖。
 
-桌面窗口与 Agent 集成使用同一套本地 HTTP API：`/api/state`、`/api/docs`、`/api/docs/:id/read|apply|proposals`、`/api/export`、`/api/events`（SSE）；请求需 `x-hcanvas-token`，默认仅监听 localhost。
+桌面窗口与 Agent 集成使用同一套本地 HTTP API：`/api/state`、`/api/docs`、`/api/docs/:id/read|apply|proposals`、`/api/export`、`/api/events`（SSE）；请求需 `x-hcanvas-token`，默认仅监听 loopback。通过 `hcanvas serve --host 0.0.0.0` 或反向代理的 Host 暴露 UI 时，`GET /` 需要带 token 的 access URL 才会返回 boot HTML，并设置 HttpOnly cookie。
 
 ## 修订历史
 
@@ -416,7 +416,7 @@ HTML patch 示例：
 
 ## 安全
 
-- 本地服务 + 每进程 token，`daemon.json` 供 CLI 发现；
+- 默认 loopback + 每进程 token，`daemon.json` 供 CLI 发现；远程 UI 访问（`--host` / 反向代理）需要带 token，不可信网络请用 SSH、TLS 或带认证的代理；
 - 编辑 iframe 无脚本 + same-origin，预览 iframe 有脚本 + 无 same-origin；
 - 无远程 CDN，UI/编辑器本地打包；
 - 写操作按文档串行、revision CAS、记录历史。

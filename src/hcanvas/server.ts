@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 import { htmlOutline } from './html.js';
@@ -64,6 +65,8 @@ export interface HcServer {
   url: string;
   token: string;
   port: number;
+  accessUrls: string[];
+  requiresUiToken: boolean;
   store: HcStore;
   files: HcFileService;
   audit: HcanvasAuditStore;
@@ -205,6 +208,87 @@ function escapeJsonForHtml(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
+export function isLoopbackHostname(value: string): boolean {
+  const host = value.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0:0:0:0:0:0:0:1';
+}
+
+function isWildcardListenHost(host: string): boolean {
+  const value = host.trim().toLowerCase();
+  return value === '' || value === '0.0.0.0' || value === '::' || value === '[::]';
+}
+
+function urlHost(host: string): string {
+  const value = host.trim();
+  if (value === '' || value === '0.0.0.0') return '127.0.0.1';
+  if (value === '::' || value === '[::]') return '[::1]';
+  return value.includes(':') && !value.startsWith('[') ? '[' + value + ']' : value;
+}
+
+/** Base URLs that can reach a server bound to host:port. First URL is loopback when wildcard-bound. */
+export function hcanvasAccessUrls(host: string, port: number): string[] {
+  const base = urlHost(host) + ':' + port + '/';
+  const urls = ['http://' + base];
+  if (!isWildcardListenHost(host)) return urls;
+  const wantIpv6 = host.trim() === '::' || host.trim() === '[::]';
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries || []) {
+      if (entry.internal) continue;
+      const ipv6 = entry.family === 'IPv6' || Number(entry.family) === 6;
+      if (ipv6 !== wantIpv6) continue;
+      if (ipv6 && entry.address.toLowerCase().startsWith('fe80:')) continue;
+      urls.push('http://' + urlHost(entry.address) + ':' + port + '/');
+    }
+  }
+  return [...new Set(urls)];
+}
+
+function hostnameFromHostHeader(hostHeader: string | undefined): string {
+  const value = String(hostHeader || '').trim();
+  if (!value) return '';
+  try { return new URL('http://' + value).hostname.replace(/^\[|\]$/g, ''); }
+  catch { return value.replace(/:\d+$/, '').replace(/^\[|\]$/g, ''); }
+}
+
+/** Whether GET / must carry the tokenized access URL/cookie for this bind host and Host header. */
+export function hcanvasUiRequiresToken(bindHost: string, hostHeader?: string): boolean {
+  if (!isLoopbackHostname(bindHost)) return true;
+  const requestHost = hostnameFromHostHeader(hostHeader);
+  return Boolean(requestHost) && !isLoopbackHostname(requestHost);
+}
+
+function cookieValue(cookieHeader: string | undefined, name: string): string | undefined {
+  for (const part of String(cookieHeader || '').split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0) continue;
+    if (part.slice(0, separator).trim() !== name) continue;
+    const raw = part.slice(separator + 1).trim();
+    try { return decodeURIComponent(raw); } catch { return raw; }
+  }
+  return undefined;
+}
+
+function htmlEscape(value: unknown): string {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function remoteUiLoginPage(params: URLSearchParams, invalid: boolean, language: 'zh' | 'en'): string {
+  const hidden: string[] = [];
+  for (const [name, value] of params) {
+    if (name === 'token') continue;
+    hidden.push('<input type="hidden" name="' + htmlEscape(name) + '" value="' + htmlEscape(value) + '">');
+  }
+  const zh = language === 'zh';
+  return '<!doctype html><html lang="' + (zh ? 'zh-CN' : 'en') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hcanvas · remote access</title>' +
+    '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f1efe9;color:#1d232e;font:15px/1.5 Inter,system-ui,sans-serif}main{width:min(420px,calc(100vw - 48px));background:#fff;border:1px solid #e4dfd4;border-radius:14px;padding:28px;box-shadow:0 16px 48px rgba(29,35,46,.12)}h1{margin:0 0 8px;font-size:20px}p{margin:8px 0;color:#6b6458}code{font-family:Consolas,monospace;background:#f6f3ec;border-radius:4px;padding:1px 4px}form{display:flex;gap:8px;margin-top:18px}input[type=password]{flex:1;min-width:0;padding:9px 10px;border:1px solid #cfc7b8;border-radius:8px;font:inherit}button{padding:9px 14px;border:0;border-radius:8px;background:#6d5bd0;color:#fff;font:inherit;cursor:pointer}.err{color:#b42318;margin-top:10px}small{display:block;margin-top:14px;color:#827b6e}</style></head><body><main>' +
+    '<h1>Hcanvas · remote access</h1>' +
+    '<p>' + (zh ? '这是由 hcanvas serve 提供的 Hcanvas 页面。请输入服务启动时输出的访问 token。' : 'This Hcanvas page is served by hcanvas serve. Enter the access token printed when the server started.') + '</p>' +
+    (invalid ? '<div class="err">' + (zh ? 'token 无效，请重试。' : 'That token is not valid. Try again.') + '</div>' : '') +
+    '<form method="get" action="' + htmlEscape(params.get('hub') === '1' ? '/?hub=1' : '/') + '">' + hidden.join('') + '<input type="password" name="token" autofocus autocomplete="off" placeholder="' + (zh ? '访问 token' : 'Access token') + '" aria-label="Access token"><button type="submit">' + (zh ? '打开' : 'Open') + '</button></form>' +
+    '<small>' + (zh ? '也可以在浏览器打开 hcanvas serve 输出的完整 accessUrl（已含 ?token=...）。' : 'You can also open an accessUrl printed by hcanvas serve (it already includes ?token=...).') + '</small>' +
+    '</main></body></html>';
+}
+
 export async function startHcanvasServer(options: HcServerOptions): Promise<HcServer> {
   const store = new HcStore(options.workspace);
   await store.init();
@@ -307,6 +391,34 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         beginHcanvasHttpAudit({ req, res, store: audit, workspace: options.workspace, url });
       }
       if (pathname === '/' || pathname === '/index.html') {
+        // Local loopback access keeps the historical zero-friction flow. A
+        // wildcard/LAN bind or a reverse-proxy Host requires the tokenized
+        // access URL (or the cookie it sets), because boot HTML embeds the API token.
+        const gateUi = hcanvasUiRequiresToken(host, req.headers.host);
+        if (gateUi) {
+          const queryToken = url.searchParams.get('token');
+          const cookieToken = cookieValue(req.headers.cookie, 'hc_ui_token');
+          if (queryToken !== null) {
+            if (queryToken !== token) {
+              text(res, 401, remoteUiLoginPage(url.searchParams, true, readHcanvasLanguageSync()), 'text/html; charset=utf-8');
+              return;
+            }
+            const cleaned = new URLSearchParams(url.searchParams);
+            cleaned.delete('token');
+            const location = pathname + (cleaned.toString() ? '?' + cleaned.toString() : '');
+            res.writeHead(302, {
+              location,
+              'set-cookie': 'hc_ui_token=' + encodeURIComponent(token) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800',
+              'cache-control': 'no-store',
+            });
+            res.end();
+            return;
+          }
+          if (cookieToken !== token) {
+            text(res, 401, remoteUiLoginPage(url.searchParams, false, readHcanvasLanguageSync()), 'text/html; charset=utf-8');
+            return;
+          }
+        }
         let html: string;
         try {
           html = await readFile(indexPath, 'utf8');
@@ -1118,9 +1230,11 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || offset === attempts - 1) throw error;
     }
   }
-  const url = 'http://' + host + ':' + boundPort + '/';
+  const accessUrls = hcanvasAccessUrls(host, boundPort);
+  const url = accessUrls[0]!;
+  const requiresUiToken = !isLoopbackHostname(host);
   await mkdir(store.exportsDir, { recursive: true });
-  await writeFile(path.join(store.root, 'daemon.json'), JSON.stringify({ url, token, workspace: store.root, pid: process.pid, startedAt: new Date().toISOString() }, null, 2), 'utf8');
+  await writeFile(path.join(store.root, 'daemon.json'), JSON.stringify({ url, token, accessUrls, workspace: store.root, pid: process.pid, startedAt: new Date().toISOString() }, null, 2), 'utf8');
   let integrationPeerId: string | undefined;
   await writePeerManifest({ app: 'hcanvas', appVersion: HCANVAS_VERSION, url, token, workspace: options.workspace }).then(peer => {
     integrationPeerId = peer.instanceId;
@@ -1132,6 +1246,8 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     url,
     token,
     port: boundPort,
+    accessUrls,
+    requiresUiToken,
     store,
     files,
     audit,

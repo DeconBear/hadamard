@@ -129,10 +129,12 @@ hcanvas desktop --workspace <目录>   # Electron 桌面窗口
 
 npm CLI 不依赖 Hcanvas 桌面应用也能工作：
 
-- `hcanvas serve --workspace <目录> --port 4319` 启动本地 Hcanvas 服务并输出浏览器 URL 与 token；可在浏览器打开该 URL 使用界面，其余 CLI 命令也可操作该服务。
+- `hcanvas serve --workspace <目录> --port 4319` 启动本地 Hcanvas 服务；启动 JSON 包含 `url`（本地/CLI）、`token`、`urls`、`accessUrls`（带 token 的浏览器链接）与 `requiresUiToken`。加 `--open` 可在本机打开浏览器。
 - `hcanvas workspace init`、`hcanvas skill install`、`hcanvas doctor`、`hcanvas guide`、`hcanvas schema`、`hcanvas extension ...`、`hcanvas projects list`、`hcanvas template list`、`hcanvas audit local`、`hcanvas --version` 不需要运行中的服务。
 - 文档命令（`read`、`apply`、`propose`、`compose`、`export`、`skills` 等）需要运行中的 `hcanvas serve` 或其他 Hcanvas 服务；可用 `--url <url> --token <token>` 连接已有服务。
 - 只有 `hcanvas desktop` 需要 Electron（npm 包的 optional 依赖）。
+
+**远程访问。** 服务默认只绑定 `127.0.0.1`。无界面服务器推荐用 SSH 隧道：服务器上运行 `hcanvas serve --workspace /srv/hcanvas --port 4319`，本机运行 `ssh -N -L 4319:127.0.0.1:4319 user@host`，再打开 `http://127.0.0.1:4319/`。局域网直连用 `--host 0.0.0.0`：输出中的 `url` 仍是给 CLI/daemon 用的 loopback 地址，`accessUrls` 是带 token 的浏览器链接。只要服务绑定非 loopback，或通过非 loopback 的 Host 头经反向代理访问，浏览器 UI 就必须使用带 token 的 URL（之后会设置 HttpOnly cookie）。拿到 access URL 的人可读写工作区，因此不可信网络请用 SSH、TLS 或带认证的反向代理。浏览器模式下一个服务只挂载一个工作区；Projects 会给出切换项目的 `hcanvas serve --project <目录>` 命令，而数据目录修改、更新、原生文件夹定位仍仅桌面端可用。
 
 ### 从源码运行
 

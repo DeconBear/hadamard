@@ -58,7 +58,7 @@ The Windows Hcanvas desktop installer also provisions the same bundled `hcanvas`
 
 ### CLI without the desktop app
 
-`hcanvas serve --workspace <dir> --port 4319` starts a local server and prints a browser URL plus token; document commands work against it without Electron. `workspace init`, `skill install`, `doctor`, `guide`, `schema`, `extension ...`, `template list`, `audit local` and `--version` also work offline. `hcanvas desktop` is the only command that needs Electron (the optional dependency).
+`hcanvas serve --workspace <dir> --port 4319` starts a headless server and serves the browser UI without Electron. Add `--open` for the local browser; the JSON startup line includes `url`, `token`, `urls`, `accessUrls` and `requiresUiToken`. For remote use, either tunnel the default loopback port (`ssh -N -L 4319:127.0.0.1:4319 user@host`) or bind `--host 0.0.0.0` and open an `accessUrls` entry containing `?token=...`; the remote UI requires that token (then sets an HttpOnly cookie). Anyone with the access URL can edit the workspace, so use TLS/authenticated proxy or SSH on untrusted networks. `workspace init`, `skill install`, `doctor`, `guide`, `schema`, `extension ...`, `template list`, `audit local` and `--version` also work offline. `hcanvas desktop` is the only command that needs Electron (the optional dependency).
 
 ## Skills panel and the Skills guide
 

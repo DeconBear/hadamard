@@ -1,6 +1,7 @@
 import type { HcDocument } from '../types.js';
 import type { HcSelectionContext } from '../agent/selectionTypes.js';
 import type { HcAgentTarget } from '../agent/targetTypes.js';
+import { writeClipboardText } from './clipboard.js';
 
 export const HC_AGENT_DRAFT_EVENT = 'hcanvas:agent-task-draft';
 export const HC_AGENT_PROMPT_EVENT = 'hcanvas:agent-prompt';
@@ -131,12 +132,7 @@ export function installHcanvasIntegration(deps: IntegrationDeps): HcanvasIntegra
       await open({ selection, ...(target ? { target } : {}), blockIds: selection.items.map(item => item.id).slice(0, 500) });
     },
     async openPrompt(prompt, detail = {}) {
-      try {
-        await navigator.clipboard.writeText(prompt);
-        deps.toast('Prompt copied — paste it in Hadamard to run this action.', 'info');
-      } catch {
-        // Clipboard access can be denied in a sandboxed window.
-      }
+      if (await writeClipboardText(prompt)) deps.toast('Prompt copied — paste it in Hadamard to run this action.', 'info');
       await open({
         prompt,
         ...(detail.selection ? { selection: detail.selection } : {}),

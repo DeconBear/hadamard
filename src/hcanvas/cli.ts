@@ -48,7 +48,7 @@ function usage(): string {
     'Usage:',
     '  hcanvas --version',
     '  hcanvas desktop [--project <dir> | --workspace <dir>] [--port <n>]   # standalone Electron window',
-    '  hcanvas serve [--workspace <dir> | --project <dir>] [--port <n>] [--host <host>]   # local server + browser UI (no desktop app)',
+    '  hcanvas serve [--workspace <dir> | --project <dir>] [--port <n>] [--host <host>] [--open]   # headless server + browser UI (no desktop app)',
     '  hcanvas workspace init [projectDir]',
     '  hcanvas workspace info [projectDir]',
     '  hcanvas projects list',
@@ -417,8 +417,9 @@ async function runServe(args: ParsedArgs, open: boolean): Promise<void> {
     port,
     staticDir: flagString(args, 'static-dir') ? path.resolve(flagString(args, 'static-dir')!) : undefined,
   });
-  print({ ok: true, url: server.url, token: server.token, workspace, project: workspaceMeta.project, guide: workspaceMeta.guidePath, pid: process.pid }, flagBool(args, 'pretty'));
-  if (open && !flagBool(args, 'no-open')) openBrowser(server.url);
+  const accessUrls = server.accessUrls.map(base => base + '?token=' + encodeURIComponent(server.token));
+  print({ ok: true, url: server.url, token: server.token, urls: server.accessUrls, accessUrls, requiresUiToken: server.requiresUiToken, workspace, project: workspaceMeta.project, guide: workspaceMeta.guidePath, pid: process.pid }, flagBool(args, 'pretty'));
+  if (open && !flagBool(args, 'no-open')) openBrowser(server.requiresUiToken ? accessUrls[0]! : server.url);
   const shutdown = async (): Promise<void> => {
     await server.close().catch(() => undefined);
     process.exit(0);
@@ -621,7 +622,7 @@ async function dispatch(args: ParsedArgs): Promise<void> {
   const sub = args.positionals[1];
   const pretty = flagBool(args, 'pretty');
   if (command === 'app') throw new Error('Use hcanvas desktop --workspace <dir> (or --project <dir>).');
-  if (command === 'serve') { await runServe(args, false); return; }
+  if (command === 'serve') { await runServe(args, flagBool(args, 'open')); return; }
   if (command === 'desktop') { launchDesktop(args); return; }
   if (command === 'extension' || command === 'extensions' || command === 'plugin' || command === 'plugins') { await extensionCommand(args, pretty); return; }
   if (command === 'doctor') { await doctorCommand(args, pretty); return; }

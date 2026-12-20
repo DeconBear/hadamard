@@ -55,7 +55,14 @@ npm CLI 要求 Node.js 22.13+ 或 Node.js 24。交互界面统一运行在 Elect
 hcanvas desktop --workspace ~/.hcanvas  # Electron 桌面窗口
 ~~~
 
-没有桌面应用时，`hcanvas serve --workspace <目录> --port 4319` 会启动本地服务并输出浏览器 URL；`workspace init`、`skill install`、`doctor`、`schema`、`extension`、`template list` 与 `--version` 也可离线使用。
+### 无头服务与远程浏览器 UI
+
+没有桌面应用时，`hcanvas serve --workspace <目录> --port 4319` 会启动无头服务并提供浏览器 UI；加 `--open` 可在本机打开浏览器。启动 JSON 包含 `url`（本地/CLI）、`token`、`urls`、`accessUrls`（带 token 的浏览器链接）与 `requiresUiToken`。`workspace init`、`skill install`、`doctor`、`schema`、`extension`、`template list`、`audit local` 与 `--version` 也可离线使用。
+
+- **本机：**打开 `url`。
+- **远程 SSH（推荐）：**服务器上运行 `hcanvas serve --workspace /srv/hcanvas --port 4319`，本机运行 `ssh -N -L 4319:127.0.0.1:4319 user@host`，再打开 `http://127.0.0.1:4319/`。
+- **局域网直连：**`hcanvas serve --workspace <目录> --port 4319 --host 0.0.0.0` 会输出带 `?token=...` 的 `accessUrls`。只要绑定非 loopback，或经非 loopback 的 Host 访问，浏览器 UI 就必须使用带 token 的 URL（随后设置 HttpOnly cookie）。拿到 access URL 的人可以读写工作区；不可信网络请使用 SSH、TLS 或带认证的反向代理。
+- **浏览器模式：**一个服务服务一个工作区。Projects 会给出切换项目的 `hcanvas serve --project <目录>` 命令；数据根目录、更新安装与原生文件夹定位仍仅桌面端可用。
 
 ## 10 分钟上手
 

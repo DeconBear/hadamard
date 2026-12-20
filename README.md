@@ -125,10 +125,12 @@ The `hadamard-canvas` package exposes the `hadamard-canvas`, `hcanvas` and `hcan
 
 The npm CLI also works without installing the Hcanvas desktop app:
 
-- `hcanvas serve --workspace <dir> --port 4319` starts the local Hcanvas server and prints a browser URL plus token; open the URL for the browser UI, and use the rest of the CLI against that server.
+- `hcanvas serve --workspace <dir> --port 4319` starts the local Hcanvas server. Its JSON startup line includes `url` (local/CLI), `token`, `urls`, `accessUrls` (tokenized browser links) and `requiresUiToken`. Add `--open` to open a local browser.
 - `hcanvas workspace init`, `hcanvas skill install`, `hcanvas doctor`, `hcanvas guide`, `hcanvas schema`, `hcanvas extension ...`, `hcanvas projects list`, `hcanvas template list`, `hcanvas audit local` and `hcanvas --version` work without a running service.
 - Document commands (`read`, `apply`, `propose`, `compose`, `export`, `skills`, ...) need a running `hcanvas serve` or another local/remote Hcanvas server; pass `--url <url> --token <token>` to target an existing server.
 - `hcanvas desktop` is the only command that needs Electron (the npm package's optional dependency).
+
+**Remote access.** The server binds `127.0.0.1` by default. For a remote headless server, the recommended setup is an SSH tunnel — run `hcanvas serve --workspace /srv/hcanvas --port 4319` on the server, then `ssh -N -L 4319:127.0.0.1:4319 user@host` locally and open `http://127.0.0.1:4319/`. For direct LAN access, use `--host 0.0.0.0`: the output keeps a loopback `url` for CLI/daemon use and adds tokenized `accessUrls` for browsers. The browser UI requires the tokenized URL (or its HttpOnly cookie) whenever the server is bound beyond loopback or reached through a non-loopback Host header; anyone with an access URL can read and edit the workspace, so use SSH, TLS, or an authenticated reverse proxy on untrusted networks. In browser mode one server serves one workspace; the Projects hub shows the `hcanvas serve --project <dir>` command for another project, while data-root changes, updates and native folder reveal remain desktop-only.
 
 ### From source
 

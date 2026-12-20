@@ -516,7 +516,7 @@ The desktop window and agent integrations use the local HTTP API:
 - `POST /api/export`, `GET /api/export/download`
 - `GET /api/events` (SSE change stream)
 
-Requests require the `x-hcanvas-token` header (or `?token=` for SSE), and the service binds localhost by default.
+Requests require the `x-hcanvas-token` header (or `?token=` for SSE), and the service binds loopback by default. When `hcanvas serve --host 0.0.0.0` or a reverse-proxy Host exposes the UI, `GET /` requires a tokenized access URL and sets an HttpOnly cookie before serving boot HTML.
 
 ## Revision history
 
@@ -528,7 +528,7 @@ Selecting a revision shows a read-only page preview (pick the page from the prev
 
 ## Security
 
-- Localhost-only server with a per-process token; `daemon.json` stores URL/token for CLI discovery.
+- Loopback binding by default with a per-process token; `daemon.json` stores URL/token for CLI discovery. Remote UI access (`--host`/reverse proxy) is token-gated; use SSH, TLS or an authenticated proxy on untrusted networks.
 - HTML rendering is sandboxed: edit iframes use `allow-same-origin` without scripts; preview iframes use scripts without same-origin.
 - No remote CDN is required; source editor and UI assets are bundled locally.
 - Writes are serialized per document, revision-checked and recorded in history.

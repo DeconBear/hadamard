@@ -41,6 +41,7 @@ export interface ProjectHubDeps {
 }
 
 export interface ProjectHubController {
+  showBrowserProjectHelp(project?: { projectPath: string; name?: string }): void;
   openProjectHub(): Promise<void>;
   closeProjectHub(): void;
   renderProjectHub(): Promise<void>;
@@ -69,7 +70,29 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     byId('projectHub').classList.add('hidden');
   };
 
+  const showBrowserProjectHelp = (project?: { projectPath: string; name?: string }): void => {
+    const zh = getLanguage() === 'zh';
+    const command = project
+      ? 'hcanvas serve --project "' + project.projectPath + '" --port 4319'
+      : 'hcanvas serve --project <project-dir> --port 4319';
+    const body = project
+      ? (zh ? '浏览器/服务器模式下，每个 hcanvas serve 只服务一个工作区。请在服务器上为该目录启动另一个服务，然后打开它输出的 accessUrl：' : 'In browser/server mode each hcanvas serve serves one workspace. Start another server on the server machine for this folder, then open its accessUrl:')
+      : (zh ? '浏览器模式不支持在页面里新建项目。请在服务器上启动一个项目服务：' : 'Browser mode cannot create a project from the page. Start a project server on the server machine:');
+    deps.openModal('<div class="modal small hub-browser-help"><div class="modal-head"><div><strong>' + esc(zh ? '浏览器模式 · 项目切换' : 'Browser mode · project switching') + '</strong><small>' + esc(zh ? '当前页面只连接正在运行的服务及其工作区' : 'This page is attached to the running server workspace only') + '</small></div><button class="icon-btn" data-close>×</button></div><div class="modal-body"><p>' + esc(body) + '</p><pre style="white-space:pre-wrap;word-break:break-all;margin:12px 0;padding:10px 12px;border:1px solid #e4dfd4;border-radius:8px;background:#f6f3ec;font:12px/1.5 Consolas,monospace">' + esc(command) + '</pre>' + (project ? '' : '<p class="muted">' + esc(zh ? '该命令会自动初始化 .hcanvas/ 工作区，并输出新的 URL 与 token。' : 'This initializes a .hcanvas workspace and prints a fresh URL and token.') + '</p>') + '</div><div class="modal-foot"><button class="btn" data-close>' + esc(zh ? '关闭' : 'Close') + '</button><button class="btn primary" id="copyBrowserProjectCommand">' + esc(zh ? '复制命令' : 'Copy command') + '</button></div></div>');
+    document.getElementById('copyBrowserProjectCommand')?.addEventListener('click', () => { void deps.copyText(command, zh ? '命令已复制' : 'Command copied'); });
+  };
+
   const revealProjectFolder = async (projectPath?: string, kind: 'project' | 'workspace' | 'documents' = 'project'): Promise<void> => {
+    if (!deps.desktop()) {
+      try {
+        const info = await deps.request<{ workspace: string; project?: string | null }>('/api/workspace');
+        const target = projectPath || (kind === 'workspace' ? info.workspace : kind === 'documents' ? info.workspace.replace(/[\\/]+$/u, '') + '/docs' : info.project || info.workspace);
+        await deps.copyText(target, (getLanguage() === 'zh' ? '服务器路径已复制：' : 'Server path copied: ') + target);
+      } catch (error) {
+        deps.toast(error instanceof Error ? error.message : String(error), 'error');
+      }
+      return;
+    }
     try {
       const result = await deps.request<{ ok: boolean; path: string }>('/api/projects/reveal', { method: 'POST', body: JSON.stringify({ projectPath: projectPath || '', kind }) });
       deps.toast('Opened folder: ' + result.path, 'success');
@@ -112,9 +135,11 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     const zh = getLanguage() === 'zh';
     const desktop = deps.desktop();
     const footNote = document.getElementById('hubFootNote');
-    if (footNote) footNote.textContent = zh
+    if (footNote) footNote.textContent = desktop ? (zh
       ? '语言和数据位置在 Settings 中设置。'
-      : 'Language and data location are configured in Settings.';
+      : 'Language and data location are configured in Settings.') : (zh
+      ? '浏览器/服务器模式：当前服务只挂载一个工作区；切换项目请在服务器运行 hcanvas serve --project <目录>。'
+      : 'Browser/server mode: this server serves one workspace. Run hcanvas serve --project <dir> on the server to switch projects.');
     document.querySelectorAll<HTMLButtonElement>('[data-hub-project-filter]').forEach(button => {
       const selected = button.dataset.hubProjectFilter === filter;
       button.classList.toggle('active', selected);
@@ -134,7 +159,7 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     byId('hubCurrentWorkspace').textContent = translatePhrase('Current workspace:') + ' ' + current.current.workspace;
     if (!projects.length) {
       grid.innerHTML = '<div class="hub-empty"><h2>No projects yet</h2><p>Create a project from a folder. hcanvas will initialize <code>.hcanvas/</code> inside it and keep all data there.</p><button id="hubEmptyNewBtn" class="btn primary">Choose a project folder…</button></div>';
-      qs<HTMLButtonElement>('#hubEmptyNewBtn')?.addEventListener('click', () => { if (deps.desktop()) void deps.desktop()?.chooseProject?.(); else deps.toast('Hcanvas desktop is required to create projects.', 'info'); });
+      qs<HTMLButtonElement>('#hubEmptyNewBtn')?.addEventListener('click', () => { if (deps.desktop()) void deps.desktop()?.chooseProject?.(); else showBrowserProjectHelp(); });
       return;
     }
     let visible = projects.filter(project => filter !== 'favorites' || project.favorite);
@@ -148,7 +173,7 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     }
     grid.innerHTML = visible.map(project => {
       const active = current.current.project === project.projectPath;
-      const action = desktop ? 'Open in new window ↗' : 'Desktop app required';
+      const action = desktop ? 'Open in new window ↗' : (zh ? '查看服务器启动命令' : 'Show server command');
       const badge = active ? '<span class="hub-badge current" title="' + esc(zh ? '当前窗口正在显示此项目' : 'This project is open in the current window') + '">' + (zh ? '当前' : 'current') + '</span>' : '';
       const favoriteLabel = project.favorite ? 'Remove from favorites' : 'Add to favorites';
       const opened = project.lastOpenedAt ? new Date(project.lastOpenedAt).toLocaleString() : '';
@@ -164,7 +189,7 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
       const openProject = (): void => {
         const projectPath = card.dataset.hubProject!;
         if (deps.desktop()) { void deps.desktop()?.openProject?.(projectPath); return; }
-        deps.toast('Open projects from Hcanvas desktop.', 'info');
+        showBrowserProjectHelp(projects.find(item => item.projectPath === projectPath) || { projectPath });
       };
       card.addEventListener('click', openProject);
       card.addEventListener('keydown', event => { if (event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openProject(); } });
@@ -233,5 +258,5 @@ export function createProjectHub(deps: ProjectHubDeps): ProjectHubController {
     } catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
   };
 
-  return { openProjectHub, closeProjectHub, renderProjectHub, revealProjectFolder, openSettings, openWorkspaceModal };
+  return { showBrowserProjectHelp, openProjectHub, closeProjectHub, renderProjectHub, revealProjectFolder, openSettings, openWorkspaceModal };
 }
