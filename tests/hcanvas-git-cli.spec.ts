@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -351,7 +351,7 @@ describe('hcanvas git CLI state views and runner', () => {
   });
 
   it('prints git help from the CLI without a running service', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-git-cli-help-'));
+    const dir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hcanvas-git-cli-help-')));
     try {
       const tsx = path.join(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
       const cli = path.join(process.cwd(), 'src', 'hcanvas', 'cli.ts');
@@ -405,7 +405,7 @@ function cliJson(stdout: string): any {
 
 describe('hcanvas git CLI against the real /api/git service', () => {
   it('drives init -> add --all -> commit -> branch -> merge conflict -> continue -> diff/discard through HTTP', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-git-cli-e2e-'));
+    const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'hcanvas-git-cli-e2e-')));
     const project = path.join(root, 'project');
     const workspace = path.join(project, '.hcanvas');
     await mkdir(project, { recursive: true });

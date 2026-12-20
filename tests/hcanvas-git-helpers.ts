@@ -1,7 +1,7 @@
 // Shared helpers for the Hcanvas Git v1 backend tests. These create isolated
 // temp repositories and never touch the network.
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -11,8 +11,12 @@ const tempDirs: string[] = [];
 
 export async function makeTempDir(prefix = 'hcanvas-git-'): Promise<string> {
   const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
+  // Windows CI's os.tmpdir() may use an 8.3 short name (RUNNER~1). The Git
+  // service reports realpath-canonical roots, so compare against canonical
+  // temp paths too and keep these tests independent of the runner user name.
+  const canonical = await realpath(dir);
+  tempDirs.push(canonical);
+  return canonical;
 }
 
 export async function cleanupTempDirs(): Promise<void> {
