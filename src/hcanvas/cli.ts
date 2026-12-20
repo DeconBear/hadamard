@@ -22,6 +22,7 @@ import { discoverExtensions, findExtension, installExtension, setExtensionEnable
 import { installLocalTarballExtension, installNpmExtension } from './extensions/npmInstaller.js';
 import { runHcanvasAgentCommand } from './agent/cliCommands.js';
 import { HcanvasCliJournal } from './audit/cliJournal.js';
+import { installHcanvasAgentSkill } from './agentSkill.js';
 import { runHcanvasAuditCommand, runHcanvasAuditLocal } from './audit/cliCommands.js';
 
 interface ParsedArgs {
@@ -106,6 +107,7 @@ function usage(): string {
   '  hcanvas plugin list|install|uninstall ...   # alias for extension, same implementation',
   '  hcanvas doctor [--json]',
     '  hcanvas guide',
+    '  hcanvas skill install [--project <dir> | --dest <dir>] [--force] [--dry-run]',
     '',
     'Global flags: --project <dir> --workspace <dir> --home <dir> --url <url> --token <token> --session <id> --actor <name> --pretty',
     '',
@@ -568,6 +570,22 @@ async function doctorCommand(args: ParsedArgs, pretty: boolean): Promise<void> {
   print({ ok: checks.every(check => check.ok === true || check.required !== true), workspace, dataRoot: resolveDataRootSync(), checks }, pretty);
 }
 
+function skillCommand(args: ParsedArgs, pretty: boolean): void {
+  const action = args.positionals[1];
+  if (action !== 'install') {
+    throw new Error('Unknown skill command: ' + (action || '(missing)') + ' (expected install)');
+  }
+  const projectDir = flagString(args, 'project');
+  const destDir = flagString(args, 'dest');
+  const result = installHcanvasAgentSkill({
+    ...(projectDir ? { projectDir: path.resolve(projectDir) } : {}),
+    ...(destDir ? { destDir: path.resolve(destDir) } : {}),
+    force: flagBool(args, 'force'),
+    dryRun: flagBool(args, 'dry-run'),
+  });
+  print(result, pretty);
+}
+
 async function dispatch(args: ParsedArgs): Promise<void> {
   activeCliActor = flagString(args, 'actor') || process.env.HCANVAS_ACTOR || 'cli';
   if (flagBool(args, 'help') || flagBool(args, 'h') || args.positionals.length === 0) {
@@ -602,8 +620,9 @@ async function dispatch(args: ParsedArgs): Promise<void> {
     print({ ok: true, projects: await listProjects(), registry: registryFilePath() }, pretty);
     return;
   }
+  if (command === 'skill' || command === 'skills') { skillCommand(args, pretty); return; }
   if (command === 'guide') {
-    process.stdout.write(usage() + '\n\nAgent notes:\n- Always run "hcanvas context --json" first when the user refers to "this canvas".\n- If context is absent or ambiguous, list documents and ask the user; never guess for writes.\n- All writes are revision-checked; read, then apply with --base-revision.\n- HTML edits should patch data-hc-id targets, not rewrite whole documents.\n- Prefer "hcanvas read --format layout" for a compact page/block view, and "hcanvas lint" before presenting a result.\n- Prefer "hcanvas compose scene.json" for new pages instead of hand-computing x/y/w/h.\n');
+    process.stdout.write(usage() + '\n\nAgent notes:\n- Always run "hcanvas context --json" first when the user refers to "this canvas".\n- If context is absent or ambiguous, list documents and ask the user; never guess for writes.\n- All writes are revision-checked; read, then apply with --base-revision.\n- HTML edits should patch data-hc-id targets, not rewrite whole documents.\n- Prefer "hcanvas read --format layout" for a compact page/block view, and "hcanvas lint" before presenting a result.\n- Prefer "hcanvas compose scene.json" for new pages instead of hand-computing x/y/w/h.\n- Install the portable agent skill with "hcanvas skill install" (writes ~/.agents/skills/hcanvas).\n- Use "hcanvas schema scene|ops|layout" for exact JSON shapes.\n');
     return;
   }
   if (command === 'schema') {

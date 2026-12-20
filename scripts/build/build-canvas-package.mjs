@@ -13,7 +13,7 @@ async function main() {
   // Clean generated staging outputs, but keep the tracked package source files
   // (package.json / npm-README.md) so the script can be run repeatedly.
   console.log('Staging package...');
-  for (const name of ['bin', 'dist', 'assets', 'README.md']) {
+  for (const name of ['.agents', 'bin', 'dist', 'assets', 'README.md']) {
     await rm(path.join(staging, name), { recursive: true, force: true });
   }
   for (const name of await readdir(staging).catch(() => [])) {
@@ -24,6 +24,13 @@ async function main() {
   // Copy bin scripts
   await cp(path.join(root, 'bin', 'hcanvas.js'), path.join(staging, 'bin', 'hcanvas.js'));
   await cp(path.join(root, 'bin', 'hcanvas-desktop.js'), path.join(staging, 'bin', 'hcanvas-desktop.js'));
+
+  // The portable Agent Skill shipped with the CLI (hcanvas skill install).
+  await cp(
+    path.join(root, '.agents', 'skills', 'hcanvas'),
+    path.join(staging, '.agents', 'skills', 'hcanvas'),
+    { recursive: true },
+  );
 
   // Copy compiled server code
   await cp(path.join(root, 'dist', 'src', 'hcanvas'), path.join(staging, 'dist', 'src', 'hcanvas'), { recursive: true });
@@ -73,7 +80,7 @@ async function main() {
       'hcanvas-desktop': './bin/hcanvas-desktop.js',
       'hadamard-canvas': './bin/hcanvas.js',
     },
-    files: ['bin', 'dist', 'assets', 'README.md', 'CHANGELOG.md', 'hcanvas.version.json'],
+    files: ['.agents/skills/hcanvas', 'bin', 'dist', 'assets', 'README.md', 'CHANGELOG.md', 'hcanvas.version.json'],
     dependencies: {
       docx: '^9.15.1',
       katex: '^0.16.47',

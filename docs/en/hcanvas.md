@@ -78,6 +78,14 @@ hcanvas docs create --title "Research sync" --preset canvas
 hcanvas apply --ops-file changes.json --base-revision 5 --actor my-agent
 ~~~
 
+Install the portable **Hcanvas Agent Skill** so coding agents can discover this workflow:
+
+~~~bash
+hcanvas skill install     # writes ~/.agents/skills/hcanvas/SKILL.md
+~~~
+
+Agents that scan `.agents/skills` pick up the skill from their next session. Use `hcanvas skill install --project <dir>` for a project-level copy (`.agents/skills/hcanvas`), or `--dest <dir>` for another skills root (for example `~/.claude/skills/hcanvas`). The skill starts with `hcanvas context --json`, reads before writing with `--base-revision`, prefers `compose` for new pages, and verifies with `lint`; `hcanvas guide` and `hcanvas schema scene|ops|layout` remain the full reference, and `.hcanvas/CLI.md` has the workspace-specific examples.
+
 Need a stable target? Open the page Inspector and copy the **document CLI command** or **page CLI command**, or right-click a page (or multi-select pages/canvases) in the sidebar for the same actions. Right-clicking a Notebook cell also copies a cell-scoped `hcanvas agent tree --target ...` context command. Document/page commands include `--workspace` and avoid a Target JSON blob; the cell context command carries only that cell's target payload.
 
 Agent proposals are reviewed in **Proposals**: each card summarizes the operations, **Preview** shows before/after page and Notebook-cell changes, and feedback stays attached to the proposal for the agent to read (`hcanvas proposal list`, `hcanvas proposal feedback`). Use **Notes** to leave whole-document or page-scoped annotations for the agent; open annotations are included in `hcanvas context` and can be managed with `hcanvas annotations`.

@@ -29,19 +29,22 @@ Hcanvas runs as its own app and keeps its own version (0.1.29) and release tags 
 
 ## Quick start with AI Agents
 
-If a user asks you to install or configure Hcanvas, use this checklist. The npm path installs both the CLI and the optional Electron desktop launcher.
+If a user asks you to install or configure Hcanvas, use this checklist. Do not skip the Hcanvas Agent Skill: it teaches future agent sessions how to use the CLI. The npm path installs both the CLI and the optional Electron desktop launcher.
 
 Copy this prompt into your agent:
 
 ~~~text
-Set up Hadamard Canvas for me. Read the "Quick start with AI Agents" section at https://github.com/DeconBear/hadamard#quick-start-with-ai-agents, detect my OS, install Node.js 22.13+ if needed, install the CLI, verify it, and report the result. Ask before installing system packages or changing my PATH.
+Set up Hadamard Canvas for me. Read the "Quick start with AI Agents" section at https://github.com/DeconBear/hadamard#quick-start-with-ai-agents, detect my OS, install Node.js 22.13+ if needed, install the CLI, run `hcanvas skill install`, verify both, and report the result. Ask before installing system packages or changing my PATH.
 ~~~
 
 1. Check `node --version` is >=22.13.0; Node 24 is also supported.
 2. Install the CLI with `npm install -g hadamard-canvas`.
-3. Verify `hcanvas` prints its command list, then launch `hcanvas desktop --workspace <dir>`.
-4. Use a writable workspace (default `~/.hcanvas`) and do not delete existing documents.
-5. Report the Node/npm and `hadamard-canvas` versions, workspace path and launch mode.
+3. Install the Hcanvas Agent Skill with `hcanvas skill install`. It writes `~/.agents/skills/hcanvas/SKILL.md`, so agents that scan the `.agents/skills` convention can discover the Hcanvas CLI workflow on future sessions. Use `--project <dir>` for a project copy in `.agents/skills/hcanvas`, or `--dest <dir>` for a different skills root (for example `~/.claude/skills/hcanvas` for Claude Code).
+4. Verify `hcanvas --help` and `hcanvas guide` work, then launch `hcanvas desktop --workspace <dir>`.
+5. Use a writable workspace (default `~/.hcanvas`) and do not delete existing documents.
+6. Report Node/npm and `hadamard-canvas` versions, the installed skill path, workspace path and launch mode.
+
+The Hcanvas skill teaches the CLI contract: start from `hcanvas context --json`, read before writing, use `--base-revision` and `--dry-run`, prefer `compose` for new pages, and verify with `lint`. Reopen or start a new agent session after installing it so the skill catalog refreshes.
 
 The Page Inspector also exposes **Canvas ID** and **Page ID** with copy buttons; right-click a page for copy actions. Give those IDs to your agent when it should target a specific canvas or page.
 

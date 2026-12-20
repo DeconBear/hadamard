@@ -30,6 +30,7 @@
     "hadamard-canvas": "./bin/hcanvas.js"
   },
   "files": [
+    ".agents/skills/hcanvas",
     "bin",
     "dist",
     "assets",

@@ -44,6 +44,14 @@ hcanvas export --format pptx --out deck.pptx
 
 No MCP or browser automation required. Just HTTP + JSON.
 
+Install the portable **Hcanvas Agent Skill** so coding agents know this CLI workflow:
+
+```bash
+hcanvas skill install     # writes ~/.agents/skills/hcanvas/SKILL.md
+```
+
+Agents that scan `.agents/skills` discover it automatically. Use `--project <dir>` for a project-level copy, or `--dest <dir>` for another skills root.
+
 ## Notebooks
 
 Create a **Notebook page** in the app, or open a `.hnb.md` file from **Files**. Markdown is edited directly in the document, code cells run through enabled kernel extensions, and variables keep separate initial/current values. Bundled Python, C++ and GNU Octave kernel extensions are included; install the matching language runtime on PATH and trust the workspace before running process kernels. Jupyter `.ipynb` files are not imported or exported.

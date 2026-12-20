@@ -55,9 +55,12 @@ async function main() {
     const versionFile = path.join(packageRoot, 'hcanvas.version.json');
     const packagedVersion = JSON.parse(await readFile(versionFile, 'utf8')).version;
     if (packagedVersion !== version) throw new Error('packaged hcanvas.version.json mismatch: ' + packagedVersion + ' !== ' + version);
-    for (const required of ['bin/hcanvas.js', 'dist/src/hcanvas/server.js', 'dist/src/integrations/peers.js', 'dist/hcanvas/index.html', 'dist/src/keyway/keywayPorts.js', 'dist/src/keyway/vendor/node/secretStores.js']) {
+    for (const required of ['bin/hcanvas.js', 'dist/src/hcanvas/server.js', 'dist/src/integrations/peers.js', 'dist/hcanvas/index.html', 'dist/src/keyway/keywayPorts.js', 'dist/src/keyway/vendor/node/secretStores.js', '.agents/skills/hcanvas/SKILL.md']) {
       await readFile(path.join(packageRoot, required));
     }
+    const installedSkill = path.join(temp, 'installed-skill');
+    run(process.execPath, [path.join(packageRoot, 'bin', 'hcanvas.js'), 'skill', 'install', '--dest', installedSkill], { cwd: packageRoot, env: { ...process.env, HCANVAS_HOME: path.join(temp, 'skill-home') } });
+    await readFile(path.join(installedSkill, 'SKILL.md'), 'utf8');
     const workspace = path.join(temp, 'workspace');
     const home = path.join(temp, 'home');
     await mkdir(workspace, { recursive: true });

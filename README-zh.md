@@ -29,19 +29,22 @@ Hcanvas 独立运行，拥有自己的版本（0.1.29）和 release tag（hcanva
 
 ## Quick start with AI Agents
 
-如果用户让你安装或配置 Hcanvas，按下面的精简清单操作。npm 路径会同时安装 CLI 和可选的 Electron 桌面启动器。
+如果用户让你安装或配置 Hcanvas，按下面的精简清单操作。不要漏掉 Hcanvas Agent Skill：它让后续 Agent 会话自动知道怎样使用 CLI。npm 路径会同时安装 CLI 和可选的 Electron 桌面启动器。
 
 把下面这段提示词复制给你的 Agent：
 
 ~~~text
-帮我安装 Hadamard Canvas。请阅读 https://github.com/DeconBear/hadamard/blob/main/README-zh.md 的 Quick start with AI Agents 部分，识别我的操作系统；如有需要安装 Node.js 22.13+；安装 CLI；验证安装并汇报结果。安装系统软件或修改 PATH 前请先征求我的同意。
+帮我安装 Hadamard Canvas。请阅读 https://github.com/DeconBear/hadamard/blob/main/README-zh.md 的 Quick start with AI Agents 部分，识别我的操作系统；如有需要安装 Node.js 22.13+；安装 CLI，执行 `hcanvas skill install` 安装 Hcanvas Agent Skill，验证两者并汇报结果。安装系统软件或修改 PATH 前请先征求我的同意。
 ~~~
 
 1. 检查 `node --version` 是否为 22.13.0+；Node 24 同样受支持。
 2. 执行 `npm install -g hadamard-canvas` 安装 CLI。
-3. 确认 `hcanvas` 能打印命令列表，然后运行 `hcanvas desktop --workspace <目录>` 启动桌面版。
-4. 使用可写的工作目录（默认 `~/.hcanvas`），不要删除用户已有文档。
-5. 汇报 Node/npm、`hadamard-canvas` 版本、工作目录和启动模式。
+3. 执行 `hcanvas skill install` 安装 Hcanvas Agent Skill。它会写入 `~/.agents/skills/hcanvas/SKILL.md`，之后会扫描 `.agents/skills` 的 Agent 就能在后续会话中自动发现 Hcanvas CLI 工作流。项目级副本用 `--project <目录>`（写入 `.agents/skills/hcanvas`）；其他技能目录用 `--dest <目录>`（例如 Claude Code 的 `~/.claude/skills/hcanvas`）。
+4. 确认 `hcanvas --help` 和 `hcanvas guide` 可以运行，然后执行 `hcanvas desktop --workspace <目录>` 启动桌面版。
+5. 使用可写的工作目录（默认 `~/.hcanvas`），不要删除用户已有文档。
+6. 汇报 Node/npm、`hadamard-canvas` 版本、已安装的 skill 路径、工作目录和启动模式。
+
+Hcanvas skill 说明了 CLI 的基本约定：先运行 `hcanvas context --json`，写入前先读、用 `--base-revision` 和 `--dry-run`，新页面优先 `compose`，最后用 `lint` 验证。安装后请重开或新开一个 Agent 会话，让技能目录刷新。
 
 Page Inspector 还会显示 **Canvas ID** 和 **Page ID** 及复制按钮；右键页面也可以复制。需要让 Agent 修改某个画布或页面时，把这些 ID 发给它。
 
