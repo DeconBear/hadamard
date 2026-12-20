@@ -286,6 +286,7 @@
     "test:hcanvas:context:e2e": "node tests/e2e/hcanvas/verify-hcanvas-context-copy-e2e.mjs",
     "test:hcanvas:skills:e2e": "node tests/e2e/hcanvas/verify-hcanvas-skills-e2e.mjs",
     "test:hcanvas:remote:e2e": "node tests/e2e/hcanvas/verify-hcanvas-remote-serve-e2e.mjs",
+    "test:hcanvas:git:e2e": "node tests/e2e/hcanvas/verify-hcanvas-git-e2e.mjs",
     "test:hcanvas:notebook:execute-edit:e2e": "node tests/e2e/hcanvas/verify-hcanvas-notebook-execution-edit-e2e.mjs",
     "test:hcanvas:maxwell:e2e": "node tests/e2e/hcanvas/verify-hcanvas-maxwell-e2e.mjs",
     "test:hcanvas:package": "node tests/e2e/hcanvas/verify-hcanvas-package.mjs",

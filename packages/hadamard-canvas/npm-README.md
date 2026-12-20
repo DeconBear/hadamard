@@ -64,6 +64,10 @@ The Windows Hcanvas desktop installer also provisions the same bundled `hcanvas`
 
 The **Skills** tab lists installed skills from global `~/.agents/skills` and the current project's `.agents/skills` only. Open the dedicated Notebook-format **Skills guide** to maintain each skill's purpose, trigger mode (model-invoked or manual-only), usage example, dependencies and known source. Its Inspector exposes one **Copy Skills CLI** command: `hcanvas skills guide --workspace <workspace>` returns the guide summary, coverage, current skill metadata and maintenance instructions. `hcanvas skills list` returns a fresh scan.
 
+## Git changes, branches and version diffs
+
+When the project is inside a Git worktree, the Hcanvas UI adds a **Git** sidebar and a top-bar branch chip. Use the same panel in the desktop window or in a browser through `hcanvas serve`: stage files, commit, amend, ignore, create/switch/rename/delete branches, merge (with in-editor conflict resolution and Continue/Abort), compare any two refs or commits, revert, restore a file to an old version, and fetch/pull/push with your system Git credentials. Hcanvas document JSON gets a semantic page/block diff (with Raw JSON toggle); `.hnb.md` adds a rendered preview; images compare before/after. Hcanvas never auto-commits and never force-pushes. The same operations are available deliberately via `hcanvas git --help`.
+
 ## Notebooks
 
 Create a **Notebook page** in the app, or open a `.hnb.md` file from **Files**. Markdown is edited directly in the document, code cells run through enabled kernel extensions, and variables keep separate initial/current values. Bundled Python, C++ and GNU Octave kernel extensions are included; install the matching language runtime on PATH and trust the workspace before running process kernels. Jupyter `.ipynb` files are not imported or exported.

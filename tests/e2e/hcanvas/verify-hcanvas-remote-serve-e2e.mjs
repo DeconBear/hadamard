@@ -57,7 +57,16 @@ async function main() {
   assert('serve reports requiresUiToken', info.requiresUiToken === true);
   assert('accessUrls are tokenized and include the loopback url', Array.isArray(info.accessUrls) && info.accessUrls.length >= 1 && info.accessUrls[0].includes('?token=' + info.token));
   assert('serve urls include only reachable hosts', Array.isArray(info.urls) && info.urls[0] === info.url && !info.urls.some(url => url.includes('0.0.0.0')));
-  const lanUrl = info.accessUrls.find(url => !url.startsWith('http://127.0.0.1:')) || null;
+  // Prefer a conventional RFC1918 LAN address for the browser check; virtual TUN
+  // adapters in 198.18.0.0/15 can route differently through the browser stack.
+  const privateLan = info.accessUrls.filter(url => {
+    const host = new URL(url).hostname;
+    return /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host);
+  });
+  const lanUrl = privateLan[0] || info.accessUrls.find(url => {
+    const host = new URL(url).hostname;
+    return host !== '127.0.0.1' && !/^198\.(18|19)\./.test(host);
+  }) || null;
 
   let response = await fetch(base);
   assert('unauthenticated remote UI shows login page', response.status === 401 && (await response.text()).includes('name="token"'));

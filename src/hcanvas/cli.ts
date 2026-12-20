@@ -25,6 +25,7 @@ import { HcanvasCliJournal } from './audit/cliJournal.js';
 import { HCANVAS_VERSION } from './version.js';
 import { installHcanvasAgentSkill } from './agentSkill.js';
 import { runHcanvasAuditCommand, runHcanvasAuditLocal } from './audit/cliCommands.js';
+import { GIT_CLI_BOOLEAN_FLAGS, GIT_CLI_SHORT_VALUE_FLAGS, GIT_CLI_USAGE_LINES, gitCliUsage, runHcanvasGitCommand } from './git/cli.js';
 
 interface ParsedArgs {
   positionals: string[];
@@ -97,6 +98,7 @@ function usage(): string {
     '  hcanvas audit show <operationId>',
     '  hcanvas audit local [--status <status>] [--limit <n>]',
     '  hcanvas audit export --out <file.jsonl> [--include-local]',
+    ...GIT_CLI_USAGE_LINES,
   '  hcanvas extension list [--user|--project] [--json]',
   '  hcanvas extension info <id> [--json]',
   '  hcanvas extension install <@scope/name@version> [--user|--project] [--overwrite] [--registry <url>]',
@@ -114,18 +116,28 @@ function usage(): string {
     '  hcanvas skills guide [--pretty]   # maintenance brief for the dedicated Skills guide',
     '  hcanvas skill install [--project <dir> | --dest <dir>] [--force] [--dry-run]',
     '',
-    'Global flags: --project <dir> --workspace <dir> --home <dir> --url <url> --token <token> --session <id> --actor <name> --pretty',
+    'Global flags: --project <dir> --workspace <dir> --home <dir> --url <url> --token <token> --session <id> --actor <name> --pretty [--json]',
     '',
     'Environment: HCANVAS_HOME HCANVAS_URL HCANVAS_TOKEN HCANVAS_SESSION HCANVAS_ACTOR HCANVAS_DOC',
     '',
     'Resolution order for a document: explicit id/title/URL -> --doc/HCANVAS_DOC -> session context -> unique document.',
     'Writes require --base-revision (or an active session context); stale revisions fail with exit code 2.',
+    'Git commands print JSON by default (--pretty indents it); merge/revert conflicts exit 2. Run: hcanvas git --help',
   ].join('\n');
 }
 
-function parseArgs(argv: string[]): ParsedArgs {
+interface ParseArgsOptions {
+  /** Flag names that never consume the next argv token as a value. */
+  booleanFlags?: ReadonlySet<string>;
+  /** Short (single-dash) flag names that take the next argv token as a value. */
+  shortValueFlags?: ReadonlySet<string>;
+}
+
+function parseArgs(argv: string[], options: ParseArgsOptions = {}): ParsedArgs {
   const positionals: string[] = [];
   const flags: Record<string, string | true> = {};
+  const booleanFlags = options.booleanFlags ?? new Set<string>();
+  const shortValueFlags = options.shortValueFlags ?? new Set<string>();
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
     if (arg === '--') { positionals.push(...argv.slice(index + 1)); break; }
@@ -136,11 +148,15 @@ function parseArgs(argv: string[]): ParsedArgs {
       } else {
         const key = arg.slice(2);
         const next = argv[index + 1];
-        if (next !== undefined && !next.startsWith('-')) { flags[key] = next; index += 1; }
+        if (booleanFlags.has(key)) flags[key] = true;
+        else if (next !== undefined && !next.startsWith('-')) { flags[key] = next; index += 1; }
         else flags[key] = true;
       }
     } else if (arg.startsWith('-') && arg.length > 1) {
-      flags[arg.slice(1)] = true;
+      const key = arg.slice(1);
+      const next = argv[index + 1];
+      if (shortValueFlags.has(key) && next !== undefined) { flags[key] = next; index += 1; }
+      else flags[key] = true;
     } else {
       positionals.push(arg);
     }
@@ -614,12 +630,17 @@ async function dispatch(args: ParsedArgs): Promise<void> {
     process.stdout.write(HCANVAS_VERSION + '\n');
     return;
   }
+  const command = args.positionals[0];
+  const sub = args.positionals[1];
+  if (command === 'git' && (flagBool(args, 'help') || flagBool(args, 'h') || sub === 'help' || sub === undefined)) {
+    process.stdout.write(gitCliUsage() + '\n');
+    return;
+  }
   if (flagBool(args, 'help') || flagBool(args, 'h') || args.positionals.length === 0) {
     process.stdout.write(usage() + '\n');
     return;
   }
-  const command = args.positionals[0]!;
-  const sub = args.positionals[1];
+  if (command === undefined) return;
   const pretty = flagBool(args, 'pretty');
   if (command === 'app') throw new Error('Use hcanvas desktop --workspace <dir> (or --project <dir>).');
   if (command === 'serve') { await runServe(args, flagBool(args, 'open')); return; }
@@ -648,7 +669,7 @@ async function dispatch(args: ParsedArgs): Promise<void> {
   }
   if (command === 'skill') { skillCommand(args, pretty); return; }
   if (command === 'guide') {
-    process.stdout.write(usage() + '\n\nAgent notes:\n- Always run "hcanvas context --json" first when the user refers to "this canvas".\n- If context is absent or ambiguous, list documents and ask the user; never guess for writes.\n- All writes are revision-checked; read, then apply with --base-revision.\n- HTML edits should patch data-hc-id targets, not rewrite whole documents.\n- Prefer "hcanvas read --format layout" for a compact page/block view, and "hcanvas lint" before presenting a result.\n- Prefer "hcanvas compose scene.json" for new pages instead of hand-computing x/y/w/h.\n- Install the portable agent skill with "hcanvas skill install" (writes ~/.agents/skills/hcanvas).\n- Use "hcanvas schema scene|ops|layout" for exact JSON shapes.\n- Use "hcanvas skills list" / "hcanvas skills guide" to inspect installed skills and maintain the dedicated Skills guide document.\n');
+    process.stdout.write(usage() + '\n\nAgent notes:\n- Always run "hcanvas context --json" first when the user refers to "this canvas".\n- If context is absent or ambiguous, list documents and ask the user; never guess for writes.\n- All writes are revision-checked; read, then apply with --base-revision.\n- HTML edits should patch data-hc-id targets, not rewrite whole documents.\n- Prefer "hcanvas read --format layout" for a compact page/block view, and "hcanvas lint" before presenting a result.\n- Prefer "hcanvas compose scene.json" for new pages instead of hand-computing x/y/w/h.\n- Install the portable agent skill with "hcanvas skill install" (writes ~/.agents/skills/hcanvas).\n- Use "hcanvas schema scene|ops|layout" for exact JSON shapes.\n- Use "hcanvas skills list" / "hcanvas skills guide" to inspect installed skills and maintain the dedicated Skills guide document.\n- Git: use \"hcanvas git --help\" for status/log/diff/stage/commit/branch/merge/push and more; JSON output by default; merge conflicts exit 2.\n');
     return;
   }
   if (command === 'schema') {
@@ -675,6 +696,14 @@ async function dispatch(args: ParsedArgs): Promise<void> {
   if (command === 'skills') { await skillsCommand(conn, args, pretty); return; }
   if (command === 'agent') { await runHcanvasAgentCommand(conn, args, pretty, request, print); return; }
   if (command === 'audit') { await runHcanvasAuditCommand(conn, args, pretty, request, print); return; }
+  if (command === 'git') {
+    const outcome = await runHcanvasGitCommand(conn, args, pretty, request, print);
+    if (outcome.conflict) {
+      process.stderr.write('hcanvas git: conflict - resolve the conflicted files, stage them with `hcanvas git add <paths>`, then run `hcanvas git continue` (or merge/revert --continue); to cancel run `hcanvas git abort` (or merge/revert --abort).\n');
+      process.exitCode = 2;
+    }
+    return;
+  }
   if (command === 'assets' || command === 'asset') { await assetCommand(conn, args, pretty); return; }
 
   if (command === 'status') {
@@ -1096,7 +1125,9 @@ async function dispatch(args: ParsedArgs): Promise<void> {
 }
 
 async function main(argv: string[]): Promise<void> {
-  const args = parseArgs(argv);
+  const args = parseArgs(argv, argv[0] === 'git'
+    ? { booleanFlags: GIT_CLI_BOOLEAN_FLAGS, shortValueFlags: GIT_CLI_SHORT_VALUE_FLAGS }
+    : {});
   const journal = new HcanvasCliJournal();
   const started = await journal.start(argv, workspacePath(args));
   activeCliRequestId = started.requestId;

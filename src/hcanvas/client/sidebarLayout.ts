@@ -8,6 +8,7 @@ const SECTION_ICONS: Record<string, string> = {
   assets: '<rect x="3" y="3" width="16" height="16" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 17 5-5 3 3 3-5 3 4"/>',
   plugins: '<path d="M8 3v4m6-4v4M6 7h10v4a5 5 0 0 1-10 0zM11 16v3"/>',
   skills: '<path d="m12 3 1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7z"/><path d="M18.5 15.5v4m-2-2h4"/>',
+  git: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-6 4-12 5"/>',
 };
 
 export function nextSidebarSection(current: number, key: string, count: number): number {
@@ -79,7 +80,7 @@ export function installSidebarLayout(container: HTMLElement): void {
   const updateCounts = (): void => {
     for (const button of Array.from(navigation.querySelectorAll<HTMLButtonElement>('[data-sidebar-target]'))) {
       const id = button.dataset.sidebarTarget;
-      const count = id === 'pages' ? container.querySelectorAll('.page-item').length : id === 'canvases' ? container.querySelectorAll('.doc-item').length : id === 'skills' ? container.querySelectorAll('.skill-item').length : 0;
+      const count = id === 'pages' ? container.querySelectorAll('.page-item').length : id === 'canvases' ? container.querySelectorAll('.doc-item').length : id === 'skills' ? container.querySelectorAll('.skill-item').length : id === 'git' ? Number(container.querySelector<HTMLElement>('#gitPanel')?.dataset.changeCount || 0) : 0;
       const badge = button.querySelector<HTMLElement>('.workspace-nav-count')!;
       badge.textContent = count ? String(count) : '';
       badge.hidden = !count;
@@ -155,7 +156,7 @@ export function installSidebarLayout(container: HTMLElement): void {
     if (refreshFrame) return;
     refreshFrame = requestAnimationFrame(() => { refreshFrame = 0; updateCounts(); applyFilter(); });
   });
-  for (const id of ['docsList', 'pagesList', 'skillsPanel']) {
+  for (const id of ['docsList', 'pagesList', 'skillsPanel', 'gitPanel']) {
     const root = doc.getElementById(id);
     if (root) observer.observe(root, { childList: true, subtree: true });
   }

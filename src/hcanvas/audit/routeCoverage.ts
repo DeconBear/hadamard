@@ -26,6 +26,7 @@ export const HCANVAS_CLI_ROUTE_COVERAGE: readonly HcCliRouteCoverage[] = [
   { command: 'masters', routes: ['/api/masters'] },
   { command: 'sessions', routes: ['/api/sessions'] },
   { command: 'audit', routes: ['/api/audit/operations'] },
+  { command: 'git', routes: ['/api/git/state', '/api/git/log', '/api/git/compare', '/api/git/diff', '/api/git/init', '/api/git/identity', '/api/git/stage', '/api/git/unstage', '/api/git/discard', '/api/git/commit', '/api/git/branch/create', '/api/git/branch/switch', '/api/git/branch/rename', '/api/git/branch/delete', '/api/git/merge', '/api/git/revert', '/api/git/continue', '/api/git/abort', '/api/git/fetch', '/api/git/pull', '/api/git/push', '/api/git/ignore', '/api/git/restore'] },
 ] as const;
 
 export function routesForHcanvasCliCommand(command: string): readonly string[] {

@@ -107,6 +107,17 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 
 点击 **Skills 说明文档** 卡片，打开专属的 Notebook 格式说明文档。它与普通文档独立，不出现在文档列表中。Hcanvas 会生成初稿，覆盖所有已发现 skill 的用途、使用说明、示例、依赖和已知来源。该文档右上角的 Agent target 只有一个 **复制 Skills CLI** 按钮；复制出的 `hcanvas skills guide --workspace <工作区>` 会返回文档摘要、扫描覆盖率、当前 skill 元数据和维护说明，`hcanvas skills list` 可获取最新扫描。修改仍通过 `hcanvas read` / `hcanvas apply`（带 `--base-revision`）完成。
 
+## Git 更改、分支与版本差异
+
+当项目位于 Git worktree 中时，Hcanvas 会在左侧边栏新增 **Git** 区域，并在顶栏显示分支/未提交状态。Git 通过 Hcanvas 服务端调用系统 Git CLI，因此桌面窗口与 `hcanvas serve` 浏览器界面可用同一套面板。没有仓库时，**初始化 Git** 只创建仓库，不会自动 add 或 commit。
+
+- **更改与提交** — 文件级 stage/unstage、discard、commit/amend。Ignore 会为文件、目录或后缀写入 `.gitignore` 规则。提交必须有非空 message；输入框附近有简短写作指南、仓库内规范文件链接（`CONTRIBUTING.md`、`AGENTS.md` 等）与最近提交示例。身份读取 Git 配置，缺失时提示并写入 `git config --local`。Hcanvas 文档 revision 继续自动保存，Git commit 始终显式触发，不会自动提交。
+- **分支与合并** — 从 HEAD 或任一 ref 新建并切换分支，支持重命名、删除已合并分支，以及把另一个本地分支合并到当前分支。冲突文件出现在「更改」中，**编辑文件** 会在 Hcanvas 编辑器中打开冲突文件；**标记已解决** 后 **继续** 或 **中止** 完成或退出操作。
+- **历史与比较** — History 绘制本地分支、远程分支和 tag 的提交图（可切只看当前分支），每次 200 条。点提交可看提交信息与第一父提交差异；可比较任意两个 ref（或一个 ref 与工作区）；可撤销提交，也可把某个文件恢复到所选版本。
+- **差异** — 默认统一行内 diff，可切并排。`.hcanvas/docs/*.json` 以页面/block/文本语义 diff 呈现，并可切换 Raw JSON；`.hnb.md` 额外提供渲染前后预览；图片显示前后对比；二进制只给元数据。大补丁先显示截断视图（1 MB / 2000 行），可「加载完整补丁」。
+- **远程** — Fetch、Pull（merge，`--no-rebase`）与 Push。缺少 upstream 时选择 remote 并设置 `-u`；non-fast-forward 推送会被拒绝，不会静默 force push。凭据由系统 Git 的 credential helper / SSH agent 处理，Hcanvas 不保存 token；UI 中 remote 为只读。
+- **CLI 与安全** — 同一组操作可通过 `hcanvas git status|log|compare|diff|stage|unstage|discard|commit|branch|merge|revert|continue|abort|fetch|pull|push|ignore|restore|init|identity|remotes` 使用；运行 `hcanvas git --help`。Git 写操作进入审计。Hcanvas 不提供 force push、`reset --hard`、rebase 或 cherry-pick；破坏性操作需要确认。
+
 ## 与 Hadamard 互联
 
 > **当前状态：**Agent 入口默认隐藏，先分别完善 Hcanvas 和 Hadamard。设置环境变量 `HCANVAS_AGENT_UI=1` 后，下面这些 Agent 按钮才会显示；连接代码和 Hadamard 设置页仍然保留。

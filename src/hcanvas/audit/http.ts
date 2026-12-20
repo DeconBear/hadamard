@@ -16,6 +16,32 @@ interface HttpAuditContext {
 const byRequest = new WeakMap<IncomingMessage, HttpAuditContext>();
 const byResponse = new WeakMap<ServerResponse, HttpAuditContext>();
 
+const GIT_HTTP_ACTIONS: Readonly<Record<string, string>> = {
+  '/api/git/state': 'git.read',
+  '/api/git/log': 'git.log',
+  '/api/git/compare': 'git.compare',
+  '/api/git/diff': 'git.diff',
+  '/api/git/init': 'git.init',
+  '/api/git/identity': 'git.identity',
+  '/api/git/stage': 'git.stage',
+  '/api/git/unstage': 'git.unstage',
+  '/api/git/discard': 'git.discard',
+  '/api/git/commit': 'git.commit',
+  '/api/git/branch/create': 'git.branch.create',
+  '/api/git/branch/switch': 'git.branch.switch',
+  '/api/git/branch/rename': 'git.branch.rename',
+  '/api/git/branch/delete': 'git.branch.delete',
+  '/api/git/merge': 'git.merge',
+  '/api/git/revert': 'git.revert',
+  '/api/git/continue': 'git.continue',
+  '/api/git/abort': 'git.abort',
+  '/api/git/fetch': 'git.fetch',
+  '/api/git/pull': 'git.pull',
+  '/api/git/push': 'git.push',
+  '/api/git/ignore': 'git.ignore',
+  '/api/git/restore': 'git.restore',
+};
+
 function requestId(value: unknown): string {
   const candidate = Array.isArray(value) ? value[0] : value;
   return typeof candidate === 'string' && /^req_[A-Za-z0-9_-]{8,80}$/u.test(candidate) ? candidate : 'req_' + randomUUID().replace(/-/g, '');
@@ -35,10 +61,15 @@ function descriptor(pathname: string, method: string, url: URL, workspace: strin
   const blockId = url.searchParams.get('blockId') || undefined;
   if (pageId) target.pageId = pageId;
   if (blockId) target.blockId = blockId;
+  if (pathname.startsWith('/api/git/')) {
+    const gitPath = url.searchParams.get('path');
+    if (gitPath) target.path = redactAuditText(gitPath, 300);
+  }
   const query = Object.fromEntries(url.searchParams.entries());
   const safeArgs = pickSafeAuditArgs(query, {
     format: 'string', limit: 'number', brief: 'boolean', compact: 'boolean', dryRun: 'boolean', kind: 'string',
     afterSeq: 'number', source: 'string', status: 'string', action: 'string', docId: 'string', taskId: 'string', session: 'string',
+    scope: 'string', skip: 'number', mode: 'string', path: 'string', commit: 'string', base: 'string', head: 'string', full: 'boolean',
   });
   if (pathname === '/api/state') return { action: 'state.read', target, safeArgs };
   if (pathname === '/api/context') return { action: 'context.read', target, safeArgs };
@@ -66,6 +97,10 @@ function descriptor(pathname: string, method: string, url: URL, workspace: strin
   if (pathname.startsWith('/api/settings')) return { action: method === 'GET' ? 'settings.read' : 'settings.write', target, safeArgs };
   if (pathname.startsWith('/api/files')) return { action: method === 'GET' ? 'file.read' : 'file.write', target, safeArgs };
   if (pathname.startsWith('/api/extension')) return { action: method === 'GET' ? 'extension.read' : 'extension.write', target, safeArgs };
+  if (pathname.startsWith('/api/git')) {
+    const mapped = GIT_HTTP_ACTIONS[pathname];
+    return { action: mapped ?? (method === 'GET' ? 'git.read' : 'git.write'), target, safeArgs };
+  }
   return { action: method === 'GET' ? 'api.read' : 'api.write', target, safeArgs };
 }
 
@@ -109,6 +144,9 @@ export function enrichHcanvasHttpAuditBody(req: IncomingMessage, body: Record<st
   const safeArgs = pickSafeAuditArgs(body, {
     baseRevision: 'number', ops: 'opSummary', dryRun: 'boolean', compact: 'boolean', format: 'string', kind: 'string',
     activate: 'boolean', timeoutMs: 'number', limit: 'number', favorite: 'boolean', language: 'string', appearance: 'string',
+    scope: 'string', path: 'string', ref: 'string', name: 'string', oldName: 'string', newName: 'string', remote: 'string',
+    source: 'string', startPoint: 'string', setUpstream: 'boolean', amend: 'boolean', paths: 'string[]', commit: 'string',
+    base: 'string', head: 'string', mode: 'string', full: 'boolean',
   });
   const target: HcAuditTarget = {};
   if (typeof body.docId === 'string' && /^doc_[A-Za-z0-9]+$/u.test(body.docId)) target.docId = body.docId;

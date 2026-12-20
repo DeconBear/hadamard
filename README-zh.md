@@ -52,6 +52,11 @@ Page Inspector 还会显示 **Canvas ID** 和 **Page ID** 及复制按钮；右�
 
 ## 主要能力
 
+### Git 更改、分支与版本差异
+
+- 项目位于 Git worktree 时会出现 **Git** 侧栏：文件级 stage/unstage、discard、ignore、commit/amend、分支新建/切换/重命名/删除、合并冲突继续/中止、revert，以及把单个文件恢复到旧版本。
+- 提交图显示本地/远程分支与 tag，支持第一父提交 diff、任意 ref 比较、并排 diff，以及针对 Hcanvas 文档 JSON 的**语义 diff** 和 Notebook 渲染预览。
+- fetch/pull/push 使用系统 Git 凭据，永不 force push；Hcanvas 不保存 token、不自动 commit，并通过 `hcanvas git ...` 提供同一能力。
 ### 适合不同工作的页面类型
 
 - **HTML 页面**：沙箱渲染，可原地编辑文本/样式，也可打开源码编辑器；SVG 文本标签使用紧凑浮层编辑。

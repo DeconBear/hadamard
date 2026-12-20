@@ -26,6 +26,7 @@ export const HCANVAS_CLI_COMMAND_COVERAGE: readonly HcCliCommandCoverage[] = [
   { command: 'masters', transport: 'service', actions: ['master.list', 'master.save', 'master.apply', 'master.delete'], mutates: true },
   { command: 'sessions', transport: 'service', actions: ['session.list', 'session.create', 'session.heartbeat', 'session.delete'], mutates: true },
   { command: 'audit', transport: 'service', actions: ['audit.list', 'audit.show', 'audit.export'], mutates: true },
+  { command: 'git', transport: 'service', actions: ['git.read', 'git.log', 'git.compare', 'git.diff', 'git.init', 'git.identity', 'git.stage', 'git.unstage', 'git.discard', 'git.commit', 'git.branch.create', 'git.branch.switch', 'git.branch.rename', 'git.branch.delete', 'git.merge', 'git.revert', 'git.continue', 'git.abort', 'git.fetch', 'git.pull', 'git.push', 'git.ignore', 'git.restore'], mutates: true },
   { command: 'serve', transport: 'local', actions: ['service.start'], mutates: true },
   { command: 'desktop', transport: 'local', actions: ['desktop.start'], mutates: true },
   { command: 'extension', transport: 'local', actions: ['extension.manage'], mutates: true },

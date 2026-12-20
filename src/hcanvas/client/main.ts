@@ -66,6 +66,7 @@ import { handleBlockWheelMessage, installCanvasWheel } from './wheelNavigation.j
 import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, bindSkillsAgentIdButton, canvasAgentIdMenuActions, pageAgentIdMenuActions, skillsAgentIdsMarkup } from './agentIds.js';
 import { installSkillsPanel } from './skillsPanel.js';
+import { installGitPanel } from './gitPanel.js';
 import { isHcanvasSkillsDocId, skillsGuideCliCommand } from '../skillsShared.js';
 import { createDocumentNotesTab } from './documentNotesTab.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { documentCliCommand, pageCliCommand } from '../agent/targetTypes.js';
@@ -3986,4 +3987,34 @@ installContentWorkspace({
   genId,
 });
 installSkillsPanel({ request: api, openDoc: (docId, pageId) => openDoc(docId, pageId), toast });
+
+/** Flush pending Hcanvas editors and queued document writes before a Git mutation; abort on failure. */
+async function flushBeforeGitWrite(): Promise<boolean> {
+  try {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    await flushPendingHtmlEdit();
+    await markdownPages.flush();
+    await fileBrowser?.flushActiveView();
+    await flushExtensionPage();
+    if (document.querySelector('.workspace-tab.file-tab.active')) await fileBrowser?.refreshWorkspace();
+    await opQueue;
+    return true;
+  } catch (error) {
+    toast('Could not flush pending edits: ' + (error instanceof Error ? error.message : String(error)) + '. Git operation cancelled.', 'error');
+    return false;
+  }
+}
+installGitPanel({
+  mount: el('gitPanel'),
+  section: document.querySelector<HTMLElement>('[data-sidebar-section="git"]'),
+  request: api,
+  toast,
+  confirm: message => confirmDialog(message),
+  openModal: html => openModal(html),
+  closeModal: () => closeModal(),
+  openViewTab: tab => { fileBrowser?.openViewTab(tab); },
+  openFile: (rootId, path) => fileBrowser ? fileBrowser.openFile(rootId, path) : Promise.reject(new Error('The workspace file browser is unavailable.')),
+  copyText: (text, message) => copyText(text, message),
+  flushBeforeWrite: () => flushBeforeGitWrite(),
+});
 void initialize();

@@ -49,6 +49,8 @@ import { handleHcanvasAgentProviderRoutes } from './agent/providerRoutes.js';
 import { HcanvasAgentStorage } from './agent/storage.js';
 import { createHcanvasAgentEngine, type HcanvasAgentEngine } from './agent/runtimeEngine.js';
 import { HcanvasAgentTaskService } from './agent/taskService.js';
+import { createHcGitRoutes } from './git/routes.js';
+import { HcGitError } from './git/errors.js';
 import type { ModelProvider } from '../providers-v2/index.js';
 export interface HcServerOptions {
   workspace: string;
@@ -317,6 +319,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   const jobs = new HcJobManager({ store, workspace: options.workspace });
   await jobs.start();
   const contentRoutes = await createContentRoutes({ store, files, content, json, readBody });
+  const gitRoutes = createHcGitRoutes({ workspace: options.workspace, json, readBody });
   const extensionHost = createExtensionHost({
     workspace: options.workspace,
     version: HCANVAS_VERSION,
@@ -1022,6 +1025,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         return;
       }
       if (handleHcanvasAuditRoutes({ pathname, req, url, res, audit, json })) return;
+      if (await gitRoutes(pathname, req, url, res)) return;
       if (await handleHcanvasAgentProviderRoutes(pathname, req, res, { json, readBody })) return;
       if (await handleHcanvasAgentRoutes(pathname, req, res, { store, service: agentTasks, engine: agentEngine, json, readBody })) return;
       if (pathname === '/api/masters' && req.method === 'GET') {
@@ -1183,6 +1187,15 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (await extensionHost.handle(req, res, url, pathname, req.method || 'GET', 'http://' + (req.headers.host || (host + ':' + boundPort)))) return;
       json(res, 404, { error: 'Not found: ' + pathname });
     } catch (error) {
+      if (error instanceof HcGitError) {
+        json(res, error.status, {
+          ok: false,
+          error: error.message,
+          code: error.code,
+          ...(error.hint ? { hint: error.hint } : {}),
+        });
+        return;
+      }
       if (error instanceof HcAgentRequestError) {
         json(res, error.status, { error: error.message, code: error.code, ...error.details });
         return;

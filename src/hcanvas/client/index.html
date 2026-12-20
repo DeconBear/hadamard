@@ -20,6 +20,7 @@
       <input id="docTitle" class="doc-title" aria-label="Document title" spellcheck="false" />
       <span id="docRevision" class="revision-pill">rev 0</span>
       <span id="saveStatus" class="save-status">Ready</span>
+      <button type="button" id="gitBranchChip" class="git-branch-chip hidden" title="Git branch" aria-label="Open Git" hidden></button>
       <div id="presenceBar" class="presence-bar hidden" aria-label="Live agents"></div>
     </div>
     <div class="top-actions">
@@ -77,6 +78,10 @@
         <div id="skillsGuideHost" class="skills-guide-host"></div>
         <div id="skillsList" class="skills-list"></div>
       </div>
+    </section>
+    <section class="side-section git-section" data-sidebar-section="git">
+      <div class="side-head"><span class="section-title">Git</span><span class="side-head-actions"><button id="gitRefreshBtn" class="icon-btn" title="Refresh Git status" aria-label="Refresh Git status">↻</button></span></div>
+      <div id="gitPanel" class="git-panel"></div>
     </section>
     </div>
     <div class="side-foot">

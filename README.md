@@ -52,6 +52,12 @@ On **Windows**, the Hcanvas desktop installer also provisions the bundled `hcanv
 
 ## Highlights
 
+### Git changes, branches and version diffs
+
+- A **Git** sidebar for any project inside a Git worktree: file-level stage/unstage, discard, ignore, commit/amend, branch create/switch/rename/delete, merge with conflict Continue/Abort, revert, and restore a file from an old commit.
+- A commit graph for local/remote branches and tags, first-parent commit diffs, arbitrary ref comparison, side-by-side diff toggle, and **Hcanvas-aware semantic diffs** for document JSON plus rendered Notebook previews.
+- fetch/pull/push use your system Git credentials and never force push. Hcanvas stores no tokens, never auto-commits, and exposes the same operations through `hcanvas git ...`.
+
 ### Pages that fit the work
 
 - **HTML pages** rendered in a sandbox, editable in place or in a source editor; SVG text labels use a compact floating editor.

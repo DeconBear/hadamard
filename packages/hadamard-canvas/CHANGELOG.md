@@ -1,5 +1,15 @@
 # Hcanvas Changelog
 
+## Unreleased — Git v1
+
+### Git sidebar and browser diffing
+
+- Add a seventh **Git** sidebar section and top-bar branch/dirty chip for projects inside a Git worktree; Initialize Git stays manual and creates no commit.
+- Add file-level staging, discard, commit/amend, ignore (file/directory/extension → root .gitignore), branch create/switch/rename/safe delete, merge via dialog, conflict Continue/Abort, revert, restore file to a version, and read-only remote hints.
+- Add a commit graph across local/remote branches and tags, arbitrary ref comparison (including WORKTREE), commit first-parent diffs, unified/side-by-side layout, Hcanvas document semantic diff with Raw JSON toggle, rendered `.hnb.md` previews, image before/after, and large-diff truncation with Load full.
+- Add fetch/pull/push through system Git credentials with upstream setup and non-fast-forward rejection; no force push, reset --hard, rebase or cherry-pick. Commit guide links existing repo guidance and recent commits; missing identity prompts and saves repo-local git config.
+- Add `hcanvas git` CLI/API surface and audit actions for Git operations.
+
 ## v0.1.30 - 2026-12-20
 
 ### Agent Skill and Skills guide

@@ -116,6 +116,8 @@ jobs:
         run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:refresh:e2e
       - name: Run empty workspace restart E2E
         run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:empty-workspace:e2e
+      - name: Run Git v1 E2E
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:git:e2e
       - name: Build packaged Hcanvas
         run: npm run build:hcanvas:package
       - name: Run installed-package Notebook E2E
