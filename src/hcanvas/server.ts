@@ -36,6 +36,7 @@ import { compactApplyResult } from './agentApply.js';
 import { createExtensionHost } from './extensionHost.js';
 import { HCANVAS_VERSION } from './version.js';
 import { scanHcanvasSkills } from './skillsCatalog.js';
+import { handleHcSkillFilesRoute } from './skillFiles.js';
 import { buildSkillsGuideDocument, buildSkillsGuidePayload, skillsGuideCoverage, skillsGuideSummary } from './skillsGuide.js';
 import { createHcanvasIntegrationRoutes } from './integrationRoutes.js';
 import { removePeerManifest, writePeerManifest } from '../integrations/peers.js';
@@ -593,6 +594,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         json(res, 200, { ok: true, ...context });
         return;
       }
+      if (await handleHcSkillFilesRoute(req, res, pathname, url, scanSkills)) return;
       if (pathname === '/api/skills' && req.method === 'GET') {
         const scan = await scanSkills();
         const guide = await ensureSkillsGuide(scan);

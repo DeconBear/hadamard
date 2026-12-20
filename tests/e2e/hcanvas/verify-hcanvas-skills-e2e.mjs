@@ -56,6 +56,15 @@ async function main() {
     '---\nname: manual-demo\ndescription: Manual demo skill for the Hcanvas Skills panel.\ndisable-model-invocation: true\nargument-hint: <topic>\n---\n\n# Manual demo\n');
   await writeFile(path.join(project, '.agents', 'skills', 'project-demo', 'SKILL.md'),
     '---\nname: project-demo\ndescription: Project demo skill for the Hcanvas Skills panel.\n---\n\n# Project demo\n');
+  await mkdir(path.join(home, '.agents', 'skills', 'auto-demo', 'references', 'deep'), { recursive: true });
+  await mkdir(path.join(home, '.agents', 'skills', 'auto-demo', 'scripts'), { recursive: true });
+  await mkdir(path.join(home, '.agents', 'skills', 'auto-demo', 'assets'), { recursive: true });
+  await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'references', 'guide.md'), '# Guide\n\nRead this reference.\n');
+  await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'references', 'deep', 'nested.json'), '{"deep-value": true}\n');
+  await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'scripts', 'run.sh'), '#!/bin/sh\necho demo\n');
+  await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', '.hidden-note.txt'), 'hidden note body\n');
+  await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'assets', 'pixel.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nWQAAAAASUVORK5CYII=', 'base64'));
+  await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'assets', 'blob.bin'), Buffer.from([0, 1, 2, 3, 255, 0, 9, 8]));
 
   const env = {
     ...process.env,
@@ -150,6 +159,50 @@ async function main() {
   assert('copied CLI returns the guide payload', result.payload.kind === 'hcanvas-skills-guide' && result.payload.document?.id === 'doc_skillsguide');
   assert('copied CLI tells the agent how to maintain', Array.isArray(result.payload.instructions) && result.payload.instructions.length >= 5 && result.payload.nextCommands?.dryRun?.includes('--dry-run'));
   assert('copied CLI includes scanned skills and coverage', result.payload.skills?.length === 3 && result.payload.coverage?.missing?.length === 0);
+
+  // Skill file browser: every skill can be entered, SKILL.md is the default and
+  // the full nested tree (hidden files, scripts, references, images, binaries) is readable.
+  await page.locator('[data-sidebar-target="skills"]').click();
+  await page.waitForSelector('#skillsPanel .skill-item', { state: 'visible' });
+  assert('every skill has a View files control', await page.locator('#skillsPanel .skill-item').count() === 3 && await page.locator('#skillsPanel [data-skill-open]').count() === 3);
+  const manualItem = page.locator('#skillsPanel .skill-item[data-skill-name="manual-demo"]');
+  assert('manual-demo is collapsed before opening files', !(await manualItem.evaluate(node => node.open)));
+  await page.locator('#skillsPanel [data-skill-open="global:manual-demo"]').click();
+  await page.waitForSelector('.skill-files-modal');
+  await page.waitForFunction(() => document.querySelector('#skillBrowserFilePath')?.textContent === 'SKILL.md');
+  await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('Manual demo'));
+  assert('View files opens the skill modal at SKILL.md', (await page.locator('#skillBrowserTitle').innerText()).includes('manual-demo'));
+  assert('View files does not toggle the skill details row', !(await manualItem.evaluate(node => node.open)));
+  await page.locator('.skill-files-modal [data-close]').first().click();
+  await page.waitForSelector('.skill-files-modal', { state: 'detached' });
+
+  const autoId = 'global:auto-demo';
+  const filesApi = await api('/api/skills/files?skill=' + encodeURIComponent(autoId));
+  assert('files API returns the whole nested tree', filesApi.status === 200 && filesApi.body.fileCount === 7 && filesApi.body.directoryCount === 4 && filesApi.body.entries.some(entry => entry.path === 'references/deep/nested.json') && filesApi.body.entries.some(entry => entry.path === '.hidden-note.txt') && filesApi.body.entries.some(entry => entry.path === 'assets/pixel.png') && filesApi.body.entries.some(entry => entry.kind === 'directory' && entry.path === 'references/deep'), 'files=' + filesApi.body.fileCount + ' dirs=' + filesApi.body.directoryCount);
+  await page.locator('[data-skill-open="' + autoId + '"]').click();
+  await page.waitForSelector('.skill-files-modal');
+  await page.waitForFunction(() => document.querySelector('#skillBrowserFilePath')?.textContent === 'SKILL.md');
+  await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('# Auto demo'));
+  assert('auto-demo SKILL.md opens in the read-only viewer', await page.locator('.skill-browser-text').count() === 1 && await page.locator('.skill-files-modal').getAttribute('data-skill-id') === autoId);
+  assert('the file tree lists nested, hidden and asset entries', await page.locator('.skill-browser-file').count() === 7 && await page.locator('.skill-browser-dir').count() === 4 && (await page.locator('#skillBrowserTree').innerText()).includes('.hidden-note.txt'));
+  await page.locator('[data-skill-file-path="references/deep/nested.json"]').click();
+  await page.waitForFunction(() => document.querySelector('#skillBrowserFilePath')?.textContent === 'references/deep/nested.json');
+  await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('"deep-value": true'));
+  assert('clicking a nested file shows its content', await page.locator('.skill-browser-file.active').getAttribute('data-skill-file-path') === 'references/deep/nested.json');
+  await page.locator('[data-skill-file-path=".hidden-note.txt"]').click();
+  await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('hidden note body'));
+  assert('hidden files are readable from the tree', await page.locator('#skillBrowserFilePath').innerText() === '.hidden-note.txt');
+  await page.locator('[data-skill-file-path="assets/pixel.png"]').click();
+  await page.waitForSelector('.skill-browser-image img');
+  const imageSrc = await page.locator('.skill-browser-image img').getAttribute('src');
+  assert('image files get an inline preview', Boolean(imageSrc) && imageSrc.startsWith('data:image/png;base64,'));
+  await page.screenshot({ path: path.join(root, 'plan', 'skills-file-browser-e2e.png') });
+  await page.locator('[data-skill-file-path="assets/blob.bin"]').click();
+  await page.waitForSelector('.skill-browser-binary');
+  assert('binary files show metadata instead of text', (await page.locator('.skill-browser-binary').innerText()).includes('application/octet-stream'));
+  await page.locator('.skill-files-modal [data-close]').first().click();
+  await page.waitForSelector('.skill-files-modal', { state: 'detached' });
+  assert('closing the file browser leaves the Skills list intact', await page.locator('#skillsPanel .skill-item').count() === 3);
 
   await page.locator('[data-sidebar-target="canvases"]').click();
   await page.locator('#docsList .doc-item').first().click();

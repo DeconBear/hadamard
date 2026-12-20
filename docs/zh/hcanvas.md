@@ -103,7 +103,7 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 
 ## Skills 面板与说明文档
 
-左侧边栏的 **技能** tab 目前只扫描两个目录：全局 `~/.agents/skills` 与当前项目的 `.agents/skills`。每个条目显示用途，以及它是 model-invoked（description 会进入技能目录，完整 `SKILL.md` 按需加载）还是仅手动触发（`disable-model-invocation: true`）；展开后可看使用说明、依赖、来源（未知时不写）和路径。
+左侧边栏的 **技能** tab 目前只扫描两个目录：全局 `~/.agents/skills` 与当前项目的 `.agents/skills`。每个条目显示用途，以及它是 model-invoked（description 会进入技能目录，完整 `SKILL.md` 按需加载）还是仅手动触发（`disable-model-invocation: true`）；展开后可看使用说明、依赖、来源（未知时不写）和路径。每个 skill 还有 **查看文件** 按钮，打开只读的整个 skill 目录浏览器：默认打开 `SKILL.md`，目录树包含所有子目录、隐藏文件、脚本、references 与 assets；文件按文本、图片预览或二进制元数据展示，过大的目录树与文本预览会显示截断提示。
 
 点击 **Skills 说明文档** 卡片，打开专属的 Notebook 格式说明文档。它与普通文档独立，不出现在文档列表中。Hcanvas 会生成初稿，覆盖所有已发现 skill 的用途、使用说明、示例、依赖和已知来源。该文档右上角的 Agent target 只有一个 **复制 Skills CLI** 按钮；复制出的 `hcanvas skills guide --workspace <工作区>` 会返回文档摘要、扫描覆盖率、当前 skill 元数据和维护说明，`hcanvas skills list` 可获取最新扫描。修改仍通过 `hcanvas read` / `hcanvas apply`（带 `--base-revision`）完成。
 

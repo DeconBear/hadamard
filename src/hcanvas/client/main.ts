@@ -3986,7 +3986,7 @@ installContentWorkspace({
   saveCurrentPage: page => openSaveMasterModal(page),
   genId,
 });
-installSkillsPanel({ request: api, openDoc: (docId, pageId) => openDoc(docId, pageId), toast });
+installSkillsPanel({ request: api, openDoc: (docId, pageId) => openDoc(docId, pageId), openModal: html => openModal(html), toast });
 
 /** Flush pending Hcanvas editors and queued document writes before a Git mutation; abort on failure. */
 async function flushBeforeGitWrite(): Promise<boolean> {

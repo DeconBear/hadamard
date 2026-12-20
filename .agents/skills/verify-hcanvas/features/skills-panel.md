@@ -2,8 +2,9 @@
 
 The Skills sidebar scans the global and project skill roots, shows each skill's
 description and invocation mode, and opens a dedicated Skills guide document
-with a copyable maintenance CLI. It is a read/inspection surface: a verification
-run must not install, edit or delete the user's skills.
+with a copyable maintenance CLI. Each skill can also be opened into a read-only
+file browser for its whole directory. It is a read/inspection surface: a
+verification run must not install, edit or delete the user's skills.
 
 ## Sub-features
 
@@ -13,6 +14,9 @@ run must not install, edit or delete the user's skills.
 - `skills-list` groups skills by root, shows name/description and a badge for
   automatic vs manual-only invocation; expanding a `.skill-item` shows usage,
   dependencies and path.
+- `skills-files` opens a read-only browser for one skill: the full directory
+  tree (nested folders, hidden files, scripts, references, assets), SKILL.md
+  selected by default, text source, inline image previews and binary metadata.
 - `skills-guide` opens the dedicated Notebook-format guide from
   `[data-skill-open-guide]`; the guide is not listed in Documents and has its own
   Agent CLI section with exactly one copy button, `#copySkillsGuideCliBtn`.
@@ -27,6 +31,9 @@ run must not install, edit or delete the user's skills.
 - Click **Skills** (`[data-sidebar-target="skills"]`) in the left workspace
   navigator (the section before Git); the panel is `#skillsPanel`.
 - Expand a `#skillsPanel .skill-item` with its `summary` to read details.
+- Click a skill's **View files** button (`[data-skill-open="<scope>:<name>"]`) to
+  open `.skill-files-modal`; use the tree (`#skillBrowserTree`) to open any file
+  under that skill directory, starting with `SKILL.md`.
 - Click the guide card `[data-skill-open-guide]` to open the Skills guide; read
   the guide in `.notebook-host` and copy the CLI from `#copySkillsGuideCliBtn`.
 - In a terminal: `node bin/hcanvas.js skills list --workspace <dir>` and
@@ -65,6 +72,30 @@ Preconditions:
   item text gains usage/dependencies/path. Assert on the expanded item, not a
   hovering tooltip. In the canonical E2E the labels are Chinese because it posts
   `{language:"zh"}` to `/api/settings/language`.
+- **View files (every skill).** Assert every `.skill-item` has a
+  `[data-skill-open]` control (count equals the 3 skills in the canonical E2E).
+  With `manual-demo` collapsed, click `[data-skill-open="global:manual-demo"]`;
+  `.skill-files-modal` opens, `#skillBrowserFilePath` becomes `SKILL.md`,
+  `#skillBrowserContent` contains the manual skill text, and the details row is
+  still collapsed. Close via `.skill-files-modal [data-close]` and wait for the
+  modal to detach.
+- **Whole tree.** The canonical fixture seeds `auto-demo` with 7 files and 4
+  directories, including `references/deep/nested.json`, `.hidden-note.txt`,
+  `scripts/run.sh`, `assets/pixel.png` and `assets/blob.bin`. Assert the API
+  `GET /api/skills/files?skill=global%3Aauto-demo` returns `fileCount: 7`,
+  `directoryCount: 4` and the nested entries; in the modal assert
+  `.skill-browser-file` count 7 and `.skill-browser-dir` count 4. Click
+  `[data-skill-file-path="references/deep/nested.json"]` and wait for
+  `#skillBrowserFilePath` plus its `"deep-value"` content; click
+  `.hidden-note.txt` and assert its text. Click `assets/pixel.png` and assert
+  `.skill-browser-image img[src^="data:image/png;base64,"]`; click
+  `assets/blob.bin` and assert `.skill-browser-binary` shows
+  `application/octet-stream` instead of text. Close and confirm the three skill
+  rows remain. Full coverage: `npm run test:hcanvas:skills:e2e`.
+- **Skill file APIs.** `GET /api/skills/file?skill=<id>&path=<relative>` returns
+  `kind: text|image|binary`; path traversal, absolute paths, symlinks and
+  directory reads are rejected with 400, unknown skills with 404. This is
+  read-only; do not add skill editing through these routes.
 - **Open the guide.** Record `#docsList .doc-item` count before opening; click
   `[data-skill-open-guide]`; wait for `.notebook-host` and
   `#copySkillsGuideCliBtn`. The guide text includes all seeded skill names,
@@ -101,6 +132,14 @@ Preconditions:
 - Skill counts depend on `~/.agents/skills` and the project's `.agents/skills`.
   Only the canonical E2E (which overrides `HOME`/`USERPROFILE`) can assert
   exactly 3; the helper-seeded run sees the machine's real global skills.
+- `View files` sits inside the `summary`; the panel handler calls
+  `preventDefault`/`stopPropagation` so the details row does not toggle. Assert
+  the collapsed state after closing the modal; do not replace the button with a
+  bare summary click.
+- The tree is capped (3000 entries reported with a truncation notice), text
+  previews cap at 1 MiB and images at 4 MiB. Binary files intentionally show
+  metadata, not text; symlinks are listed but never followed. These are expected
+  states, not missing content.
 - The guide is a special Notebook document with id `doc_skillsguide`. It is
   intentionally absent from the Documents list; check `#docsList .doc-item`
   count before/after opening rather than expecting it there.

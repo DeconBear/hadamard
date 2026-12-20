@@ -62,7 +62,7 @@ The Windows Hcanvas desktop installer also provisions the same bundled `hcanvas`
 
 ## Skills panel and the Skills guide
 
-The **Skills** tab lists installed skills from global `~/.agents/skills` and the current project's `.agents/skills` only. Open the dedicated Notebook-format **Skills guide** to maintain each skill's purpose, trigger mode (model-invoked or manual-only), usage example, dependencies and known source. Its Inspector exposes one **Copy Skills CLI** command: `hcanvas skills guide --workspace <workspace>` returns the guide summary, coverage, current skill metadata and maintenance instructions. `hcanvas skills list` returns a fresh scan.
+The **Skills** tab lists installed skills from global `~/.agents/skills` and the current project's `.agents/skills` only. Open the dedicated Notebook-format **Skills guide** to maintain each skill's purpose, trigger mode (model-invoked or manual-only), usage example, dependencies and known source. Its Inspector exposes one **Copy Skills CLI** command: `hcanvas skills guide --workspace <workspace>` returns the guide summary, coverage, current skill metadata and maintenance instructions. `hcanvas skills list` returns a fresh scan. Each skill also has a **View files** browser for its SKILL.md and the complete directory tree — nested folders, hidden files, scripts, references and assets — with text, image preview and binary metadata views.
 
 ## Git changes, branches and version diffs
 

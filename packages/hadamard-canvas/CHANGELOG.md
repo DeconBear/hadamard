@@ -1,5 +1,10 @@
 # Hcanvas Changelog
 
+## Unreleased — Skill file browser
+
+- Each skill in the Skills panel now has a **View files** entry. It opens a read-only browser for the whole skill directory: SKILL.md by default, a full tree with nested folders/hidden files/scripts/references/assets, text views, inline image previews and binary metadata, with capped-tree and large-text notices.
+- Add `GET /api/skills/files` and `GET /api/skills/file` for listing and reading skill files with traversal and symlink protection.
+
 ## Unreleased — Git v1
 
 ### Git sidebar and browser diffing

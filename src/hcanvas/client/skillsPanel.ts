@@ -1,6 +1,7 @@
 import type { HcanvasSkillInfo, HcanvasSkillsScan } from '../skillsCatalog.js';
 import { HCANVAS_SKILLS_SECTION_ID } from '../skillsShared.js';
 import { translatePhrase } from './i18n.js';
+import { openSkillFilesDialog } from './skillFilesDialog.js';
 import { esc } from './utils.js';
 
 export interface SkillsPanelPayload {
@@ -29,6 +30,7 @@ export interface SkillsPanelPayload {
 export interface SkillsPanelDeps {
   request: <T>(pathname: string, init?: RequestInit) => Promise<T>;
   openDoc: (docId: string, pageId?: string) => Promise<void>;
+  openModal: (html: string) => void;
   toast: (message: string, kind?: 'info' | 'success' | 'error') => void;
 }
 
@@ -101,7 +103,8 @@ function skillItemHtml(skill: HcanvasSkillInfo, duplicate: boolean): string {
     '<summary class="skill-item-summary">' +
       '<span class="skill-item-top"><span class="skill-item-name">' + esc(skill.name) + '</span>' +
       (duplicate ? '<span class="skill-duplicate">' + esc(translatePhrase('Duplicate in both global and project scopes')) + '</span>' : '') +
-      '<span class="skill-badge ' + esc(skill.invocation) + '">' + esc(invocationBadge(skill)) + '</span></span>' +
+      '<span class="skill-badge ' + esc(skill.invocation) + '">' + esc(invocationBadge(skill)) + '</span>' +
+      '<button type="button" class="skill-open-files" data-skill-open="' + esc(skill.id) + '" title="' + esc(translatePhrase('View files')) + '" aria-label="' + esc(translatePhrase('View files') + ': ' + skill.name) + '">' + esc(translatePhrase('View files')) + '</button></span>' +
       (skill.description ? '<span class="skill-item-desc">' + esc(shortText(skill.description)) + '</span>' : '') +
     '</summary>' +
     '<dl class="skill-facts">' + skillDetailHtml(skill, duplicate) + '</dl>' +
@@ -122,6 +125,11 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
       if (!data) await refresh();
       if (!data) return;
       try { await deps.openDoc(data.document.id, data.document.pageId); }
+      catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
+    };
+
+    const openSkillFiles = async (skill: HcanvasSkillInfo): Promise<void> => {
+      try { await openSkillFilesDialog({ request: deps.request, openModal: deps.openModal, toast: deps.toast }, skill); }
       catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
     };
 
@@ -187,6 +195,14 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
 
     panel.addEventListener('click', event => {
       const target = event.target as HTMLElement | null;
+      const trigger = target?.closest<HTMLElement>('[data-skill-open]');
+      if (trigger) {
+        event.preventDefault();
+        event.stopPropagation();
+        const skill = data?.skills.find(item => item.id === trigger.dataset.skillOpen);
+        if (skill) void openSkillFiles(skill);
+        return;
+      }
       if (target?.closest('[data-skill-open-guide]')) { event.preventDefault(); void openGuide(); }
     });
     document.getElementById('refreshSkillsBtn')?.addEventListener('click', () => { void refresh(); });
