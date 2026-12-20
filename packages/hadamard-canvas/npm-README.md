@@ -52,6 +52,14 @@ hcanvas skill install     # writes ~/.agents/skills/hcanvas/SKILL.md
 
 Agents that scan `.agents/skills` discover it automatically. Use `--project <dir>` for a project-level copy, or `--dest <dir>` for another skills root.
 
+### Desktop-bundled CLI (Windows)
+
+The Windows Hcanvas desktop installer also provisions the same bundled `hcanvas` CLI (using Electron's built-in Node) and syncs the Hcanvas Agent Skill to `~/.agents/skills/hcanvas`, updating both with Hcanvas updates. The desktop-bundled CLI takes priority over an npm-installed CLI and shows a one-time notice on the first switch. On macOS/Linux and for headless/CI use, npm remains the CLI channel; both ship the same CLI code and version.
+
+### CLI without the desktop app
+
+`hcanvas serve --workspace <dir> --port 4319` starts a local server and prints a browser URL plus token; document commands work against it without Electron. `workspace init`, `skill install`, `doctor`, `guide`, `schema`, `extension ...`, `template list`, `audit local` and `--version` also work offline. `hcanvas desktop` is the only command that needs Electron (the optional dependency).
+
 ## Skills panel and the Skills guide
 
 The **Skills** tab lists installed skills from global `~/.agents/skills` and the current project's `.agents/skills` only. Open the dedicated Notebook-format **Skills guide** to maintain each skill's purpose, trigger mode (model-invoked or manual-only), usage example, dependencies and known source. Its Inspector exposes one **Copy Skills CLI** command: `hcanvas skills guide --workspace <workspace>` returns the guide summary, coverage, current skill metadata and maintenance instructions. `hcanvas skills list` returns a fresh scan.

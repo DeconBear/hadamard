@@ -22,6 +22,7 @@ import { listProjects, registerProject, removeProject, touchProject } from './pr
 import { deleteRegisteredProject } from './projectDeletion.js';
 import { readLivePeer } from '../integrations/peers.js';
 import { detectHadamardWindows, HADAMARD_WINDOWS_APP } from '../integrations/windowsApps.js';
+import { desktopCliNoticeCopy, markDesktopCliNoticeSeen, provisionDesktopCli, unprovisionDesktopCli, type DesktopCliProvisionResult } from './desktopCli.js';
 
 async function agentTestOptions(): Promise<{ agentProvider?: import('../providers-v2/index.js').ModelProvider; agentProviderModel?: string }> {
   if (process.env.HCANVAS_AGENT_FAKE !== '1') return {};
@@ -58,9 +59,13 @@ interface ProjectWindow {
 
 app.setName('Hadamard Canvas');
 app.setAppUserModelId('com.hadamard.canvas');
+const cliProvisionOnly = process.argv.includes('--provision-cli');
+const cliUnprovisionOnly = process.argv.includes('--unprovision-cli');
+// Portable builds re-extract to a temp dir on every launch; they must not write permanent PATH shims.
+const desktopCliPortableRuntime = Boolean(process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR);
 const assetDir = path.resolve(here, '..', '..', '..', 'assets');
 const appIcon = process.platform === 'win32' ? path.join(assetDir, 'hcanvas-icon.ico') : path.join(assetDir, 'hcanvas-icon.png');
-const gotLock = app.requestSingleInstanceLock();
+const gotLock = cliProvisionOnly || cliUnprovisionOnly ? true : app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
@@ -89,6 +94,20 @@ const focusedWindow = (): ElectronBrowserWindow | null => {
   });
   const getUpdater = (): HcUpdaterLike | null => { try { return (requireElectron('electron-updater') as { autoUpdater: HcUpdaterLike }).autoUpdater; } catch { return null; } };
   installDesktopUpdates({ app, ipcMain, shell, version: HCANVAS_VERSION, getUpdater, getWindows: () => [...projectWindows.values()].map(entry => entry.window), readSettings: readHcanvasSettingsSync });
+  const desktopCliOptions = () => ({ appPath: app.getAppPath(), executablePath: process.execPath, version: HCANVAS_VERSION });
+  const showDesktopCliSwitchNotice = async (result: DesktopCliProvisionResult): Promise<void> => {
+    if (!result.noticePending || !result.notice || result.pathWarning) return;
+    const language = readHcanvasSettingsSync().language === 'zh' ? 'zh' : 'en';
+    const copy = desktopCliNoticeCopy(language, result.notice);
+    const options = { type: 'info' as const, title: copy.title, message: copy.message, detail: copy.detail, buttons: [copy.button], noLink: true };
+    try {
+      const parent = focusedWindow();
+      if (parent && !parent.isDestroyed()) await dialog.showMessageBox(parent, options);
+      else await dialog.showMessageBox(options);
+    } finally {
+      await markDesktopCliNoticeSeen({}).catch(() => undefined);
+    }
+  };
 
   const openProjectWindow = async (projectPath: string, port = 0): Promise<ProjectWindow> => {
     const project = path.resolve(projectPath);
@@ -331,10 +350,36 @@ const focusedWindow = (): ElectronBrowserWindow | null => {
   });
 
   app.whenReady().then(async () => {
+    if (cliProvisionOnly || cliUnprovisionOnly) {
+      let exitCode = 1;
+      try {
+        if (cliProvisionOnly) {
+          const result = await provisionDesktopCli(desktopCliOptions());
+          if (result.error) console.error('Hcanvas CLI provisioning failed: ' + result.error);
+          if (result.pathWarning) console.error('Hcanvas CLI PATH provisioning warning: ' + result.pathWarning);
+          if (result.skillWarning) console.error('Hcanvas skill provisioning warning: ' + result.skillWarning);
+          exitCode = result.ok ? 0 : 1;
+        } else {
+          const result = await unprovisionDesktopCli(desktopCliOptions());
+          if (result.pathWarning) console.error('Hcanvas CLI PATH cleanup warning: ' + result.pathWarning);
+          exitCode = result.ok ? 0 : 1;
+        }
+      } catch (error) {
+        console.error('Hcanvas CLI maintenance failed: ' + (error instanceof Error ? error.stack || error.message : String(error)));
+      }
+      app.exit(exitCode);
+      return;
+    }
     Menu.setApplicationMenu(null);
     try {
+      let desktopCli: DesktopCliProvisionResult | null = null;
+      if (app.isPackaged && process.platform === 'win32' && !desktopCliPortableRuntime) {
+        try { desktopCli = await provisionDesktopCli(desktopCliOptions()); }
+        catch (error) { console.error('Hcanvas CLI provisioning failed: ' + (error instanceof Error ? error.stack || error.message : String(error))); }
+      }
       if (initialProject) await openProjectWindow(initialProject, Number.isFinite(requestedPort) ? requestedPort : 4319);
       else await openHomeWindow(openProjectHubOnStart, Number.isFinite(requestedPort) ? requestedPort : 4319);
+      if (desktopCli) await showDesktopCliSwitchNotice(desktopCli);
     } catch (error) {
       dialog.showErrorBox('Hadamard Canvas', error instanceof Error ? error.stack ?? error.message : String(error));
       app.quit();

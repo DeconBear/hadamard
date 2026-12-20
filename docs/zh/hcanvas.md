@@ -40,7 +40,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 - **macOS：**x64 与 arm64 的 `Hadamard-Canvas-*.dmg` 或 `.zip`
 - **Linux：**x64 的 `Hadamard-Canvas-*.AppImage` 或 `Hadamard-Canvas-*.deb`
 
-桌面安装包只包含 Electron 应用。如果需要终端或 Agent 命令，请另外安装 CLI。
+在 **Windows** 上，桌面安装包也会部署内置的 `hcanvas` CLI 与 Hcanvas Agent Skill（加入用户 PATH；桌面内置 CLI 优先于 npm 安装的 CLI，首次切换会显示一次性提示）。macOS/Linux 以及 headless/CI 场景请使用下方的 npm CLI。
 
 ### CLI 与 Agent 命令
 
@@ -49,11 +49,13 @@ npm install -g hadamard-canvas
 hcanvas desktop --workspace ~/.hcanvas
 ~~~
 
-要求 Node.js 22.13+ 或 Node.js 24。交互界面统一运行在 Electron 桌面窗口：
+npm CLI 要求 Node.js 22.13+ 或 Node.js 24。交互界面统一运行在 Electron 桌面窗口：
 
 ~~~bash
 hcanvas desktop --workspace ~/.hcanvas  # Electron 桌面窗口
 ~~~
+
+没有桌面应用时，`hcanvas serve --workspace <目录> --port 4319` 会启动本地服务并输出浏览器 URL；`workspace init`、`skill install`、`doctor`、`schema`、`extension`、`template list` 与 `--version` 也可离线使用。
 
 ## 10 分钟上手
 
@@ -90,7 +92,7 @@ hcanvas skill install     # 写入 ~/.agents/skills/hcanvas/SKILL.md
 
 Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**预览** 会展示页面/Notebook 单元修改前后的内容，反馈会附在提案上供 Agent 读取（`hcanvas proposal list`、`hcanvas proposal feedback`）。用 **注释** 面板留下全文或页面级注释；未解决注释会进入 `hcanvas context`，也可通过 `hcanvas annotations` 管理。
 
-<div class="hc-note"><strong>用 Agent 安装？</strong>让它阅读 README 的 <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> 部分。桌面版和 CLI 是分开安装的：桌面安装包提供 GUI，<code>npm install -g hadamard-canvas</code> 提供 CLI 和桌面启动器。</div>
+<div class="hc-note"><strong>用 Agent 安装？</strong>让它阅读 README 的 <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> 部分。Windows 桌面安装包也会自动部署内置 CLI 与 Hcanvas Agent Skill；macOS/Linux 及 headless 场景用 <code>npm install -g hadamard-canvas</code> 提供 CLI。</div>
 
 ## Skills 面板与说明文档
 

@@ -40,7 +40,7 @@ Download the installer for your platform from [GitHub Releases](https://github.c
 - **macOS:** `Hadamard-Canvas-*.dmg` or `.zip` for x64 and arm64
 - **Linux:** `Hadamard-Canvas-*.AppImage` or `Hadamard-Canvas-*.deb` for x64
 
-The desktop installers include the Electron app only. Install the CLI separately when you want terminal or agent commands.
+On **Windows**, the desktop installer also provisions the bundled `hcanvas` CLI and the Hcanvas Agent Skill (added to your user PATH; the desktop CLI takes priority over an npm-installed one and shows a one-time notice on first switch). On macOS and Linux, and for headless/CI use, install the npm CLI below.
 
 ### CLI and agent commands
 
@@ -49,11 +49,13 @@ npm install -g hadamard-canvas
 hcanvas desktop --workspace ~/.hcanvas
 ~~~
 
-Node.js 22.13+ or Node.js 24 is required. The interactive UI runs in the Electron desktop window:
+Node.js 22.13+ or Node.js 24 is required for the npm CLI. The interactive UI runs in the Electron desktop window:
 
 ~~~bash
 hcanvas desktop --workspace ~/.hcanvas  # Electron desktop window
 ~~~
+
+Without the desktop app, `hcanvas serve --workspace <dir> --port 4319` starts the local server and prints a browser URL; `workspace init`, `skill install`, `doctor`, `schema`, `extension`, `template list` and `--version` also work offline.
 
 ## First 10 minutes
 
@@ -90,7 +92,7 @@ Need a stable target? Open the page Inspector and copy the **document CLI comman
 
 Agent proposals are reviewed in **Proposals**: each card summarizes the operations, **Preview** shows before/after page and Notebook-cell changes, and feedback stays attached to the proposal for the agent to read (`hcanvas proposal list`, `hcanvas proposal feedback`). Use **Notes** to leave whole-document or page-scoped annotations for the agent; open annotations are included in `hcanvas context` and can be managed with `hcanvas annotations`.
 
-<div class="hc-note"><strong>Installing with an agent?</strong> Point it at the <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> section in the README. The desktop and CLI are separate installs: the desktop installer provides the GUI, while <code>npm install -g hadamard-canvas</code> provides the CLI and launcher.</div>
+<div class="hc-note"><strong>Installing with an agent?</strong> Point it at the <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> section in the README. On Windows the desktop installer also provisions the bundled CLI and the Hcanvas Agent Skill automatically; on macOS/Linux and for headless use, <code>npm install -g hadamard-canvas</code> provides the CLI.</div>
 
 ## Skills panel and the Skills guide
 

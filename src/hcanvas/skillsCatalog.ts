@@ -335,6 +335,12 @@ function lockSourceForName(context: SourceFileContext, name: string, scope: Hcan
 }
 
 async function metaSourceForSkill(skillDir: string, scope: HcanvasSkillScope): Promise<HcanvasSkillSourceInfo | undefined> {
+  const hcanvas = await readJsonRecord(path.join(skillDir, '_hcanvas_meta.json'));
+  if (hcanvas && hcanvas.managedBy === 'hcanvas-desktop') {
+    const version = typeof hcanvas.version === 'string' ? hcanvas.version : undefined;
+    const installedAt = isoDate(hcanvas.installedAt);
+    return { label: 'Hcanvas desktop', sourceType: 'bundled', ...(version ? { version } : {}), ...(installedAt ? { installedAt } : {}) };
+  }
   const skillhub = await readJsonRecord(path.join(skillDir, '_skillhub_meta.json'));
   const user = await readJsonRecord(path.join(skillDir, '_user_meta.json'));
   const meta = await readJsonRecord(path.join(skillDir, '_meta.json'));

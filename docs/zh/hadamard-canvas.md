@@ -16,7 +16,7 @@ Hadamard Canvas 是独立于桌面 GUI（`hadamard-gui`）的 AI-native 画布�
 npm install -g hadamard-canvas
 ```
 
-桌面版下载可从 [GitHub Releases](https://github.com/DeconBear/hadamard/releases) 获取：Windows（安装包/便携版）、macOS（DMG/ZIP，x64 与 arm64）、Linux（AppImage/DEB，x64）。桌面安装包只包含 Electron 应用，不会把 `hcanvas` / `hadamard-canvas` CLI 加入 PATH；如需 CLI 或 Agent 命令，请另外安装 npm 包。
+桌面版下载可从 [GitHub Releases](https://github.com/DeconBear/hadamard/releases) 获取：Windows（安装包/便携版）、macOS（DMG/ZIP，x64 与 arm64）、Linux（AppImage/DEB，x64）。Windows 桌面安装包也会部署内置的 `hcanvas` CLI 与 Hcanvas Agent Skill，并随桌面端更新；桌面内置 CLI 优先于 npm 安装的 CLI，首次切换会给出一次性提示。macOS/Linux 以及 headless/CI 场景请使用 npm 包作为 CLI 渠道。
 
 ## 独立桌面应用
 

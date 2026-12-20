@@ -22,6 +22,7 @@ import { discoverExtensions, findExtension, installExtension, setExtensionEnable
 import { installLocalTarballExtension, installNpmExtension } from './extensions/npmInstaller.js';
 import { runHcanvasAgentCommand } from './agent/cliCommands.js';
 import { HcanvasCliJournal } from './audit/cliJournal.js';
+import { HCANVAS_VERSION } from './version.js';
 import { installHcanvasAgentSkill } from './agentSkill.js';
 import { runHcanvasAuditCommand, runHcanvasAuditLocal } from './audit/cliCommands.js';
 
@@ -45,7 +46,9 @@ function usage(): string {
     'hcanvas — Hadamard Canvas CLI (AI-native, JSON-first)',
     '',
     'Usage:',
+    '  hcanvas --version',
     '  hcanvas desktop [--project <dir> | --workspace <dir>] [--port <n>]   # standalone Electron window',
+    '  hcanvas serve [--workspace <dir> | --project <dir>] [--port <n>] [--host <host>]   # local server + browser UI (no desktop app)',
     '  hcanvas workspace init [projectDir]',
     '  hcanvas workspace info [projectDir]',
     '  hcanvas projects list',
@@ -367,10 +370,13 @@ function launchDesktop(args: ParsedArgs): void {
   ].find(candidate => existsSync(candidate));
   if (!electronMain) throw new Error('Desktop entry is not built. Run: npm run build');
   const require = createRequire(import.meta.url);
-  let electronPath: string;
+  let electronPath: string | undefined;
   try {
-    electronPath = require('electron') as string;
-  } catch {
+    const resolved = require('electron') as unknown;
+    if (typeof resolved === 'string' && resolved) electronPath = resolved;
+  } catch { /* a bundled desktop CLI runs on Electron's built-in Node below */ }
+  if (!electronPath && process.versions.electron && process.execPath) electronPath = process.execPath;
+  if (!electronPath) {
     throw new Error('Electron is not installed. Install the Hadamard Canvas desktop app or run hcanvas desktop from a desktop package.');
   }
   const childArgs = [electronMain];
@@ -603,6 +609,10 @@ function skillCommand(args: ParsedArgs, pretty: boolean): void {
 
 async function dispatch(args: ParsedArgs): Promise<void> {
   activeCliActor = flagString(args, 'actor') || process.env.HCANVAS_ACTOR || 'cli';
+  if (flagBool(args, 'version') || args.positionals[0] === 'version') {
+    process.stdout.write(HCANVAS_VERSION + '\n');
+    return;
+  }
   if (flagBool(args, 'help') || flagBool(args, 'h') || args.positionals.length === 0) {
     process.stdout.write(usage() + '\n');
     return;

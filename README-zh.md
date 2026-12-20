@@ -48,7 +48,7 @@ Hcanvas skill 说明了 CLI 的基本约定：先运行 `hcanvas context --json`
 
 Page Inspector 还会显示 **Canvas ID** 和 **Page ID** 及复制按钮；右键页面也可以复制。需要让 Agent 修改某个画布或页面时，把这些 ID 发给它。
 
-[GitHub Releases](https://github.com/DeconBear/hadamard/releases) 里的桌面安装包只包含 GUI；需要 CLI 时请单独执行上面的 npm 安装命令。
+在 **Windows** 上，Hcanvas 桌面安装包也会自动部署内置的 `hcanvas` CLI 与 Hcanvas Agent Skill。桌面内置 CLI 优先于 npm 安装的 CLI，首次切换时会显示一次性提示。上面的 npm 安装路径仍然是 headless/CI 以及 macOS/Linux 的推荐方式；两条渠道发布同一份 CLI 代码和相同版本。
 
 ## 主要能力
 
@@ -100,7 +100,9 @@ Page Inspector 还会显示 **Canvas ID** 和 **Page ID** 及复制按钮；右�
 - **macOS：**Hadamard-Canvas-*.dmg 或 Hadamard-Canvas-*.zip（x64 与 arm64）
 - **Linux：**Hadamard-Canvas-*.AppImage 或 Hadamard-Canvas-*.deb（x64）
 
-桌面安装包只包含 Electron 应用，**不会**把 `hcanvas` / `hadamard-canvas` 加入 PATH。如果你需要 CLI 和 Agent 命令，仍需单独安装 npm 包（见下一节）。
+在 **Windows** 上，Setup 安装包也会安装并更新内置的 `hcanvas` CLI 与 Hcanvas Agent Skill：把一个 wrapper 目录前置到用户 PATH，同步 `~/.agents/skills/hcanvas`，并在每次 Hcanvas 更新（包括自动更新）时刷新两者。如果已有 npm 安装的 `hcanvas`，桌面内置 CLI 优先，首次切换会显示一次性提示。卸载会移除 wrapper/PATH 项，已同步的 skill 保留。便携版 `.exe` 保持自包含，不会修改 PATH。
+
+macOS 和 Linux 的桌面安装包目前仍只包含 Electron 应用；请使用 npm CLI。
 
 ### npm
 
@@ -122,6 +124,15 @@ npx hadamard-canvas desktop --workspace C:\Users\<you>\hcanvas
 ~~~bash
 hcanvas desktop --workspace <目录>   # Electron 桌面窗口
 ~~~
+
+### 没有桌面应用时使用 npm CLI
+
+npm CLI 不依赖 Hcanvas 桌面应用也能工作：
+
+- `hcanvas serve --workspace <目录> --port 4319` 启动本地 Hcanvas 服务并输出浏览器 URL 与 token；可在浏览器打开该 URL 使用界面，其余 CLI 命令也可操作该服务。
+- `hcanvas workspace init`、`hcanvas skill install`、`hcanvas doctor`、`hcanvas guide`、`hcanvas schema`、`hcanvas extension ...`、`hcanvas projects list`、`hcanvas template list`、`hcanvas audit local`、`hcanvas --version` 不需要运行中的服务。
+- 文档命令（`read`、`apply`、`propose`、`compose`、`export`、`skills` 等）需要运行中的 `hcanvas serve` 或其他 Hcanvas 服务；可用 `--url <url> --token <token>` 连接已有服务。
+- 只有 `hcanvas desktop` 需要 Electron（npm 包的 optional 依赖）。
 
 ### 从源码运行
 

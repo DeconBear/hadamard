@@ -48,7 +48,7 @@ The Hcanvas skill teaches the CLI contract: start from `hcanvas context --json`,
 
 The Page Inspector also exposes **Canvas ID** and **Page ID** with copy buttons; right-click a page for copy actions. Give those IDs to your agent when it should target a specific canvas or page.
 
-Desktop installers from [GitHub Releases](https://github.com/DeconBear/hadamard/releases) include the GUI only; install the CLI separately with the npm command above when needed.
+On **Windows**, the Hcanvas desktop installer also provisions the bundled `hcanvas` CLI and the Hcanvas Agent Skill automatically. The desktop-bundled CLI takes priority over an npm-installed CLI and shows a one-time notice on the first switch. The npm path above remains recommended for headless/CI use and for macOS/Linux. Both channels ship the same CLI code and version.
 
 ## Highlights
 
@@ -100,7 +100,9 @@ Download the standalone Hcanvas build from [GitHub Releases](https://github.com/
 - **macOS:** Hadamard-Canvas-*.dmg or Hadamard-Canvas-*.zip (x64 and arm64)
 - **Linux:** Hadamard-Canvas-*.AppImage or Hadamard-Canvas-*.deb (x64)
 
-The desktop installers include the Electron app only. They do **not** add `hcanvas` / `hadamard-canvas` to your PATH. If you want the CLI and agent-facing commands, install the npm package separately (next section).
+On **Windows**, the Setup installer also installs and updates the bundled `hcanvas` CLI and the Hcanvas Agent Skill. It prepends a wrapper directory to your user PATH, syncs `~/.agents/skills/hcanvas`, and refreshes both on every Hcanvas update, including auto-updates. If an npm-installed `hcanvas` already exists, the desktop-bundled CLI takes priority; the first switch shows a one-time notice. Uninstalling removes the wrapper/PATH entry and leaves the skill in place. The portable `.exe` remains self-contained and does not modify PATH.
+
+On macOS and Linux the desktop installers currently include the Electron app only; use the npm CLI there.
 
 ### npm
 
@@ -118,6 +120,15 @@ npx hadamard-canvas desktop --workspace C:\Users\<you>\hcanvas
 ~~~
 
 The `hadamard-canvas` package exposes the `hadamard-canvas`, `hcanvas` and `hcanvas-desktop` CLI entries. The supported interactive UI is the Electron desktop window; `hcanvas desktop` starts its local service and window.
+
+### CLI without the desktop app
+
+The npm CLI also works without installing the Hcanvas desktop app:
+
+- `hcanvas serve --workspace <dir> --port 4319` starts the local Hcanvas server and prints a browser URL plus token; open the URL for the browser UI, and use the rest of the CLI against that server.
+- `hcanvas workspace init`, `hcanvas skill install`, `hcanvas doctor`, `hcanvas guide`, `hcanvas schema`, `hcanvas extension ...`, `hcanvas projects list`, `hcanvas template list`, `hcanvas audit local` and `hcanvas --version` work without a running service.
+- Document commands (`read`, `apply`, `propose`, `compose`, `export`, `skills`, ...) need a running `hcanvas serve` or another local/remote Hcanvas server; pass `--url <url> --token <token>` to target an existing server.
+- `hcanvas desktop` is the only command that needs Electron (the npm package's optional dependency).
 
 ### From source
 

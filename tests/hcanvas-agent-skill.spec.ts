@@ -97,4 +97,15 @@ describe('Hcanvas CLI agent skill', () => {
     expect(guide.stdout).toContain('Install the portable agent skill with "hcanvas skill install"');
     expect(guide.stdout).toContain('hcanvas schema scene|ops|layout');
   }, 120_000);
+
+  it('reports the shared Hcanvas version with --version and advertises serve', async () => {
+    const expected = (JSON.parse(await readFile(path.join(root, 'hcanvas.version.json'), 'utf8')) as { version: string }).version;
+    const version = await runCli(['--version']);
+    expect(version.code).toBe(0);
+    expect(version.stdout.trim()).toBe(expected);
+    const help = await runCli(['--help']);
+    expect(help.code).toBe(0);
+    expect(help.stdout).toContain('hcanvas --version');
+    expect(help.stdout).toContain('hcanvas serve [--workspace <dir> | --project <dir>]');
+  }, 120_000);
 });

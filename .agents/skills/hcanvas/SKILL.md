@@ -16,7 +16,9 @@ or `workspace.json` directly.
    document, page, selection, and revision.
 2. If there is no running service, run `hcanvas projects list`, choose the
    workspace, and start it with `hcanvas desktop --project <dir>` (or
-   `--workspace <dir>`). Ask before opening a window.
+   `--workspace <dir>`). Ask before opening a window. In a headless or
+   browser-only environment, start the local server instead with
+   `hcanvas serve --workspace <dir> --port 4319` and use the printed URL/token.
 3. If no document is active or the context is ambiguous, run `hcanvas docs list`
    and ask which document to use before any write.
 4. For the full command list run `hcanvas guide` (usage plus agent notes) or

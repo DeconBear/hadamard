@@ -13,6 +13,7 @@ extraMetadata:
   main: dist/src/hcanvas/electronMain.js
 files:
   - dist/**/*
+  - bin/**/*
   - assets/hcanvas-icon.png
   - assets/hcanvas-icon.ico
   - package.json
@@ -56,6 +57,7 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Hadamard Canvas
+  include: packaging/nsis/hcanvas-provision.nsh
   artifactName: Hadamard-Canvas-Setup-${version}.${ext}
 
 linux:
