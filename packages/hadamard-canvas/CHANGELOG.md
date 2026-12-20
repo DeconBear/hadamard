@@ -1,5 +1,25 @@
 # Hcanvas Changelog
 
+## v0.1.30 - 2026-12-20
+
+### Agent Skill and Skills guide
+
+- Add the portable Hcanvas Agent Skill and `hcanvas skill install` (global by default; `--project` and `--dest` for other roots), with the skill bundled in the npm package and desktop build.
+- Add the **Skills** sidebar panel and dedicated Notebook-format **Skills guide**. They list installed global and project skills with invocation details and usage coverage, and keep maintenance guidance editable in one place.
+
+### Desktop-bundled CLI and skill (Windows)
+
+- The Windows Setup installer and updates now provision bundled `hcanvas`, `hadamard-canvas` and `hcanvas-desktop` shims at the front of the user PATH, and sync the Hcanvas Agent Skill into `~/.agents/skills/hcanvas`.
+- The first switch from an npm-installed CLI shows a one-time localized notice. Startup re-runs provisioning idempotently; portable builds stay self-contained; uninstall removes the wrappers and PATH entry while keeping the synced skill.
+- Add `hcanvas --version`; the desktop-bundled CLI runs on Electron's built-in Node so it needs no separate Node/npm installation.
+
+### Headless server and remote browser UI
+
+- `hcanvas serve` now reports a loopback `url` for CLI/daemon use, reachable `urls` and tokenized `accessUrls`, and supports `--open`.
+- Remote UI access is token-gated when the server is bound beyond loopback or reached through a non-loopback Host header: the access URL sets an HttpOnly cookie and enters the normal UI; missing/wrong tokens see a login page.
+- Browser mode now has a plain-HTTP clipboard fallback, Project Hub guidance for switching workspaces with `hcanvas serve --project`, and copies the server path instead of trying to open a server file manager.
+- Document headless, SSH-tunnel, LAN and reverse-proxy remote setups in README, Hcanvas docs, Hadamard Canvas docs and the npm README.
+
 ## v0.1.29 - 2026-12-18
 
 ### Documentation and editor workflows
