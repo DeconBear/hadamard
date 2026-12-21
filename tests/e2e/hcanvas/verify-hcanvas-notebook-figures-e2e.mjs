@@ -351,6 +351,7 @@ return hc.notebook.insertFigure({ kind: 'svg', targetCellId: selection.items[0].
     await page.locator('#viewport').click({ position: { x: 710, y: 350 } });
     await page.locator('.block-wrap').nth(1).waitFor();
     await page.locator('.block-wrap').first().locator('.block-hit').click({ modifiers: ['Control'] });
+    await page.waitForFunction(() => document.querySelector('.canvas-figure-draft')?.textContent?.includes('2 blocks'), undefined, { timeout: 10_000 });
     assert('canvas edit can update multiple selected source blocks', await page.locator('.canvas-figure-draft').textContent().then(text => text.includes('2 blocks')));
     await page.locator('[data-canvas-figure-save]').click();
     await page.locator('.nb-figure-canvas').waitFor();
