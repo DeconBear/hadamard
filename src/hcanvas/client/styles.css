@@ -3357,3 +3357,8 @@ body.sidebar-resizing #app { transition: none; }
 .left-rail-item svg { width: 15px; height: 15px; }
 .left-rail-count { position: absolute; top: -3px; right: -3px; display: grid; place-items: center; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font: 700 7.5px/1 var(--sans); box-shadow: 0 0 0 2px var(--panel); }
 @media (prefers-reduced-motion: reduce) { #app { transition: none; } }
+
+
+/* Panel toggle icons: explicit size (SVG has no intrinsic size without width/height). */
+.panel-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.panel-toggle svg { width: 16px; height: 16px; display: block; }
