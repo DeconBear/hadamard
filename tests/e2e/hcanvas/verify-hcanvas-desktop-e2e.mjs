@@ -109,6 +109,16 @@ async function main() {
     ]);
     const integration = await integrationStatus();
     assert('Desktop exposes Hadamard integration status', integration?.supported === true && integration?.installed === false && String(integration?.downloadUrl).includes('github.com'), JSON.stringify(integration));
+    const reveal = await page.evaluate(async () => {
+      try { return { root: await window.hcanvasDesktop?.revealInFolder('root_default', '') }; }
+      catch (error) { return { error: String(error?.message || error) }; }
+    });
+    assert('Reveal in folder resolves the real workspace root', Boolean(reveal.root?.ok) && !reveal.error && typeof reveal.root?.path === 'string', JSON.stringify(reveal));
+    const revealMissing = await page.evaluate(async () => {
+      try { await window.hcanvasDesktop?.revealInFolder('root_default', 'definitely-missing-file.txt'); return null; }
+      catch (error) { return String(error?.message || error); }
+    });
+    assert('Reveal in folder reports missing paths', Boolean(revealMissing?.includes('not found')));
     await page.locator('#agentBtn').click();
     await page.getByText('Hadamard is not installed').waitFor();
     assert('Desktop Agent button shows the Hadamard install prompt', await page.getByText('Hadamard is not installed').isVisible());

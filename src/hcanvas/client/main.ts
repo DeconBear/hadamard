@@ -1037,6 +1037,7 @@ function bindStaticActions(): void {
       }
       try {
         await window.hcanvasDesktop.revealInFolder(rootId, filePath);
+        toast(translatePhrase('Opened the folder location'), 'success');
       } catch (error) {
         toast(error instanceof Error ? error.message : String(error), 'error');
       }

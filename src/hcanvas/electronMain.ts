@@ -7,7 +7,8 @@ const requireElectron = createRequire(import.meta.url);
 const electron = requireElectron('electron') as typeof import('electron');
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = electron;
 import { spawn } from 'node:child_process';
-import { cp, mkdir, readdir } from 'node:fs/promises';
+import { cp, mkdir, readdir, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +21,7 @@ import { startHcanvasServer, type HcServer } from './server.js';
 import { initWorkspace, projectWorkspaceDir } from './workspace.js';
 import { listProjects, registerProject, removeProject, touchProject } from './projectRegistry.js';
 import { deleteRegisteredProject } from './projectDeletion.js';
+import { resolveRevealTarget } from './revealTarget.js';
 import { readLivePeer } from '../integrations/peers.js';
 import { detectHadamardWindows, HADAMARD_WINDOWS_APP } from '../integrations/windowsApps.js';
 import { desktopCliNoticeCopy, markDesktopCliNoticeSeen, provisionDesktopCli, unprovisionDesktopCli, type DesktopCliProvisionResult } from './desktopCli.js';
@@ -344,9 +346,18 @@ const focusedWindow = (): ElectronBrowserWindow | null => {
 
   ipcMain.handle('hcanvas:reveal-in-folder', async (_event, rootId: unknown, filePath: unknown) => {
     if (typeof rootId !== 'string' || typeof filePath !== 'string') throw new Error('rootId and filePath are required.');
-    const workspace = initialProject ? projectWorkspaceDir(initialProject) : initialWorkspace;
-    const fullPath = path.isAbsolute(filePath) ? filePath : path.join(workspace, filePath);
-    shell.showItemInFolder(fullPath);
+    const focused = focusedWindow();
+    const entry = [...projectWindows.values()].find(item => item.window === focused) || homeEntry;
+    const root = entry?.server.files.listRoots().find(item => item.id === rootId);
+    if (!root) throw new Error('Unknown workspace folder: ' + rootId);
+    const fullPath = resolveRevealTarget(root.path, filePath);
+    if (!existsSync(fullPath)) throw new Error('File or folder not found: ' + fullPath);
+    const info = await stat(fullPath);
+    if (info.isDirectory()) {
+      const error = await shell.openPath(fullPath);
+      if (error) throw new Error(error);
+    } else shell.showItemInFolder(fullPath);
+    return { ok: true, path: fullPath };
   });
 
   app.whenReady().then(async () => {

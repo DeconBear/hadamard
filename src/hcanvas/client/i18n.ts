@@ -206,6 +206,7 @@ const zh: Record<string, string> = {
   'Open': '打开',
   'Remove folder': '移除文件夹',
   'Loading workspace…': '正在加载工作区…',
+  'Opened the folder location': '已打开文件所在位置',
   'Loading…': '加载中…',
   'Loading...': '加载中…',
   'Empty folder': '空文件夹',
