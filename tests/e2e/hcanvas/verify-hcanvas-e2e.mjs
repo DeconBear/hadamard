@@ -155,8 +155,17 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await page.locator('[data-sidebar-target="pages"]').click();
   await page.keyboard.press('Control+b');
   assert('Ctrl+B hides the workspace navigator', await page.locator('#app').evaluate(node => node.classList.contains('left-collapsed')));
+  await page.waitForSelector('#leftRail', { state: 'visible' });
+  assert('collapsed sidebar keeps a mini rail with all seven sections', await page.locator('#leftRail .left-rail-item').count() === 7);
+  assert('mini rail has an explicit expand control with the shortcut hint', (await page.locator('#leftRailExpand').getAttribute('title'))?.includes('Ctrl+B'));
+  await page.locator('#leftRail [data-rail-target="git"]').click();
+  await page.waitForFunction(() => !document.getElementById('app')?.classList.contains('left-collapsed'));
+  assert('clicking a rail icon expands the sidebar into that section', await page.locator('#gitPanel').isVisible() && (await page.locator('#leftRail').isHidden()));
   await page.keyboard.press('Control+b');
-  assert('Ctrl+B restores the workspace navigator', !(await page.locator('#app').evaluate(node => node.classList.contains('left-collapsed'))));
+  await page.waitForSelector('#leftRail', { state: 'visible' });
+  await page.locator('#leftRailExpand').click();
+  assert('rail expand button restores the workspace navigator', !(await page.locator('#app').evaluate(node => node.classList.contains('left-collapsed'))));
+  await page.locator('[data-sidebar-target="pages"]').click();
   while (await page.locator('.canvas-tab').count() > 1) {
     await page.locator('.canvas-tab .tab-close').last().click();
     await page.waitForTimeout(200);

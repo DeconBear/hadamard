@@ -5,6 +5,7 @@
 - Skills: search by name/description/scope with clear + no-results state, per-group filtered counts, stat chips, wrapping skill names, icon Files buttons and animated expanded details.
 - Skill file browser: file-name filter with match counts (ancestors stay visible), path tooltips and a spinner while loading file content.
 - Git: shared SVG icons across the state card, Changes groups, bulk buttons, commit composer and inspector; author avatars in history rows; polished commit composer focus/actions.
+- Sidebar: collapsing the left sidebar now leaves a mini rail with all seven section icons, count badges and an expand button (click an icon to reopen that section), plus panel icons, a Ctrl+B tooltip hint and a smooth width transition.
 
 ## v0.1.31 - 2026-12-21
 

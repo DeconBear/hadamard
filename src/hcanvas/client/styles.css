@@ -3338,3 +3338,22 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .git-commit-inspector-actions .git-ghostbtn { display:inline-flex; align-items:center; gap:3px; }
 .git-commit-inspector-actions .git-ghostbtn .ui-icon { width:11px; height:11px; }
 .git-history-hint { display:inline-flex; align-items:center; }
+
+
+/* ===================== Sidebar collapse: mini rail + smooth motion ===================== */
+#app { transition: grid-template-columns .18s ease; }
+body.sidebar-resizing #app { transition: none; }
+.left-rail { grid-area: left; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; padding: 10px 4px; background: var(--panel); border-right: 1px solid var(--border); }
+.left-rail[hidden] { display: none !important; }
+.left-rail-expand { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid rgba(109,91,208,.22); border-radius: 8px; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
+.left-rail-expand:hover { border-color: var(--accent); background: #f3efff; }
+.left-rail-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.left-rail-expand svg { width: 15px; height: 15px; }
+.left-rail-items { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; overflow-y: auto; }
+.left-rail-item { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+.left-rail-item:hover { color: var(--ink); background: var(--surface-2); border-color: var(--border); }
+.left-rail-item.active { color: var(--accent); background: var(--accent-soft); border-color: rgba(109,91,208,.22); }
+.left-rail-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.left-rail-item svg { width: 15px; height: 15px; }
+.left-rail-count { position: absolute; top: -3px; right: -3px; display: grid; place-items: center; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font: 700 7.5px/1 var(--sans); box-shadow: 0 0 0 2px var(--panel); }
+@media (prefers-reduced-motion: reduce) { #app { transition: none; } }

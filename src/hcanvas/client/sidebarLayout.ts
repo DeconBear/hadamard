@@ -183,6 +183,47 @@ export function initSidebarLayout(): void {
   let rightOverlay = false;
   let previousLeftOverlayMode = false;
   let previousRightOverlayMode = false;
+  // Collapsed mode keeps a narrow rail of section icons instead of removing
+  // navigation entirely. The leftbar itself stays hidden, so the existing
+  // left-collapsed class and keyboard/overlay semantics are unchanged.
+  const leftbar = document.getElementById('leftbar');
+  let rail = document.getElementById('leftRail');
+  if (!rail && leftbar) {
+    rail = document.createElement('aside');
+    rail.id = 'leftRail';
+    rail.className = 'left-rail';
+    rail.hidden = true;
+    rail.setAttribute('aria-label', 'Workspace sections');
+    leftbar.before(rail);
+  }
+  const syncRail = (): void => {
+    if (!rail) return;
+    const navButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#leftbar .workspace-nav [data-sidebar-target]'));
+    if (!navButtons.length) return;
+    rail.innerHTML = '<button type="button" id="leftRailExpand" class="left-rail-expand" title="Show left sidebar (Ctrl+B)" aria-label="Show left sidebar (Ctrl+B)">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m14 10-2 2 2 2"/></svg></button>' +
+      '<div class="left-rail-items">' + navButtons.map(button => {
+        const id = button.dataset.sidebarTarget || '';
+        const title = button.getAttribute('title') || id;
+        const count = button.querySelector<HTMLElement>('.workspace-nav-count')?.textContent || '';
+        return '<button type="button" class="left-rail-item' + (button.classList.contains('active') ? ' active' : '') + '" data-rail-target="' + id + '" title="' + title + '" aria-label="' + title + '">' +
+          (button.querySelector('svg')?.outerHTML || '') + (count ? '<span class="left-rail-count">' + count + '</span>' : '') + '</button>';
+      }).join('') + '</div>';
+  };
+  rail?.addEventListener('click', event => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('#leftRailExpand')) { toggle('left'); return; }
+    const button = target?.closest<HTMLButtonElement>('[data-rail-target]');
+    const id = button?.dataset.railTarget;
+    if (!id) return;
+    if (prefs.leftCollapsed && window.innerWidth > 700) { prefs.leftCollapsed = false; apply(); save(); }
+    document.querySelector<HTMLButtonElement>('#leftbar .workspace-nav [data-sidebar-target="' + id + '"]')?.click();
+  });
+  const navRoot = document.querySelector('#leftbar .workspace-nav');
+  if (navRoot) {
+    const railObserver = new MutationObserver(() => { if (rail && !rail.hidden) syncRail(); });
+    railObserver.observe(navRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
   const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, Math.round(value)));
   const apply = (): void => {
     prefs.leftWidth = clamp(prefs.leftWidth, 180, 420);
@@ -197,7 +238,9 @@ export function initSidebarLayout(): void {
     const rightCollapsed = rightOverlayMode ? !rightOverlay : prefs.rightCollapsed;
     const leftWidth = Math.min(prefs.leftWidth, window.innerWidth <= 1200 ? 210 : 420);
     const rightWidth = Math.min(prefs.rightWidth, window.innerWidth <= 1200 ? 290 : 520);
-    app.style.gridTemplateColumns = (leftOverlayMode || prefs.leftCollapsed ? '0px' : leftWidth + 'px') + ' minmax(0, 1fr) ' + (rightOverlayMode || prefs.rightCollapsed ? '0px' : rightWidth + 'px');
+    const showRail = leftCollapsed && !leftOverlayMode;
+    if (rail) { rail.hidden = !showRail; if (showRail) syncRail(); }
+    app.style.gridTemplateColumns = (leftOverlayMode ? '0px' : prefs.leftCollapsed ? '44px' : leftWidth + 'px') + ' minmax(0, 1fr) ' + (rightOverlayMode || prefs.rightCollapsed ? '0px' : rightWidth + 'px');
     app.classList.toggle('left-collapsed', leftCollapsed);
     app.classList.toggle('right-collapsed', rightCollapsed);
     app.classList.toggle('left-overlay', leftOverlayMode && leftOverlay);
@@ -206,7 +249,7 @@ export function initSidebarLayout(): void {
     const rightToggle = document.querySelector<HTMLButtonElement>('#toggleRightSidebarBtn');
     if (leftToggle) {
       leftToggle.classList.toggle('active', leftCollapsed);
-      leftToggle.title = leftCollapsed ? 'Show left sidebar' : 'Collapse left sidebar';
+      leftToggle.title = (leftCollapsed ? 'Show left sidebar' : 'Collapse left sidebar') + ' (Ctrl+B)';
       leftToggle.setAttribute('aria-expanded', String(!leftCollapsed));
       leftToggle.setAttribute('aria-controls', 'leftbar');
     }
