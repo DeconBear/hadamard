@@ -102,6 +102,8 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   assert('Bundled Inter font loads', await page.evaluate(() => document.fonts.check('16px Inter')));
   assert('App brand and favicon use the simplified HCanvas logo', await page.locator('.brand-mark img').getAttribute('src') === '/assets/hcanvas-icon.svg' && await page.locator('.brand-mark img').evaluate(image => image.complete && image.naturalWidth === 1024) && await page.locator('link[rel="icon"]').getAttribute('href') === '/assets/hcanvas-icon.svg');
   assert('Top bar removes duplicate page and canvas actions', await page.locator('#addPageBtn, #newDocBtn').count() === 0);
+  assert('Boot splash is dismissed after the workspace loads', await page.locator('#appBoot').evaluate(node => node.classList.contains('hidden')));
+  assert('Sidebar collapse toggles use sized SVG icons', await page.locator('#toggleLeftSidebarBtn svg').evaluate(node => Math.round(node.getBoundingClientRect().width) === 16) && await page.locator('#toggleRightSidebarBtn svg').count() === 1);
   assert('Present and Export are accessible icon actions', await page.locator('#presentBtn svg, #exportBtn svg').count() === 2 && (await page.locator('#presentBtn').getAttribute('title')) === 'Present this canvas' && (await page.locator('#exportBtn').getAttribute('title')) === 'Export this canvas');
   assert('Refresh is an accessible icon action', await page.locator('#refreshWorkspaceBtn svg').count() === 1 && (await page.locator('#refreshWorkspaceBtn').getAttribute('aria-label')).includes('CLI changes'));
   const refreshHeaders = { 'x-hcanvas-token': token, 'content-type': 'application/json' };

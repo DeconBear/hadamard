@@ -3362,3 +3362,15 @@ body.sidebar-resizing #app { transition: none; }
 /* Panel toggle icons: explicit size (SVG has no intrinsic size without width/height). */
 .panel-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .panel-toggle svg { width: 16px; height: 16px; display: block; }
+
+
+/* App boot splash: shown until the first workspace render, so project windows never flash an empty workspace. */
+.app-boot { position: fixed; inset: 0; z-index: 4000; display: flex; align-items: center; justify-content: center; background: var(--bg); }
+.app-boot.hidden { display: none; }
+.app-boot-card { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--ink-2); font: 500 12px/1.5 var(--sans); }
+.app-boot-card strong { color: var(--ink); font-size: 15px; font-weight: 760; letter-spacing: -.01em; }
+.app-boot-logo { width: 40px; height: 40px; }
+.app-boot-spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(109,91,208,.20); border-top-color: var(--accent); animation: appBootSpin .7s linear infinite; }
+@keyframes appBootSpin { to { transform: rotate(360deg); } }
+/* Bring the two sidebar collapse buttons closer together. */
+.top-actions .panel-toggle + .panel-toggle { margin-left: -4px; }

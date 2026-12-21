@@ -205,6 +205,7 @@ const zh: Record<string, string> = {
   'Rename': '重命名',
   'Open': '打开',
   'Remove folder': '移除文件夹',
+  'Loading workspace…': '正在加载工作区…',
   'Loading…': '加载中…',
   'Loading...': '加载中…',
   'Empty folder': '空文件夹',

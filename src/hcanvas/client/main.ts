@@ -578,7 +578,9 @@ async function initialize(): Promise<void> {
     if (activeId) await openDoc(activeId, context.active?.pageId);
     else renderAll();
     connectEvents();
+    hideAppBoot();
   } catch (error) {
+    hideAppBoot();
     toast(error instanceof Error ? error.message : String(error), 'error');
     setSaveStatus('Offline', 'error');
   }
@@ -4017,4 +4019,7 @@ installGitPanel({
   copyText: (text, message) => copyText(text, message),
   flushBeforeWrite: () => flushBeforeGitWrite(),
 });
+/** Dismiss the static boot splash once the first workspace render is done. */
+function hideAppBoot(): void { document.getElementById('appBoot')?.classList.add('hidden'); }
+
 void initialize();
