@@ -164,3 +164,37 @@ interface BehaviorExpectations {
 
 These affect the **behavior score** only. They don't replace deterministic
 graders and don't force a prescribed tool sequence in the prompt.
+
+
+## Operating policy (moved from AGENTS.md)
+
+Benchmark work lives under `bench/`. Use isolated copied workspaces, deterministic end-state graders, and repeated trials where practical. The agent prompt should contain the user-style task and relevant workspace context, not the hidden grader, gold fix, or a forced implementation recipe.
+
+Keep harness internals out of the agent-visible workspace. Trial instruction, output, trajectory, and runner session files should live in a sibling temporary internal directory, and benchmark wrappers should clear `HADAMARD_BENCH_*` variables before starting the agent loop. Treat access to `.hadamard-bench`, `hadamard-bench-internal`, `goldCommand`, `bench/cases`, or `bench/reports` from agent tool calls as a benchmark policy failure.
+
+Do not over-constrain models in benchmark tasks. Avoid requiring a specific plan format, tool order, command sequence, or code structure unless that constraint is part of the real task being measured. Prefer grading final observable state: tests pass, files contain expected content, workflow events are correct, or unsafe actions are denied.
+
+Each benchmark case should declare a `runtimeTarget`: `clean-sdk`, `bridge-sdk`, `official-claude-sdk`, `parity`, or `external-agent`. Use `parity` when the purpose is to compare Hadamard SDK against hadamard-bridge-sdk/Claude Code behavior. Keep reports and temporary workspaces generated-only; do not treat `bench/reports/` output as source.
+
+Benchmark reports should preserve both deterministic scoring and behavior traces. Keep `passed` tied to final graders, and log metrics such as LLM request/turn count, tool call count, tool errors, subagent usage, skill usage, permission denials, token usage, cost, and event count whenever the runtime exposes them. Do not turn those metrics into prompt constraints; they are evidence for comparing general Claude Code-like agent capability.
+
+Benchmark runtime budgets must be applied consistently across compared agents. When a case declares `budget.maxTurns`, pass it to hadamard-bridge-sdk and official Claude Agent SDK as their turn limit and to Hadamard SDK as `maxToolIterations` / `HADAMARD_BENCH_MAX_TOOL_ITERATIONS`; otherwise Hadamard SDK can be unfairly truncated while other runtimes receive the full budget. When a case declares no turn budget, all compared runtimes (including Hadamard SDK) run uncapped.
+
+Use `behaviorExpectations` for optional benchmark score signals such as minimum subagent calls, minimum skill use, or maximum tool errors. These expectations should affect the behavior score and comparison report only; they must not replace deterministic graders or force a prescribed ReAct script in the task prompt.
+
+The complex benchmark suite should cover the local deterministic capability families already represented under `bench/cases/complex/`: coding, terminal/devops, workflow/subagent-oriented decomposition, skills, dialogue/policy/tool API, local docs/web research, memory/log debugging, and safety/prompt-injection resistance. Add new cases to these families before adding broad new benchmark categories.
+
+Each trial may archive a JSONL trajectory under `bench/reports/<report>/trajectories/`. Trajectories should record observable events such as LLM requests, assistant messages, tool calls/results, subagent starts/results, skill loads, permission decisions, harness command verification, grader results, compaction, and errors. Do not store private chain-of-thought; keep trajectory entries to auditable summaries and structured metadata.
+
+Long-running benchmark wrappers should stream trajectory and metrics while the agent is active instead of waiting for the final SDK result. If a provider request fails after partial progress, the report should still preserve request count, tool calls/results, permission decisions, and the error event. Hadamard SDK requests must apply request-size budgeting before provider calls, keep history **append-only** (no sliding-window rewrite of earlier `tool_result` content — that breaks automatic prefix caches such as DeepSeek), artifact very large tool outputs at write time, and use **full summary compact** when the context window is exceeded.
+
+Use the existing commands when validating benchmark work:
+
+- `npm run bench:smoke`: gold-mode harness smoke validation.
+- `npm run bench:complex`: gold-mode validation for all complex local cases.
+- `npm run bench:complex:clean`: real Hadamard SDK run over all complex cases.
+- `npm run bench:complex:parity`: Hadamard SDK, hadamard-bridge-sdk, and official Claude Agent SDK comparison over complex cases.
+- `npm run bench:complex:parity:repeated`: three-trial complex parity run for variance checks.
+- `npm run bench:adapt:example`: external-style manifest adapter smoke test.
+
+Large external suites such as SWE-bench, Terminal-Bench, WebArena, and OSWorld should be integrated through `bench/adapters/` manifests rather than vendored wholesale. Keep those integrations opt-in unless the required external environment is small, deterministic, and practical for local CI.

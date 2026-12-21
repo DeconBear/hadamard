@@ -90,3 +90,81 @@ under `tests/` remain flat for now, and large source files such as
 `src/hcanvas/client/main.ts` are not split yet. Future work can move unit tests
 into `tests/unit/<domain>/` and split oversized modules without changing published
 package entry points.
+
+
+## v0.5.0 module inventory and constraints (moved from AGENTS.md)
+
+### Vendored Keyway TS SDK (`src/keyway/vendor/`)
+- In-tree copy of the Keyway TypeScript SDK (from `DeconBear/keyway`, `codex/keyway-ts-sdk` branch, MIT): `vendor/core` (routing/credential/quota contracts), `vendor/gateway` (loopback OpenAI/Anthropic gateway), `vendor/node` (SQLite store + secret stores)
+- Zero external dependencies (Node built-ins only); must not import outside `src/keyway/vendor/`; consumed only via `src/keyway/keywayPorts.ts` ports and the loaders in `embeddedKeyway.ts` / `keywayLoopbackGateway.ts`
+- Tests: `tests/keyway-vendor-*.spec.ts` + always-on `tests/embedded-keyway-smoke.spec.ts`; fixtures in `tests/fixtures/keyway/`
+- The standalone Python gateway/desktop product stays in `DeconBear/keyway`; only the TS SDK lives here
+
+### Model Team (`src/team/`)
+- `modelTeam.ts` — 4 modes (Panel/Router/Discussion/Executor-Reviewer), all Harness principle: no artificial caps
+- `pricing.ts` — 20+ model pricing; user override via `~/.hadamard/pricing.json`
+- `agentPool.ts` — global concurrency pool, shared across workflows/teams/swarms
+- `teamDefinitions.ts` — save/load from `~/.hadamard/teams/` and `.hadamard/teams/`
+- Per-member independent provider config; `$ENV_VAR` apiKey resolution; `createTeamTool()` for agent-callable teams
+
+### Dynamic Workflows (`src/workflow/`)
+- `workflowScriptRuntime.ts` — sandboxed JS scripts with `agent()`/`parallel()`/`pipeline()`/`phase()`/`log()`/`budget`/`args`
+- `workflowPersistence.ts` — save/load scripts; `HADAMARD_DISABLE_WORKFLOWS` flag
+- Cache key normalization (sorted JSON); `Date.now()`/`Math.random()` banned in scripts
+- Coexists with DAG `WorkflowEngine` (v0.2.0) — both share same agent pool
+
+### Worktrees (`src/worktree/`, `src/tools/`)
+- `worktreeService.ts` — git worktree management (create/enter/exit/list/cleanup)
+- `enterWorktree.ts` / `exitWorktree.ts` — core tools with stack-based cwd
+- `worktreeHooks.ts` — WorktreeCreate/WorktreeRemove for non-git VCS
+- `conversationEngine.ts` — `sessionWorkDir` support; `inheritWorktree` on AgentRunOptions
+
+### Tavily Search (`src/tools/tavilySearch.ts`)
+- Pure TypeScript REST API client; auto-detects key from `TAVILY_API_KEY` env or `~/.tavily/config.json`
+- Auto-loaded by `createHadamardCoreTools()` when key present
+
+### Standard Benchmark (`bench/standard/`)
+- Mixed standard suite: knowledge-style tasks in `bench/cases/standard/` plus agentic fixture tasks in `bench/cases/agentic/`
+- Agentic tasks may copy fixtures to isolated temporary workspaces and run verifier commands; keep those mechanics in the harness, not in the agent-visible prompt
+- Runner families include Hadamard Single, Hadamard+Team, bridge/official comparison where applicable, and reviewer-oriented tracks
+- DeepSeek-v4-pro judge: 1-10 scale, 5-dim weighted scoring
+- Results → `bench/results/benchmark-record.json` → `bench/dashboard.html` (both gitignored)
+- API keys in `bench/.bench-keys.json` (gitignored, never committed)
+- Harness principle: unlimited iterations, no tool truncation, model configs per official docs (DS: 384K, MM: 131K)
+
+### Built-in Extensions (`src/extensions/`)
+- `builtInExtensions.ts` — fixed catalog (`security`, `filterOutput` default OFF; `costTracker`, `usageBar`, `notifications` default ON); toggles in `~/.hadamard/settings.json` under `extensions.<id>.enabled` (+ per-id config), SDK override via `CreateAgentSdkOptions.extensions`; `client.builtInExtensions` API (list/isEnabled/setEnabled/getConfig); `/extensions` command on TUI+GUI toggles live and persists
+- `securityPolicy.ts` / `filterOutputPolicy.ts` — policy extensions attach to the tool-policy pipeline via `toolPolicyListenerRegistryKey` (`src/runtime/toolPolicyPipeline.ts`); pre listeners hard-deny (monotonic, pre-permission), post listeners redact/truncate final tool results; enabled state is read per run, so toggling needs no restart
+- `sessionCostTracker.ts` — shared TUI/GUI session cost accumulator (`estimateCost` pricing) + cross-session JSONL ledger at `~/.hadamard/usage/cost-ledger.jsonl`; `/cost` shows ledger today/total
+- `usageBar.ts` — `formatUsageBar` shared by TUI `buildModeLine()` and GUI `#statusbar` (server-preformatted `usageBarText` in `/api/state`)
+- `taskNotifications.ts` — background-task settle fan-out via `client.onBackgroundTaskSettled(cb)`; TUI prints an inline notice + terminal bell/OSC 777/OSC 9 (config `bell`/`osc`); GUI reuses the context-rail notification channel (browser Notification + toast)
+
+### Code Intelligence / LSP (`src/codeIntel/`)
+- Hand-rolled JSON-RPC stdio client (`lspProcess.ts`); agent tools FindSymbol / GoToDefinition / FindReferences / GetHover / GetDiagnostics; workspace-path-escape guard
+- Documents sync on mtime change via full-text `textDocument/didChange`; `didClose` on delete/close
+- `languageServerPresets.ts` — auto-detection (default on, `autoDetectLanguageServers` in settings/SDK options) probes PATH for typescript-language-server, pyright-langserver, gopls, rust-analyzer; explicit `languageServers` entries always win
+- `/lsp` command (TUI+GUI) shows configured/detected servers, availability, running state
+
+### Standalone Hadamard Harness (`src/harness/`)
+- Independent minimal single-agent product; `bin/hadamard-harness.js` starts its own composition root and must not load the full GUI. Team/Workflow/Bridge/MCP/Skills/Memory/Subagents and Hcanvas stay outside this product.
+- Model tools are frozen at `Read`, `Glob`, `Grep`, `Edit`, `Write`, `Bash`. Project context is limited to applicable `AGENTS.md`, reloaded for each new run; interrupted runs keep their original agent configuration.
+- Reuse `runtime-v2` and Hadamard-owned providers. Optional context compaction preserves append-only session history and emits compaction events/usage; do not add long-term memory injection.
+- Side-effect crashes require explicit reconciliation without replay. Verification is cancellable, and `verification.required` controls whether failure blocks acceptance.
+- File Checkpoints cover `Edit`/`Write` only. Runs that used Bash require an explicit partial-restore acknowledgement; Git Diff is workspace-level, not task-isolated.
+- Tests: `npx vitest run tests/harness-*.spec.ts`, `npm run test:harness:e2e` and `npm run test:harness:desktop:e2e` after `npm run build`. Both E2E paths use the deterministic fake provider and must run in Harness CI; real-provider smoke is a separate release check.
+
+### Hcanvas Managed Agent and Operation Audit
+- Hcanvas keeps a headless managed single-agent adapter over `runtime-v2` and Hadamard providers for CLI/API compatibility; it does not embed the standalone Harness product or restore the deleted `agentChat.ts` loop. The desktop UI no longer exposes this adapter: the Hcanvas Agent button opens the standalone Hadamard app, which owns the only interactive agent. Keep the legacy `/api/agent/chat` endpoint as a Task adapter only.
+- Agent tools are limited to `document_list`, `document_read`, `document_apply`, `workspace_search`, `notebook_read` and `notebook_apply`. Scope and permission are enforced for Selection/Page/Document/Workspace. Do not add arbitrary JavaScript, Bash, network or filesystem tools to this Agent.
+- Tasks use persistent Session/Task/Run/Event records and original AgentSpec snapshots for recovery. Writes require revision/page-token/file-hash checks, approval or explicit scoped permission, Dry Run support, and reconciliation without replaying uncertain side effects.
+- Documents stay in `.hcanvas`/project files. Active Agent and audit SQLite state belongs under the user-local Hcanvas config runtime directory, not a cloud-synchronized workspace. Service operations use structured audit metadata; local CLI invocations use redacted JSONL. Never log tokens, API keys, prompts, code, full Ops or document bodies.
+- The external `hcanvas agent tree/run` Worker Bridge remains a separate channel from managed `/api/agent/tasks` and `/api/agent/task-events`.
+- Tests: `npx vitest run tests/hcanvas-agent-*.spec.ts tests/hcanvas-audit-*.spec.ts tests/hcanvas-integration-*.spec.ts tests/integration-peers.spec.ts`, plus `npm run test:hcanvas:agent-bridge:e2e`, `npm run test:hcanvas:interop:e2e`, `npm run test:hcanvas:e2e`, `npm run test:hcanvas:settings:e2e` and `npm run test:hcanvas:desktop:e2e` after `npm run build`.
+
+### Hcanvas ↔ Hadamard Interoperability
+- Hcanvas and the standalone Hadamard desktop app are two independent products/installers with independent versions. They auto-connect through token-protected peer manifests under `~/.hadamard/integration/peers`; no pairing confirmation is required.
+- Hcanvas publishes its URL, token, workspace and version; Hadamard publishes the same for `hadamard://` focus. `src/integrations/peers.ts` is the shared protocol, `src/integrations/windowsApps.ts` is Windows-first install detection.
+- Hadamard owns the interactive Chat UI. When connected, its agent receives `hcanvas_context`, `hcanvas_list`, `hcanvas_read`, `hcanvas_search`, `hcanvas_apply`, `hcanvas_notebook_read` and `hcanvas_notebook_apply` from `src/integrations/hcanvas/`. Hcanvas must not launch its own Agent UI or call back into Harness.
+- Hcanvas's **Agent ↗** / selection / Notebook / Library actions open Hadamard, or show the install prompt. Active page, selection and prompt are published to `/api/integration/v1/context`; Hadamard tools read them. These entry points are hidden by default while both products are stabilized separately; set `HCANVAS_AGENT_UI=1` to show them (the Agent-focused E2E scripts set this).
+- Keep the CLI Worker Bridge, `hcanvas audit`, revision history and Advanced Code. The managed backend may remain headless for CLI/API compatibility; do not reintroduce the removed Hcanvas Agent panel/window/provider settings or `/agent` route.
+- Validate with `npx vitest run tests/hcanvas-integration-tools.spec.ts tests/hcanvas-interop-dynamic.spec.ts tests/integration-peers.spec.ts` and `npm run test:hcanvas:interop:e2e` after `npm run build`.
