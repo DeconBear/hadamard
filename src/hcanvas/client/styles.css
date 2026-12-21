@@ -3253,3 +3253,88 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .git-history-list > .git-commit-row { padding-left:calc(var(--git-graph-width, 24px) + 4px); }
 .git-history-graph { position:absolute; top:0; left:0; z-index:2; pointer-events:none; margin:0; align-self:auto; overflow:visible; }
 .git-history-graph .git-graph-node-halo { pointer-events:none; }
+
+
+/* ===================== Skills + Git UI polish (post 0.1.31) ===================== */
+.ui-icon { display:inline-block; flex:0 0 auto; vertical-align:-2px; width:14px; height:14px; }
+.btn .ui-icon, .git-ghostbtn .ui-icon, .skill-open-files .ui-icon { vertical-align:-2px; }
+.btn.tiny .ui-icon { width:12px; height:12px; }
+#gitStageAllBtn, #gitUnstageAllBtn, #gitCommitBtn, #gitCommitViewBtn, #gitCommitCompareBtn { display:inline-flex; align-items:center; justify-content:center; gap:4px; }
+
+/* Skills — search, stat chips and readable cards */
+.skills-search { display:flex; align-items:center; gap:5px; margin:1px 2px 7px; padding:4px 7px; border:1px solid rgba(80,70,55,.14); border-radius:8px; background:var(--surface); transition:border-color .12s, box-shadow .12s; }
+.skills-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+.skills-search-icon { color:var(--muted); width:12px; height:12px; }
+.skills-search input { flex:1 1 auto; min-width:0; border:0; outline:0; background:transparent; color:var(--ink); font:10.5px/1.4 var(--sans); }
+.skills-search input::placeholder { color:#a39b8d; }
+.skills-search input::-webkit-search-cancel-button { display:none; }
+.skills-search-clear { display:inline-grid; place-items:center; width:17px; height:17px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--muted); cursor:pointer; }
+.skills-search-clear:hover { background:var(--accent-soft); color:var(--accent); }
+.skills-search-clear .ui-icon { width:11px; height:11px; }
+.skills-stat-row { gap:5px; margin:0 2px 5px; }
+.skills-stat { display:inline-flex; align-items:baseline; gap:3px; padding:3px 7px; border:1px solid rgba(80,70,55,.10); border-radius:999px; background:var(--surface); font-size:8.5px; }
+.skills-stat strong { font-size:13px; }
+.skills-stat.auto { border-color:rgba(15,118,110,.20); background:#f2faf7; }
+.skills-stat.manual { border-color:rgba(162,92,22,.20); background:#fdf6ec; }
+.skills-scope-line { margin-bottom:6px; }
+.skill-item { border-radius:10px; border-color:rgba(80,70,55,.12); transition:border-color .14s, box-shadow .14s, background .14s; }
+.skill-item:hover { border-color:rgba(109,91,208,.30); box-shadow:0 2px 8px rgba(29,35,46,.05); }
+.skill-item[open] { border-color:rgba(109,91,208,.34); box-shadow:0 2px 10px rgba(109,91,208,.06); }
+.skill-item-top { gap:5px; align-items:flex-start; }
+.skill-item-name { flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
+.skill-badge { margin-top:1px; }
+.skill-open-files { display:inline-flex; align-items:center; gap:3px; margin-top:0; padding:2px 6px; font-size:8px; }
+.skill-open-files .ui-icon { width:11px; height:11px; }
+.skill-item[open] .skill-facts { animation:skillFactsIn .16s ease-out; }
+@keyframes skillFactsIn { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
+.skill-fact { grid-template-columns:44px minmax(0,1fr); gap:6px; }
+.skill-fact dd code { background:var(--surface-2); border-radius:4px; padding:1px 4px; }
+.skill-fact dd code:only-child { background:transparent; padding:0; }
+.skills-no-results { display:flex; flex-direction:column; align-items:center; gap:7px; margin:18px 4px; padding:20px 12px; border:1px dashed rgba(80,70,55,.18); border-radius:12px; background:rgba(255,255,255,.5); color:var(--muted); text-align:center; font-size:10px; }
+.skills-no-results strong { color:var(--ink-2); font-size:11px; }
+.skills-no-results-icon { width:20px; height:20px; color:#a49a8b; }
+
+/* Skill file browser — filter and loading state */
+.skill-browser-filter { display:flex; align-items:center; gap:5px; margin:7px 8px 3px; padding:4px 7px; border:1px solid rgba(80,70,55,.14); border-radius:7px; background:var(--surface); }
+.skill-browser-filter:focus-within { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+.skill-browser-filter-icon { width:11px; height:11px; color:var(--muted); }
+.skill-browser-filter input { flex:1 1 auto; min-width:0; border:0; outline:0; background:transparent; color:var(--ink); font:10px/1.4 var(--sans); }
+.skill-browser-filter input::-webkit-search-cancel-button { display:none; }
+.skill-browser-filter-meta { padding:0 10px 5px; color:var(--accent); font-size:9px; font-weight:650; }
+.skill-browser-loading { display:flex; align-items:center; justify-content:center; gap:8px; min-height:180px; }
+.skill-browser-spinner { width:16px; height:16px; border-radius:50%; border:2px solid rgba(109,91,208,.20); border-top-color:var(--accent); animation:skillBrowserSpin .7s linear infinite; }
+@keyframes skillBrowserSpin { to { transform:rotate(360deg); } }
+
+/* Git — group headers, change rows and commit composer */
+.git-state-sub .git-branch-caret { width:10px; height:10px; }
+.git-state-btn { display:inline-flex; align-items:center; gap:3px; }
+.git-state-btn .ui-icon { width:11px; height:11px; }
+.git-change-group-head { margin-bottom:3px; }
+.git-change-group-title { display:inline-flex; align-items:center; gap:4px; }
+.git-group-icon { width:11px; height:11px; color:var(--muted); }
+.git-change-group[data-git-group="staged"] .git-group-icon { color:var(--green); }
+.git-change-group[data-git-group="conflicted"] .git-group-icon { color:var(--red); }
+.git-change-group[data-git-group="untracked"] .git-group-icon { color:#a25c16; }
+.git-change-row { transition:background .12s, border-color .12s; }
+.git-change-row:hover { border-color:rgba(109,91,208,.20); }
+.git-change-actions { gap:4px; }
+.git-linkbtn { border-radius:5px; }
+.git-linkbtn:hover { background:var(--accent-soft); }
+.git-composer-label { display:flex; align-items:center; gap:4px; }
+.git-composer-label .ui-icon { width:11px; height:11px; color:var(--muted); }
+.git-commit-composer { border:1px solid rgba(80,70,55,.10); border-radius:10px; background:rgba(255,255,255,.55); padding:8px; }
+.git-commit-composer .git-composer-label { padding:0 1px; }
+#gitCommitMessage { border-radius:7px; transition:border-color .12s, box-shadow .12s; }
+#gitCommitMessage:focus { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); outline:none; }
+.git-composer-foot { margin-top:6px; }
+#gitCommitBtn { min-width:76px; }
+.git-commit-guide { border-radius:8px; }
+.git-commit-guide summary { border-radius:7px; }
+
+/* Git history — author avatar and inspector actions */
+.git-commit-avatar { display:inline-grid; place-items:center; flex:0 0 auto; width:15px; height:15px; margin:0 4px 0 1px; border-radius:50%; background:var(--accent-soft); color:var(--accent); font:700 6.5px/1 var(--sans); letter-spacing:.02em; }
+.git-commit-author { max-width:84px; }
+.git-commit-inspector-actions .btn { display:inline-flex; align-items:center; gap:4px; }
+.git-commit-inspector-actions .git-ghostbtn { display:inline-flex; align-items:center; gap:3px; }
+.git-commit-inspector-actions .git-ghostbtn .ui-icon { width:11px; height:11px; }
+.git-history-hint { display:inline-flex; align-items:center; }

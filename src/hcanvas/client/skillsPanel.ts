@@ -2,6 +2,8 @@ import type { HcanvasSkillInfo, HcanvasSkillsScan } from '../skillsCatalog.js';
 import { HCANVAS_SKILLS_SECTION_ID } from '../skillsShared.js';
 import { translatePhrase } from './i18n.js';
 import { openSkillFilesDialog } from './skillFilesDialog.js';
+import { filterHcanvasSkills, skillSearchTerms } from './skillsFilter.js';
+import { uiIcon } from './uiIcons.js';
 import { esc } from './utils.js';
 
 export interface SkillsPanelPayload {
@@ -104,7 +106,7 @@ function skillItemHtml(skill: HcanvasSkillInfo, duplicate: boolean): string {
       '<span class="skill-item-top"><span class="skill-item-name">' + esc(skill.name) + '</span>' +
       (duplicate ? '<span class="skill-duplicate">' + esc(translatePhrase('Duplicate in both global and project scopes')) + '</span>' : '') +
       '<span class="skill-badge ' + esc(skill.invocation) + '">' + esc(invocationBadge(skill)) + '</span>' +
-      '<button type="button" class="skill-open-files" data-skill-open="' + esc(skill.id) + '" title="' + esc(translatePhrase('View files')) + '" aria-label="' + esc(translatePhrase('View files') + ': ' + skill.name) + '">' + esc(translatePhrase('View files')) + '</button></span>' +
+      '<button type="button" class="skill-open-files" data-skill-open="' + esc(skill.id) + '" title="' + esc(translatePhrase('View files')) + '" aria-label="' + esc(translatePhrase('View files') + ': ' + skill.name) + '">' + uiIcon('folder') + '<span>' + esc(translatePhrase('Files')) + '</span></button></span>' +
       (skill.description ? '<span class="skill-item-desc">' + esc(shortText(skill.description)) + '</span>' : '') +
     '</summary>' +
     '<dl class="skill-facts">' + skillDetailHtml(skill, duplicate) + '</dl>' +
@@ -119,8 +121,29 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
   let data: SkillsPanelPayload | null = null;
   let loading = false;
   let loadSequence = 0;
+  let skillQuery = '';
 
   if (panel && overview && guideHost && list) {
+    // The search row lives outside the re-rendered overview/list so typing never
+    // loses focus. It is created once and survives refresh + language changes.
+    let searchHost = panel.querySelector<HTMLElement>('#skillsSearchHost');
+    if (!searchHost) {
+      searchHost = document.createElement('div');
+      searchHost.id = 'skillsSearchHost';
+      searchHost.innerHTML = '<div class="skills-search">' + uiIcon('search', 'skills-search-icon') +
+        '<input id="skillsSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="' + esc(translatePhrase('Search skills…')) + '" aria-label="' + esc(translatePhrase('Search skills…')) + '">' +
+        '<button type="button" id="skillsSearchClear" class="skills-search-clear hidden" data-skills-clear aria-label="' + esc(translatePhrase('Clear search')) + '">' + uiIcon('x') + '</button></div>';
+      guideHost.insertAdjacentElement('afterend', searchHost);
+    }
+    const searchInput = searchHost.querySelector<HTMLInputElement>('#skillsSearchInput');
+    const searchClear = searchHost.querySelector<HTMLButtonElement>('#skillsSearchClear');
+    const setQuery = (value: string): void => {
+      skillQuery = value;
+      if (searchInput && searchInput.value !== value) searchInput.value = value;
+      searchClear?.classList.toggle('hidden', !value);
+      renderList();
+    };
+
     const openGuide = async (): Promise<void> => {
       if (!data) await refresh();
       if (!data) return;
@@ -154,16 +177,33 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
         '<span class="skills-guide-text"><strong>' + esc(translatePhrase('Skills guide')) + '</strong><small>' + esc(meta) + '</small></span>' +
         '<span class="skills-guide-arrow" aria-hidden="true">→</span></button>';
 
+      renderList();
+    };
+
+    const renderList = (): void => {
+      if (!data) return;
+      const filtering = skillSearchTerms(skillQuery).length > 0;
+      const filtered = filterHcanvasSkills(data.skills, skillQuery);
+      if (filtering && !filtered.length) {
+        list.innerHTML = '<div class="skills-no-results">' + uiIcon('search', 'skills-no-results-icon') +
+          '<strong>' + esc(translatePhrase('No matching skills')) + '</strong>' +
+          '<span>' + esc(translatePhrase('No matching skills') + ' · “' + skillQuery.trim() + '”') + '</span>' +
+          '<button type="button" class="btn tiny" data-skills-clear>' + esc(translatePhrase('Clear search')) + '</button></div>';
+        return;
+      }
       const renderGroup = (label: string, scope: 'global' | 'project', root: HcanvasSkillsScan['roots']['global'], skills: HcanvasSkillInfo[]): string => {
+        const total = data!.skills.filter(skill => skill.scope === scope).length;
         const items = skills.filter(skill => skill.scope === scope);
+        if (filtering && !items.length && total > 0) return '';
+        const countLabel = filtering ? items.length + ' / ' + total : String(items.length);
         return '<section class="skills-group">' +
-          '<div class="skills-group-head"><span class="skills-group-name">' + esc(label) + '</span><span class="skills-group-count">' + items.length + '</span>' +
+          '<div class="skills-group-head"><span class="skills-group-name">' + esc(label) + '</span><span class="skills-group-count">' + esc(countLabel) + '</span>' +
           '<span class="skills-group-path" title="' + esc(root.path) + '">' + (root.exists ? '' : 'missing · ') + esc(root.path) + '</span></div>' +
           '<div class="skills-group-items">' + (items.length ? items.map(skill => skillItemHtml(skill, data!.duplicates.includes(skill.name))).join('') : '<p class="skills-empty">' + esc(translatePhrase('No skills found in these roots.')) + '</p>') + '</div>' +
         '</section>';
       };
-      list.innerHTML = renderGroup(translatePhrase('Global') + ' skills', 'global', data.roots.global, data.skills) +
-        renderGroup(translatePhrase('Project') + ' skills', 'project', data.roots.project, data.skills);
+      list.innerHTML = renderGroup(translatePhrase('Global') + ' skills', 'global', data.roots.global, filtered) +
+        renderGroup(translatePhrase('Project') + ' skills', 'project', data.roots.project, filtered);
     };
 
     const refresh = async (): Promise<void> => {
@@ -195,6 +235,7 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
 
     panel.addEventListener('click', event => {
       const target = event.target as HTMLElement | null;
+      if (target?.closest('[data-skills-clear]')) { event.preventDefault(); setQuery(''); searchInput?.focus(); return; }
       const trigger = target?.closest<HTMLElement>('[data-skill-open]');
       if (trigger) {
         event.preventDefault();
@@ -204,6 +245,10 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
         return;
       }
       if (target?.closest('[data-skill-open-guide]')) { event.preventDefault(); void openGuide(); }
+    });
+    searchInput?.addEventListener('input', () => setQuery(searchInput.value));
+    searchInput?.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && skillQuery) { event.preventDefault(); setQuery(''); }
     });
     document.getElementById('refreshSkillsBtn')?.addEventListener('click', () => { void refresh(); });
     document.querySelector<HTMLElement>('[data-sidebar-target="' + HCANVAS_SKILLS_SECTION_ID + '"]')?.addEventListener('click', () => { void refresh(); });

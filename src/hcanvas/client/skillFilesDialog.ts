@@ -1,6 +1,8 @@
 import type { HcanvasSkillInfo } from '../skillsCatalog.js';
 import type { HcanvasSkillFileContent, HcanvasSkillFileEntry, HcanvasSkillFileListing } from '../skillFiles.js';
 import { translatePhrase } from './i18n.js';
+import { filterSkillFileEntries } from './skillsFilter.js';
+import { uiIcon } from './uiIcons.js';
 import { esc } from './utils.js';
 
 export interface SkillFilesDialogDeps {
@@ -76,7 +78,7 @@ function treeHtml(directory: SkillTreeDir): string {
       '</details>';
   }
   for (const file of files) {
-    html += '<button type="button" class="skill-browser-file" data-skill-file-path="' + esc(file.path) + '" aria-pressed="false">' +
+    html += '<button type="button" class="skill-browser-file" data-skill-file-path="' + esc(file.path) + '" title="' + esc(file.path) + '" aria-pressed="false">' +
       '<span class="skill-browser-ext" aria-hidden="true">' + esc(extensionLabel(file.name)) + '</span>' +
       '<span class="skill-browser-file-name">' + esc(file.name) + '</span>' +
       (file.kind === 'file' && file.size !== undefined ? '<span class="skill-browser-file-size">' + bytesLabel(file.size) + '</span>' : '') +
@@ -98,6 +100,10 @@ export function skillFilesModalHtml(skill: HcanvasSkillInfo, listing: HcanvasSki
     '<div class="skill-browser-layout">' +
       '<aside class="skill-browser-side">' +
         '<div class="skill-browser-side-head"><span>' + esc(translatePhrase('All files')) + '</span><span class="skill-browser-count">' + esc(counts) + '</span></div>' +
+        '<div class="skill-browser-filter">' + uiIcon('search', 'skill-browser-filter-icon') +
+          '<input id="skillFileFilter" type="search" autocomplete="off" spellcheck="false" placeholder="' + esc(translatePhrase('Filter files…')) + '" aria-label="' + esc(translatePhrase('Filter files…')) + '">' +
+        '</div>' +
+        '<div id="skillBrowserFilterMeta" class="skill-browser-filter-meta hidden"></div>' +
         (listing.truncated ? '<div class="skill-browser-warning">' + esc(translatePhrase('The file tree is truncated; showing the first entries only.')) + '</div>' : '') +
         '<nav id="skillBrowserTree" class="skill-browser-tree" aria-label="' + esc(translatePhrase('Skill files')) + '">' + (treeHtml(treeRoot) || '<span class="skill-browser-empty-dir">' + esc(translatePhrase('This skill has no files.')) + '</span>') + '</nav>' +
       '</aside>' +
@@ -152,6 +158,25 @@ export async function openSkillFilesDialog(deps: SkillFilesDialogDeps, skill: Hc
   const contentEl = modal.querySelector<HTMLElement>('#skillBrowserContent');
   if (!tree || !filePathEl || !metaEl || !contentEl) return;
 
+  const filterInput = modal.querySelector<HTMLInputElement>('#skillFileFilter');
+  const filterMeta = modal.querySelector<HTMLElement>('#skillBrowserFilterMeta');
+  const renderFilteredTree = (): void => {
+    const result = filterSkillFileEntries(listing.entries, filterInput?.value || '');
+    tree.innerHTML = treeHtml(buildTree(result.entries)) || '<span class="skill-browser-empty-dir">' + esc(translatePhrase('No matching files')) + '</span>';
+    if (filterMeta) {
+      filterMeta.classList.toggle('hidden', !result.active);
+      filterMeta.textContent = result.active
+        ? translatePhrase('Showing') + ' ' + result.matchedFiles + ' / ' + result.totalFiles + ' ' + translatePhrase('Files')
+        : '';
+    }
+    const current = filePathEl.textContent || '';
+    if (current) markActive(current);
+  };
+  filterInput?.addEventListener('input', renderFilteredTree);
+  filterInput?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && filterInput.value) { event.preventDefault(); filterInput.value = ''; renderFilteredTree(); }
+  });
+
   let loadSequence = 0;
   const markActive = (path: string): void => {
     tree.querySelectorAll<HTMLElement>('[data-skill-file-path]').forEach(button => {
@@ -166,7 +191,7 @@ export async function openSkillFilesDialog(deps: SkillFilesDialogDeps, skill: Hc
     markActive(path);
     filePathEl.textContent = path;
     metaEl.textContent = '';
-    contentEl.innerHTML = '<p class="skill-browser-loading">' + esc(translatePhrase('Loading file…')) + '</p>';
+    contentEl.innerHTML = '<div class="skill-browser-loading"><span class="skill-browser-spinner" aria-hidden="true"></span><span>' + esc(translatePhrase('Loading file…')) + '</span></div>';
     try {
       const content = await deps.request<HcanvasSkillFileContent>('/api/skills/file?skill=' + encodeURIComponent(skill.id) + '&path=' + encodeURIComponent(path));
       if (sequence !== loadSequence) return;

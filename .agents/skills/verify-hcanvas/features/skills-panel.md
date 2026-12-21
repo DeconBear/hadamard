@@ -14,6 +14,11 @@ verification run must not install, edit or delete the user's skills.
 - `skills-list` groups skills by root, shows name/description and a badge for
   automatic vs manual-only invocation; expanding a `.skill-item` shows usage,
   dependencies and path.
+- `skills-search` filters skills with `#skillsSearchInput` (case-insensitive AND
+  terms over name/description/scope), shows filtered group counts and a
+  `.skills-no-results` empty state, and restores via `[data-skills-clear]`.
+- `skills-file-filter` filters the file tree with `#skillFileFilter` and shows
+  `#skillBrowserFilterMeta` match counts, keeping ancestor folders visible.
 - `skills-files` opens a read-only browser for one skill: the full directory
   tree (nested folders, hidden files, scripts, references, assets), SKILL.md
   selected by default, text source, inline image previews and binary metadata.
@@ -31,9 +36,12 @@ verification run must not install, edit or delete the user's skills.
 - Click **Skills** (`[data-sidebar-target="skills"]`) in the left workspace
   navigator (the section before Git); the panel is `#skillsPanel`.
 - Expand a `#skillsPanel .skill-item` with its `summary` to read details.
-- Click a skill's **View files** button (`[data-skill-open="<scope>:<name>"]`) to
-  open `.skill-files-modal`; use the tree (`#skillBrowserTree`) to open any file
-  under that skill directory, starting with `SKILL.md`.
+- Type in **Skills search** (`#skillsSearchInput`) to filter; click
+  `[data-skills-clear]` or press Escape in the field to reset.
+- Click a skill's **Files** button (`[data-skill-open="<scope>:<name>"]`,
+  folder icon, title/aria-label "View files") to open `.skill-files-modal`; use
+  the tree (`#skillBrowserTree`) or `#skillFileFilter` to open any file under
+  that skill directory, starting with `SKILL.md`.
 - Click the guide card `[data-skill-open-guide]` to open the Skills guide; read
   the guide in `.notebook-host` and copy the CLI from `#copySkillsGuideCliBtn`.
 - In a terminal: `node bin/hcanvas.js skills list --workspace <dir>` and
@@ -72,6 +80,10 @@ Preconditions:
   item text gains usage/dependencies/path. Assert on the expanded item, not a
   hovering tooltip. In the canonical E2E the labels are Chinese because it posts
   `{language:"zh"}` to `/api/settings/language`.
+- **Search skills.** Fill `#skillsSearchInput` with `project-demo`; exactly one
+  `.skill-item` remains (`data-skill-name="project-demo"`). Fill
+  `zz-no-such-skill`; `.skills-no-results` appears. Click its
+  `[data-skills-clear]`; all 3 rows return and the input is empty.
 - **View files (every skill).** Assert every `.skill-item` has a
   `[data-skill-open]` control (count equals the 3 skills in the canonical E2E).
   With `manual-demo` collapsed, click `[data-skill-open="global:manual-demo"]`;
@@ -92,6 +104,10 @@ Preconditions:
   `assets/blob.bin` and assert `.skill-browser-binary` shows
   `application/octet-stream` instead of text. Close and confirm the three skill
   rows remain. Full coverage: `npm run test:hcanvas:skills:e2e`.
+- **Filter files.** In the auto-demo modal fill `#skillFileFilter` with
+  `nested`: one `.skill-browser-file` remains, two ancestor `.skill-browser-dir`
+  folders stay open, `#skillBrowserFilterMeta` shows `1 / 7`. Clear the filter
+  to restore all 7 files before the hidden/image/binary assertions.
 - **Skill file APIs.** `GET /api/skills/file?skill=<id>&path=<relative>` returns
   `kind: text|image|binary`; path traversal, absolute paths, symlinks and
   directory reads are rejected with 400, unknown skills with 404. This is

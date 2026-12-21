@@ -118,8 +118,11 @@ canonical deep harness. For a quick, evidence-capturing proof use the helper.
   - Docs/pages: `#docsList .doc-item`, `#pagesList .page-item`,
     `.page-open[data-page-id]`, `#addPageMini`, `[data-preset="canvas-16-9"]`,
     `[data-preset="markdown-a4"]`, `#docTitle`, `#pageName`.
-  - Skills: `#skillsPanel .skill-item`, `#copySkillsGuideCliBtn`,
-    `.skills-agent-id-section`, `#docTitle`.
+  - Skills: `#skillsPanel .skill-item`, `#skillsSearchInput`,
+    `[data-skills-clear]`, `.skills-no-results`, `[data-skill-open]`,
+    `.skill-files-modal`, `#skillFileFilter`, `#skillBrowserFilterMeta`,
+    `#skillBrowserTree`, `#skillBrowserFilePath`, `#skillBrowserContent`,
+    `#copySkillsGuideCliBtn`, `.skills-agent-id-section`, `#docTitle`.
 - Wait on state, not time: poll `/api/git/state` or `/api/docs/:id` for the
   expected end state; after a UI write wait for `#gitPanel[aria-busy="false"]`
   before the next click. `GET /api/git/state` can include files from a

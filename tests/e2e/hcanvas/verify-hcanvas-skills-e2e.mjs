@@ -127,6 +127,19 @@ async function main() {
   assert('manual badge shown', panelText.includes('仅手动'));
   assert('guide card shown', await page.locator('[data-skill-open-guide]').count() === 1);
   await page.screenshot({ path: path.join(root, 'plan', 'skills-tab-e2e.png') });
+
+  // Skills search: AND filtering, empty state and clear restore.
+  await page.waitForSelector('#skillsSearchInput');
+  await page.locator('#skillsSearchInput').fill('project-demo');
+  await page.waitForFunction(() => document.querySelectorAll('#skillsPanel .skill-item').length === 1);
+  assert('Skills search filters to the matching project skill', (await page.locator('#skillsPanel .skill-item').first().getAttribute('data-skill-name')) === 'project-demo');
+  await page.locator('#skillsSearchInput').fill('zz-no-such-skill');
+  await page.waitForSelector('.skills-no-results');
+  assert('Skills search shows a no-results state', (await page.locator('.skills-no-results').innerText()).includes('没有匹配的 skills'));
+  await page.locator('.skills-no-results [data-skills-clear]').click();
+  await page.waitForFunction(() => document.querySelectorAll('#skillsPanel .skill-item').length === 3);
+  assert('clearing Skills search restores all three skills', (await page.locator('#skillsSearchInput').inputValue()) === '');
+
   await page.locator('#skillsPanel .skill-item').first().locator('summary').click();
   await page.waitForFunction(() => document.querySelector('#skillsPanel .skill-item')?.innerText.includes('使用说明'));
   const expandedText = await page.locator('#skillsPanel .skill-item').first().innerText();
@@ -185,10 +198,16 @@ async function main() {
   await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('# Auto demo'));
   assert('auto-demo SKILL.md opens in the read-only viewer', await page.locator('.skill-browser-text').count() === 1 && await page.locator('.skill-files-modal').getAttribute('data-skill-id') === autoId);
   assert('the file tree lists nested, hidden and asset entries', await page.locator('.skill-browser-file').count() === 7 && await page.locator('.skill-browser-dir').count() === 4 && (await page.locator('#skillBrowserTree').innerText()).includes('.hidden-note.txt'));
+  await page.locator('#skillFileFilter').fill('nested');
+  await page.waitForFunction(() => document.querySelectorAll('.skill-browser-file').length === 1);
+  assert('file filter keeps the match with its ancestor folders', (await page.locator('#skillBrowserFilterMeta').innerText()).includes('1 / 7') && await page.locator('.skill-browser-dir').count() === 2 && await page.locator('[data-skill-file-path="references/deep/nested.json"]').count() === 1);
   await page.locator('[data-skill-file-path="references/deep/nested.json"]').click();
   await page.waitForFunction(() => document.querySelector('#skillBrowserFilePath')?.textContent === 'references/deep/nested.json');
   await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('"deep-value": true'));
   assert('clicking a nested file shows its content', await page.locator('.skill-browser-file.active').getAttribute('data-skill-file-path') === 'references/deep/nested.json');
+  await page.locator('#skillFileFilter').fill('');
+  await page.waitForFunction(() => document.querySelectorAll('.skill-browser-file').length === 7);
+  assert('clearing the file filter restores the complete tree', await page.locator('#skillBrowserFilterMeta').isHidden());
   await page.locator('[data-skill-file-path=".hidden-note.txt"]').click();
   await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('hidden note body'));
   assert('hidden files are readable from the tree', await page.locator('#skillBrowserFilePath').innerText() === '.hidden-note.txt');

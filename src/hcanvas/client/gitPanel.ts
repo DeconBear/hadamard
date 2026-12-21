@@ -16,6 +16,7 @@ import {
 import { advanceGitGraph, gitCommitInspectorHtml, gitCommitRowHtml, gitGraphColumns, gitHistoryGraphSvg, type GitGraphRow } from './gitHistoryView.js';
 import { esc } from './utils.js';
 import { getLanguage } from './i18n.js';
+import { uiIcon } from './uiIcons.js';
 
 export interface GitPanelOptions {
   mount: HTMLElement;
@@ -118,18 +119,18 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
         '</div>' +
         '<div id="gitChangesView" class="git-changes-view" role="tabpanel" aria-labelledby="gitChangesTab">' +
           '<div class="git-bulk-row">' +
-            '<button type="button" id="gitStageAllBtn" class="btn tiny">' + esc(gitT('Stage all', '全部暂存')) + '</button>' +
-            '<button type="button" id="gitUnstageAllBtn" class="btn tiny">' + esc(gitT('Unstage all', '全部取消暂存')) + '</button>' +
+            '<button type="button" id="gitStageAllBtn" class="btn tiny">' + uiIcon('plus') + '<span>' + esc(gitT('Stage all', '全部暂存')) + '</span></button>' +
+            '<button type="button" id="gitUnstageAllBtn" class="btn tiny">' + uiIcon('minus') + '<span>' + esc(gitT('Unstage all', '全部取消暂存')) + '</span></button>' +
           '</div>' +
           '<div id="gitChangesBody" class="git-changes-body"></div>' +
           '<div id="gitCommitComposer" class="git-commit-composer">' +
-            '<label for="gitCommitMessage" class="git-composer-label">' + esc(gitT('Commit message', '提交信息')) + '</label>' +
+            '<label for="gitCommitMessage" class="git-composer-label">' + uiIcon('commit') + esc(gitT('Commit message', '提交信息')) + '</label>' +
             '<textarea id="gitCommitMessage" rows="4" spellcheck="true" placeholder="' + esc(gitT('Describe your changes…', '描述你的更改…')) + '"></textarea>' +
             '<label class="git-check git-amend-row"><input type="checkbox" id="gitAmendCheckbox"> <span>' + esc(gitT('Amend previous commit', '修改上一次提交')) + '</span></label>' +
             '<div id="gitAmendWarning" class="git-inline-warning hidden"></div>' +
             '<div class="git-composer-foot">' +
               '<span id="gitCommitHint" class="git-hint"></span>' +
-              '<button type="button" id="gitCommitBtn" class="btn tiny primary">' + esc(gitT('Commit', '提交')) + '</button>' +
+              '<button type="button" id="gitCommitBtn" class="btn tiny primary">' + uiIcon('check') + '<span>' + esc(gitT('Commit', '提交')) + '</span></button>' +
             '</div>' +
           '</div>' +
           '<details id="gitCommitGuide" class="git-commit-guide"' + (guideOpen ? ' open' : '') + '>' +
@@ -297,10 +298,10 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
       '</div>' +
       '<div class="git-state-sub">' +
         '<button type="button" id="gitBranchManagerBtn" class="git-branch-pill" title="' + esc(gitT('Manage branches', '管理分支')) + '" aria-label="' + esc(gitT('Current branch', '当前分支') + ': ' + branchLabel + ' — ' + gitT('manage branches', '管理分支')) + '"' + (writing ? ' disabled' : '') + '>' +
-          '<span class="git-branch-glyph" aria-hidden="true">⎇</span><span class="git-branch-label">' + esc(branchLabel) + '</span><span class="git-branch-caret" aria-hidden="true">▾</span>' +
+          uiIcon('branch', 'git-branch-glyph') + '<span class="git-branch-label">' + esc(branchLabel) + '</span>' + uiIcon('chevron-down', 'git-branch-caret') +
         '</button>' +
         upstreamHtml +
-        '<button type="button" id="gitMergeBtn" class="git-state-btn" title="' + esc(gitT('Merge another local branch into the current branch', '将另一个本地分支合并到当前分支')) + '"' + (writing ? ' disabled' : '') + '>' + esc(gitT('Merge…', '合并…')) + '</button>' +
+        '<button type="button" id="gitMergeBtn" class="git-state-btn" title="' + esc(gitT('Merge another local branch into the current branch', '将另一个本地分支合并到当前分支')) + '"' + (writing ? ' disabled' : '') + '>' + uiIcon('merge') + esc(gitT('Merge…', '合并…')) + '</button>' +
       '</div>';
   }
 
@@ -413,7 +414,7 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
     for (const group of groups) {
       if (!group.files.length) continue;
       html += '<section class="git-change-group" data-git-group="' + group.key + '">' +
-        '<div class="git-change-group-head"><span class="git-change-group-title">' + esc(group.label) + '</span>' +
+        '<div class="git-change-group-head"><span class="git-change-group-title">' + uiIcon(group.key === 'conflicted' ? 'alert' : group.key === 'staged' ? 'check' : group.key === 'unstaged' ? 'file' : 'plus', 'git-group-icon') + esc(group.label) + '</span>' +
         '<span class="git-count-badge">' + group.files.length + '</span></div>' +
         group.files.map(file => changeRowHtml(file, group.key)).join('') +
         '</section>';

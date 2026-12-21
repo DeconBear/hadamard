@@ -5,6 +5,7 @@
 // graph correctly (including branches whose lane changes commit at a row).
 import type { HcGitLogCommit } from '../git/types.js';
 import { gitDate, gitDateTime, gitRefBadgesHtml, gitShortSha, gitT } from './gitFormat.js';
+import { uiIcon } from './uiIcons.js';
 import { esc } from './utils.js';
 
 export interface GitGraphRow {
@@ -24,6 +25,18 @@ export interface GitGraphAdvance {
 const GRAPH_COLORS = ['#7c6bd6', '#2f9488', '#c18a2c', '#c35d7c', '#3d7fbf', '#9669cf', '#2a9fa4', '#7f9a3c'];
 const GRAPH_HEIGHT = 38;
 const GRAPH_STEP = 12;
+
+/** Two-letter avatar label for the commit author; tooltip keeps full identity. */
+export function gitAuthorInitials(author: string): string {
+  const words = author.trim().split(/\s+/u).filter(Boolean);
+  if (!words.length) return '?';
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return (words[0]![0]! + words[words.length - 1]![0]!).toUpperCase();
+}
+
+function gitAuthorAvatarHtml(commit: HcGitLogCommit): string {
+  return '<span class="git-commit-avatar" aria-hidden="true" title="' + esc(commit.author + ' <' + commit.email + '>') + '">' + esc(gitAuthorInitials(commit.author)) + '</span>';
+}
 
 function trimLanes(lanes: Array<string | null>): Array<string | null> {
   let end = lanes.length;
@@ -140,6 +153,7 @@ export function gitCommitRowHtml(commit: HcGitLogCommit, row: GitGraphRow, selec
       '<div class="git-commit-meta">' +
         '<code>' + esc(shortSha) + '</code>' +
         '<span class="git-commit-meta-sep" aria-hidden="true">·</span>' +
+        gitAuthorAvatarHtml(commit) +
         '<span class="git-commit-author">' + esc(commit.author) + '</span>' +
         '<span class="git-commit-meta-sep" aria-hidden="true">·</span>' +
         '<span class="git-commit-date" title="' + esc(gitDateTime(commit.date)) + '">' + esc(gitDate(commit.date)) + '</span>' +
@@ -171,9 +185,9 @@ export function gitCommitInspectorHtml(commit: HcGitLogCommit): string {
       parents +
     '</div>' +
     '<div class="git-commit-inspector-actions">' +
-      '<button type="button" id="gitCommitViewBtn" class="btn tiny primary">' + esc(gitT('View changes', '查看改动')) + '</button>' +
-      '<button type="button" id="gitCommitCompareBtn" class="btn tiny">' + esc(gitT('Compare to worktree', '与工作区比较')) + '</button>' +
-      '<button type="button" id="gitCommitCopyShaBtn" class="git-ghostbtn">' + esc(gitT('Copy SHA', '复制 SHA')) + '</button>' +
+      '<button type="button" id="gitCommitViewBtn" class="btn tiny primary">' + uiIcon('eye') + '<span>' + esc(gitT('View changes', '查看改动')) + '</span></button>' +
+      '<button type="button" id="gitCommitCompareBtn" class="btn tiny">' + uiIcon('compare') + '<span>' + esc(gitT('Compare to worktree', '与工作区比较')) + '</span></button>' +
+      '<button type="button" id="gitCommitCopyShaBtn" class="git-ghostbtn">' + uiIcon('copy') + '<span>' + esc(gitT('Copy SHA', '复制 SHA')) + '</span></button>' +
     '</div>' +
   '</div>';
 }
