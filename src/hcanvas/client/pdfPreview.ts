@@ -7,6 +7,8 @@
  * Poppler (pdftoppm/pdftotext) dependency or a page-image approximation.
  */
 
+import { translatePhrase } from './i18n.js';
+
 export interface PdfPreviewOptions {
   rootId: string;
   path: string;
@@ -32,7 +34,7 @@ export function mountPdfPreview(host: HTMLElement, options: PdfPreviewOptions): 
   const toolbar = document.createElement('div');
   toolbar.className = 'pdf-native-toolbar';
   toolbar.innerHTML = '<span class="pdf-native-label"><strong>PDF</strong><span class="pdf-native-name"></span></span>' +
-    '<span class="pdf-native-actions"><a class="btn tiny" target="_blank" rel="noopener" data-pdf-open>Open in new tab</a><button type="button" class="btn tiny" data-pdf-fit title="Fit the page width">Fit width</button></span>';
+    '<span class="pdf-native-actions"><a class="btn tiny" target="_blank" rel="noopener" data-pdf-open>Open in new tab</a><button type="button" class="btn tiny" data-pdf-fit title="Fit the page width" aria-label="Fit the page width">Fit width</button></span>';
   toolbar.querySelector<HTMLElement>('.pdf-native-name')!.textContent = displayName(options.path);
   const open = toolbar.querySelector<HTMLAnchorElement>('[data-pdf-open]')!;
   open.href = options.fallbackUrl;
@@ -56,6 +58,7 @@ export function mountPdfPreview(host: HTMLElement, options: PdfPreviewOptions): 
   const fit = (): void => {
     // Reloading with the fragment asks the native viewer to fit the page width.
     frame.setAttribute('src', options.fallbackUrl + '#zoom=page-width&t=' + Date.now());
+    options.toast?.(translatePhrase('PDF fitted to page width'), 'success');
   };
   toolbar.querySelector('[data-pdf-fit]')?.addEventListener('click', fit);
   host.append(toolbar, frame);

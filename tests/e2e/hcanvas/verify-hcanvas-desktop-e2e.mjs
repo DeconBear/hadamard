@@ -194,6 +194,12 @@ async function main() {
     await page.waitForSelector('.pdf-native-frame', { timeout: 15_000 });
     const pdfState = await page.evaluate(() => ({ viewer: navigator.pdfViewerEnabled, plugins: Array.from(navigator.plugins || []).map(plugin => plugin.name) }));
     assert('desktop PDF opens in the native viewer', pdfState.viewer === true && await page.locator('.pdf-native-fallback').count() === 0, JSON.stringify(pdfState));
+    const pdfSrcBefore = await page.locator('.pdf-native-frame').getAttribute('src');
+    await page.locator('[data-pdf-fit]').click();
+    await page.waitForFunction(() => [...document.querySelectorAll('#toastRoot .toast')].some(node => (node.textContent || '').includes('PDF fitted to page width')), undefined, { timeout: 10_000 });
+    const pdfSrcAfter = await page.locator('.pdf-native-frame').getAttribute('src');
+    assert('PDF Fit width restores page-width zoom with visible feedback', pdfSrcBefore?.includes('zoom=page-width') && pdfSrcAfter?.includes('zoom=page-width&t=') && pdfSrcAfter !== pdfSrcBefore, String(pdfSrcAfter));
+    await page.screenshot({ path: path.join(outDir, 'pdf-fit-feedback.png') });
     const originalUrl = page.url();
     await page.locator('#projectMenuBtn').click();
     let hubPage;
