@@ -1,12 +1,23 @@
 # Hcanvas Changelog
 
-## Unreleased — Skills and Git UI polish
+## v0.1.32 - 2026-12-21
+
+### Skills and Git UI polish
 
 - Skills: search by name/description/scope with clear + no-results state, per-group filtered counts, stat chips, wrapping skill names, icon Files buttons and animated expanded details.
 - Skill file browser: file-name filter with match counts (ancestors stay visible), path tooltips and a spinner while loading file content.
 - Git: shared SVG icons across the state card, Changes groups, bulk buttons, commit composer and inspector; author avatars in history rows; polished commit composer focus/actions.
-- Sidebar: collapsing the left sidebar now leaves a mini rail with all seven section icons, count badges and an expand button (click an icon to reopen that section), plus panel icons, a Ctrl+B tooltip hint and a smooth width transition.
+
+### Sidebar and window experience
+
+- Collapsing the left sidebar now leaves a mini rail with all seven section icons, count badges and an expand button (click an icon to reopen that section), plus panel icons, a Ctrl+B tooltip hint and a smooth width transition.
 - Project windows show a branded boot splash until the first workspace render, instead of flashing an empty workspace; sidebar panel toggles are closer together.
+- Reveal in folder now resolves the actual file-browser root (instead of assuming `.hcanvas`), rejects paths outside the root, reports missing files and opens directories directly.
+- PDF **Fit width** now restores page-width zoom with visible feedback.
+
+### Documentation
+
+- Slim `AGENTS.md`; detailed benchmark and v0.1.31 module guidance moved into on-demand developer docs.
 
 ## v0.1.31 - 2026-12-21
 

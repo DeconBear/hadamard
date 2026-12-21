@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.31</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.32</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -188,6 +188,13 @@ Use **Add to canvas** in a code cell header to reference the whole cell, source 
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
 
 If another window, the CLI or an Agent deletes an open page, file or document, Hcanvas removes the affected tabs, falls back to a remaining page/document, and stops kernels owned by the deleted page or file. A clean file tab deleted on disk closes within a few seconds; a dirty editor tab stays open so you can save a copy. Deleting the last document leaves the workspace intentionally empty, and a server restart does not recreate the demo document. The top **Refresh** button flushes and remounts file/custom viewers, reloads the active canvas document, drops pages deleted elsewhere, and switches to the next document if the current one is gone. Right-click any open tab to close it, close all tabs, or close every other tab. Page images stay decoded in memory when switching between pages, so returning to a page does not reload them. Deleting a document writes a durable marker under `deleted/` and then unlinks its JSON file directly instead of renaming it first, so a cloud-sync client sees a real removal. If the provider restores the old JSON, the marker keeps the document hidden and prevents reads, saves and patches through Hcanvas. A sync provider can still retain its own cloud copy, so when Hcanvas detects a known sync folder (WPS Cloud, OneDrive, Dropbox, iCloud Drive, …), the delete confirmation explains how to remove the cloud copy as well.
+
+## What's new in 0.1.32 — Skills/Git polish, mini rail and smoother project opening
+
+- **Skills search and files** — filter skills by name, description or scope with clear/no-results states and per-group counts; skill cards keep full names and icon Files buttons; the read-only skill file browser now has a file filter that preserves parent folders, match counts and loading indicators.
+- **Git polish** — shared SVG icons across the Git state card, Changes groups, bulk actions, commit composer and inspector; history rows show author avatars, and commit actions keep View changes, Compare to worktree and Copy SHA close at hand.
+- **Mini rail sidebar** — collapsing the left sidebar leaves a compact icon rail for all seven sections, with count badges, an expand button, Ctrl+B tooltip hints and a smooth width transition.
+- **Project opening** — project windows show a branded boot splash until the first workspace render, rather than flashing an empty workspace. Reveal in folder resolves the real file root and reports missing paths; PDF Fit width gives visible feedback.
 
 ## What's new in 0.1.31 — Git workspace, skill files, and a clearer history
 
