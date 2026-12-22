@@ -126,7 +126,7 @@ Use it when you want a richer terminal experience:
 - `@` file completion: type `@` for a git-aware workspace file picker; `↑↓` select, `Tab`/`Enter` insert the path.
 - `/team`, `/workflows`, and `/worktree` open selection pickers — activate a saved Model Team (or "no team") as a callable tool, run a saved dynamic workflow, or enter/exit/list git worktrees; the direct `list`/`ask`/`run`/`enter` forms still work.
 - `/model` selects a model; `/model config` edits the provider, masked API key, base URL, and model tiers. `/effort` selects the provider reasoning effort.
-- `/skills`, `/agents`, `/mcp`, and `/plugins` browse Hadamard SDK capability catalogs; `/help` searches command usage and `/dream` controls dream runs.
+- `/skills`, `/agents`, `/mcp`, and `/plugins` browse Hadamard SDK capability catalogs; `/help` searches command usage.
 - Mid-run steering: type while the agent is working and press Enter to queue guidance into the next model request.
 - `/permissions` switches between read-only, workspace-access, full-access, and plan presets; with `--permission-mode default`, mutating tools prompt for approve / always-allow / deny, and always-allow rules persist with the session. Read-only Bash commands (`ls`, `git status`, …) are auto-allowed.
 - `/plan` enters plan mode (research-then-propose: the agent calls EnterPlanMode/ExitPlanMode, writes a plan file, you approve); `/init` generates an `AGENTS.md`; `/context`, `/cost`/`/usage`, and `/doctor` inspect the context window, spend, and config.

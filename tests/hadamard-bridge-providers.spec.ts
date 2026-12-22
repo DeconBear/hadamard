@@ -22,6 +22,8 @@ const providerPathEnvKeys = [
   'HADAMARD_REASONIX_PATH',
   'HADAMARD_CRUSH_PATH',
   'HADAMARD_CURSOR_PATH',
+  'HADAMARD_DSH_PATH',
+  'HADAMARD_MCODE_PATH',
 ] as const;
 const originalProviderPaths = new Map(
   providerPathEnvKeys.map(key => [key, process.env[key]] as const),
@@ -157,10 +159,10 @@ describe('Bridge provider: resolveExecutable precedence', () => {
 });
 
 describe('detectBridgeProviders', () => {
-  it('returns entries for all seven registered providers', async () => {
+  it('returns entries for all nine registered providers', async () => {
     maskProviderExecutablesAsMissing();
     const results = await detectBridgeProviders();
-    expect(results).toHaveLength(7);
+    expect(results).toHaveLength(9);
 
     for (const entry of results) {
       expect(entry).toHaveProperty('id');
@@ -202,7 +204,7 @@ describe('detectBridgeProviders', () => {
     // present, regardless of what's on PATH).
     const results = await detectBridgeProviders();
     expect(results.find(r => r.id === 'codex')).toBeDefined();
-    expect(results).toHaveLength(7);
+    expect(results).toHaveLength(9);
   });
 
   it('bounds direct probes and avoids unkillable Windows batch-shim trees', async () => {
@@ -214,7 +216,7 @@ describe('detectBridgeProviders', () => {
     const results = await detectBridgeProviders({ probeTimeoutMs: 750 });
     const elapsedMs = Date.now() - startedAt;
 
-    expect(results).toHaveLength(7);
+    expect(results).toHaveLength(9);
     expect(results.every(result => result.available && result.version === undefined)).toBe(true);
     // Windows batch shims are deliberately not executed because restricted
     // hosts may deny taskkill /T; direct probes on other platforms time out.
@@ -257,13 +259,15 @@ describe('Bridge provider: probeVersion (best-effort)', () => {
 describe('BRIDGE_PROVIDER_CREDENTIALS', () => {
   // Advisory display data only — surfaces which env var each provider's CLI
   // reads so the TUI /bridge board can show credential readiness.
-  it('covers all seven providers', () => {
+  it('covers all nine providers', () => {
     expect(Object.keys(BRIDGE_PROVIDER_CREDENTIALS).sort()).toEqual([
       'claude',
       'codewhale',
       'codex',
       'crush',
       'cursor',
+      'dsh',
+      'mcode',
       'pi',
       'reasonix',
     ]);

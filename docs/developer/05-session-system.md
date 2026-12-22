@@ -20,7 +20,7 @@ as JSON on disk.
 | File | Role |
 |---|---|
 | `storage/sessionStore.ts` | JSON file CRUD + checkpoints + atomic writes |
-| `runtime/agentSession.ts` | In-memory wrapper with run/stream/compact/dream API |
+| `runtime/agentSession.ts` | In-memory wrapper with run/stream/compact API |
 | `runtime/sessionManager.ts` | Idle timeout, auto-prune, stats |
 | `runtime/hadamardSessionPermissions.ts` | Permission state persistence in metadata |
 
@@ -53,9 +53,7 @@ AgentSession
 │   ├── fork(options?) → AgentSession
 │   └── snapshot() → StoredSession (deep clone)
 │
-├── Memory & Compaction
-│   ├── extractMemory(options?) → MemoryExtractionResult
-│   ├── dream(options?) → DreamRunResult
+├── Compaction
 │   ├── compact(options?) → CompactResult
 │   ├── compactState(options?) → CompactState
 │   └── agentContinuity() → ContinuityState

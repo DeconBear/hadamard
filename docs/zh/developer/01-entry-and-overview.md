@@ -68,7 +68,7 @@ CreateAgentSdkOptions  (编程方式，最高优先级)
 | **子代理** | `HadamardAgentsApi`, `HadamardBackgroundTaskManager`, `loadHadamardAgentDefinitions` |
 | **工作流** | `WorkflowEngine`, `WorkflowBuilder`, `WorkflowApi` |
 | **Swarm** | `HadamardSwarmApi`, `HadamardSwarmTeam`, `HadamardSwarmTeammateHandle` |
-| **记忆** | `HadamardMemoryApi`, `HadamardDreamApi` |
+| **Compact** | `HadamardMemoryApi` |
 | **存储** | `SessionStore`, `MailboxStore`, `TeammateStore` |
 | **工作区** | `HadamardWorkspace`, `createGitWorktreeWorkspace` |
 | **Bridge** | `HadamardBridgeSdkClient`, `HadamardCleanBridgeSdkClient` |
@@ -104,7 +104,7 @@ src/index.ts (公开接口)
 ```
 sdk.run(prompt)
     → createSession()           [SessionStore.create]
-    → prepareRunAugmentations() [通知 + 记忆 + 系统提示词]
+    → prepareRunAugmentations() [通知 + 项目/Agent 上下文]
     → executeConversation()     [ReAct 循环: 模型 ↔ 工具]
     → resolveStopHooks()        [运行后钩子]
     → SessionStore.save()       [持久化消息]
@@ -135,7 +135,7 @@ export async function createAgentSdk(
 3. 解析默认工具（核心 + 文件 + 用户提供的）
 4. 解析 MCP 服务器
 5. 加载 agent 定义（编程方式 + Markdown 文件）
-6. 加载 skill 定义（内置 + 项目 + 用户）
+6. 加载 skill 定义（项目 .hadamard → 项目 .agents → 自定义目录 → 用户 .hadamard → 用户 .agents → 内置）
 7. 创建 McpConnectionManager
 8. 实例化 `HadamardAgentClient`
 
@@ -152,8 +152,7 @@ HadamardAgentClient
 │   ├── tools: HadamardToolsApi           获取工具/列出元数据
 │   ├── tasks: HadamardBackgroundTasksApi 列出/获取/等待/取消
 │   ├── buddy: HadamardBuddyApi           人格配置
-│   ├── memory: HadamardMemoryApi         读写记忆
-│   ├── dream: HadamardDreamApi           触发整合
+│   ├── memory: HadamardMemoryApi         compact 设置/状态
 │   ├── swarm: HadamardSwarmApi           创建/管理 swarm
 │   ├── context: HadamardContextApi       上下文概览
 │   ├── slashCommands: HadamardSlashCommandsApi

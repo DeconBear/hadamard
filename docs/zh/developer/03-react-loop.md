@@ -48,6 +48,10 @@ executeConversation(options)
 | 同一工具 3 次连续失败 | 中止循环（防止无限重试） |
 | `max_tokens` 耗尽 | 最多重试 3 次，每次扩展 `maxTokens` |
 | `maxToolIterations` 达到 | 停止循环（仅当显式配置时——默认 Infinity） |
+| `requestBudget.maxToolUsesPerTool`、`.maxBudgetUsd` 或 `.maxDurationMs` 耗尽 | 在派发更多工作前抛出 `ModelRequestBudgetExceededError` |
+
+`requestBudget` 是单次运行选项，各字段均可独立省略且默认不设限。因此，
+未声明 turn 预算的 SDK 调用和 benchmark 仍保持原有 `maxToolIterations` 不限次语义。
 
 ### 常量
 

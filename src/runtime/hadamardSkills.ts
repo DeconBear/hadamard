@@ -1,4 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 import type { MessageParam } from '../provider/types.js';
@@ -409,26 +410,45 @@ export async function loadHadamardSkillDefinitions(options: {
   skillDirectories?: string[];
   disableDefaultSkills?: boolean;
   loadDefaultSkillDirectories?: boolean;
+  /** OS home containing ~/.agents/skills; exposed for isolated tests/embedders. */
+  osHomeDir?: string;
 }): Promise<HadamardSkillDefinition[]> {
-  const loaded: HadamardSkillDefinition[] = [];
-
-  if (!options.disableDefaultSkills) {
-    loaded.push(...getDefaultHadamardBundledSkills());
-  }
-
+  const loaded: HadamardSkillDefinition[] = options.disableDefaultSkills
+    ? []
+    : getDefaultHadamardBundledSkills();
   const directories: Array<{
     path: string;
     source: HadamardSkillSource;
     loadedFrom: HadamardSkillLoadedFrom;
   }> = [];
 
-  const defaultDirectories: Array<{
-    path: string;
-    source: HadamardSkillSource;
-    loadedFrom: HadamardSkillLoadedFrom;
-  }> = [];
+  // Merge order is low to high precedence: the last same-name definition wins.
+  // Effective priority: project .hadamard → project .agents → custom directories
+  // → user .hadamard → user .agents → bundled.
   if (options.loadDefaultSkillDirectories !== false) {
-    defaultDirectories.push(
+    directories.push(
+      {
+        path: path.join(options.osHomeDir ?? os.homedir(), '.agents', 'skills'),
+        source: 'user',
+        loadedFrom: 'skills',
+      },
+      {
+        path: path.join(options.homeDir, 'skills'),
+        source: 'user',
+        loadedFrom: 'skills',
+      },
+    );
+  }
+  for (const directory of options.skillDirectories ?? []) {
+    directories.push({ path: directory, source: 'project', loadedFrom: 'skills' });
+  }
+  if (options.loadDefaultSkillDirectories !== false) {
+    directories.push(
+      {
+        path: path.join(options.workDir, '.agents', 'skills'),
+        source: 'project',
+        loadedFrom: 'skills',
+      },
       {
         path: path.join(options.workDir, '.hadamard', 'skills'),
         source: 'project',
@@ -442,30 +462,10 @@ export async function loadHadamardSkillDefinitions(options: {
     );
   }
 
-  for (const directory of options.skillDirectories ?? []) {
-    directories.push({
-      path: directory,
-      source: 'project',
-      loadedFrom: 'skills',
-    });
-  }
-  directories.push(...defaultDirectories);
-  // User skills load LAST so a same-name skill in ~/.hadamard/skills wins
-  // over every other source (first-priority path: the merge below keeps the
-  // last definition for a name).
-  if (options.loadDefaultSkillDirectories !== false) {
-    directories.push({
-      path: path.join(options.homeDir, 'skills'),
-      source: 'user',
-      loadedFrom: 'skills',
-    });
-  }
-
   for (const directory of directories) {
-    const nextDefinitions =
-      directory.loadedFrom === 'commands'
-        ? await loadHadamardCommandSkills(directory.path, directory.source)
-        : await loadHadamardSkillsDirectory(directory.path, directory.source);
+    const nextDefinitions = directory.loadedFrom === 'commands'
+      ? await loadHadamardCommandSkills(directory.path, directory.source)
+      : await loadHadamardSkillsDirectory(directory.path, directory.source);
     loaded.push(...nextDefinitions.map(entry => entry.definition));
   }
 
@@ -473,7 +473,6 @@ export async function loadHadamardSkillDefinitions(options: {
   for (const definition of loaded) {
     merged.set(definition.name, normalizeHadamardSkillDefinition(definition));
   }
-
   return [...merged.values()];
 }
 

@@ -108,7 +108,6 @@ describe('TUI and GUI parity', () => {
       'plugins',
       'plugin',
       'extensions',
-      'dream',
       'automation',
       'workflows',
       'worktree',
@@ -346,8 +345,8 @@ describe('TUI and GUI parity', () => {
     expect(gui).toContain('insertLoopBlock');
     expect(html).toContain('id="settingsSessionsList"');
     expect(html).not.toContain('id="settingsMemoryStatusBtn"');
-    expect(gui).toContain('id="projectDreamProfile"');
-    expect(gui).toContain('id="projectDreamEffort"');
+    expect(gui).not.toContain('id="projectDreamProfile"');
+    expect(gui).not.toContain('id="projectDreamEffort"');
     expect(gui).toContain('id="settingsWindowsTerminalShell"');
     expect(html).toContain('id="conversationIssuePill"');
     expect(html).toContain('class="settings-icon"');
@@ -515,7 +514,12 @@ describe('TUI and GUI parity', () => {
     expect(js).toContain('/model router ');
     expect(js).toContain('/workflows run ');
     expect(js).toContain('/team attach ');
-    expect(js).toContain('/api/project-dream/run');
+    expect(js).not.toContain('/api/project-dream/run');
+    expect(js).toContain("void enqueueText(text, 'steer')");
+    expect(js).toContain("event.submitter === el('sendBtn')");
+    expect(js).toContain('function formatRunFeedback(');
+    expect(js).toContain('state.runToolIds.add(String(event.id))');
+    expect(js).toContain('st.pendingInput.sessionId');
     expect(js).toContain('overviewNewWorkspaceBtn');
     expect(js).toContain('completeSlash');
     expect(js).toContain('processQueue');
@@ -722,7 +726,10 @@ describe('TUI and GUI parity', () => {
       'pi',
       'codewhale',
       'reasonix',
+      'dsh',
+      'mcode',
       'crush',
+      'cursor',
     ];
     expect(SUBCOMMANDS.bridge).toEqual([
       'run',

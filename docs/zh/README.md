@@ -28,10 +28,8 @@
 
 如果你特别关心 advanced 能力：
 
-1. `buddy` 和 `dream` 不会单独做成导航页
-2. 它们被放进了更合适的章节中：
-   - `buddy`：见 [04-agents-swarm-memory-workspace.md](./04-agents-swarm-memory-workspace.md)
-   - `dream`：见 [04-agents-swarm-memory-workspace.md](./04-agents-swarm-memory-workspace.md) 和 [03-tools-permissions-mcp.md](./03-tools-permissions-mcp.md)
+- `buddy` 与命名 agent 的 `memory: project` 都在 [04-agents-swarm-memory-workspace.md](./04-agents-swarm-memory-workspace.md) 中说明。
+- `memory: project` 是每个命名 agent 独立的项目级 agent-memory，不是全局长期记忆管线。
 
 01–07 同时解释兼容路线和模块化 Runtime 路线。Bridge 只用于外部 CLI 兼容，不是 Hadamard SDK 的运行依赖。
 

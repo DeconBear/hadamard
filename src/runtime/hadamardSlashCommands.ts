@@ -6,8 +6,6 @@ import type {
   HadamardCleanSlashCommandName,
   HadamardCleanToolLookupOptions,
   HadamardCleanToolMetadata,
-  HadamardDreamRunResult,
-  HadamardDreamState,
   HadamardMemoryState,
   HadamardRunSlashCommandOptions,
   HadamardRunSlashCommandResult,
@@ -33,11 +31,7 @@ const CLEAN_SLASH_COMMANDS: HadamardCleanSlashCommandMetadata[] = [
     helper: 'context.memoryState',
     description: 'Inspect project and session memory state through clean SDK helpers.',
   },
-  {
-    name: 'dream',
-    helper: 'context.dream',
-    description: 'Run the clean dream-memory consolidation flow without bridge mode.',
-  },
+
   {
     name: 'tools',
     helper: 'context.tools',
@@ -65,11 +59,7 @@ interface HadamardContextBindings {
     sessionId?: string,
     options?: HadamardRunSlashCommandOptions['memory'],
   ) => Promise<HadamardMemoryState>;
-  runDream: (
-    sessionId?: string,
-    options?: HadamardRunSlashCommandOptions['dream'],
-  ) => Promise<HadamardDreamRunResult>;
-  getDreamState?: (sessionId?: string) => Promise<HadamardDreamState>;
+
   runMemoryCommand?: (sessionId: string | undefined, args: string) => Promise<HadamardMemoryCommandResult>;
   getToolMetadata: (options?: HadamardCleanToolLookupOptions) => Promise<HadamardCleanToolMetadata[]>;
   getSkillMetadata: () => HadamardSkillDefinitionSummary[];
@@ -99,18 +89,6 @@ export class HadamardContextApi {
     options: HadamardRunSlashCommandOptions['memory'] = {},
   ): Promise<HadamardMemoryState> {
     return this.bindings.getMemoryState(sessionId, options);
-  }
-
-  dream(
-    sessionId?: string,
-    options: HadamardRunSlashCommandOptions['dream'] = {},
-  ): Promise<HadamardDreamRunResult> {
-    return this.bindings.runDream(sessionId, options);
-  }
-
-  dreamState(sessionId?: string): Promise<HadamardDreamState> {
-    if (!this.bindings.getDreamState) throw new Error('Dream status is unavailable in this runtime.');
-    return this.bindings.getDreamState(sessionId);
   }
 
   memoryCommand(sessionId: string | undefined, args: string): Promise<HadamardMemoryCommandResult> {
@@ -210,28 +188,7 @@ export class HadamardSlashCommandsApi {
           text: formatHadamardMemoryState(data),
         };
       }
-      case 'dream': {
-        const action = options.args?.trim().toLowerCase() || 'status';
-        if (action === 'status') {
-          const data = await this.context.dreamState(options.sessionId);
-          return {
-            name: normalized,
-            data,
-            text: formatHadamardDreamState(data),
-          };
-        }
-        if (action !== 'run') throw new Error('Usage: /dream [status|run]');
-        const data = await this.context.dream(options.sessionId, {
-          ...options.dream,
-          currentSessionId: options.sessionId ?? options.dream?.currentSessionId,
-          extraContext: options.dream?.extraContext,
-        });
-        return {
-          name: normalized,
-          data,
-          text: formatHadamardDreamResult(data),
-        };
-      }
+
       case 'tools': {
         const data = await this.context.tools(options.toolLookup);
         return {
@@ -276,7 +233,7 @@ export function formatHadamardContextOverview(
 
   if (overview.memoryState) {
     lines.push(
-      `Memory: autoCompact=${overview.memoryState.enabled.autoCompact ? 'on' : 'off'}, autoMemory=${overview.memoryState.enabled.autoMemory ? 'on' : 'off'}, autoDream=${overview.memoryState.enabled.autoDream ? 'on' : 'off'}`,
+      `Compact: automatic=${overview.memoryState.enabled.autoCompact ? 'on' : 'off'}`,
     );
   }
 
@@ -311,45 +268,13 @@ export function formatHadamardMemoryState(state: HadamardMemoryState): string {
     '# Memory State',
     '',
     `Project path: ${state.paths.projectPath}`,
-    `Auto memory dir: ${state.paths.autoMemoryDir}`,
     `Auto compact: ${state.enabled.autoCompact ? 'on' : 'off'}`,
-    `Auto memory: ${state.enabled.autoMemory ? 'on' : 'off'}`,
-    `Auto dream: ${state.enabled.autoDream ? 'on' : 'off'}`,
   ]
     .filter((value): value is string => typeof value === 'string')
     .join('\n');
 }
 
-export function formatHadamardDreamResult(result: HadamardDreamRunResult): string {
-  return [
-    '# Dream Result',
-    '',
-    `Trigger: ${result.trigger}`,
-    `Skipped: ${result.skipped ? 'yes' : 'no'}`,
-    result.reason ? `Reason: ${result.reason}` : undefined,
-    `Touched sessions: ${result.touchedSessions.length}`,
-    `Touched files: ${result.touchedFiles.length}`,
-    result.task ? `Background task: ${result.task.id}` : undefined,
-    result.result?.text ? `Summary: ${result.result.text}` : undefined,
-  ]
-    .filter((value): value is string => typeof value === 'string' && value.length > 0)
-    .join('\n');
-}
 
-export function formatHadamardDreamState(state: HadamardDreamState): string {
-  return [
-    '# Dream Status',
-    '',
-    `Enabled: ${state.enabled ? 'yes' : 'no'}`,
-    `Can run automatically: ${state.canRun ? 'yes' : 'no'}`,
-    `Eligible rollouts: ${state.eligibleRolloutCount ?? state.sessionsSinceLastConsolidated.length}`,
-    `Phase: ${state.phase ?? 'idle'}`,
-    `Last success: ${state.lastConsolidatedAt ?? 'never'}`,
-    state.leaseExpiresAt ? `Lease expires: ${state.leaseExpiresAt}` : undefined,
-    state.blockedReason ? `Blocked: ${state.blockedReason}` : undefined,
-    state.lastError ? `Last error: ${state.lastError}` : undefined,
-  ].filter((line): line is string => typeof line === 'string').join('\n');
-}
 
 export function formatHadamardTools(tools: readonly HadamardCleanToolMetadata[]): string {
   return [

@@ -95,7 +95,7 @@ import {
   listTeamDefinitions,
   listWorkflows,
   loadDefaultHadamardSettings,
-  loadHadamardExternalSkillDefinitions,
+
   loadJsonConfigFile,
   loadRouterProfile,
   saveRouterProfile,
@@ -153,12 +153,8 @@ import {
   migrateHadamardHomeData,
   migrateLegacyProjectActoviqDirIfNeeded,
   resolveHadamardHome,
-  externalSkillPreferencesToRuntimeOptions,
-  readHadamardExternalSkillPreferences,
-  setHadamardExternalSkillDisabled,
-  setHadamardPreferredExternalSkill,
-  clearHadamardPreferredExternalSkill,
-  writeHadamardExternalSkillPreferences,
+
+
   summarizeHadamardHome,
   saveTeamDefinition,
   deleteTeamDefinition,
@@ -367,7 +363,6 @@ import {
 import {
   DEFAULT_PROJECT_SETTINGS,
   appendProjectSettingsToPrompt,
-  encodeDreamProfileValue,
   readProjectSettings,
   writeProjectSettings,
   type ProjectMemorySettingsPatch,
@@ -802,7 +797,7 @@ const DEFAULT_GUI_PREFERENCES: GuiPreferences = {
 
 function buildGuiSystemPrompt(
   workDir: string,
-  settings: Pick<ProjectSettings, 'workMode' | 'customPrompt' | 'projectRules' | 'context'> = DEFAULT_PROJECT_SETTINGS,
+  settings: Pick<ProjectSettings, 'workMode' | 'customPrompt' | 'context'> = DEFAULT_PROJECT_SETTINGS,
   _hadamardHomeDir = path.join(os.homedir(), '.hadamard'),
   _projectWorkPaths = [workDir],
 ): string {
@@ -2146,10 +2141,6 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
   const hcanvasRefreshTimer = setInterval(() => { void refreshHcanvasAvailability(); }, 4000);
   hcanvasRefreshTimer.unref?.();
   const createCleanSdk = async () => {
-    const externalSkillPreferences = await readHadamardExternalSkillPreferences({
-      hadamardHomeDir: resolveGuiHomeDir(),
-      workDir,
-    });
     return createAgentSdk({
       ...(currentHomeInput() ? { homeDir: currentHomeInput() } : {}),
       workDir,
@@ -2157,7 +2148,6 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       tools,
       managedPlugins: managedPluginSettings,
       permissionMode,
-      externalSkills: externalSkillPreferencesToRuntimeOptions(externalSkillPreferences),
       ...(options.model ? { model: options.model } : {}),
     });
   };
@@ -2199,9 +2189,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
     streamSession: () => unavailableWithoutHadamardCredential(),
     runSkillOnSession: async () => unavailableWithoutHadamardCredential(),
     streamSkillOnSession: () => unavailableWithoutHadamardCredential(),
-    runDream: async () => unavailableWithoutHadamardCredential(),
-    maybeAutoDream: async () => unavailableWithoutHadamardCredential(),
-    getDreamState: async () => unavailableWithoutHadamardCredential(),
+
     compactSession: async () => unavailableWithoutHadamardCredential(),
     getCompactState: async () => unavailableWithoutHadamardCredential(),
     getAgentContinuity: async () => unavailableWithoutHadamardCredential(),
@@ -2421,6 +2409,14 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       .map(run => run.desc)
       .sort((left, right) => right.startedAt - left.startedAt)
       .slice(0, 20),
+    // Counts only: queued prompt text remains private to the session runtime.
+    pendingInput: {
+      sessionId: session.id,
+      total: session.pendingInputCount,
+      steering: session.pendingInputs.steering.length,
+      followUps: session.pendingInputs.followUps.length,
+      injects: session.pendingInputs.injects.length,
+    },
   });
   const retainRunReplay = (run: GuiRunRecord): void => {
     if (!run.events?.length) return;
@@ -2734,100 +2730,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
     await resetManagerAndAssistantSessions();
   }
 
-  async function externalSkillCatalogSnapshot() {
-    const location = { hadamardHomeDir: resolveGuiHomeDir(), workDir };
-    const preferences = await readHadamardExternalSkillPreferences(location);
-    const runtime = await loadHadamardExternalSkillDefinitions({
-      hadamardHomeDir: location.hadamardHomeDir,
-      workDir,
-      externalSkills: externalSkillPreferencesToRuntimeOptions(preferences),
-    });
-    const activeSkillIds = new Set<string>();
-    if (sdk) {
-      for (const skill of runtime.catalog.skills) {
-        const definition = sdk.getSkillDefinition(skill.name);
-        if (definition?.metadata?.__hadamardExternalSkillId === skill.id) activeSkillIds.add(skill.id);
-      }
-    } else {
-      for (const skillId of runtime.loadedSkillIds) activeSkillIds.add(skillId);
-    }
-    return {
-      catalog: runtime.catalog,
-      preferences,
-      activeSkillIds: [...activeSkillIds].sort(),
-      skippedConflicts: runtime.skippedConflicts,
-      skippedUntrustedSourceIds: runtime.skippedUntrustedSourceIds,
-      loadErrors: runtime.loadErrors,
-    };
-  }
 
-  async function updateExternalSkillPreferences(body: Record<string, unknown>) {
-    const current = await externalSkillCatalogSnapshot();
-    const preferences = current.preferences;
-    const action = typeof body.action === 'string' ? body.action : '';
-    if (action === 'source') {
-      const sourceId = typeof body.sourceId === 'string' ? body.sourceId.trim() : '';
-      const source = current.catalog.sources.find(item => item.id === sourceId);
-      if (!source) throw new Error('Unknown skill source. Refresh Customize and try again.');
-      const disabledSourceIds = new Set(preferences.disabledSourceIds);
-      const trustedProjectSourceIds = new Set(preferences.trustedProjectSourceIds);
-      if (body.enabled === true) disabledSourceIds.delete(sourceId);
-      else disabledSourceIds.add(sourceId);
-      if (body.trust === true) {
-        if (source.scope !== 'project') throw new Error('Only project skill sources require trust.');
-        trustedProjectSourceIds.add(sourceId);
-      } else if (body.trust === false) {
-        if (source.scope !== 'project') throw new Error('Only project skill sources have revocable trust.');
-        trustedProjectSourceIds.delete(sourceId);
-        disabledSourceIds.add(sourceId);
-      }
-      await writeHadamardExternalSkillPreferences(
-        { hadamardHomeDir: resolveGuiHomeDir(), workDir },
-        {
-          ...preferences,
-          disabledSourceIds: [...disabledSourceIds],
-          trustedProjectSourceIds: [...trustedProjectSourceIds],
-        },
-      );
-    } else if (action === 'skill') {
-      const skillId = typeof body.skillId === 'string' ? body.skillId.trim() : '';
-      const selected = current.catalog.skills.find(skill => skill.id === skillId);
-      if (!selected) throw new Error('Unknown skill. Refresh Customize and try again.');
-      await setHadamardExternalSkillDisabled(
-        { hadamardHomeDir: resolveGuiHomeDir(), workDir },
-        skillId,
-        body.enabled !== true,
-      );
-    } else if (action === 'prefer') {
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      if (body.clear === true) {
-        const conflict = current.catalog.conflicts.find(item => item.name === name);
-        if (!conflict && !preferences.preferredSkillIds[name]) {
-          throw new Error('Unknown skill conflict. Refresh Customize and try again.');
-        }
-        await clearHadamardPreferredExternalSkill(
-          { hadamardHomeDir: resolveGuiHomeDir(), workDir },
-          name,
-        );
-      } else {
-        const skillId = typeof body.skillId === 'string' ? body.skillId.trim() : '';
-        const selected = current.catalog.skills.find(skill => skill.id === skillId && skill.name === name);
-        if (!selected || !selected.conflict) {
-          throw new Error('The selected skill is not a current conflict variant. Refresh Customize and try again.');
-        }
-        await setHadamardPreferredExternalSkill(
-          { hadamardHomeDir: resolveGuiHomeDir(), workDir },
-          name,
-          skillId,
-        );
-      }
-    } else {
-      throw new Error('Unknown skill preference action.');
-    }
-    if (sdk && !needsCredentials) await reloadSdk();
-    invalidateHeavyState();
-    return externalSkillCatalogSnapshot();
-  }
 
   const managedPluginHealthCache = new Map<ManagedPluginId, ManagedPluginHealth>();
 
@@ -5468,8 +5371,6 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
         try {
           const { HadamardMemoryCommandService } = await import('../memory/memoryCommandService.js');
           const result = await new HadamardMemoryCommandService({
-            memory: sdk.memory,
-            proposals: sdk.memoryProposals,
             compactConfig: sdk.config.compact,
             getState: () => session.compactState(),
           }).execute(args || 'status');
@@ -5509,15 +5410,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
         const mode = sdk.config.compact?.compactPromptMode ?? 'hybrid';
         return [{ type: 'notice', message: `compacted: ${result.messagesRemoved ?? '?'} messages summarized (mode: ${mode})` }];
       }
-      case 'dream': {
-        if (!sdk) return [{ type: 'error', message: 'Dream requires a configured Hadamard provider credential.' }];
-        if (!args || args === 'status') {
-          return [{ type: 'command.result', title: 'Dream', text: JSON.stringify(await session.dreamState(), null, 2) }];
-        }
-        if (args !== 'run') return [{ type: 'error', message: 'usage: /dream [run|status]' }];
-        const result = await session.dream({ force: true });
-        return [{ type: 'notice', message: result.reason ?? (result.skipped ? 'dream skipped' : result.success ? 'dream completed' : 'dream failed') }];
-      }
+
       case 'skills':
         return [{
           type: 'command.result',
@@ -8850,17 +8743,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
           return json(res, runtimeMutationErrorStatus(error), runtimeMutationErrorBody(error));
         }
       }
-      if (req.method === 'GET' && url.pathname === '/api/customize/skills') {
-        return json(res, 200, await externalSkillCatalogSnapshot());
-      }
-      if (req.method === 'POST' && url.pathname === '/api/customize/skills') {
-        try {
-          const body = await readJson(req);
-          return json(res, 200, await withRuntimeMutation(() => updateExternalSkillPreferences(body)));
-        } catch (error) {
-          return json(res, runtimeMutationErrorStatus(error), runtimeMutationErrorBody(error));
-        }
-      }
+
       if (req.method === 'GET' && url.pathname === '/api/session/active') {
         // Keep this reconciliation endpoint deliberately lightweight. The
         // resume request may already have switched the server session even if
@@ -9298,97 +9181,16 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
   if (req.method === 'GET' && url.pathname === '/api/project-settings') {
     const hd = resolveGuiHomeDir();
     const settings = await readProjectSettings(workDir, hd);
-    const configs = readBridgeConfigs(hd).configs;
-    const profiles = listAgentProfiles(hd);
-    const dreamProfiles: Array<{
-      kind: 'config' | 'agent';
-      name: string;
-      model?: string;
-      label: string;
-      value: string;
-      available: boolean;
-    }> = [];
-    for (const config of configs) {
-      const modelNames: string[] = [];
-      const addModel = (value: unknown) => {
-        const model = typeof value === 'string' ? value.trim() : '';
-        if (model && !modelNames.includes(model)) modelNames.push(model);
-      };
-      addModel(config.model);
-      for (const entry of config.models ?? []) addModel(entry?.name);
-      const available = config.execution !== 'cli' && modelNames.length > 0;
-      if (modelNames.length === 0) {
-        dreamProfiles.push({
-          kind: 'config',
-          name: config.name,
-          label: `Config · ${config.name}`,
-          value: encodeDreamProfileValue({ kind: 'config', name: config.name }),
-          available: false,
-        });
-        continue;
-      }
-      for (const model of modelNames) {
-        dreamProfiles.push({
-          kind: 'config',
-          name: config.name,
-          model,
-          label: `Config · ${config.name} · ${model}`,
-          value: encodeDreamProfileValue({ kind: 'config', name: config.name, model }),
-          available,
-        });
-      }
-    }
-    for (const profile of profiles) {
-      const config = configs.find(candidate => candidate.name === profile.bridgeConfig);
-      dreamProfiles.push({
-        kind: 'agent',
-        name: profile.name,
-        model: profile.model,
-        label: `Agent · ${profile.name} · ${profile.model}`,
-        value: encodeDreamProfileValue({ kind: 'agent', name: profile.name }),
-        available: Boolean(config) && config?.execution !== 'cli',
-      });
-    }
-    const memoryContent = sdk
-      ? await sdk.memory.listMemoryContent().catch(() => [])
-      : [];
-    const dreamState = sdk
-      ? await sdk.dream.state({ currentSessionId: session.id }).catch(() => undefined)
-      : undefined;
     const compactBudget = sdk
       ? (await import('../runtime/hadamardCompact.js')).resolveHadamardCompactBudget({
           ...sdk.config.compact,
           ...(currentContextWindow() ? { contextWindowTokens: currentContextWindow() } : {}),
         })
       : undefined;
-    const dailyDreamTime = settings.memory.durableMemory.dailyDreamTimeLocal || '03:00';
-    const autoDream = settings.memory.durableMemory.autoDream === true;
-    const dreamStatusText = dreamState
-      ? [
-          'Last dream: ' + (dreamState.lastConsolidatedAt || 'never'),
-          'Next: ' + (autoDream
-            ? ('daily at ' + dailyDreamTime + ' (GUI must be open)')
-            : 'auto-dream off'),
-          'Blocked: ' + (dreamState.blockedReason
-            ? ({
-              disabled: 'disabled',
-              time_gate: 'waiting for schedule',
-              session_gate: 'active session',
-              locked: 'locked',
-              scan_throttled: 'scan throttled',
-              missing_execution_profile: 'no profile selected',
-            } as Record<string, string>)[dreamState.blockedReason] ?? dreamState.blockedReason
-            : (autoDream ? 'ready' : 'disabled')),
-        ].join(' · ')
-      : 'Dream status is unavailable until the Hadamard SDK is configured.';
     return json(res, 200, {
       ok: true,
       path: workDir,
       settings,
-      dreamProfiles,
-      memoryContent,
-      dreamState,
-      dreamStatusText,
       compactBudget,
       compactWarning: sdk?.config.compact.contextWindowWarning,
     });
@@ -9403,7 +9205,6 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       const saved = await writeProjectSettings(workDir, hd, {
         workMode: body.workMode === 'coding' || body.workMode === 'daily' ? body.workMode : undefined,
         customPrompt: typeof body.customPrompt === 'string' ? body.customPrompt : undefined,
-        projectRules: typeof body.projectRules === 'string' ? body.projectRules : undefined,
         agentMode: body.agentMode === 'react' || body.agentMode === 'codeact' || body.agentMode === 'hybrid'
           ? body.agentMode
           : undefined,
@@ -9505,28 +9306,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       return json(res, 400, { error: (error as Error).message });
     }
   }
-  if (req.method === 'GET' && url.pathname === '/api/project-memory-content') {
-    if (!sdk) return json(res, 503, { error: 'Hadamard SDK is not configured.' });
-    try {
-      const id = url.searchParams.get('id');
-      const query = url.searchParams.get('query');
-      if (query) {
-        return json(res, 200, { ok: true, results: await sdk.memory.searchMemoryContent(query) });
-      }
-      if (!id) return json(res, 400, { error: 'Missing memory id.' });
-      return json(res, 200, { ok: true, ...(await sdk.memory.readMemoryContent(id)) });
-    } catch (error) {
-      return json(res, 404, { error: error instanceof Error ? error.message : String(error) });
-    }
-  }
-  if (req.method === 'POST' && url.pathname === '/api/project-dream/run') {
-    if (!sdk) return json(res, 503, { error: 'Hadamard SDK is not configured.' });
-    try {
-      return json(res, 200, { ok: true, result: await session.dream({ force: true }) });
-    } catch (error) {
-      return json(res, 400, { error: error instanceof Error ? error.message : String(error) });
-    }
-  }
+
   if (req.method === 'GET' && url.pathname === '/api/prompt-templates') {
     const hd = resolveGuiHomeDir();
     const templates = await listPromptTemplates(hd);
@@ -9608,7 +9388,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
         entries,
         effectiveIds: effective.map(entry => entry.id),
         targetPath: workDir,
-        policy: { customPrompt: settings.customPrompt, projectRules: settings.projectRules },
+        policy: { customPrompt: settings.customPrompt },
       });
     } catch (error) {
       return json(res, 400, { error: error instanceof Error ? error.message : String(error) });
@@ -9644,39 +9424,13 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       const homeDir = resolveGuiHomeDir();
       const saved = await writeProjectSettings(workDir, homeDir, {
         customPrompt: typeof body.customPrompt === 'string' ? body.customPrompt : undefined,
-        projectRules: typeof body.projectRules === 'string' ? body.projectRules : undefined,
       });
       projectSettings = saved;
       systemPrompt = buildGuiSystemPrompt(workDir, projectSettings, homeDir, projectRegisteredWorkPaths);
       invalidateHeavyState();
-      return json(res, 200, { ok: true, policy: { customPrompt: saved.customPrompt, projectRules: saved.projectRules } });
+      return json(res, 200, { ok: true, policy: { customPrompt: saved.customPrompt } });
     } catch (error) {
       return json(res, 400, { error: error instanceof Error ? error.message : String(error) });
-    }
-  }
-  if (req.method === 'GET' && url.pathname === '/api/project-memory-doc') {
-    if (!sdk) return json(res, 503, { error: 'Hadamard SDK is not configured.' });
-    try {
-      const paths = await sdk.memory.paths({ projectPath: workDir });
-      const memoryPath = paths.autoMemoryEntrypoint;
-      const content = existsSync(memoryPath) ? readFileSync(memoryPath, 'utf8') : '';
-      return json(res, 200, { content, path: memoryPath });
-    } catch (error) {
-      return json(res, 400, { error: (error as Error).message });
-    }
-  }
-  if (req.method === 'POST' && url.pathname === '/api/project-memory-doc') {
-    if (!sdk) return json(res, 503, { error: 'Hadamard SDK is not configured.' });
-    try {
-      const body = await readJson(req);
-      const content = typeof body.content === 'string' ? body.content : '';
-      const paths = await sdk.memory.paths({ projectPath: workDir });
-      const memoryPath = paths.autoMemoryEntrypoint;
-      await mkdir(path.dirname(memoryPath), { recursive: true });
-      await writeFile(memoryPath, content, 'utf8');
-      return json(res, 200, { ok: true, path: memoryPath });
-    } catch (error) {
-      return json(res, 400, { error: (error as Error).message });
     }
   }
   if (req.method === 'GET' && url.pathname === '/api/project-plans') {
@@ -9970,6 +9724,8 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
           probeExternalCliAuth('reasonix'),
           probeExternalCliAuth('crush'),
           probeExternalCliAuth('cursor'),
+          probeExternalCliAuth('dsh'),
+          probeExternalCliAuth('mcode'),
         ]);
         return json(res, 200, { runtimes });
       }

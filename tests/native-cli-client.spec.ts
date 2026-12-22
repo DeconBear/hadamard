@@ -180,6 +180,32 @@ describe('Hadamard-owned native CLI client', () => {
     }
   });
 
+  it.each(['dsh', 'mcode'] as const)('runs %s through the generic managed ACP provider across turns', async runtime => {
+    const workDir = await temporaryDirectory(`hadamard-owned-${runtime}-`);
+    const client = await createHadamardNativeCliClient(
+      { runtime },
+      'fixture/managed',
+      { executable: process.execPath, cliPath: fakeReasonixCli, workDir, homeDir: workDir },
+    );
+    try {
+      const firstStream = client.stream('runtime-identity');
+      const streamed = [];
+      for await (const event of firstStream) streamed.push(event);
+      const first = await firstStream.result;
+      expect(streamed.some(event => event.type === 'stream_event')).toBe(true);
+      expect(first.sessionId).toBe('reasonix-fixture-session');
+      expect(first.text).toContain(':turn=1');
+
+      const second = await client.stream('runtime-identity').result;
+      const firstPid = /pid=(\d+)/u.exec(first.text)?.[1];
+      expect(second.text).toContain(`pid=${firstPid}`);
+      expect(second.text).toContain(':turn=2');
+      expect(second.sessionId).toBe(first.sessionId);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('runs a Keyway Crush target over the owned private local transport', async () => {
     const workDir = await temporaryDirectory('hadamard-owned-crush-');
     const client = await createHadamardNativeCliClient(

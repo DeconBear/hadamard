@@ -54,6 +54,7 @@ export type TrajectoryEvent =
       messages: MessageParam[];
     }
   | { type: 'conversation.compacted'; seq: number; timestamp: string; runId: string; iteration: number; trigger: 'auto' | 'reactive' | 'prune'; messagesSummarized: number; shadowedTokenCount?: number }
+  | { type: 'goal.stopped'; seq: number; timestamp: string; runId: string; iteration: number; reason: string; message: string }
   | { type: 'run.completed'; seq: number; timestamp: string; runId: string; stopReason: string | null; incompleteReason?: string };
 
 /** Distributive omit: keeps every variant's own fields (plain Omit collapses a union to its common keys). */

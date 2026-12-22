@@ -54,7 +54,9 @@ export type BridgeRuntime =
   | 'codex'
   | 'reasonix'
   | 'crush'
-  | 'cursor';
+  | 'cursor'
+  | 'dsh'
+  | 'mcode';
 
 export type ManagedExternalCliRuntime = Exclude<BridgeRuntime, 'hadamard'>;
 export const MANAGED_EXTERNAL_CLI_RUNTIMES: readonly ManagedExternalCliRuntime[] = [
@@ -65,6 +67,8 @@ export const MANAGED_EXTERNAL_CLI_RUNTIMES: readonly ManagedExternalCliRuntime[]
   'reasonix',
   'crush',
   'cursor',
+  'dsh',
+  'mcode',
 ];
 
 export function isManagedExternalCliRuntime(
@@ -86,6 +90,9 @@ export function runtimeToProvider(rt: BridgeRuntime): InProcessProvider | null {
       return 'openai';
     case 'cursor':
       return 'anthropic';
+    case 'dsh':
+    case 'mcode':
+      return null;
     default:
       return null; // hadamard — no separate provider
   }
@@ -159,7 +166,7 @@ export function getBridgeConfigsPath(homeDir?: string): string {
   return path.join(resolveHadamardHome(homeDir), 'bridge-configs.json');
 }
 
-export const VALID_RUNTIMES: BridgeRuntime[] = ['hadamard', 'claude', 'codewhale', 'pi', 'codex', 'reasonix', 'crush', 'cursor'];
+export const VALID_RUNTIMES: BridgeRuntime[] = ['hadamard', 'claude', 'codewhale', 'pi', 'codex', 'reasonix', 'crush', 'cursor', 'dsh', 'mcode'];
 
 function isValidRuntime(raw: unknown): raw is BridgeRuntime {
   return (VALID_RUNTIMES as string[]).includes(raw as string);

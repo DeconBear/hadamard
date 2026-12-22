@@ -135,6 +135,10 @@ already switches on.
 | `codewhale` | `codewhale` | `codewhale exec --auto --output-format stream-json …` | stream-json (passthrough, same as claude) |
 | `reasonix` | `reasonix` | `reasonix run [--model] [--effort] <task>` | plain text (PlainTextNormalizer) |
 | `crush` | `crush` | `crush run [--model] [--session] <prompt>` | plain text (PlainTextNormalizer) |
+| `dsh` | `dsh` | `dsh --profile acp` | ACP stdio updates and stop reasons |
+| `mcode` | `mcode` | `mcode acp` | ACP stdio updates and stop reasons |
+
+The generic ACP provider reuses one managed child per native session, negotiates advertised model/effort options, handles one-shot permission responses, and supports exact resume through `session/load` when the agent advertises that capability. DSH and MCode use their own native login/configuration by default.
 
 ```typescript
 const piSdk = await createHadamardBridgeSdk({ directCli: true, directCliProvider: 'pi', workDir });
@@ -192,7 +196,6 @@ function getHadamardCleanBridgeParityMatrix(): ParityMatrix {
 | Session persistence | Bridge's own format |
 | Streaming | Bridge output parsing |
 | Custom tools | Limited (MCP only) |
-| Memory/Dream | Not available |
 | Worktree isolation | Bridge's own worktree support |
 
 ### Why Two Bridge Wrappers Exist

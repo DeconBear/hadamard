@@ -21,7 +21,7 @@ export function createNativeCliBridgeDelegate(
   if ((options.authSource ?? 'native') !== 'native') return undefined;
   if (provider !== 'claude' && provider !== 'codewhale' && provider !== 'codex'
     && provider !== 'crush' && provider !== 'cursor' && provider !== 'pi'
-    && provider !== 'reasonix') return undefined;
+    && provider !== 'reasonix' && provider !== 'dsh' && provider !== 'mcode') return undefined;
   return createNativeCliClient({
     runtime: provider,
     model: options.model,

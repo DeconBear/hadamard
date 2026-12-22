@@ -1,6 +1,6 @@
-# 04. Agents、Swarm、Memory 与 Workspace
+# 04. Agents、Swarm、Agent Memory 与 Workspace
 
-这一章讲的是 Hadamard SDK 里更高层的能力：不只是单轮对话，而是把 agent 组织成可以长期协作、持续运行、保留记忆的系统。
+这一章讲的是 Hadamard SDK 里更高层的能力：不只是单轮对话，而是把 agent 组织成可以协作、持续运行并维护上下文的系统。
 
 ## 1. Named agents
 
@@ -64,6 +64,8 @@ Prioritize correctness, regressions, and verification gaps.
 
 项目定义放在 `.hadamard/agents/*.md`，用户定义放在
 `~/.hadamard/agents/*.md`。优先级为：代码传入的定义、项目定义、用户定义。
+`memory: project` 为该命名 agent 启用独立的项目级 agent-memory，文件位于
+`.hadamard/agent-memory/<agent-name>/MEMORY.md`；它独立于 compact 和项目指令加载。
 定义还可以限制嵌套 agent、声明必需 MCP server、预加载 skill，以及启用
 worktree 隔离。产生修改的 worktree 会保留并返回路径；没有修改的 worktree
 会自动清理。
@@ -184,92 +186,31 @@ console.log(await sdk.buddy.state());
 
 Buddy 的内容会通过 prompt context 进入 Hadamard SDK 主链，所以它更像“长期陪伴配置”，而不是一次性工具。
 
-## 6. Memory、Session-Memory 与 Relevant Memories
+## 6. Compact 设置与项目上下文
 
-Hadamard SDK 当前已经提供：
-
-1. relevant memories 选择
-2. session-memory prompt / summary helper
-3. compact state 检查
-4. 会话足够长时自动提取 session-memory
-
-主入口：
+`sdk.memory` 门面提供 compact 设置和状态：
 
 ```ts
-const memory = sdk.memory;
-console.log(await memory.findRelevantMemories('发布这个包之前应该注意什么？'));
+console.log(await sdk.memory.getSettings());
+await sdk.memory.updateSettings({ autoCompactEnabled: false });
+
+const state = await session.compactState({ includeBoundaries: true });
+console.log(state.compactCount, state.latestBoundary);
 ```
 
-在 session 级别：
-
-```ts
-const extraction = await session.extractMemory();
-const state = await session.compactState({
-  includeSessionMemory: true,
-  includeSummaryMessage: true,
-});
-```
+项目指令来自 `AGENTS.md` 和已配置的 context rules，独立于 compact 与命名 agent 的
+agent-memory 加载。项目 `.hadamard/rules/` 与用户规则按 path glob、priority 和
+provenance 解析，`/rules why` 可解释本轮为何命中某条规则。
 
 仓库示例：
 
 - [examples/hadamard-memory.ts](../../examples/hadamard-memory.ts)
-- [examples/hadamard-session-memory.ts](../../examples/hadamard-session-memory.ts)
 
-## 7. 可审阅 Memory 提案与 Remote Worker
-
-模型发现稳定规则时只创建 Memory Proposal，不会直接写长期记忆。交互面使用：
-
-```text
-/memory proposals
-/memory apply <proposal-id>
-/memory reject <proposal-id>
-```
-
-Apply 前会展示目标、内容和来源；Reject 不产生持久写入。项目 `.hadamard/rules/` 与用户规则按 path glob、priority 和 provenance 解析，`/rules why` 可解释本轮为何命中某条规则。
+## 7. Remote Worker
 
 Remote Worker 是可自托管协议，不绑定特定云厂商。它提供 durable job、事件 cursor、lease/heartbeat、断线续传、takeover、approval 回传和内容哈希 artifact。远端 worker 不能自行批准高风险工具；审批仍回到原 Session policy。artifact 会校验大小、哈希与 workspace path 映射，避免把远端路径直接写进本地任意位置。
 
-## 8. Dream：长期记忆整理
-
-Dream 可以理解成一次“对最近若干会话做记忆整理和巩固”的 Hadamard SDK 过程。它不会单独占据教程导航，而是作为 memory 系统的一部分来理解。
-
-### 查看当前 dream 状态
-
-```ts
-const state = await sdk.dreamState();
-console.log(state);
-```
-
-### 手动运行 dream
-
-```ts
-const session = await sdk.createSession({ title: 'Dream Demo' });
-const result = await session.dream({
-  extraContext: '把最近关于发布流程、稳定配置和工作方式的结论整理进长期记忆。',
-});
-
-console.log(result.result?.text);
-console.log(result.touchedFiles);
-```
-
-### 触发自动 dream
-
-```ts
-await sdk.memory.updateSettings({ autoDreamEnabled: true });
-
-const autoResult = await sdk.maybeAutoDream({
-  currentSessionId: session.id,
-  background: true,
-});
-
-console.log(autoResult.task?.id);
-```
-
-仓库示例：
-
-- [examples/hadamard-dream.ts](../../examples/hadamard-dream.ts)
-
-## 9. Compact
+## 8. Compact
 
 Hadamard SDK 当前支持：
 
@@ -284,8 +225,7 @@ Hadamard SDK 当前支持：
 
 1. 长对话时控制上下文长度
 2. 压缩后尽量保持推理连续性
-3. 让 session-memory 和 compact 一起工作
-4. 在第三方自动缓存场景下尽量维持高命中率
+3. 在第三方自动缓存场景下尽量维持高命中率
 
 手动 compact 可以附加摘要要求，并以结构化结果返回失败状态：
 
@@ -302,9 +242,9 @@ if (!result.compacted) {
 
 compact 历史与连续三次失败后的断路器状态都会随会话保存，因此 `resumeSession()` 不会重置恢复状态。
 
-## 10. 模块化 Runtime 的 Agent Profiles
+## 9. 模块化 Runtime 的 Agent Profiles
 
-`createAgentSdk()` 的 named agents、swarm、buddy、dream 和 memory 是产品级组合能力。模块化 Runtime 则通过不可变 `AgentSpec` 与 profile 描述依赖：
+`createAgentSdk()` 的 named agents、swarm、buddy、agent-memory 和 compact 是产品级组合能力。模块化 Runtime 则通过不可变 `AgentSpec` 与 profile 描述依赖：
 
 ```ts
 import {

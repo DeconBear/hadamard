@@ -42,6 +42,8 @@ const managedRuntimeProviderCases = [
   ['reasonix', 'openai'],
   ['crush', 'openai'],
   ['cursor', 'anthropic'],
+  ['dsh', 'openai'],
+  ['mcode', 'openai'],
 ] as const;
 
 class FakeRunStream implements ExternalCliRunStreamLike {
@@ -262,7 +264,7 @@ afterEach(async () => {
 });
 
 describe('GUI External CLI runtime', () => {
-  it('accepts configuration and authentication gates for all seven managed runtimes', async () => {
+  it('accepts configuration and authentication gates for all nine managed runtimes', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'hadamard-gui-runtime-gates-'));
     tempDirs.push(root);
     const homeDir = path.join(root, 'home');
@@ -329,6 +331,8 @@ describe('GUI External CLI runtime', () => {
         'reasonix',
         'crush',
         'cursor',
+        'dsh',
+        'mcode',
       ]);
       expect(auth.body.runtimes.every(item =>
         item.state === 'configured' && item.source === 'native-cli')).toBe(true);
@@ -340,6 +344,8 @@ describe('GUI External CLI runtime', () => {
         'reasonix',
         'crush',
         'cursor',
+        'dsh',
+        'mcode',
       ]);
     } finally {
       await server.close();

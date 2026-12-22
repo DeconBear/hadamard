@@ -269,14 +269,32 @@ try {
 
   const alphaPrompt = 'Verify the selected runtime and render a TypeScript example.';
   await send(page, alphaPrompt);
+
+  await page.locator('#promptInput').fill('Queue a follow-up for this run.');
+  const followUpResponse = page.waitForResponse(response =>
+    response.url().endsWith('/api/session/input') && response.request().method() === 'POST');
+  await page.locator('#promptInput').press('Enter');
+  assert.equal((await followUpResponse).status(), 202, 'Enter did not queue a follow-up');
+  await page.locator('#statusText').filter({ hasText: '1 queued' }).waitFor();
+
+  await page.locator('#promptInput').fill('Steer the active run immediately.');
+  const steeringResponse = page.waitForResponse(response =>
+    response.url().endsWith('/api/session/input') && response.request().method() === 'POST');
+  await page.locator('#promptInput').press('Shift+Enter');
+  const steering = await steeringResponse;
+  assert.equal(steering.status(), 202, 'Shift+Enter did not steer the active run');
+  assert.equal((await steering.json()).mode, 'steer');
+  await page.locator('#statusText').filter({ hasText: '1 steering' }).waitFor();
+
   const alphaMessage = page.locator('.row-assistant .message.assistant').last();
   await alphaMessage.waitFor();
   await alphaMessage.filter({ hasText: 'Alpha runtime OK' }).waitFor();
   assert(!(await alphaMessage.textContent()).includes('ALPHA_DONE'), 'stream completed before the streaming visual check');
+  assert.match(await page.locator('#statusText').textContent(), /Streaming/u);
   await shot(page, '03-alpha-streaming.png');
   await alphaMessage.filter({ hasText: 'ALPHA_DONE' }).waitFor();
-  await page.locator('.row-assistant .message.assistant strong').filter({ hasText: 'Alpha runtime OK' }).waitFor();
-  await page.locator('.row-assistant .message.assistant pre code').filter({ hasText: "const selected = 'model-alpha';" }).waitFor();
+  await page.locator('.row-assistant .message.assistant strong').filter({ hasText: 'Alpha runtime OK' }).last().waitFor();
+  await page.locator('.row-assistant .message.assistant pre code').filter({ hasText: "const selected = 'model-alpha';" }).last().waitFor();
   await waitUntilReady(page);
   const alphaRequest = await waitForProviderModel('model-alpha');
   assert.equal(alphaRequest.model, 'model-alpha');

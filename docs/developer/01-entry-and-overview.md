@@ -76,7 +76,7 @@ No auto-detection of provider or baseURL.
 | **Subagents** | `HadamardAgentsApi`, `HadamardBackgroundTaskManager`, `loadHadamardAgentDefinitions` |
 | **Workflows** | `WorkflowEngine`, `WorkflowBuilder`, `WorkflowApi` |
 | **Swarm** | `HadamardSwarmApi`, `HadamardSwarmTeam`, `HadamardSwarmTeammateHandle` |
-| **Memory** | `HadamardMemoryApi`, `HadamardDreamApi` |
+| **Compact** | `HadamardMemoryApi` |
 | **Storage** | `SessionStore`, `MailboxStore`, `TeammateStore` |
 | **Workspace** | `HadamardWorkspace`, `createGitWorktreeWorkspace` |
 | **Bridge** | `HadamardBridgeSdkClient`, `HadamardCleanBridgeSdkClient` |
@@ -112,7 +112,7 @@ src/index.ts (public surface)
 ```
 sdk.run(prompt)
     → createSession()           [SessionStore.create]
-    → prepareRunAugmentations() [notifications + memory + system prompt]
+    → prepareRunAugmentations() [notifications + project/agent context]
     → executeConversation()     [ReAct loop: model ↔ tools]
     → resolveStopHooks()        [post-run hooks]
     → SessionStore.save()       [persist messages]
@@ -143,7 +143,7 @@ Key initialization steps:
 3. Resolve default tools (core + file + option-provided)
 4. Resolve MCP servers
 5. Load agent definitions (programmatic + Markdown files)
-6. Load skill definitions (bundled + project + user)
+6. Load skill definitions (project .hadamard → project .agents → custom directories → user .hadamard → user .agents → bundled)
 7. Create McpConnectionManager
 8. Instantiate `HadamardAgentClient`
 
@@ -160,8 +160,7 @@ HadamardAgentClient
 │   ├── tools: HadamardToolsApi           getTool/listToolMetadata
 │   ├── tasks: HadamardBackgroundTasksApi list/get/wait/cancel
 │   ├── buddy: HadamardBuddyApi           roll personality
-│   ├── memory: HadamardMemoryApi         read/write memories
-│   ├── dream: HadamardDreamApi           trigger consolidation
+│   ├── memory: HadamardMemoryApi         compact settings/state
 │   ├── swarm: HadamardSwarmApi           create/manage swarms
 │   ├── context: HadamardContextApi       overview
 │   ├── slashCommands: HadamardSlashCommandsApi

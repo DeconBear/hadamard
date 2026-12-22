@@ -9,8 +9,7 @@ import {
 } from 'actoviq-agent-sdk';
 
 // ============================================================
-// Platform-level features: workspaces, swarm, compact,
-// and dream — consolidated into one example.
+// Platform-level features: workspaces, swarm, and compact.
 // ============================================================
 
 const JSON_CONFIG_PATH = path.resolve(
@@ -95,27 +94,6 @@ async function main() {
     for (const msg of inbox) {
       console.log(`  [${msg.kind}] ${msg.from}: ${msg.text?.slice(0, 100)}`);
     }
-
-    // ==========================================================
-    // 3. Dream — background memory consolidation
-    // ==========================================================
-    console.log('\n=== 3. Dream ===\n');
-
-    await sdk.memory.updateSettings({ autoDreamEnabled: true });
-    const dreamSession = await sdk.createSession({ title: 'Dream Demo' });
-
-    const dreamState = await dreamSession.dreamState();
-    console.log('Dream state before:', dreamState);
-
-    const dreamResult = await dreamSession.dream({
-      extraContext: 'Consolidate durable repository facts and release workflow notes.',
-    });
-    console.log('Dream result:', {
-      skipped: dreamResult.skipped,
-      reason: dreamResult.reason,
-      touchedSessions: dreamResult.touchedSessions,
-      touchedFiles: dreamResult.touchedFiles,
-    });
 
     console.log('\n=== All platform features demonstrated ===');
   } finally {

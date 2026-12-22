@@ -14,7 +14,7 @@
 4. 支持本地工具调用
 5. 支持 clean skills
 6. 支持在代码里指定工作目录
-7. 支持后续继续扩展 MCP、memory、buddy、dream、swarm 和 computer-use
+7. 支持后续继续扩展 MCP、compact、buddy、swarm 和 computer-use
 
 ## 一、准备工作
 
@@ -364,14 +364,12 @@ const session = await sdk.createSession({
 
 如果你希望复用外部工具生态，可以接 MCP server。
 
-### 方向 4：接入 buddy 与 dream
+### 方向 4：接入 buddy
 
 如果你希望 agent 更有持续性和“陪伴感”，可以继续补：
 
 1. `sdk.buddy.hatch(...)`
 2. `sdk.buddy.getPromptContext()`
-3. `sdk.dreamState()`
-4. `session.dream(...)`
 
 ### 方向 5：做成更完整的终端程序
 
@@ -425,6 +423,6 @@ const session = await sdk.createSession({
 1. 先把本教程里的 `src/app.ts` 跑起来
 2. 先只保留一个本地工具和一个 skill
 3. 确认 session、stream、tool 调用都通了
-4. 再逐步加 MCP、memory、swarm、workspace
+4. 再逐步加 MCP、compact、swarm、workspace
 
 这样你会更容易定位问题，也更容易把 Hadamard SDK 用成自己的产品底座。

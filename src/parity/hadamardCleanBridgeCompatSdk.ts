@@ -125,7 +125,7 @@ const BRIDGE_ONLY_OPTIONS = new Set([
   'cliArgs',
 ]);
 
-const CLEAN_SLASH_COMMANDS = new Set(['context', 'compact', 'memory', 'dream', 'tools', 'skills', 'agents']);
+const CLEAN_SLASH_COMMANDS = new Set(['context', 'compact', 'memory', 'tools', 'skills', 'agents']);
 
 export function getHadamardCleanBridgeParityMatrix(): HadamardCleanBridgeParityMatrixEntry[] {
   return BRIDGE_OPTION_MATRIX.map(entry => ({ ...entry }));

@@ -48,6 +48,16 @@ Repository example:
 
 Clean skills work directly through `createAgentSdk(...)`.
 
+Directory-loaded skills use the following precedence for same-name definitions,
+from highest to lowest:
+
+1. project `.hadamard/skills`
+2. project `.agents/skills`
+3. custom directories supplied through `skillDirectories`
+4. user `~/.hadamard/skills`
+5. user `~/.agents/skills`
+6. bundled skills
+
 ### List skills
 
 ```ts
@@ -89,37 +99,7 @@ const sdk = await createAgentSdk({
 });
 ```
 
-## 5. Clean dream support
-
-The Hadamard SDK now has a first-class dream API for durable memory consolidation:
-
-```ts
-const state = await sdk.dreamState();
-console.log(state);
-
-const session = await sdk.createSession({ title: 'Dream demo' });
-const dreamResult = await session.dream({
-  extraContext: 'Consolidate stable release notes and workflow constraints.',
-});
-
-console.log(dreamResult.result?.text);
-```
-
-Auto-dream:
-
-```ts
-await sdk.memory.updateSettings({ autoDreamEnabled: true });
-await sdk.maybeAutoDream({
-  currentSessionId: session.id,
-  background: true,
-});
-```
-
-Repository example:
-
-- [examples/hadamard-dream.ts](../../examples/hadamard-dream.ts)
-
-## 6. Clean slash-command replacements
+## 5. Clean slash-command replacements
 
 The Hadamard SDK exposes command-style helpers:
 
@@ -135,10 +115,9 @@ Available clean replacements:
 1. `context`
 2. `compact`
 3. `memory`
-4. `dream`
-5. `tools`
-6. `skills`
-7. `agents`
+4. `tools`
+5. `skills`
+6. `agents`
 
 These are backed by typed APIs:
 
@@ -146,12 +125,11 @@ These are backed by typed APIs:
 2. `sdk.context.describe(...)`
 3. `sdk.context.compact(sessionId, ...)`
 4. `sdk.context.memoryState(...)`
-5. `sdk.dream.run(...)`
-6. `sdk.context.tools(...)`
-7. `sdk.context.skills()`
-8. `sdk.context.agents()`
+5. `sdk.context.tools(...)`
+6. `sdk.context.skills()`
+7. `sdk.context.agents()`
 
-## 7. Permissions, classifier, and approver
+## 6. Permissions, classifier, and approver
 
 ### Permission mode
 
@@ -214,7 +192,7 @@ hard safety checks; `acceptEdits` allows file-edit tools but not arbitrary shell
 commands; `plan` blocks mutating tools unless a higher-priority explicit rule or
 classifier allows them.
 
-## 8. MCP
+## 7. MCP
 
 The SDK supports:
 
@@ -266,7 +244,6 @@ Repository examples:
 
 - [examples/hadamard-file-tools.ts](../../examples/hadamard-file-tools.ts)
 - [examples/hadamard-computer-use.ts](../../examples/hadamard-computer-use.ts)
-- [examples/hadamard-dream.ts](../../examples/hadamard-dream.ts)
 - [examples/hadamard-skills.ts](../../examples/hadamard-skills.ts)
 - [examples/hadamard-agent-helpers.ts](../../examples/hadamard-agent-helpers.ts)
 

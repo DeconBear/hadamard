@@ -61,19 +61,40 @@ class MockModelApi implements ModelApi {
 
 
 describe('dynamic skill injection', () => {
-  it('keeps ~/.hadamard/skills as the first-priority source for same-name skills', async () => {
+  it('applies project, agents, custom, user, and bundled precedence in order', async () => {
     const root = await workspace();
-    const homeDir = path.join(root, 'home');
-    const externalDir = path.join(root, 'external');
-    await writeSkill(path.join(homeDir, 'skills'), 'dupe', 'user version');
-    await writeSkill(externalDir, 'dupe', 'external version');
+    const homeDir = path.join(root, 'user-home', '.hadamard');
+    const customDir = path.join(root, 'custom');
+    // Write from lowest to highest precedence using distinct roots for the two agents entries.
+    const userAgents = path.join(root, 'user-home', '.agents', 'skills');
+    const projectAgents = path.join(root, '.agents', 'skills');
+    const userHadamard = path.join(homeDir, 'skills');
+    const projectHadamard = path.join(root, '.hadamard', 'skills');
+    for (const directory of [userAgents, userHadamard, customDir, projectAgents, projectHadamard]) {
+      await writeSkill(directory, 'project-wins', directory);
+    }
+    for (const directory of [userAgents, userHadamard, customDir, projectAgents]) {
+      await writeSkill(directory, 'agents-project-wins', directory);
+    }
+    for (const directory of [userAgents, userHadamard, customDir]) {
+      await writeSkill(directory, 'custom-wins', directory);
+    }
+    for (const directory of [userAgents, userHadamard]) {
+      await writeSkill(directory, 'hadamard-user-wins', directory);
+    }
+    await writeSkill(userAgents, 'agents-user-only', 'shared user');
     const definitions = await loadHadamardSkillDefinitions({
       homeDir,
       workDir: root,
-      skillDirectories: [externalDir],
+      skillDirectories: [customDir],
+      osHomeDir: path.join(root, 'user-home'),
     });
-    const dupe = definitions.find((definition: HadamardSkillDefinition) => definition.name === 'dupe');
-    expect(dupe?.description).toBe('user version');
+    const byName = new Map(definitions.map(definition => [definition.name, definition.description]));
+    expect(byName.get('project-wins')).toBe(projectHadamard);
+    expect(byName.get('agents-project-wins')).toBe(projectAgents);
+    expect(byName.get('custom-wins')).toBe(customDir);
+    expect(byName.get('hadamard-user-wins')).toBe(userHadamard);
+    expect(byName.get('agents-user-only')).toBe('shared user');
   });
 
   it('refreshes the registry when a skill is installed mid-run and re-folds per iteration', async () => {
@@ -113,34 +134,34 @@ describe('dynamic skill injection', () => {
     }
   });
 
-  it('rescans external runtime directories on every iteration', async () => {
+  it('rescans configured skill directories on every iteration', async () => {
     const root = await workspace();
     const homeDir = path.join(root, 'home');
-    const claudeSkillsDir = path.join(homeDir, '.claude', 'skills');
+    const customSkillsDir = path.join(root, 'custom-skills');
     const modelApi = new MockModelApi();
-    let sawClaudeSkill = false;
+    let sawCustomSkill = false;
     modelApi.onSecond = (request) => {
-      sawClaudeSkill = JSON.stringify(request.tools).includes('claude-live');
+      sawCustomSkill = JSON.stringify(request.tools).includes('custom-live');
     };
     const sdk = await createAgentSdk({
       model: 'test-model',
       homeDir,
-      sessionDirectory: path.join(root, 'sessions-external'),
+      sessionDirectory: path.join(root, 'sessions-custom'),
       workDir: root,
       modelApi,
-      externalSkills: { osHomeDir: homeDir, env: {} },
+      skillDirectories: [customSkillsDir],
     });
     const addSkillTool = tool(
-      { name: 'add_skill', description: 'Installs a Claude skill.', inputSchema: z.strictObject({}) },
+      { name: 'add_skill', description: 'Installs a custom skill.', inputSchema: z.strictObject({}) },
       async () => {
-        await writeSkill(claudeSkillsDir, 'claude-live', 'Live Claude skill.');
+        await writeSkill(customSkillsDir, 'custom-live', 'Live custom skill.');
         return 'installed';
       },
     );
     try {
-      await sdk.run('Install an external skill.', { tools: [addSkillTool] });
-      expect(sawClaudeSkill).toBe(true);
-      expect(sdk.skills.getMetadata('claude-live')?.description).toBe('Live Claude skill.');
+      await sdk.run('Install a custom skill.', { tools: [addSkillTool] });
+      expect(sawCustomSkill).toBe(true);
+      expect(sdk.skills.getMetadata('custom-live')?.description).toBe('Live custom skill.');
     } finally {
       await sdk.close();
     }

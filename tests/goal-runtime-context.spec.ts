@@ -1,12 +1,14 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { z } from 'zod';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   createAgentSdk,
   GOAL_METADATA_KEY,
+  tool,
   type ModelApi,
   type ModelRequest,
   type ModelStreamHandle,
@@ -109,9 +111,51 @@ describe('goal runtime context injection', () => {
       await session.send('hello');
 
       const request = modelApi.createCalls[0]!;
-      expect(request.system).not.toContain('Active goal');
+      expect(String(request.system ?? '')).not.toContain('Active goal');
       expect(request.tools?.some(t => t.name === 'GetGoal')).toBe(true);
       expect(request.tools?.some(t => t.name === 'CreateGoal')).toBe(true);
+    } finally {
+      await sdk.close();
+    }
+  });
+
+  it('stops the current run when the Goal requires replanning after a tool boundary', async () => {
+    const sessionDirectory = await createSessionDirectory();
+    let modelCalls = 0;
+    const modelApi: ModelApi = {
+      async createMessage() {
+        modelCalls += 1;
+        if (modelCalls > 1) throw new Error('replanning must not make another model request');
+        return makeMessage([{
+          type: 'tool_use',
+          id: 'force-replan-call',
+          name: 'force_replan',
+          input: {},
+        }], 'tool_use');
+      },
+      streamMessage(): ModelStreamHandle { throw new Error('not used'); },
+    };
+    const sdk = await createAgentSdk({
+      model: 'test-model',
+      sessionDirectory,
+      workDir: sessionDirectory,
+      modelApi,
+    });
+    try {
+      const session = await sdk.createSession({ title: 'replan boundary' });
+      await session.mergeMetadata({
+        [GOAL_METADATA_KEY]: { objective: 'ship', status: 'active', setAt: '2026-07-29T00:00:00Z' },
+      });
+      const force = tool(
+        { name: 'force_replan', description: 'Force replan.', inputSchema: z.strictObject({}) },
+        async () => {
+          await (await sdk.goals.serviceForSession(session)).forceReplan('test_boundary');
+          return 'replan requested';
+        },
+      );
+      const result = await session.send('work', { tools: [force] });
+      expect(result.incompleteReason).toBe('goal_stopped:replan_required');
+      expect(modelCalls).toBe(1);
     } finally {
       await sdk.close();
     }

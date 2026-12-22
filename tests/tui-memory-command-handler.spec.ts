@@ -23,9 +23,6 @@ function createPort(): TuiMemoryCommandPort & { output: string[][] } {
       tokenEstimateBefore: 100,
     })),
     compactPromptMode: () => 'hybrid',
-    dreamState: vi.fn(async () => ({ enabled: true } as never)),
-    dream: vi.fn(async () => ({ success: true, skipped: false } as never)),
-    selectDreamAction: vi.fn(async () => 'status'),
     appendStatic: lines => output.push([...lines]),
   };
 }
@@ -64,10 +61,5 @@ describe('runTuiMemoryCommand', () => {
     expect(skipped.output.flat().map(stripAnsi).join('\n')).toContain('compact skipped: threshold_not_met');
   });
 
-  it('uses the picker for a bare dream command', async () => {
-    const port = createPort();
-    await runTuiMemoryCommand('dream', '', port);
-    expect(port.selectDreamAction).toHaveBeenCalledTimes(1);
-    expect(port.dreamState).toHaveBeenCalledTimes(1);
-  });
+
 });

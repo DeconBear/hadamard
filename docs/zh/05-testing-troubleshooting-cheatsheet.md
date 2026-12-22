@@ -67,16 +67,9 @@ npm run example:hadamard-quickstart
 检查：
 
 1. 它是 bundled、custom，还是从磁盘加载的 skill
-2. skill 目录是否在搜索路径中
-
-### dream 没有触发
-
-检查：
-
-1. 是否开启了 `autoDreamEnabled`
-2. 是否已经累积了足够多的最近 session
-3. 是否刚刚才做过一次 consolidation
-4. lock 是否还在生效
+2. 同名 skill 是否来自预期目录；优先级为项目 `.hadamard/skills` → 项目
+   `.agents/skills` → 自定义 `skillDirectories` → 用户 `~/.hadamard/skills` → 用户
+   `~/.agents/skills` → bundled
 
 ### buddy 没有生效
 
@@ -112,7 +105,6 @@ npm run example:hadamard-session
 npm run example:hadamard-stream-loop
 npm run example:hadamard-skills
 npm run example:hadamard-memory
-npm run example:hadamard-dream
 npm run example:hadamard-swarm
 npm run example:profiles
 ```
@@ -125,10 +117,9 @@ npm run example:profiles
 2. `sdk.run(...)` / `sdk.stream(...)`
 3. `sdk.createSession(...)` / `sdk.resumeSession(...)`
 4. `sdk.skills.listMetadata()` / `sdk.runSkill(...)`
-5. `session.extractMemory(...)` / `session.compact(...)`
-6. `sdk.dreamState()` / `session.dream(...)`
-7. `sdk.buddy.hatch(...)`
-8. `sdk.swarm.createTeam(...)`
+5. `session.compact(...)` / `session.compactState(...)`
+6. `sdk.buddy.hatch(...)`
+7. `sdk.swarm.createTeam(...)`
 
 模块化 Runtime：
 

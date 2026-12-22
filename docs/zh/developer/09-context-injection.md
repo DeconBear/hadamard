@@ -2,7 +2,7 @@
 
 ## 架构
 
-在每次模型请求前，SDK 会用额外上下文增强对话：后台任务通知、记忆、Dream 结果、工具提示词、Skill 提示词和环境信息。这是"上下文注入管道"。
+在每次模型请求前，SDK 会用额外上下文增强对话：后台任务通知、项目指令、有作用域的 agent-memory、工具提示词、Skill 提示词和环境信息。这是"上下文注入管道"。
 
 位置：`src/runtime/agentClient.ts:2105`（`prepareRunAugmentations`）、`src/runtime/hadamardCompact.ts`
 
@@ -13,12 +13,13 @@ System Prompt =
     用户提供的系统提示词（或默认值）
     + 工具提示词（从所有已注册工具收集）
     + Skill 提示词（匹配的 skills）
-    + 记忆上下文（相关记忆，含新鲜度）
-    + Dream 结果（整合输出）
     + Buddy 人格（如已配置）
     + 环境块（workDir, git 状态, 平台, 日期）
     + Todo 快照（每 10 次迭代）
 ```
+
+适用的 `AGENTS.md`、已配置的 context rules、命名 agent 的独立 agent-memory 和
+预加载 skills 则通过 prefixed context 注入。
 
 ### 通知注入
 

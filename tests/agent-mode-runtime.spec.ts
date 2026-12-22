@@ -79,7 +79,7 @@ describe('Agent mode runtime integration', () => {
 
       const [react, codeact, hybrid, single] = modelApi.requests;
       expect(react?.tools?.map(item => item.name)).toEqual(['Echo']);
-      expect(react?.system).not.toMatch(/CodeCell|kernel/i);
+      expect(String(react?.system ?? '')).not.toMatch(/CodeCell|kernel/i);
 
       expect(codeact?.tools?.map(item => item.name)).toEqual(['CodeCell']);
       expect(codeact?.system).toMatch(/CodeCell|code cell/i);
@@ -95,7 +95,7 @@ describe('Agent mode runtime integration', () => {
 
       expect(single?.tools?.map(item => item.name)).toEqual(['Echo']);
       expect(single?.system).toContain('at most one ordinary tool');
-      expect(single?.system).not.toMatch(/CodeCell|kernel/i);
+      expect(String(single?.system ?? '')).not.toMatch(/CodeCell|kernel/i);
     } finally {
       await sdk.close();
     }

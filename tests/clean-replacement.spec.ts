@@ -226,13 +226,13 @@ describe('Hadamard SDK replacement parity', () => {
         'context',
         'compact',
         'memory',
-        'dream',
         'tools',
         'skills',
         'agents',
       ]);
       expect(toolCommand.text).toContain('# Tools');
-      expect(memoryCommand.text).toContain('Project memory:');
+      expect(memoryCommand.text).toContain('Compact:');
+      expect(memoryCommand.text).toContain('Automatic compact: on');
       expect(compactCommand.text).toContain('# Compact Result');
     } finally {
       await sdk.close();

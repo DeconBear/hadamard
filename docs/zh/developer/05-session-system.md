@@ -18,7 +18,7 @@
 | 文件 | 角色 |
 |---|---|
 | `storage/sessionStore.ts` | JSON 文件 CRUD + 检查点 + 原子写入 |
-| `runtime/agentSession.ts` | 内存封装，提供 run/stream/compact/dream API |
+| `runtime/agentSession.ts` | 内存封装，提供 run/stream/compact API |
 | `runtime/sessionManager.ts` | 空闲超时、自动修剪、统计 |
 | `runtime/hadamardSessionPermissions.ts` | 权限状态持久化 |
 
@@ -44,8 +44,8 @@ AgentSession
 ├── 生命周期
 │   ├── delete() / fork() / snapshot()
 │
-├── 记忆与压缩
-│   ├── extractMemory / dream / compact / compactState
+├── 压缩
+│   ├── compact / compactState
 │
 └── 检查点
     ├── saveCheckpoint / restoreCheckpoint / listCheckpoints / deleteCheckpoint

@@ -358,7 +358,13 @@ describe('hcanvas git CLI state views and runner', () => {
       const result = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
         const child = spawn(process.execPath, [tsx, cli, 'git', '--help'], {
           cwd: process.cwd(),
-          env: { ...process.env, HCANVAS_HOME: dir },
+          // tsx 4.21 uses module.register(), deprecated by Node 26. Keep every
+          // other stderr warning/error visible to this assertion.
+          env: {
+            ...process.env,
+            HCANVAS_HOME: dir,
+            NODE_OPTIONS: [process.env.NODE_OPTIONS, '--disable-warning=DEP0205'].filter(Boolean).join(' '),
+          },
           windowsHide: true,
         });
         let stdout = '';

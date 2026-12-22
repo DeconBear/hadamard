@@ -656,14 +656,13 @@ describe('HadamardAgentClient', () => {
     }
   });
 
-  it('injects memory_summary.md into the system prompt and does not auto-surface topic files', async () => {
+  it('does not inject legacy durable memory or proposal guidance', async () => {
     const tempDir = await createSessionDirectory();
     const homeDir = path.join(tempDir, 'home');
     const workDir = path.join(tempDir, 'workspace');
     const modelApi = new MockModelApi({
-      create: () => makeMessage([{ type: 'text', text: 'Memory-aware response.' }]),
+      create: () => makeMessage([{ type: 'text', text: 'Compact-only response.' }]),
     });
-
     const sdk = await createAgentSdk({
       model: 'test-model',
       sessionDirectory: path.join(tempDir, 'sessions'),
@@ -671,46 +670,17 @@ describe('HadamardAgentClient', () => {
       workDir,
       modelApi,
     });
-
     try {
-      await mkdir(workDir, { recursive: true });
-      const paths = await sdk.memory.paths();
-      await mkdir(paths.autoMemoryDir, { recursive: true });
-      await writeFile(
-        paths.autoMemoryEntrypoint,
-        '# MEMORY\n\n## Releases\n\nAlways bump package.json before creating a release tag.\n',
-        'utf8',
-      );
-      await writeFile(
-        path.join(paths.autoMemoryDir, 'memory_summary.md'),
-        [
-          '# Summary map',
-          '',
-          '- Releases: bump package.json — MEMORY.md §Releases (lines ~3-5)',
-        ].join('\n'),
-        'utf8',
-      );
-
       const session = await sdk.createSession();
       await session.send('How should I prepare a release tag?');
-
       const firstRequest = modelApi.createCalls[0];
       const system = Array.isArray(firstRequest?.system)
         ? firstRequest.system.map(part => (typeof part === 'string' ? part : part.text ?? '')).join('\n')
         : String(firstRequest?.system ?? '');
-      expect(system).toContain('memory_summary.md');
-      expect(system).toContain('Releases: bump package.json');
-      expect(system).not.toContain('Always bump package.json before creating a release tag.');
-
-      const countRelevantMemoryMessages = (messages: ModelRequest['messages']) =>
-        messages.filter(
-          message =>
-            message.role === 'user' &&
-            typeof message.content === 'string' &&
-            message.content.includes('<system-reminder>') &&
-            message.content.includes('release-flow.md'),
-        ).length;
-      expect(countRelevantMemoryMessages(firstRequest?.messages ?? [])).toBe(0);
+      expect(system).not.toContain('# Memory');
+      expect(system).not.toContain('memory_summary.md');
+      expect(system).not.toContain('ProposeMemory');
+      expect(JSON.stringify(firstRequest?.messages ?? [])).not.toContain('release-flow.md');
     } finally {
       await sdk.close();
     }
@@ -2436,6 +2406,27 @@ describe('HadamardAgentClient', () => {
       expect(result.maxToolIterationsExceeded).toBe(true);
       expect(result.incompleteReason).toContain('max_tool_iterations_exceeded');
       expect(result.toolCalls).toHaveLength(0);
+    } finally {
+      await sdk.close();
+    }
+  });
+
+  it('enforces an explicit per-tool request budget before tool dispatch', async () => {
+    const sessionDirectory = await createSessionDirectory();
+    const modelApi = new MockModelApi({
+      create: () => makeMessage(
+        [{ type: 'tool_use', id: 'toolu_request_budget', name: 'TaskList', input: {} }],
+        'tool_use',
+      ),
+    });
+    const sdk = await createAgentSdk({
+      model: 'test-model', sessionDirectory, modelApi,
+    });
+    try {
+      await expect(sdk.run('Reject this tool batch.', {
+        requestBudget: { maxToolUsesPerTool: 0 },
+      })).rejects.toThrow('maxToolUsesPerTool=0 (TaskList)');
+      expect(modelApi.createCalls).toHaveLength(1);
     } finally {
       await sdk.close();
     }

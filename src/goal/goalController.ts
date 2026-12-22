@@ -11,11 +11,13 @@ import type {
 export type GoalExecutionDecision =
   | { kind: 'run'; mode: 'work' | 'finalize'; workItemId?: string }
   | { kind: 'replan'; trigger: string; frontierFingerprint: string; planRevision: number }
-  | { kind: 'stop'; reason: 'paused' | 'waiting_user' | 'waiting_external' | 'blocked' | 'complete' | 'cancelled' | 'budget_exhausted'; message: string };
+  | { kind: 'stop'; reason: 'paused' | 'waiting_user' | 'waiting_external' | 'blocked' | 'complete' | 'cancelled' | 'budget_exhausted' | 'work_item_changed' | 'replan_required'; message: string };
 
 export interface DecideGoalExecutionOptions {
   /** Work items owned by another agent (active claims) — skipped when selecting runnable work. */
   unavailableWorkItemIds?: ReadonlySet<string>;
+  /** Runtime usage from the active run that has not yet been settled on the Goal. */
+  additionalConsumption?: Partial<GoalBudgetConsumption>;
 }
 
 export class GoalExecutionBlockedError extends Error {
@@ -56,7 +58,7 @@ export function decideGoalExecution(
       message: `Goal is ${goal.status}; resume or replace it before running another Goal turn.`,
     };
   }
-  const exhausted = exhaustedBudgetMetric(goal);
+  const exhausted = exhaustedBudgetMetric(goal, options.additionalConsumption);
   if (exhausted) {
     return {
       kind: 'stop',
@@ -261,19 +263,22 @@ function replanDecision(goal: Goal, trigger: string): GoalExecutionDecision {
   };
 }
 
-function exhaustedBudgetMetric(goal: Goal): string | undefined {
+function exhaustedBudgetMetric(
+  goal: Goal,
+  additional: Partial<GoalBudgetConsumption> = {},
+): string | undefined {
   const budget = goal.budget;
   if (!budget) return undefined;
-  if (budget.maxTurns !== undefined && goal.consumption.turns >= budget.maxTurns) {
+  if (budget.maxTurns !== undefined && goal.consumption.turns + (additional.turns ?? 0) >= budget.maxTurns) {
     return `maxTurns=${budget.maxTurns}`;
   }
   if (
     budget.maxToolIterations !== undefined
-    && goal.consumption.toolIterations >= budget.maxToolIterations
+    && goal.consumption.toolIterations + (additional.toolIterations ?? 0) >= budget.maxToolIterations
   ) {
     return `maxToolIterations=${budget.maxToolIterations}`;
   }
-  if (budget.maxTokens !== undefined && goal.consumption.tokens >= budget.maxTokens) {
+  if (budget.maxTokens !== undefined && goal.consumption.tokens + (additional.tokens ?? 0) >= budget.maxTokens) {
     return `maxTokens=${budget.maxTokens}`;
   }
   if (
@@ -286,13 +291,22 @@ function exhaustedBudgetMetric(goal: Goal): string | undefined {
 }
 
 function goalUsage(result: AgentRunResult): GoalBudgetConsumption {
-  const usage = result.usage as Record<string, unknown> | undefined;
+  return goalConsumptionFromUsage(result.usage, 1, result.toolCalls.length);
+}
+
+/** Convert provider-reported usage without trusting model-authored Goal fields. */
+export function goalConsumptionFromUsage(
+  value: AgentRunResult['usage'],
+  turns: number,
+  toolIterations: number,
+): GoalBudgetConsumption {
+  const usage = value as Record<string, unknown> | undefined;
   const total = Number(usage?.totalTokens ?? usage?.total_tokens ?? 0)
     || Number(usage?.inputTokens ?? usage?.input_tokens ?? 0)
       + Number(usage?.outputTokens ?? usage?.output_tokens ?? 0);
   return {
-    turns: 1,
-    toolIterations: result.toolCalls.length,
+    turns,
+    toolIterations,
     tokens: Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0,
   };
 }

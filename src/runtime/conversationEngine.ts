@@ -44,6 +44,7 @@ import {
 import { appendRawTranscript } from './conversationPersistence.js';
 import { enforceToolResultsAggregateBudget } from './toolResultArtifactStore.js';
 import { executeConversationToolUse } from './conversationToolExecutor.js';
+import { completeConversationGoalStop } from './conversationGoalControl.js';
 import { resolveHadamardRequestProposal } from './requestProposalPolicy.js';
 import { consumeStream } from './modelStreamConsumer.js';
 import {
@@ -256,6 +257,7 @@ export async function executeConversation(
 
   let iteration = 0;
   let finalMessage: AgentRunResult['message'] | undefined;
+  let hookStopReason: string | undefined;
   let toolResults: ToolResultBlockParam[] = [];
   const denialTracker = createDenialTracker();
   // Swappable strategies; the built-ins preserve current behavior exactly.
@@ -323,6 +325,13 @@ export async function executeConversation(
       });
     }
     iterationReused = false;
+
+    const goalResult = await completeConversationGoalStop(options, {
+      iteration, model, startedAt, finalMessage, messages: conversation, hookStopReason,
+      toolCalls, requestSummaries, permissionDecisions, loopCompactions,
+      emitTrajectory, closeStepAndTurn,
+    });
+    if (goalResult) return goalResult;
 
     // Dynamic tool surface: skills (and other prompt() sources) change while
     // a run is live, so the composition root may re-fold descriptions each
@@ -764,7 +773,6 @@ export async function executeConversation(
     // Run stop hooks — allow termination or error injection before tool loop
     const stopHooks = resolveHadamardStopHooks(options.hooks);
     let preventContinuation = false;
-    let hookStopReason: string | undefined;
     const hookDurations: Array<{ index: number; durationMs: number }> = [];
     for (let hookIdx = 0; hookIdx < stopHooks.length; hookIdx++) {
       const stopHook = stopHooks[hookIdx]!;

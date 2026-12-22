@@ -19,6 +19,8 @@ import {
   createBuiltInConversationExtensionsContribution,
 } from '../src/runtime/conversationExtensions.js';
 import type { AgentEvent } from '../src/index.js';
+import type { ExecuteConversationOptions } from '../src/runtime/conversationPorts.js';
+import type { TrajectoryEvent } from '../src/runtime/trajectoryEvents.js';
 
 const tempDirs: string[] = [];
 let messageId = 0;
@@ -75,6 +77,8 @@ async function runWith(options: {
   tools: AgentToolDefinition[];
   extensions?: ConversationExtensionPoints;
   onEvent?: (event: AgentEvent) => void;
+  goalControl?: ExecuteConversationOptions['goalControl'];
+  onTrajectoryEvent?: (event: TrajectoryEvent) => void;
 }) {
   const homeDir = await tempDir('hadamard-extensions-home-');
   const workDir = await tempDir('hadamard-extensions-work-');
@@ -101,6 +105,8 @@ async function runWith(options: {
     permissionMode: 'bypassPermissions',
     ...(options.extensions ? { extensions: options.extensions } : {}),
     ...(options.onEvent ? { emit: options.onEvent } : {}),
+    ...(options.goalControl ? { goalControl: options.goalControl } : {}),
+    ...(options.onTrajectoryEvent ? { onTrajectoryEvent: options.onTrajectoryEvent } : {}),
   });
   return { result, modelApi, config };
 }
@@ -200,6 +206,47 @@ describe('conversation extension points', () => {
     });
     expect(result.stopReason).toBe('end_turn');
     expect(JSON.stringify(modelApi.calls[1]!.messages)).toContain('CUSTOM_TODO_REMINDER');
+  });
+  it('stops before the next model request when Goal control exhausts the active-run budget', async () => {
+    let stop = false;
+    const checks: Array<{ toolCallCount: number; tokens: number }> = [];
+    const trajectory: TrajectoryEvent[] = [];
+    const write = tool(
+      { name: 'write_thing', description: 'Write.', inputSchema: z.strictObject({}) },
+      async () => {
+        stop = true;
+        return 'written';
+      },
+    );
+    const { result, modelApi } = await runWith({
+      tools: [write],
+      script: [
+        [toolUse('tu_write', 'write_thing')],
+        [{ type: 'text', text: 'must not be requested' }],
+      ],
+      goalControl: {
+        beforeStep: async context => {
+          const usage = context.usage as Record<string, unknown> | undefined;
+          checks.push({
+            toolCallCount: context.toolCallCount,
+            tokens: Number(usage?.input_tokens ?? 0) + Number(usage?.output_tokens ?? 0),
+          });
+          return stop
+            ? { kind: 'stop', reason: 'budget_exhausted', message: 'Goal budget exhausted.' }
+            : { kind: 'continue' };
+        },
+      },
+      onTrajectoryEvent: event => { trajectory.push(event); },
+    });
+    expect(modelApi.calls).toHaveLength(1);
+    expect(result.toolCalls).toHaveLength(1);
+    expect(result.incompleteReason).toBe('goal_stopped:budget_exhausted');
+    expect(checks).toEqual([
+      { toolCallCount: 0, tokens: 0 },
+      { toolCallCount: 1, tokens: 15 },
+    ]);
+    expect(trajectory.some(event => event.type === 'goal.stopped'
+      && event.reason === 'budget_exhausted')).toBe(true);
   });
 });
 

@@ -82,7 +82,7 @@ bridge 在 PATH 上找到 `claude`，以 `-p --output-format stream-json --verbo
 > 提示：若你的 PowerShell 当前 shell 已 `ANTHROPIC_API_KEY` 指向 Claude 官方，
 > 且 settings.json 未配凭证，子进程会回退到该值——请把 provider 配置写全。
 
-## 1.2 七大 provider（claude / pi / codex / codewhale / reasonix / crush / cursor）
+## 1.2 外部 runtime provider
 
 | Provider | `directCliProvider` | 本机二进制 | 入口 | 协议 |
 |---|---|---|---|---|
@@ -93,6 +93,10 @@ bridge 在 PATH 上找到 `claude`，以 `-p --output-format stream-json --verbo
 | Reasonix | `'reasonix'` | `reasonix` | `reasonix run [--model] [--effort] <task>` | 纯文本 |
 | Crush | `'crush'` | `crush` | `crush run [--model] [--session] <prompt>` | 纯文本 |
 | Cursor CLI | `'cursor'` | `cursor-agent` | `cursor-agent --trust -p <prompt> --output-format stream-json --stream-partial-output` | stream-json |
+| DeepSeek Harness | `'dsh'` | `dsh` | `dsh --profile acp` | ACP stdio |
+| MiniMax Code | `'mcode'` | `mcode` | `mcode acp` | ACP stdio |
+
+DSH 与 MCode 默认复用各自的原生登录和配置。Hadamard 通过 `initialize` → `session/new`（或精确 `session/load`）→ `session/prompt` 建立会话，转发流式文本、工具状态和取消；同一 provider 的后续轮次复用原生 session。权限请求采用一次性决策：`bypassPermissions` 允许，`acceptEdits` 仅允许编辑，其余模式拒绝。
 
 ```ts
 const sdk = await createHadamardBridgeSdk({

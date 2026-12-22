@@ -25,9 +25,8 @@ If you want a full clean-SDK project walkthrough, jump to:
 
 Advanced notes:
 
-- `buddy` and `dream` are documented inside the existing advanced chapters instead of being split into separate nav pages.
+- Buddy and named-agent memory are covered in [04-agents-swarm-memory-workspace.md](./04-agents-swarm-memory-workspace.md).
 - Harness installation and development: [Hadamard Harness](./hadamard-harness.md).
-- See [04-agents-swarm-memory-workspace.md](./04-agents-swarm-memory-workspace.md) for both.
 - Standalone Hadamard Canvas: [Hadamard Canvas](./hadamard-canvas.md) (AI-native HTML/canvas app, CLI-first).
 - Launch surfaces: [Surfaces and modules](./surfaces-and-modules.md) (full / harness-only / canvas-only, module personalization).
 - Optional product modules: [Canvas module](./canvas-module.md) (off by default; GUI editor, AI-model architecture pack, agent tools).

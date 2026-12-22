@@ -4,13 +4,10 @@ import type {
   AgentRunOptions,
   AgentRunResult,
   AgentSessionCompactOptions,
-  AgentSessionDreamOptions,
   HadamardAgentContinuityState,
   HadamardSessionCompactResult,
   HadamardCompactStateOptions,
   HadamardCompactState,
-  HadamardDreamRunResult,
-  HadamardDreamState,
   HadamardHooks,
   HadamardPermissionMode,
   HadamardPermissionRule,
@@ -50,15 +47,6 @@ interface AgentSessionBindings {
     args?: string,
     options?: AgentRunOptions,
   ) => AgentRunStream;
-  runDream: (
-    session: AgentSession,
-    options?: AgentSessionDreamOptions,
-  ) => Promise<HadamardDreamRunResult>;
-  maybeAutoDream: (
-    session: AgentSession,
-    options?: AgentSessionDreamOptions,
-  ) => Promise<HadamardDreamRunResult>;
-  getDreamState: (session: AgentSession) => Promise<HadamardDreamState>;
   compactSession: (
     session: AgentSession,
     options?: AgentSessionCompactOptions,
@@ -250,18 +238,6 @@ export class AgentSession {
     options: AgentRunOptions = {},
   ): AgentRunStream {
     return this.bindings.streamSkillOnSession(this, skill, args, options);
-  }
-
-  async dream(options: AgentSessionDreamOptions = {}): Promise<HadamardDreamRunResult> {
-    return this.bindings.runDream(this, options);
-  }
-
-  async maybeAutoDream(options: AgentSessionDreamOptions = {}): Promise<HadamardDreamRunResult> {
-    return this.bindings.maybeAutoDream(this, options);
-  }
-
-  async dreamState(): Promise<HadamardDreamState> {
-    return this.bindings.getDreamState(this);
   }
 
   async compact(

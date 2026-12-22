@@ -53,7 +53,7 @@ run(prompt, options?) → AgentRunResult
 stream(prompt, options?) → AgentRunStream
   ├── prepareRunAugmentations()
   │   ├── collectPendingTaskNotifications()
-  │   ├── Inject dream/memory contexts
+  │   ├── Inject project instructions and named-agent memory
   │   └── Build system prompt
   ├── Resolve model (tier → concrete)
   ├── Resolve tools (session + MCP + options)
@@ -76,8 +76,8 @@ launchBackgroundAgentTask(agent, prompt, ...) → HadamardBackgroundTaskRecord
 ```
 prepareRunAugmentations(runId, input, options, session?)
   ├── Collect pending task notifications (XML)
-  ├── Inject dream consolidation results
-  ├── Inject relevant memories
+  ├── Inject AGENTS.md and configured context rules
+  ├── Inject scoped agent memory and preloaded skills
   ├── Build system prompt (tools + skills + env + buddy)
   └── Apply model tier resolution
 ```
@@ -115,27 +115,29 @@ private async prepareRunAugmentations(
   // 1. Collect pending background task notifications
   const taskNotifications = await this.collectPendingTaskNotifications(session?.id);
 
-  // 2. Collect dream consolidation results
-  const dreamContext = await this.collectDreamContext(session);
+  // 2. Load independent named-agent memory when configured
+  const agentMemoryMessages = session
+    ? await this.prepareAgentMemoryMessages(session, options)
+    : [];
 
-  // 3. Collect relevant memories
-  const memoryContext = await this.collectMemoryContext(session, input);
+  // 3. Load AGENTS.md and configured context rules
+  const projectInstruction = prepareProjectInstructionContext({ /* ... */ });
 
-  // 4. Build system prompt
-  const systemPrompt = await buildSystemPrompt({
-    userPrompt: options.systemPrompt,
-    tools: resolvedTools,
-    skills: this.skillDefinitions,
-    memory: memoryContext,
-    dream: dreamContext,
-    buddy: this.buddy.getActiveBuddy(),
-    workDir: this.config.workDir,
-  });
+  // 4. Preload skills requested by the agent definition
+  const preloadedSkillMessages = await this.preparePreloadedAgentSkillMessages(
+    options.__hadamardPreloadedSkills,
+    session?.id,
+    this.resolveRunWorkDir(options),
+  );
 
   return {
-    systemPrompt,
-    prefixedMessages: [...taskNotifications, ...dreamContext],
-    // ...
+    prefixedMessages: [
+      ...projectInstruction.prefixedMessages,
+      ...taskNotifications,
+      ...agentMemoryMessages,
+      ...preloadedSkillMessages,
+    ],
+    // systemPromptParts, metadata, hooks, ...
   };
 }
 ```

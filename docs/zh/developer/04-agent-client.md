@@ -24,7 +24,7 @@ run(prompt, options?) → AgentRunResult
 stream(prompt, options?) → AgentRunStream
   ├── prepareRunAugmentations()
   │   ├── collectPendingTaskNotifications()
-  │   ├── 注入 dream/记忆上下文
+  │   ├── 注入项目指令与命名 agent 记忆
   │   └── 构建系统提示词
   ├── 解析模型（分级 → 具体 ID）
   ├── 解析工具（会话 + MCP + 选项）
@@ -47,8 +47,8 @@ launchBackgroundAgentTask(agent, prompt, ...)
 ```
 prepareRunAugmentations(runId, input, options, session?)
   ├── 收集待处理的任务通知（XML 格式）
-  ├── 注入 dream 整合结果
-  ├── 注入相关记忆
+  ├── 注入 AGENTS.md 与已配置的 context rules
+  ├── 注入有作用域的 agent-memory 与预加载 skills
   ├── 构建系统提示词（工具 + skills + 环境 + buddy）
   └── 应用模型分级解析
 ```
@@ -73,13 +73,15 @@ private readonly sessionRuntimeOverrides = new Map<...>();     // 运行时覆�
 private async prepareRunAugmentations(runId, input, options, session?) {
   // 1. 收集待处理的后台任务通知
   const taskNotifications = await this.collectPendingTaskNotifications(session?.id);
-  // 2. 收集 dream 整合结果
-  const dreamContext = await this.collectDreamContext(session);
-  // 3. 收集相关记忆
-  const memoryContext = await this.collectMemoryContext(session, input);
-  // 4. 构建系统提示词
-  const systemPrompt = await buildSystemPrompt({...});
-  return { systemPrompt, prefixedMessages, model, ... };
+  // 2. 按命名 agent 的作用域加载独立 agent-memory
+  const agentMemoryMessages = session
+    ? await this.prepareAgentMemoryMessages(session, options)
+    : [];
+  // 3. 加载 AGENTS.md 与已配置的 context rules
+  const projectInstruction = prepareProjectInstructionContext({...});
+  // 4. 加载 agent 定义要求的 skills
+  const preloadedSkillMessages = await this.preparePreloadedAgentSkillMessages(...);
+  return { prefixedMessages, systemPromptParts, metadata, hooks, ... };
 }
 ```
 

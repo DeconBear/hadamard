@@ -50,6 +50,8 @@ export {
 } from './runtime/effectiveAgentRunOptions.js';
 export * from './runtime/agentExecutionPolicy.js';
 export * from './runtime/agentModeService.js';
+export { ModelRequestBudgetExceededError } from './runtime/modelRequestBudget.js';
+export type { ModelRequestBudget } from './runtime/modelRequestBudget.js';
 export * from './design/index.js';
 export {
   createSignedDeviceLinkRequest,
@@ -138,28 +140,7 @@ export {
   createHadamardMemoryApi,
   getHadamardCompactBoundarySummary,
   getHadamardDefaultSettingsPath,
-  formatHadamardMemoryManifest,
-  getHadamardMemoryAge,
-  getHadamardMemoryAgeDays,
-  getHadamardMemoryFreshnessNote,
-  getHadamardMemoryFreshnessText,
-  getHadamardMemoryHeader,
-  readHadamardMemoriesForSurfacing,
-  scanHadamardMemoryFiles,
-  selectHadamardRelevantMemories,
 } from './memory/hadamardMemory.js';
-export {
-  HadamardDreamApi,
-  buildHadamardDreamPrompt,
-  createHadamardDreamApi,
-  ensureHadamardDreamLayout,
-  isHadamardDreamEligibleSession,
-  listHadamardSessionsTouchedSince,
-  readHadamardLastConsolidatedAt,
-  recordHadamardConsolidation,
-  rollbackHadamardConsolidationLock,
-  tryAcquireHadamardConsolidationLock,
-} from './memory/hadamardDream.js';
 export {
   HADAMARD_SESSION_MEMORY_STATE_KEY,
   createDefaultHadamardSessionMemoryRuntimeState,
@@ -398,12 +379,7 @@ export * from './context/ruleTypes.js';
 export * from './context/ruleStore.js';
 export * from './context/ruleResolver.js';
 export * from './context/ruleCommandService.js';
-export * from './memory/memoryProposalService.js';
-export * from './memory/memoryProposalTools.js';
-export * from './memory/memoryProposalCommandService.js';
 export * from './memory/memoryCommandService.js';
-export * from './memory/durableMemoryPipeline.js';
-export * from './memory/durableMemoryStore.js';
 export * from './config/projectSettings.js';
 export * from './policy/index.js';
 export * from './app-server/index.js';
@@ -484,7 +460,7 @@ export {
   formatHadamardAgents,
   formatHadamardCompactResult,
   formatHadamardContextOverview,
-  formatHadamardDreamResult,
+
   formatHadamardMemoryState,
   formatHadamardSkills,
   formatHadamardTools,
@@ -499,40 +475,7 @@ export {
   skill,
   summarizeHadamardSkillDefinition,
 } from './runtime/hadamardSkills.js';
-export { discoverHadamardSkillCatalog } from './runtime/externalSkillCatalog.js';
-export type {
-  HadamardSkillCatalog,
-  HadamardSkillCatalogCapability,
-  HadamardSkillCatalogConflict,
-  HadamardSkillCatalogDiagnostic,
-  HadamardSkillCatalogEntry,
-  HadamardSkillCatalogEntryStatus,
-  HadamardSkillCatalogOrigin,
-  HadamardSkillCatalogProvider,
-  HadamardSkillCatalogScope,
-  HadamardSkillCatalogSource,
-  HadamardSkillCatalogSourceStatus,
-  DiscoverHadamardSkillCatalogOptions,
-} from './runtime/externalSkillCatalog.js';
-export { loadHadamardExternalSkillDefinitions } from './runtime/externalSkillRuntime.js';
-export type {
-  HadamardExternalSkillConflictSkip,
-  HadamardExternalSkillLoadError,
-  HadamardExternalSkillRuntimeResult,
-} from './runtime/externalSkillRuntime.js';
-export {
-  hadamardExternalSkillPreferencesPath,
-  clearHadamardPreferredExternalSkill,
-  externalSkillPreferencesToRuntimeOptions,
-  readHadamardExternalSkillPreferences,
-  setHadamardExternalSkillDisabled,
-  setHadamardPreferredExternalSkill,
-  writeHadamardExternalSkillPreferences,
-} from './runtime/externalSkillPreferences.js';
-export type {
-  HadamardExternalSkillPreferenceLocation,
-  HadamardExternalSkillPreferences,
-} from './runtime/externalSkillPreferences.js';
+
 export {
   decideHadamardToolPermission,
 } from './runtime/hadamardPermissions.js';

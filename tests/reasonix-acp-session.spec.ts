@@ -96,7 +96,7 @@ describe('Reasonix ACP session state machine', () => {
       jsonrpc: '2.0',
       id: 2,
       method: 'session/new',
-      params: { cwd: baseOptions.cwd },
+      params: { cwd: baseOptions.cwd, mcpServers: [] },
     });
 
     const opened = session.handle(response(2, { sessionId: 'sess-new' }));
@@ -128,7 +128,7 @@ describe('Reasonix ACP session state machine', () => {
     expect(onlyOutbound(loading.outbound)).toMatchObject({
       id: 2,
       method: 'session/load',
-      params: { sessionId: 'persisted-uuid', cwd: baseOptions.cwd },
+      params: { sessionId: 'persisted-uuid', cwd: baseOptions.cwd, mcpServers: [] },
     });
     expect(session.handle({
       jsonrpc: '2.0',
@@ -528,6 +528,43 @@ describe('Reasonix ACP session state machine', () => {
       type: 'result',
       subtype: 'error',
       result: 'This Reasonix ACP version cannot load persisted sessions.',
+    });
+  });
+
+  it('fails closed without reusing the child when a requested config option is not advertised', () => {
+    const session = createReasonixAcpSession({ ...baseOptions, maxBudgetUsd: 0.5 });
+    session.start();
+    session.handle(response(1, { protocolVersion: 1 }));
+    const opened = session.handle(response(2, { sessionId: 'limited-session' }));
+    expect(opened.done).toBe(true);
+    expect(opened.outbound).toEqual([]);
+    expect(opened.events[0]).toMatchObject({
+      type: 'result',
+      is_error: true,
+      result: expect.stringContaining('maxBudgetUsd'),
+    });
+    expect(session.canContinue()).toBe(false);
+  });
+
+  it('preserves generated text for a non-error max_tokens stop', () => {
+    const { session, promptId } = openNewSession();
+    session.handle({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        sessionId: 'reasonix-session-1',
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          content: { type: 'text', text: 'partial but usable' },
+        },
+      },
+    });
+    const completed = session.handle(response(promptId, { stopReason: 'max_tokens' }));
+    expect(completed.events.at(-1)).toMatchObject({
+      type: 'result',
+      is_error: false,
+      result: 'partial but usable',
+      stop_reason: 'max_tokens',
     });
   });
 

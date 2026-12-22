@@ -5,7 +5,9 @@ export type ExternalCliRuntime =
   | 'codewhale'
   | 'reasonix'
   | 'crush'
-  | 'cursor';
+  | 'cursor'
+  | 'dsh'
+  | 'mcode';
 
 export type ExternalCliSessionRole = 'user' | 'assistant' | 'system' | 'tool';
 

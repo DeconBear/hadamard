@@ -13,6 +13,10 @@ Bridge SDK 提供兼容层，将第三方 agent 运行时（Claude Code）封装
 | `hadamardBridgeSdk` | `createHadamardBridgeSdk()` | 直接 bridge：以 **bundle 模式**（`bun vendor/hadamard-runtime/cli.js`）或 **directCli 模式**（PATH 上的本地 `claude`，无需 bundle/Bun）启动运行时 |
 | `hadamardCleanBridgeCompatSdk` | `createHadamardCleanBridgeSdk()` | 兼容 bridge：在 bridge 运行时之上的 Hadamard 风格 API |
 
+### 通用 ACP provider
+
+`directCliProvider` 也支持 `dsh`（`dsh --profile acp`）和 `mcode`（`mcode acp`）。通用 provider 使用 stdio JSON-RPC，完成 `initialize`、`session/new` / 精确 `session/load`、`session/prompt`，并归一化流式文本、工具生命周期、权限应答和 stop reason。同一原生 session 的后续轮次复用托管子进程；两者默认使用各自的原生登录与配置，不复制凭据到 Hadamard。
+
 ### Bridge SDK 流程
 
 ```
@@ -111,5 +115,4 @@ getHadamardBridgeTextDelta(output) → string
 | 会话持久化 | Bridge 自有格式 |
 | 流式输出 | Bridge 输出解析 |
 | 自定义工具 | 有限（仅 MCP） |
-| 记忆/梦境 | 不可用 |
 | Worktree 隔离 | Bridge 自身的 worktree 支持 |

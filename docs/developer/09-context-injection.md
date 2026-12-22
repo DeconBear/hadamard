@@ -3,8 +3,8 @@
 ## Architecture
 
 Before each model request, the SDK augments the conversation with additional
-context: background task notifications, memory, dream results, tool prompts,
-skill prompts, and environment information. This is the "context injection
+context: background task notifications, project instructions, scoped agent memory,
+tool prompts, skill prompts, and environment information. This is the "context injection
 pipeline."
 
 Location: `src/runtime/agentClient.ts:2105` (`prepareRunAugmentations`),
@@ -16,8 +16,8 @@ Location: `src/runtime/agentClient.ts:2105` (`prepareRunAugmentations`),
   conversation — the model never needs to "check" for notifications
 - **Consumable notifications**: pending notifications are consumed once and
   removed from the queue (avoids repeated injection)
-- **Memory freshness**: memories include age metadata so the model can
-  contextualize their relevance
+- **Scoped agent memory**: named agents load only their own memory when their
+  definition enables a memory scope
 
 ## Module Design
 
@@ -28,12 +28,13 @@ System Prompt =
     User-provided system prompt (or default)
     + Tool prompts (collected from all registered tools)
     + Skill prompts (from matching skills)
-    + Memory context (relevant memories with freshness)
-    + Dream results (consolidation output)
     + Buddy personality (if configured)
     + Environment block (workDir, git status, platform, date)
     + Todo snapshot (every 10 iterations)
 ```
+
+Prefixed context separately carries applicable `AGENTS.md` content, configured
+context rules, named-agent memory, and preloaded skills.
 
 ### Notification Injection
 
@@ -136,18 +137,19 @@ private async prepareRunAugmentations(
     prefixedMessages.push(...notifications);
   }
 
-  // 2. Dream consolidation results
-  if (session) {
-    const dreamResults = await this.maybeInjectDreamResults(session);
-    if (dreamResults) prefixedMessages.push(...dreamResults);
-  }
+  // 2. Project instructions and scoped named-agent memory
+  const projectInstruction = prepareProjectInstructionContext({ /* ... */ });
+  prefixedMessages.unshift(...projectInstruction.prefixedMessages);
+  const agentMemoryMessages = session
+    ? await this.prepareAgentMemoryMessages(session, options)
+    : [];
+  prefixedMessages.push(...agentMemoryMessages);
 
   // 3. System prompt construction
   const systemPrompt = await buildSystemPrompt({
     userPrompt: options.systemPrompt,
     tools: resolvedTools,
     skills: this.skillDefinitions,
-    memory: memoryContext,
     buddy: this.buddy.getActiveBuddy(),
     workDir: this.config.workDir,
     todoSnapshot: getHadamardTodoSnapshot(),

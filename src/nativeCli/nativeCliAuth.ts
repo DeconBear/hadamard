@@ -14,7 +14,9 @@ export type ExternalCliAuthRuntime =
   | 'codewhale'
   | 'reasonix'
   | 'crush'
-  | 'cursor';
+  | 'cursor'
+  | 'dsh'
+  | 'mcode';
 export type ExternalCliAuthState =
   | 'authenticated'
   | 'configured'
@@ -65,13 +67,13 @@ export async function probeExternalCliAuth(
     };
   }
 
-  if (runtime === 'reasonix') {
+  if (runtime === 'reasonix' || runtime === 'dsh' || runtime === 'mcode') {
     return {
       runtime,
       state: 'unknown',
       source: 'native-cli',
-      method: 'reasonix-setup',
-      message: 'Reasonix will reuse its native config and credential store; this version has no non-interactive status command.',
+      method: `${runtime}-setup`,
+      message: `${runtime} will reuse its native config and credential store; this version has no non-interactive status command.`,
     };
   }
 
@@ -129,7 +131,7 @@ function interpretPiModelCatalog(result: ExternalCliAuthProbeResult): ExternalCl
   };
 }
 
-function authStatusArgs(runtime: Exclude<ExternalCliAuthRuntime, 'reasonix'>): string[] {
+function authStatusArgs(runtime: Exclude<ExternalCliAuthRuntime, 'reasonix' | 'dsh' | 'mcode'>): string[] {
   switch (runtime) {
     case 'claude': return ['auth', 'status'];
     case 'codex': return ['login', 'status'];

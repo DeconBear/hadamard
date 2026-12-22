@@ -24,6 +24,7 @@ import {
 } from '../team/teamGraphLayout.js';
 import { ISSUE_PRIORITIES, ISSUE_STATUSES } from '../issues/issueStore.js';
 import { formatTeamAskCommand } from '../ui/commandSurface.js';
+import { GUI_RUN_FEEDBACK_CLIENT_SCRIPT } from './guiRunFeedbackClientScript.js';
 import { PROJECT_STATUSES, PROJECT_STATUS_LABELS } from './projectMeta.js';
 import { renderMarkdown } from './guiMarkdown.js';
 import { detectEditorLanguage, highlightCode } from './guiSyntaxHighlight.js';
@@ -521,11 +522,10 @@ export function createHadamardGuiHtml(): string {
       <header class="region-header">
         <div class="region-titles">
           <h1>Customize</h1>
-          <p>Manage plugins and reusable skills across your coding runtimes</p>
+          <p>Manage Hadamard plugins</p>
         </div>
         <div class="region-actions" role="tablist" aria-label="Customize sections">
           <button type="button" id="pluginsViewPluginsBtn" class="pill-btn" role="tab">Plugins</button>
-          <button type="button" id="pluginsViewSkillsBtn" class="pill-btn" role="tab">Skills</button>
           <button type="button" id="pluginsRefreshBtn" class="pill-btn">Refresh</button>
         </div>
       </header>
@@ -712,7 +712,7 @@ export function createHadamardGuiHtml(): string {
       <label id="bridgeConfigNameField" class="dialog-field">Config name<input id="bridgeCfgName" autocomplete="off" placeholder="e.g. deepseek-anthropic"></label>
       <div class="two-col">
         <label class="dialog-field">Execution mode<select id="bridgeCfgExecution"><option value="api">Direct API</option><option value="cli">External CLI</option></select></label>
-        <label class="dialog-field">Runtime<select id="bridgeCfgRuntime"><option value="hadamard">Hadamard SDK</option><option value="claude">Claude Code</option><option value="codewhale">CodeWhale</option><option value="pi">Pi</option><option value="codex">Codex CLI</option><option value="reasonix">Reasonix</option><option value="crush">Crush</option><option value="cursor">Cursor CLI</option></select></label>
+        <label class="dialog-field">Runtime<select id="bridgeCfgRuntime"><option value="hadamard">Hadamard SDK</option><option value="claude">Claude Code</option><option value="codewhale">CodeWhale</option><option value="pi">Pi</option><option value="codex">Codex CLI</option><option value="reasonix">Reasonix</option><option value="dsh">DeepSeek Harness (ACP)</option><option value="mcode">MiniMax Code (ACP)</option><option value="crush">Crush</option><option value="cursor">Cursor CLI</option></select></label>
       </div>
       <div id="bridgeAuthenticationFields" class="two-col">
         <label class="dialog-field">Authentication<select id="bridgeCfgAuthSource"><option value="native">Reuse CLI login / config</option><option value="apiKey">API key override</option></select></label>
@@ -1001,7 +1001,7 @@ export function createHadamardGuiHtml(): string {
             <button type="button" id="externalCliHistoryRefresh" class="secondary-btn">Load history</button>
           </div>
           <div class="external-cli-history-filters">
-            <label>Runtime<select id="externalCliHistoryRuntime"><option value="">All managed CLIs</option><option value="claude">Claude Code</option><option value="codewhale">CodeWhale</option><option value="pi">Pi</option><option value="codex">Codex</option><option value="reasonix">Reasonix</option><option value="crush">Crush</option></select></label>
+            <label>Runtime<select id="externalCliHistoryRuntime"><option value="">All managed CLIs</option><option value="claude">Claude Code</option><option value="codewhale">CodeWhale</option><option value="pi">Pi</option><option value="codex">Codex</option><option value="reasonix">Reasonix</option><option value="dsh">DeepSeek Harness</option><option value="mcode">MiniMax Code</option><option value="crush">Crush</option><option value="cursor">Cursor CLI</option></select></label>
             <label>Search<input id="externalCliHistoryQuery" autocomplete="off" placeholder="Title, workspace, or session id"></label>
           </div>
           <p id="externalCliHistoryStatus" class="muted">History stays on this machine and never reads authentication files.</p>
@@ -1371,32 +1371,6 @@ body[data-theme="dark"] {
 #regionPluginsBody { min-height: 0; }
 /* Region list cards (Automation / Plugins). */
 .region-list-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-.skill-catalog-grid { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-surface); min-width: 0; }
-.skill-catalog-row { border-bottom: 1px solid var(--border); background: var(--bg-surface); }
-.skill-catalog-row:last-child { border-bottom: 0; }
-.skill-catalog-row.is-active { box-shadow: inset 3px 0 0 #53a577; }
-.skill-catalog-row.is-disabled { background: color-mix(in srgb, var(--bg-surface) 78%, var(--bg-app)); }
-.skill-catalog-row.is-open { background: color-mix(in srgb, var(--bg-surface) 92%, var(--bg-app)); }
-.skill-catalog-summary-row { width: 100%; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
-.skill-catalog-summary-row:hover { background: var(--surface-hover); }
-.skill-catalog-chevron { display: inline-grid; place-items: center; color: var(--text-2); transition: transform .15s ease; }
-.skill-catalog-chevron .ui-icon, .skill-catalog-chevron svg { width: 14px; height: 14px; }
-.skill-catalog-row:not(.is-open) .skill-catalog-chevron { transform: rotate(-90deg); }
-.skill-catalog-summary-main { min-width: 0; display: grid; gap: 3px; }
-.skill-catalog-name-line { min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.skill-catalog-name-line .rl-title { font-size: 13px; font-weight: 650; color: var(--text-1); }
-.skill-catalog-meta-line { min-width: 0; color: var(--text-2); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.skill-catalog-summary-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
-.skill-catalog-detail { display: none; padding: 0 12px 12px 40px; }
-.skill-catalog-row.is-open .skill-catalog-detail { display: grid; gap: 10px; }
-.skill-catalog-detail .rl-desc { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
-.skill-catalog-locations, .skill-catalog-variants { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.skill-catalog-locations li, .skill-catalog-variants li { min-width: 0; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-app); }
-.skill-catalog-locations strong, .skill-catalog-variants strong { font-size: 12px; color: var(--text-1); font-weight: 600; }
-.skill-catalog-locations code, .skill-catalog-variants code { font-size: 11px; color: var(--text-2); word-break: break-all; }
-.skill-catalog-variant-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.skill-catalog-variant-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.skill-catalog-detail-footer { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
 .rl-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-surface); box-shadow: var(--shadow-card); padding: 13px 14px; display: grid; gap: 7px; }
 .rl-card .rl-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rl-card .rl-icon { width: 32px; height: 32px; border-radius: 8px; display: inline-grid; place-items: center; background: var(--accent); color: var(--text-2); flex: 0 0 32px; }
@@ -1412,31 +1386,13 @@ body[data-theme="dark"] {
 .rl-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; border: 1px solid var(--border); border-radius: 5px; padding: 1px 7px; color: var(--text-2); }
 .rl-chip.success { color: #26734d; border-color: #a8d7bd; background: #edf8f1; }
 .rl-chip.warning { color: #8a5b12; border-color: #e5c98f; background: #fff8e8; }
-.skill-catalog-toolbar { position: sticky; top: -18px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: -18px -18px 4px; padding: 14px 18px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg-surface) 94%, transparent); backdrop-filter: blur(10px); }
-.skill-catalog-summary { color: var(--text-2); font-size: 12.5px; }
-.skill-catalog-search { width: min(340px, 46vw); height: 34px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-surface); color: var(--text-1); padding: 0 11px; outline: none; }
-.skill-catalog-search:focus { border-color: var(--border-active); box-shadow: var(--shadow-focus); }
-.skill-section-heading { display: flex; align-items: baseline; gap: 10px; margin-top: 5px; }
-.skill-section-heading h2 { margin: 0; color: var(--text-1); font-size: 14px; }
-.skill-section-heading p { margin: 0; color: var(--text-2); font-size: 12px; }
-.skill-source-section { display: grid; gap: 10px; }
-.skill-source-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px; }
-.skill-source-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-surface); }
-.skill-source-card > div { min-width: 0; display: grid; gap: 2px; }
-.skill-source-card strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text-1); }
-.skill-source-card small { color: var(--text-2); font-size: 11px; }
-.skill-source-card .rl-btn { flex: 0 0 auto; }
-.skill-source-card .rl-btn.active { color: var(--text-2); }
-.skill-source-card > .skill-source-actions { min-width: auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.skill-conflict-banner, .customize-error { margin: 0; padding: 9px 11px; border: 1px solid #e5c98f; border-radius: 8px; background: #fff8e8; color: #805511; font-size: 12px; }
-.skill-problem-panel { padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); color: var(--text-2); font-size: 12px; }
-.skill-problem-panel summary { cursor: pointer; color: var(--text-1); font-weight: 600; }
-.skill-problem-panel ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.customize-error { margin: 0; padding: 9px 11px; border: 1px solid #e5c98f; border-radius: 8px; background: #fff8e8; color: #805511; font-size: 12px; }
 .customize-error { border-color: #e2aaaa; background: #fff1f1; color: #9b2d2d; }
-.skill-card-titles { min-width: 0; display: grid; gap: 1px; }
 .plugin-catalog { width: min(980px, 100%); margin: 0 auto; display: grid; gap: 26px; }
 .plugin-catalog-toolbar { position: sticky; top: -18px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: -18px -18px 0; padding: 13px max(18px, calc((100% - 980px) / 2 + 18px)); border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg-surface) 94%, transparent); backdrop-filter: blur(10px); }
-.plugin-catalog-toolbar .skill-catalog-search { width: min(360px, 54vw); }
+.plugin-catalog-search { width: min(340px, 46vw); height: 34px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-surface); color: var(--text-1); padding: 0 11px; outline: none; }
+.plugin-catalog-search:focus { border-color: var(--border-active); box-shadow: var(--shadow-focus); }
+.plugin-catalog-toolbar .plugin-catalog-search { width: min(360px, 54vw); }
 .plugin-catalog-summary { color: var(--text-2); font-size: 12px; white-space: nowrap; }
 .plugin-section { display: grid; gap: 8px; }
 .plugin-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 10px; }
@@ -1511,7 +1467,7 @@ body[data-theme="dark"] {
 #regionPluginsBody.is-updating { pointer-events: none; opacity: .72; }
 @media (prefers-color-scheme: dark) {
   .rl-chip.success { color: #8fd2aa; border-color: #315c44; background: #193326; }
-  .rl-chip.warning, .skill-conflict-banner { color: #e4c17b; border-color: #6b5731; background: #332a19; }
+  .rl-chip.warning { color: #e4c17b; border-color: #6b5731; background: #332a19; }
   .customize-error { color: #efaaaa; border-color: #6e3a3a; background: #351f1f; }
   .plugin-health.ready { color: #8fd2aa; border-color: #315c44; background: #193326; }
   .plugin-health.needs-setup { color: #e4c17b; border-color: #6b5731; background: #332a19; }
@@ -5287,6 +5243,15 @@ const state = {
   sessionsLimit: 16,
   queue: [],
   running: false,
+  runStartedAt: 0,
+  runFeedbackPhase: 'preparing',
+  runFeedbackToolName: null,
+  runFeedbackDetail: '',
+  runFeedbackRetry: 0,
+  runFeedbackMaxRetries: 0,
+  runToolIds: new Set(),
+  pendingInputCount: 0,
+  pendingSteeringCount: 0,
   slashIndex: 0,
   activeSurface: null,
   attachments: [],
@@ -5442,14 +5407,11 @@ const state = {
   teamDirty: false,
   lastTeamMemberId: null,
   lastTeamMemberRole: null,
-  // Customize region: plugins and cross-runtime skills.
+  // Customize region: plugins.
   pluginsView: 'plugins',
   pluginCatalogData: null,
   pluginCatalogQuery: '',
   pluginSelectedId: null,
-  skillCatalogData: null,
-  skillCatalogQuery: '',
-  skillCatalogExpanded: {},
   // Device Link region: local listener, pairing, discovery, and permissions.
   devicesData: null,
   devicePairing: null,
@@ -6791,6 +6753,46 @@ function setRunStatus(message, kind = '') {
   statusbar.classList.toggle('running', kind === 'running');
   statusbar.classList.toggle('error', kind === 'error');
   updateSendButton();
+}
+${GUI_RUN_FEEDBACK_CLIENT_SCRIPT}
+let runFeedbackTimer = null;
+function renderRunFeedback() {
+  if (!state.running) {
+    if (runFeedbackTimer) clearInterval(runFeedbackTimer);
+    runFeedbackTimer = null;
+    return;
+  }
+  setRunStatus(formatRunFeedback({
+    phase: state.runFeedbackPhase,
+    toolName: state.runFeedbackToolName,
+    detail: state.runFeedbackDetail,
+    retry: state.runFeedbackRetry,
+    maxRetries: state.runFeedbackMaxRetries,
+    elapsedMs: state.runStartedAt > 0 ? Date.now() - state.runStartedAt : 0,
+    toolCallCount: state.runToolIds.size,
+    queuedCount: state.queue.length + Math.max(0, state.pendingInputCount - state.pendingSteeringCount),
+    steeringCount: state.pendingSteeringCount,
+  }), 'running');
+  if (!runFeedbackTimer) runFeedbackTimer = setInterval(renderRunFeedback, 1000);
+}
+function setRunFeedback(phase, options = {}) {
+  state.runFeedbackPhase = phase;
+  state.runFeedbackToolName = phase === 'tool'
+    ? (options.toolName || state.runFeedbackToolName || 'tool')
+    : null;
+  state.runFeedbackDetail = options.detail || '';
+  state.runFeedbackRetry = options.retry || 0;
+  state.runFeedbackMaxRetries = options.maxRetries || 0;
+  renderRunFeedback();
+}
+function stopRunFeedback() {
+  if (runFeedbackTimer) clearInterval(runFeedbackTimer);
+  runFeedbackTimer = null;
+}
+function resetRunInputFeedback() {
+  state.pendingInputCount = 0;
+  state.pendingSteeringCount = 0;
+  state.runToolIds.clear();
 }
 function formatUsage(usage) {
   if (!usage) return '';
@@ -10346,17 +10348,15 @@ function formatShortRelativeTime(iso) {
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 function projectDocSubTabLabel(subTab) {
-  return ({ design: 'DESIGN', rules: 'RULES', memory: 'MEMORY', plans: 'PLAN' })[subTab] || 'DESIGN';
+  return ({ design: 'DESIGN', rules: 'RULES', plans: 'PLAN' })[subTab] || 'DESIGN';
 }
 function projectDocEmptyMessage(subTab) {
   if (subTab === 'rules') return 'No project rules yet · create or select a rule file.';
-  if (subTab === 'memory') return 'No MEMORY.md yet — click Edit to write.';
   if (subTab === 'plans') return 'No plan file selected — pick one from the list or click Edit.';
   return 'No project document yet — click Edit to write.';
 }
 function projectDocApiEndpoint(subTab) {
   if (subTab === 'rules') return '/api/project-agents-doc';
-  if (subTab === 'memory') return '/api/project-memory-doc';
   if (subTab === 'plans') return '/api/project-plan';
   return '/api/design';
 }
@@ -10684,58 +10684,8 @@ function setProjectSettingsStatus(text, kind) {
   node.textContent = text || '';
   node.dataset.kind = kind || '';
 }
-function formatDreamStatusText(dreamState, settings, dreamStatusText) {
-  if (typeof dreamStatusText === 'string' && dreamStatusText) return dreamStatusText;
-  if (!dreamState) return 'Dream status is unavailable until the Hadamard SDK is configured.';
-  const dailyTime = settings?.memory?.durableMemory?.dailyDreamTimeLocal || '03:00';
-  const autoDream = settings?.memory?.durableMemory?.autoDream === true;
-  const blockedMap = {
-    disabled: 'disabled',
-    time_gate: 'waiting for schedule',
-    session_gate: 'active session',
-    locked: 'locked',
-    scan_throttled: 'scan throttled',
-    missing_execution_profile: 'no profile selected',
-  };
-  const blocked = dreamState.blockedReason
-    ? (blockedMap[dreamState.blockedReason] || dreamState.blockedReason)
-    : (autoDream ? 'ready' : 'disabled');
-  return 'Last dream: ' + (dreamState.lastConsolidatedAt || 'never')
-    + ' · Next: ' + (autoDream ? ('daily at ' + dailyTime + ' (GUI must be open)') : 'auto-dream off')
-    + ' · Blocked: ' + blocked;
-}
 function collectProjectSettingsBody() {
   const workMode = document.querySelector('input[name="projectWorkMode"]:checked')?.value === 'daily' ? 'daily' : 'coding';
-  const dreamProfileValue = String(el('projectDreamProfile')?.value || '').trim();
-  const dreamEffort = String(el('projectDreamEffort')?.value || '').trim().toLowerCase();
-  const effort = ['auto', 'low', 'medium', 'high', 'max'].includes(dreamEffort) ? dreamEffort : undefined;
-  let dreamExecutionProfile = null;
-  if (dreamProfileValue.startsWith('agent:')) {
-    const name = dreamProfileValue.slice(6).trim();
-    if (name) dreamExecutionProfile = effort ? { kind: 'agent', name, effort } : { kind: 'agent', name };
-  } else if (dreamProfileValue.startsWith('config:')) {
-    const rest = dreamProfileValue.slice(7);
-    const pipe = rest.indexOf('|');
-    if (pipe > 0) {
-      const name = rest.slice(0, pipe).trim();
-      const model = rest.slice(pipe + 1).trim();
-      if (name) {
-        dreamExecutionProfile = {
-          kind: 'config',
-          name,
-          ...(model ? { model } : {}),
-          ...(effort ? { effort } : {}),
-        };
-      }
-    } else {
-      const name = rest.trim();
-      if (name) {
-        dreamExecutionProfile = effort
-          ? { kind: 'config', name, effort }
-          : { kind: 'config', name };
-      }
-    }
-  }
   return {
     workMode,
     agentMode: el('projectAgentMode')?.value || 'react',
@@ -10754,12 +10704,6 @@ function collectProjectSettingsBody() {
         // Always on — not user-configurable. Threshold and scope are fixed.
         enabled: true,
         autoCompactTokenLimitScope: 'total',
-      },
-      durableMemory: {
-        use: Boolean(el('projectDurableMemoryUse')?.checked),
-        autoDream: Boolean(el('projectAutoDream')?.checked),
-        dailyDreamTimeLocal: el('projectDailyDreamTime')?.value || '03:00',
-        dreamExecutionProfile,
       },
     },
   };
@@ -10801,18 +10745,11 @@ function wireProjectSettingsPanel() {
   panel.addEventListener('change', (event) => {
     const target = event.target;
     if (!target || !target.id) return;
-    if (target.id === 'projectWorkModeCoding' || target.id === 'projectWorkModeDaily' || target.id === 'projectAgentMode' || target.id === 'projectToolPresentation' || target.id.startsWith('projectCodeAct') || target.id === 'projectInstructionMode' || target.id.startsWith('projectCompact') || target.id.startsWith('projectDurableMemory') || target.id === 'projectAutoDream' || target.id === 'projectDreamProfile' || target.id === 'projectDreamEffort' || target.id === 'projectDailyDreamTime') {
+    if (target.id === 'projectWorkModeCoding' || target.id === 'projectWorkModeDaily' || target.id === 'projectAgentMode' || target.id === 'projectToolPresentation' || target.id.startsWith('projectCodeAct') || target.id === 'projectInstructionMode' || target.id.startsWith('projectCompact')) {
       scheduleProjectSettingsSave();
     }
   });
   el('projectSettingsSaveBtn')?.addEventListener('click', () => { void saveProjectSettingsNow(); });
-  el('projectDreamRun')?.addEventListener('click', async () => {
-    setProjectSettingsStatus('Running Dream…', 'dirty');
-    const res = await api('/api/project-dream/run', { method: 'POST' });
-    const data = await res.json().catch(() => ({}));
-    setProjectSettingsStatus(res.ok ? (data.result?.reason || (data.result?.skipped ? 'Dream skipped' : 'Dream completed')) : (data.error || 'Dream failed'), res.ok ? '' : 'error');
-    if (res.ok) void mountProjectSettingsPanel(true);
-  });
 }
 async function mountProjectSettingsPanel(force) {
   const panel = el('projectSettingsPanel');
@@ -10838,59 +10775,10 @@ async function mountProjectSettingsPanel(force) {
     if (el('projectCodeActSecurity')) el('projectCodeActSecurity').value = settings.codeAct?.securityMode === 'enforce' ? 'enforce' : 'trusted';
     state.projectPromptPolicy = { customPrompt: settings.customPrompt || '', projectRules: settings.projectRules || '' };
     if (el('projectInstructionMode')) el('projectInstructionMode').value = settings.context?.instructionMode || 'agents';
-    const memory = settings.memory || {};
-    const compact = memory.compact || {};
-    const durableMemory = memory.durableMemory || {};
     const compactStatus = el('projectCompactStatus');
     if (compactStatus) compactStatus.textContent = data.compactBudget
       ? 'Raw: ' + data.compactBudget.rawContextWindowTokens + ' · Effective: ' + data.compactBudget.effectiveContextWindowTokens + ' · Auto compact: ' + data.compactBudget.autoCompactTokenLimit + ' (' + data.compactBudget.source + ')' + (data.compactWarning ? '\\n' + data.compactWarning : '')
       : 'Compact budget is unavailable until the Hadamard SDK is configured.';
-    if (el('projectDurableMemoryUse')) el('projectDurableMemoryUse').checked = durableMemory.use !== false;
-    if (el('projectAutoDream')) el('projectAutoDream').checked = durableMemory.autoDream === true;
-    const profileSelect = el('projectDreamProfile');
-    if (profileSelect) {
-      profileSelect.textContent = '';
-      const empty = document.createElement('option');
-      empty.value = '';
-      empty.textContent = 'Select a Config, Agent, or model…';
-      profileSelect.appendChild(empty);
-      for (const profile of data.dreamProfiles || []) {
-        const option = document.createElement('option');
-        option.value = profile.value || (profile.kind === 'agent'
-          ? ('agent:' + profile.name)
-          : (profile.model ? ('config:' + profile.name + '|' + profile.model) : ('config:' + profile.name)));
-        option.textContent = profile.label + (profile.available ? '' : ' (unavailable)');
-        option.disabled = !profile.available;
-        profileSelect.appendChild(option);
-      }
-      const selected = durableMemory.dreamExecutionProfile;
-      if (selected) {
-        const preferred = selected.kind === 'agent'
-          ? ('agent:' + selected.name)
-          : (selected.model
-            ? ('config:' + selected.name + '|' + selected.model)
-            : ('config:' + selected.name));
-        const values = Array.from(profileSelect.options).map(option => option.value);
-        if (values.includes(preferred)) {
-          profileSelect.value = preferred;
-        } else if (selected.kind === 'config') {
-          const prefix = 'config:' + selected.name + '|';
-          const match = values.find(value => value.startsWith(prefix));
-          profileSelect.value = match || '';
-        } else {
-          profileSelect.value = '';
-        }
-      }
-    }
-    if (el('projectDreamEffort')) {
-      const effort = durableMemory.dreamExecutionProfile?.effort;
-      el('projectDreamEffort').value = ['auto', 'low', 'medium', 'high', 'max'].includes(effort) ? effort : '';
-    }
-    if (el('projectDailyDreamTime')) {
-      el('projectDailyDreamTime').value = durableMemory.dailyDreamTimeLocal || '03:00';
-    }
-    const dreamStatus = el('projectDreamStatus');
-    if (dreamStatus) dreamStatus.textContent = formatDreamStatusText(data.dreamState, settings, data.dreamStatusText);
     state.projectSettingsDirty = false;
     panel.dataset.loaded = workDir;
     setProjectSettingsStatus('', '');
@@ -13427,6 +13315,7 @@ function renderProjectDetail() {
   const docActions = document.createElement('div');
   docActions.className = 'project-doc-actions';
   docActions.append(...createProjectDocumentActions());
+  el('projectDocumentSelect')?.querySelector('option[value="memory"]')?.remove();
   docToolbar.append(docActions);
   const docScroll = document.createElement('div');
   docScroll.id = 'projectDocScroll';
@@ -13515,16 +13404,9 @@ function renderProjectDetail() {
     + '<label class="settings-row"><span><strong>Project instruction files</strong><small>AGENTS.md is the Hadamard default; CLAUDE.md modes are compatibility options.</small></span><select id="projectInstructionMode"><option value="agents">AGENTS.md</option><option value="claude">CLAUDE.md</option><option value="both">AGENTS.md + CLAUDE.md</option></select></label>'
     + '</div>'
     + '<div class="settings-group">'
-    + '<h2>Memory</h2>'
-    + '<p class="muted">Compact and Durable Memory are independent and scoped to this project. Automatic compact is always on (total context, 90% of the model window).</p>'
+    + '<h2>Compact</h2>'
+    + '<p class="muted">Automatic compact is always on for this project (total context, 90% of the model window).</p>'
     + '<p id="projectCompactStatus" class="muted"></p>'
-    + '<label class="settings-row"><span><strong>Use Durable Memory</strong><small>Read and inject project memory. This does not enable background writes.</small></span><input type="checkbox" id="projectDurableMemoryUse"></label>'
-    + '<label class="settings-row"><span><strong>Memory consolidation (Dream)</strong><small>Daily scheduled Dream while this GUI is open (multi-turn read of sessions → MEMORY.md).</small></span><input type="checkbox" id="projectAutoDream"></label>'
-    + '<label class="settings-row"><span><strong>Dream execution profile</strong><small>Same Config / Agent / model choices as the chat model picker. Only model settings apply; prompt, tools, and permissions stay restricted.</small></span><select id="projectDreamProfile"></select></label>'
-    + '<label class="settings-row"><span><strong>Dream reasoning</strong><small>Thinking / reasoning effort for Dream runs. Matches the chat model picker Reasoning options.</small></span><select id="projectDreamEffort"><option value="">Default</option><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="max">Max</option></select></label>'
-    + '<label class="settings-row"><span><strong>Daily dream time</strong><small>Local time for automatic Dream while this GUI stays open.</small></span><input type="time" id="projectDailyDreamTime" value="03:00"></label>'
-    + '<div class="project-settings-template-row"><button type="button" class="secondary-btn" id="projectDreamRun">Run Dream now</button></div>'
-    + '<p id="projectDreamStatus" class="muted"></p>'
     + '</div>'
     + '</div>';
   const canvasPanel = document.createElement('section');
@@ -14400,6 +14282,11 @@ async function refreshRail() {
         runs: Array.isArray(st.runs) ? st.runs : (state.snapshot.runs || []),
         foregroundRunId: st.foregroundRunId ?? state.snapshot.foregroundRunId,
       });
+      if (st.pendingInput && st.pendingInput.sessionId === nextSnapshot.session?.id) {
+        state.pendingInputCount = Math.max(0, Number(st.pendingInput.total) || 0);
+        state.pendingSteeringCount = Math.max(0, Number(st.pendingInput.steering) || 0);
+        renderRunFeedback();
+      }
       updateSessionActivityIndicators(nextSnapshot);
       state.snapshot = nextSnapshot;
     }
@@ -14447,7 +14334,7 @@ async function openLocation() {
   if (!res.ok) addMessage('error', await res.text());
 }
 function commandNeedsSpace(name) {
-  return ['model','effort','permissions','resume','dream','workflows','worktree','team','issues','goal','batch','plan','rewind','export','review','bridge'].includes(name);
+  return ['model','effort','permissions','resume','workflows','worktree','team','issues','goal','batch','plan','rewind','export','review','bridge'].includes(name);
 }
 function slashMatches() {
   const value = input.value.trim();
@@ -14767,44 +14654,32 @@ async function renderAddContextPlugins() {
 }
 async function renderAddContextSkills() {
   state.addContextView = 'skills';
-  const request = ++state.addContextRequest;
+  state.addContextRequest += 1;
   const view = renderAddContextHeader('Skills', 'Search skills', render);
-  addContextEmpty(view.menu, 'Loading skills…');
-  let payload;
-  try {
-    payload = state.skillCatalogData || await loadSkillCatalog();
-  } catch (error) {
-    if (request === state.addContextRequest) addContextEmpty(view.menu, error.message || String(error));
-    return;
-  }
-  if (request !== state.addContextRequest) return;
   function render(query) {
-    if (!payload) return;
     view.menu.querySelectorAll('.add-context-section,.add-context-empty').forEach(node => node.remove());
     const normalized = String(query || '').trim().toLowerCase();
-    const activeIds = new Set(payload.activeSkillIds || []);
     const seen = new Set();
-    const skills = ((payload.catalog && payload.catalog.skills) || []).filter(skill => {
-      if (!activeIds.has(skill.id) || seen.has(skill.name)) return false;
+    const skills = (state.snapshot?.skills || []).filter(skill => {
+      if (seen.has(skill.name)) return false;
       seen.add(skill.name);
-      return !normalized || (skill.name + ' ' + (skill.description || '')).toLowerCase().includes(normalized);
+      return !normalized || (skill.name + ' ' + (skill.displayName || '') + ' ' + (skill.description || '') + ' ' + (skill.whenToUse || '')).toLowerCase().includes(normalized);
     }).sort((left, right) => left.name.localeCompare(right.name));
     const rows = skills.map(skill => addContextRow({
       icon: 'tools',
-      title: skill.name,
-      description: skill.description || 'Registered runtime Skill',
+      title: skill.displayName || skill.name,
+      description: skill.description || skill.whenToUse || 'Registered Hadamard Skill',
       end: 'Use',
       onClick: () => setComposerChip({ kind: 'skill', name: skill.name }),
     }));
     rows.push(addContextRow({
       icon: 'gear',
       title: 'Manage skills',
-      description: 'Open the Skill catalog',
+      description: 'Open the Hadamard skills drawer',
       end: 'Open',
       onClick: () => {
         closeAddContextMenu();
-        state.pluginsView = 'skills';
-        void switchRegion('plugins');
+        openSurface('skills').catch(console.error);
       },
     }));
     addContextSection(view.menu, 'Skills', rows);
@@ -15014,6 +14889,7 @@ function renderQueue() {
   root.textContent = '';
   if (state.queue.length === 0) {
     root.classList.add('hidden');
+    renderRunFeedback();
     return;
   }
   for (const [index, text] of state.queue.entries()) {
@@ -15032,20 +14908,25 @@ function renderQueue() {
     root.appendChild(row);
   }
   root.classList.remove('hidden');
+  renderRunFeedback();
 }
-async function enqueueText(text) {
+async function enqueueText(text, mode = 'followUp') {
   try {
     const res = await api('/api/session/input', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, mode: 'followUp' }),
+      body: JSON.stringify({ text, mode }),
     });
     const payload = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(payload.error || 'Could not queue follow-up');
-    addMessage('notice', 'follow-up queued: ' + text);
+    if (!res.ok) throw new Error(payload.error || 'Could not queue input');
+    if (Number.isSafeInteger(payload.pendingInputCount)) state.pendingInputCount = payload.pendingInputCount;
+    if (mode === 'steer') state.pendingSteeringCount += 1;
+    renderRunFeedback();
+    addMessage('notice', (mode === 'steer' ? 'steering now: ' : 'follow-up queued: ') + text);
   } catch {
     // The run may finish between the local running check and this request.
     // Preserve the input as the next ordinary turn instead of dropping it.
+    // Failed submissions must not clear or decrement earlier accepted inputs.
     state.queue.push(text);
     renderQueue();
     addMessage('notice', 'queued for next turn: ' + text);
@@ -15989,430 +15870,6 @@ function openAutomationDialog(task) {
   overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
   document.body.appendChild(overlay);
 }
-async function loadSkillCatalog(action) {
-  const options = action
-    ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(action) }
-    : {};
-  const res = await api('/api/customize/skills', options);
-  const payload = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(payload.error || ('Unable to load skills (' + res.status + ')'));
-  state.skillCatalogData = payload;
-  return payload;
-}
-function addSkillChip(root, text, tone) {
-  const chip = document.createElement('span');
-  chip.className = 'rl-chip' + (tone ? ' ' + tone : '');
-  chip.textContent = text;
-  root.appendChild(chip);
-}
-async function updateSkillCatalog(action, bodyId) {
-  const body = el(bodyId);
-  if (body) body.classList.add('is-updating');
-  try {
-    await loadSkillCatalog(action);
-    await renderSkillCatalog(bodyId, true);
-  } catch (error) {
-    if (body) {
-      const banner = document.createElement('p');
-      banner.className = 'customize-error';
-      banner.textContent = error.message || String(error);
-      body.prepend(banner);
-    }
-  } finally {
-    if (body) body.classList.remove('is-updating');
-  }
-}
-async function renderSkillCatalog(bodyId, useCached) {
-  const body = el(bodyId);
-  if (!body) return;
-  body.textContent = '';
-  const loading = document.createElement('p');
-  loading.className = 'region-empty';
-  loading.textContent = 'Discovering skills from Hadamard, Claude Code, Codex, Cursor, and cc-switch...';
-  body.appendChild(loading);
-  let data;
-  try {
-    data = useCached && state.skillCatalogData ? state.skillCatalogData : await loadSkillCatalog();
-  } catch (error) {
-    loading.className = 'customize-error';
-    loading.textContent = error.message || String(error);
-    return;
-  }
-  body.textContent = '';
-  const catalog = data.catalog || { sources: [], skills: [], conflicts: [], summary: {} };
-  const preferences = data.preferences || {};
-  const disabledSources = new Set(preferences.disabledSourceIds || []);
-  const disabledSkills = new Set(preferences.disabledSkillIds || []);
-  const trustedSources = new Set(preferences.trustedProjectSourceIds || []);
-  const preferredSkills = preferences.preferredSkillIds || {};
-  const activeSkills = new Set(data.activeSkillIds || []);
-  const unresolvedConflicts = data.skippedConflicts || [];
-
-  const toolbar = document.createElement('div');
-  toolbar.className = 'skill-catalog-toolbar';
-  const summary = document.createElement('div');
-  summary.className = 'skill-catalog-summary';
-  summary.textContent = (activeSkills.size || 0) + ' active · ' + (catalog.summary?.skillVariantCount || 0) + ' discovered · ' + unresolvedConflicts.length + ' unresolved';
-  const search = document.createElement('input');
-  search.type = 'search';
-  search.className = 'skill-catalog-search';
-  search.placeholder = 'Search skills or runtimes';
-  search.setAttribute('aria-label', 'Search skills');
-  search.value = state.skillCatalogQuery || '';
-  toolbar.append(summary, search);
-  body.appendChild(toolbar);
-
-  const problems = [...(catalog.diagnostics || []), ...(data.loadErrors || [])];
-  if (problems.length) {
-    const details = document.createElement('details');
-    details.className = 'skill-problem-panel';
-    const problemsSummary = document.createElement('summary');
-    problemsSummary.textContent = problems.length + ' discovery or load warning' + (problems.length === 1 ? '' : 's');
-    const list = document.createElement('ul');
-    for (const problem of problems.slice(0, 30)) {
-      const item = document.createElement('li');
-      item.textContent = (problem.sourceId ? problem.sourceId + ': ' : '') + (problem.message || problem.code || 'Unknown skill problem');
-      list.appendChild(item);
-    }
-    details.append(problemsSummary, list);
-    body.appendChild(details);
-  }
-
-  const sourceSection = document.createElement('section');
-  sourceSection.className = 'skill-source-section';
-  const sourceHeading = document.createElement('div');
-  sourceHeading.className = 'skill-section-heading';
-  const sourceTitle = document.createElement('h2');
-  sourceTitle.textContent = 'Runtime sources';
-  const sourceHelp = document.createElement('p');
-  sourceHelp.textContent = 'User-level skills can be reused directly. Project-level skills require trust before loading.';
-  sourceHeading.append(sourceTitle, sourceHelp);
-  sourceSection.appendChild(sourceHeading);
-  const sourceGrid = document.createElement('div');
-  sourceGrid.className = 'skill-source-grid';
-  for (const source of catalog.sources || []) {
-    if (source.status === 'missing') continue;
-    const row = document.createElement('article');
-    row.className = 'skill-source-card';
-    const text = document.createElement('div');
-    const title = document.createElement('strong');
-    title.textContent = source.label;
-    const meta = document.createElement('small');
-    const disabled = disabledSources.has(source.id);
-    const isProjectSource = source.scope === 'project';
-    const trusted = !isProjectSource || trustedSources.has(source.id);
-    const needsTrust = isProjectSource && !trusted;
-    meta.textContent = source.skillCount + ' skills · ' + source.scope + (trusted && isProjectSource ? ' · trusted' : '') + (source.readOnly ? ' · read-only' : '');
-    text.append(title, meta);
-    const actions = document.createElement('div');
-    actions.className = 'skill-source-actions';
-    const action = document.createElement('button');
-    action.type = 'button';
-    action.className = 'rl-btn' + (!disabled && trusted ? ' active' : '');
-    action.textContent = needsTrust ? 'Trust & enable' : disabled ? 'Enable' : 'Disable';
-    action.addEventListener('click', () => updateSkillCatalog({
-      action: 'source',
-      sourceId: source.id,
-      enabled: disabled || needsTrust,
-      trust: needsTrust ? true : undefined,
-    }, bodyId));
-    actions.appendChild(action);
-    if (isProjectSource && trusted) {
-      const revoke = document.createElement('button');
-      revoke.type = 'button';
-      revoke.className = 'rl-btn';
-      revoke.textContent = 'Revoke trust';
-      revoke.title = 'Disable this source and require an explicit trust decision before it can run again';
-      revoke.addEventListener('click', () => updateSkillCatalog({
-        action: 'source',
-        sourceId: source.id,
-        enabled: false,
-        trust: false,
-      }, bodyId));
-      actions.appendChild(revoke);
-    }
-    row.append(text, actions);
-    sourceGrid.appendChild(row);
-  }
-  if (!sourceGrid.children.length) {
-    const empty = document.createElement('p');
-    empty.className = 'muted';
-    empty.textContent = 'No external skill directories were found.';
-    sourceGrid.appendChild(empty);
-  }
-  sourceSection.appendChild(sourceGrid);
-  body.appendChild(sourceSection);
-
-  if (unresolvedConflicts.length) {
-    const warning = document.createElement('div');
-    warning.className = 'skill-conflict-banner';
-    warning.textContent = unresolvedConflicts.length + ' name conflict' + (unresolvedConflicts.length === 1 ? '' : 's') + ' need a preferred version before those skills are loaded.';
-    body.appendChild(warning);
-  }
-
-  const skillsHeading = document.createElement('div');
-  skillsHeading.className = 'skill-section-heading';
-  const skillsTitle = document.createElement('h2');
-  skillsTitle.textContent = 'Skills';
-  const skillsHelp = document.createElement('p');
-  skillsHelp.textContent = 'Collapsed by name. Expand a row for details. Same-named skills from different paths appear once with every location listed.';
-  skillsHeading.append(skillsTitle, skillsHelp);
-  body.appendChild(skillsHeading);
-  const skillsGrid = document.createElement('div');
-  skillsGrid.className = 'skill-catalog-grid';
-  body.appendChild(skillsGrid);
-
-  const skillMatchesQuery = (skill, query) => {
-    if (!query) return true;
-    return [skill.name, skill.description, skill.provider, skill.sourceId, ...(skill.origins || []).flatMap(origin => [
-      origin.provider,
-      origin.sourceId,
-      origin.sourceLabel,
-      origin.skillRoot,
-      origin.canonicalSkillRoot,
-      origin.skillFile,
-      origin.canonicalSkillFile,
-    ])].some(value => String(value || '').toLowerCase().includes(query));
-  };
-
-  const collectSkillLocations = (variants) => {
-    const locations = [];
-    const seen = new Set();
-    for (const skill of variants) {
-      for (const origin of skill.origins || []) {
-        const pathLabel = origin.canonicalSkillRoot || origin.skillRoot || origin.canonicalSkillFile || origin.skillFile || origin.sourceLabel || origin.sourceId;
-        const key = [origin.provider, origin.scope, origin.sourceId, pathLabel].join('\0').toLowerCase();
-        if (seen.has(key)) continue;
-        seen.add(key);
-        locations.push({
-          provider: origin.provider,
-          scope: origin.scope,
-          sourceLabel: origin.sourceLabel || origin.sourceId,
-          path: pathLabel,
-          readOnly: origin.readOnly,
-          needsTrust: origin.needsTrust,
-        });
-      }
-    }
-    return locations;
-  };
-
-  const originAvailability = (origins) => {
-    const list = origins || [];
-    const sourceBlocked = !list.some(origin =>
-      !disabledSources.has(origin.sourceId)
-      && (origin.scope !== 'project' || trustedSources.has(origin.sourceId)));
-    const allOriginsNeedTrust = list.length > 0 && list.every(origin =>
-      origin.scope === 'project' && !trustedSources.has(origin.sourceId));
-    const allOriginsDisabled = list.length > 0 && list.every(origin => disabledSources.has(origin.sourceId));
-    return { sourceBlocked, allOriginsNeedTrust, allOriginsDisabled };
-  };
-
-  const renderSkills = () => {
-    state.skillCatalogQuery = search.value;
-    const query = search.value.trim().toLowerCase();
-    skillsGrid.textContent = '';
-    const groups = new Map();
-    for (const skill of catalog.skills || []) {
-      if (!skillMatchesQuery(skill, query)) continue;
-      const list = groups.get(skill.name) || [];
-      list.push(skill);
-      groups.set(skill.name, list);
-    }
-    const ordered = [...groups.entries()].sort((left, right) => left[0].localeCompare(right[0]));
-    for (const [name, variants] of ordered) {
-      const locations = collectSkillLocations(variants);
-      const preferredId = preferredSkills[name];
-      const primary = variants.find(skill => activeSkills.has(skill.id))
-        || variants.find(skill => skill.id === preferredId)
-        || variants[0];
-      const anyActive = variants.some(skill => activeSkills.has(skill.id));
-      const allDisabled = variants.every(skill => disabledSkills.has(skill.id));
-      const hasConflict = variants.length > 1 || variants.some(skill => skill.conflict);
-      const combinedOrigins = variants.flatMap(skill => skill.origins || []);
-      const { sourceBlocked, allOriginsNeedTrust, allOriginsDisabled } = originAvailability(combinedOrigins);
-      const expanded = Boolean(state.skillCatalogExpanded?.[name]);
-      const row = document.createElement('article');
-      row.className = 'skill-catalog-row'
-        + (anyActive ? ' is-active' : '')
-        + (allDisabled ? ' is-disabled' : '')
-        + (expanded ? ' is-open' : '');
-
-      const summary = document.createElement('button');
-      summary.type = 'button';
-      summary.className = 'skill-catalog-summary-row';
-      summary.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      const chevron = document.createElement('span');
-      chevron.className = 'skill-catalog-chevron';
-      chevron.innerHTML = guiIcon('chevronDown');
-      const main = document.createElement('div');
-      main.className = 'skill-catalog-summary-main';
-      const nameLine = document.createElement('div');
-      nameLine.className = 'skill-catalog-name-line';
-      const title = document.createElement('span');
-      title.className = 'rl-title';
-      title.textContent = name;
-      nameLine.appendChild(title);
-      const meta = document.createElement('div');
-      meta.className = 'skill-catalog-meta-line';
-      const providerLabels = [...new Set(locations.map(location => location.provider + ' · ' + location.scope))];
-      meta.textContent = locations.length
-        ? locations.length + ' location' + (locations.length === 1 ? '' : 's') + ' · ' + providerLabels.join(' / ')
-        : ((primary?.provider || 'unknown') + ' · ' + (primary?.scope || 'user'));
-      main.append(nameLine, meta);
-      const chips = document.createElement('div');
-      chips.className = 'skill-catalog-summary-chips';
-      if (allDisabled) addSkillChip(chips, 'Disabled');
-      else if (anyActive) addSkillChip(chips, 'Active', 'success');
-      else if (allOriginsNeedTrust) addSkillChip(chips, 'Needs trust', 'warning');
-      else if (allOriginsDisabled) addSkillChip(chips, 'Source disabled');
-      else if (sourceBlocked) addSkillChip(chips, 'Source unavailable');
-      else if (hasConflict) addSkillChip(chips, 'Conflict', 'warning');
-      else addSkillChip(chips, primary?.status || 'inactive');
-      if (locations.length > 1) addSkillChip(chips, locations.length + ' paths');
-      summary.append(chevron, main, chips);
-      summary.addEventListener('click', () => {
-        state.skillCatalogExpanded = state.skillCatalogExpanded || {};
-        state.skillCatalogExpanded[name] = !state.skillCatalogExpanded[name];
-        renderSkills();
-      });
-
-      const detail = document.createElement('div');
-      detail.className = 'skill-catalog-detail';
-      const desc = document.createElement('p');
-      desc.className = 'rl-desc';
-      desc.textContent = primary?.description || 'No description provided.';
-      detail.appendChild(desc);
-
-      if (locations.length) {
-        const locationList = document.createElement('ul');
-        locationList.className = 'skill-catalog-locations';
-        for (const location of locations) {
-          const item = document.createElement('li');
-          const label = document.createElement('strong');
-          label.textContent = location.sourceLabel + ' · ' + location.provider + ' · ' + location.scope;
-          const path = document.createElement('code');
-          path.textContent = location.path;
-          item.append(label, path);
-          locationList.appendChild(item);
-        }
-        detail.appendChild(locationList);
-      }
-
-      if (variants.length > 1) {
-        const variantList = document.createElement('ul');
-        variantList.className = 'skill-catalog-variants';
-        for (const skill of variants) {
-          const skillDisabled = disabledSkills.has(skill.id);
-          const origins = skill.origins || [];
-          const availability = originAvailability(origins);
-          const isPreferred = preferredId === skill.id;
-          const item = document.createElement('li');
-          const head = document.createElement('div');
-          head.className = 'skill-catalog-variant-head';
-          const label = document.createElement('strong');
-          label.textContent = (skill.provider || 'unknown') + ' · ' + (skill.scope || 'user')
-            + (skill.version ? ' · v' + skill.version : '')
-            + ' · ' + skill.contentHash.slice(0, 8);
-          head.appendChild(label);
-          const actions = document.createElement('div');
-          actions.className = 'skill-catalog-variant-actions';
-          if (activeSkills.has(skill.id)) addSkillChip(actions, 'Active', 'success');
-          if (isPreferred) addSkillChip(actions, 'Preferred', 'success');
-          if (skillDisabled) addSkillChip(actions, 'Disabled');
-          if (skill.status !== 'invalid') {
-            const manage = document.createElement('button');
-            manage.type = 'button';
-            manage.className = 'rl-btn';
-            manage.textContent = skillDisabled ? 'Enable' : 'Disable';
-            manage.disabled = availability.sourceBlocked;
-            if (availability.sourceBlocked) {
-              manage.title = availability.allOriginsNeedTrust ? 'Trust the project source first' : 'Enable a runtime source first';
-            }
-            manage.addEventListener('click', (event) => {
-              event.stopPropagation();
-              updateSkillCatalog({ action: 'skill', skillId: skill.id, enabled: skillDisabled }, bodyId);
-            });
-            actions.appendChild(manage);
-          }
-          if (isPreferred) {
-            const clear = document.createElement('button');
-            clear.type = 'button';
-            clear.className = 'rl-btn';
-            clear.textContent = 'Clear choice';
-            clear.addEventListener('click', (event) => {
-              event.stopPropagation();
-              updateSkillCatalog({ action: 'prefer', name, clear: true }, bodyId);
-            });
-            actions.appendChild(clear);
-          } else if (skill.conflict && !skillDisabled && !activeSkills.has(skill.id) && skill.status !== 'invalid' && !availability.sourceBlocked) {
-            const choose = document.createElement('button');
-            choose.type = 'button';
-            choose.className = 'rl-btn';
-            choose.textContent = 'Use this version';
-            choose.addEventListener('click', (event) => {
-              event.stopPropagation();
-              updateSkillCatalog({ action: 'prefer', name, skillId: skill.id }, bodyId);
-            });
-            actions.appendChild(choose);
-          }
-          head.appendChild(actions);
-          const variantDesc = document.createElement('p');
-          variantDesc.className = 'rl-desc';
-          variantDesc.textContent = skill.description || 'No description provided.';
-          item.append(head, variantDesc);
-          variantList.appendChild(item);
-        }
-        detail.appendChild(variantList);
-      } else if (primary) {
-        const footer = document.createElement('div');
-        footer.className = 'skill-catalog-detail-footer';
-        if (primary.readOnly) addSkillChip(footer, 'Read-only');
-        for (const capability of primary.capabilities || []) addSkillChip(footer, capability);
-        const skillDisabled = disabledSkills.has(primary.id);
-        const availability = originAvailability(primary.origins || []);
-        if (primary.status !== 'invalid') {
-          const manage = document.createElement('button');
-          manage.type = 'button';
-          manage.className = 'rl-btn';
-          manage.textContent = skillDisabled ? 'Enable' : 'Disable';
-          manage.disabled = availability.sourceBlocked;
-          if (availability.sourceBlocked) {
-            manage.title = availability.allOriginsNeedTrust ? 'Trust the project source first' : 'Enable a runtime source first';
-          }
-          manage.addEventListener('click', (event) => {
-            event.stopPropagation();
-            updateSkillCatalog({ action: 'skill', skillId: primary.id, enabled: skillDisabled }, bodyId);
-          });
-          footer.appendChild(manage);
-        }
-        if (preferredId === primary.id) {
-          const clear = document.createElement('button');
-          clear.type = 'button';
-          clear.className = 'rl-btn';
-          clear.textContent = 'Clear choice';
-          clear.addEventListener('click', (event) => {
-            event.stopPropagation();
-            updateSkillCatalog({ action: 'prefer', name, clear: true }, bodyId);
-          });
-          footer.appendChild(clear);
-        }
-        detail.appendChild(footer);
-      }
-
-      row.append(summary, detail);
-      skillsGrid.appendChild(row);
-    }
-    if (!ordered.length) {
-      const empty = document.createElement('p');
-      empty.className = 'region-empty';
-      empty.textContent = query ? 'No skills match your search.' : 'No skills were discovered.';
-      skillsGrid.appendChild(empty);
-    }
-  };
-  search.addEventListener('input', renderSkills);
-  renderSkills();
-}
 async function loadManagedPluginCatalog(action, testOnly) {
   let url = '/api/customize/plugins';
   let options = {};
@@ -17023,7 +16480,7 @@ async function renderManagedPluginCatalog(bodyId, useCached) {
   summary.textContent = ready + ' ready · ' + (data.plugins || []).length + ' built in · ' + (data.packages || []).length + ' packages';
   const search = document.createElement('input');
   search.type = 'search';
-  search.className = 'skill-catalog-search';
+  search.className = 'plugin-catalog-search';
   search.placeholder = 'Search plugins';
   search.setAttribute('aria-label', 'Search plugins');
   search.value = state.pluginCatalogQuery || '';
@@ -17212,23 +16669,16 @@ async function renderManagedPluginCatalog(bodyId, useCached) {
   search.addEventListener('input', renderRows);
   renderRows();
 }
-async function renderPluginsRegion(view) {
-  if (view !== 'skills') view = 'plugins';
-  state.pluginsView = view;
-  const bodyId = 'regionPluginsBody';
-  if (view === 'skills') await renderSkillCatalog(bodyId);
-  else await renderManagedPluginCatalog(bodyId);
-  // Highlight the active sub-view button.
-  const map = { plugins: 'pluginsViewPluginsBtn', skills: 'pluginsViewSkillsBtn' };
-  for (const [v, id] of Object.entries(map)) {
-    const btn = el(id);
-    if (btn) {
-      btn.style.background = v === view ? 'var(--accent-soft)' : '';
-      btn.setAttribute('aria-selected', v === view ? 'true' : 'false');
-    }
+async function renderPluginsRegion() {
+  state.pluginsView = 'plugins';
+  await renderManagedPluginCatalog('regionPluginsBody');
+  const btn = el('pluginsViewPluginsBtn');
+  if (btn) {
+    btn.style.background = 'var(--accent-soft)';
+    btn.setAttribute('aria-selected', 'true');
   }
 }
-// --- Team region (plan/UI_PLAN §5): read-only collaboration graph + inspector. ---
+// --- Team region// --- Team region (plan/UI_PLAN §5): read-only collaboration graph + inspector. ---
 const ROLE_COLORS = { researcher: '#3B82F6', skeptic: '#8B5CF6', synthesizer: '#10B981', reviewer: '#8B5CF6', coder: '#10B981', planner: '#3B82F6', docs: '#EC4899', test: '#F59E0B' };
 function roleColor(role) { return ROLE_COLORS[(role || '').toLowerCase()] || '#0EA5E9'; }
 function firstTeamNode(def) {
@@ -23079,6 +22529,8 @@ async function finishRecoveredRun(sessionId, recoverySequence, terminalError) {
   state.activeClientRequestId = null;
   state.activeRunId = null;
   state.activeRunSequence = 0;
+  stopRunFeedback();
+  resetRunInputFeedback();
   if (terminalError) {
     const T = tx();
     if (T) T.applyEvent({ type: 'error', message: terminalError });
@@ -23093,6 +22545,8 @@ async function recoverDisconnectedRun(sessionId, serverAccepted, clientRequestId
   const recoverySequence = ++state.runRecoverySequence;
   state.recoveringRun = true;
   state.running = true;
+  if (!state.runStartedAt) state.runStartedAt = Date.now();
+  setRunFeedback('waiting', { detail: 'Reconnecting' });
   let attempt = 0;
   let confirmed = Boolean(serverAccepted || state.activeRunId);
   while (recoverySequence === state.runRecoverySequence) {
@@ -23177,7 +22631,9 @@ async function sendText(text) {
   state.activeRunSequence = 0;
   state.recoveringRun = false;
   state.runRecoverySequence += 1;
-  setRunStatus('Running', 'running');
+  state.runStartedAt = Date.now();
+  resetRunInputFeedback();
+  setRunFeedback('preparing');
   const sessionId = state.snapshot?.session?.id || state.activeSessionId || '';
   const requestSessionId = sessionId;
   state.activeRequestSessionId = requestSessionId;
@@ -23241,6 +22697,7 @@ async function sendText(text) {
     if (state.activeRequestSessionId === requestSessionId) state.activeRequestSessionId = null;
     if (stillViewingRequestSession) setRunStatus(readyLabel());
     if (!stillViewingRequestSession) state.sessionUnread.add(requestSessionId);
+    if (!state.running) stopRunFeedback();
     state.observedRunningSessions.delete(requestSessionId);
     void loadState();
     await processQueue();
@@ -23269,18 +22726,22 @@ function handleEvent(event) {
     if (T) T.applyEvent({ type: 'user', text: displayUserText(event.text) });
     else addMessage('user', displayUserText(event.text));
   }
-  else if (event.type === 'run.started') { if (event.runId) state.activeRunId = String(event.runId); startRailPolling(); }
+  else if (event.type === 'run.started') {
+    if (event.runId) state.activeRunId = String(event.runId);
+    setRunFeedback('waiting');
+    startRailPolling();
+  }
   else if (event.type === 'delta') {
     if (T) {
       T.applyEvent(event);
       state.currentAssistant = T.getCurrentAssistantNode();
-      setRunStatus('Streaming…', 'running');
+      setRunFeedback('streaming');
     } else {
       if (!state.currentAssistant) { state.currentAssistant = addMessage('assistant', ''); state.currentAssistant.dataset.raw = ''; }
       state.currentAssistant.dataset.raw += event.text || '';
       scheduleMarkdownRender(state.currentAssistant);
     }
-  } else if (event.type === 'status') setRunStatus(event.message || 'Running', 'running');
+  } else if (event.type === 'status') setRunFeedback('waiting', { detail: event.message || 'Model request' });
   else if (event.type === 'reconnecting') {
     if (T) T.applyEvent({ type: 'response.retry' });
     else if (state.currentAssistant) (state.currentAssistant.closest('.message-row') || state.currentAssistant).remove();
@@ -23288,7 +22749,7 @@ function handleEvent(event) {
     const retry = Number.isFinite(Number(event.retry)) ? Number(event.retry) : null;
     const maxRetries = Number.isFinite(Number(event.maxRetries)) ? Number(event.maxRetries) : null;
     const suffix = retry && maxRetries ? ' (' + retry + '/' + maxRetries + ')' : '';
-    setRunStatus('Connection interrupted · retrying automatically' + suffix, 'running');
+    setRunFeedback('retry', { retry, maxRetries });
     setConversationStatus('Reconnecting');
   }
   else if (event.type === 'notice') {
@@ -23313,7 +22774,8 @@ function handleEvent(event) {
     state.currentAssistant = null;
     if (T) T.applyEvent(event);
     else addToolActivity(event);
-    setRunStatus('Calling ' + (event.name || 'tool') + '...', 'running');
+    if (event.id) state.runToolIds.add(String(event.id));
+    setRunFeedback('tool', { toolName: event.name || 'tool' });
   }
   else if (event.type === 'tool.input.delta') {
     if (T) T.applyEvent(event);
@@ -23322,17 +22784,18 @@ function handleEvent(event) {
   else if (event.type === 'thinking.delta') {
     if (T) {
       T.applyEvent(event);
-      setRunStatus('Thinking…', 'running');
-    } else setRunStatus('Thinking…', 'running');
+      setRunFeedback('thinking');
+    } else setRunFeedback('thinking');
   }
   else if (event.type === 'tool.progress') {
     if (T) T.applyEvent(event);
     else updateToolProgress(event);
+    setRunFeedback('tool', { detail: event.data?.message || event.data?.type || '' });
   }
   else if (event.type === 'tool.result') {
     if (T) T.applyEvent(event);
     else updateToolActivity(event);
-    setRunStatus((event.ok ? 'Completed ' : 'Failed ') + (event.name || 'tool'), event.ok ? 'running' : 'error');
+    setRunFeedback('waiting', { detail: (event.ok ? 'Completed ' : 'Failed ') + (event.name || 'tool') });
   }
   else if (event.type === 'command.result') addResult(event);
   else if (event.type === 'clear') {
@@ -23360,6 +22823,8 @@ function handleEvent(event) {
     finalizeAssistant(); state.currentAssistant = null; stopRailPolling(); void refreshRail();
     if (T) T.applyEvent({ type: 'done' });
     if (event.usage) state.lastUsageText = formatUsage(event.usage);
+    stopRunFeedback();
+    resetRunInputFeedback();
     setRunStatus(readyLabel()); setConversationStatus(null);
     void (async () => {
       try {
@@ -23388,6 +22853,8 @@ function handleEvent(event) {
     finalizeAssistant();
     state.currentAssistant = null;
     stopRailPolling();
+    stopRunFeedback();
+    resetRunInputFeedback();
     void refreshRail();
     setRunStatus(event.message || 'Error', 'error');
     if (T) T.applyEvent({ type: 'error', message: event.message || 'Error' });
@@ -23574,7 +23041,7 @@ async function refreshExternalCliAuth() {
     externalCliAuthByRuntime = Object.fromEntries(
       (payload.runtimes || []).map(item => [item.runtime, item]),
     );
-    const labels = { claude:'Claude Code', codewhale:'CodeWhale', pi:'Pi', codex:'Codex', reasonix:'Reasonix', crush:'Crush' };
+    const labels = { claude:'Claude Code', codewhale:'CodeWhale', pi:'Pi', codex:'Codex', reasonix:'Reasonix', crush:'Crush', cursor:'Cursor CLI', dsh:'DeepSeek Harness', mcode:'MiniMax Code' };
     const authenticated = (payload.runtimes || [])
       .filter(item => item.state === 'authenticated' || item.state === 'configured')
       .map(item => labels[item.runtime] || item.runtime);
@@ -24569,10 +24036,10 @@ let editingDefaultBridgeConfig = false;
 let bridgeEditorUsesLocalConfig = false;
 const localRuntimeConfigCache = {};
 // runtime → wire-protocol mapping (mirrors runtimeToProvider in bridgeConfigs.ts)
-const RUNTIME_PROVIDER = { claude:'anthropic', codewhale:'anthropic', reasonix:'openai', pi:'openai', codex:'openai', crush:'openai', cursor:'anthropic' };
+const RUNTIME_PROVIDER = { claude:'anthropic', codewhale:'anthropic', reasonix:'openai', pi:'openai', codex:'openai', crush:'openai', cursor:'anthropic', dsh:'openai', mcode:'openai' };
 const WRITABLE_LOCAL_RUNTIMES = new Set(['claude', 'codewhale', 'crush', 'codex']);
 const CLI_SUPPORTED_RUNTIMES = new Set([
-  'claude', 'codewhale', 'pi', 'codex', 'reasonix', 'crush', 'cursor',
+  'claude', 'codewhale', 'pi', 'codex', 'reasonix', 'crush', 'cursor', 'dsh', 'mcode',
 ]);
 function toggleCredentialFields() {
   const runtime = el('bridgeCfgRuntime').value;
@@ -27268,7 +26735,7 @@ document.querySelectorAll('.settings-tab').forEach(button => button.addEventList
 ${usageRoutingBindings}
 el('composer').addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (state.running) {
+  if (state.running && event.submitter === el('sendBtn')) {
     await api('/api/abort', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ runId: state.activeRunId }) });
     return;
   }
@@ -27388,6 +26855,14 @@ input.addEventListener('keydown', (event) => {
     return;
   }
   if (event.key !== 'Enter') return;
+  if (state.running && event.shiftKey) {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    void enqueueText(text, 'steer');
+    return;
+  }
   if (state.preferences.enterToSend && !event.shiftKey) { event.preventDefault(); el('composer').requestSubmit(); }
   else if (!state.preferences.enterToSend && (event.ctrlKey || event.metaKey)) { event.preventDefault(); el('composer').requestSubmit(); }
 });
@@ -27461,7 +26936,6 @@ document.querySelectorAll('.region-nav').forEach((btn) => {
 el('automationRefreshBtn').addEventListener('click', () => { renderAutomationRegion().catch(console.error); });
 el('pluginsRefreshBtn').addEventListener('click', () => { renderPluginsRegion(state.pluginsView || 'plugins').catch(console.error); });
 el('pluginsViewPluginsBtn').addEventListener('click', () => { renderPluginsRegion('plugins').catch(console.error); });
-el('pluginsViewSkillsBtn').addEventListener('click', () => { renderPluginsRegion('skills').catch(console.error); });
 el('devicesRefreshBtn').addEventListener('click', () => { renderDevicesRegion().catch(console.error); });
 el('teamNewSquadBtn').addEventListener('click', () => { openNewSquadDialog(); });
 el('teamRunSquadBtn').addEventListener('click', () => { runSelectedSquad().catch(console.error); });
@@ -27978,7 +27452,6 @@ function applySurfaceChrome() {
 async function initializeGui() {
   await loadState();
   await hydrateTranscript();
-  startDreamScheduleTimer();
   const foregroundRunId = state.snapshot?.foregroundRunId;
   const foreground = (state.snapshot?.runs || []).find(run => run.runId === foregroundRunId);
   const sessionId = state.snapshot?.session?.id || '';
@@ -27989,65 +27462,6 @@ async function initializeGui() {
     startRailPolling();
     await recoverDisconnectedRun(sessionId, true, foreground.clientRequestId || null);
   }
-}
-let dreamScheduleTimer = null;
-let dreamScheduleRunning = false;
-function localDateKey(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return y + '-' + m + '-' + d;
-}
-function localTimeMatchesSchedule(dailyDreamTimeLocal) {
-  const match = String(dailyDreamTimeLocal || '03:00').match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return false;
-  const now = new Date();
-  const target = new Date(now);
-  target.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  return Math.abs(now.getTime() - target.getTime()) <= 60_000;
-}
-async function checkScheduledDream() {
-  if (dreamScheduleRunning) return;
-  const workDir = state.snapshot?.workDir;
-  if (!workDir) return;
-  let settings = state.snapshot?.projectSettings;
-  if (!settings?.memory?.durableMemory) {
-    try {
-      const res = await api('/api/project-settings');
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.settings) {
-        settings = data.settings;
-        if (state.snapshot) state.snapshot.projectSettings = data.settings;
-      }
-    } catch { return; }
-  }
-  const durable = settings?.memory?.durableMemory;
-  if (!durable?.autoDream || !durable?.dreamExecutionProfile) return;
-  const today = localDateKey(new Date());
-  if (durable.lastScheduledDreamDate === today) return;
-  if (!localTimeMatchesSchedule(durable.dailyDreamTimeLocal || '03:00')) return;
-  dreamScheduleRunning = true;
-  try {
-    const res = await api('/api/project-dream/run', { method: 'POST' });
-    if (!res.ok) return;
-    const saveRes = await api('/api/project-settings', {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ memory: { durableMemory: { lastScheduledDreamDate: today } } }),
-    });
-    if (saveRes.ok) {
-      const data = await saveRes.json().catch(() => ({}));
-      if (data.settings && state.snapshot) state.snapshot.projectSettings = data.settings;
-    }
-    if (state.projectDetailTab === 'settings') void mountProjectSettingsPanel(true);
-  } finally {
-    dreamScheduleRunning = false;
-  }
-}
-function startDreamScheduleTimer() {
-  if (dreamScheduleTimer) clearInterval(dreamScheduleTimer);
-  dreamScheduleTimer = setInterval(() => { void checkScheduledDream(); }, 60_000);
-  void checkScheduledDream();
 }
 initializeGui().catch(error => addMessage('error', error.message));
 `;

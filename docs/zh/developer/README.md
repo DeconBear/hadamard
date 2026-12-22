@@ -22,7 +22,7 @@
 | 09 | [上下文注入](09-context-injection.md) | 系统提示词、通知、前缀稳定压缩 | `src/runtime/agentClient.ts`、`src/runtime/hadamardCompact.ts` |
 | 10 | [权限系统](10-permissions.md) | 工具权限决策管道 | `src/runtime/hadamardPermissions.ts` |
 | 11 | [钩子系统](11-hooks-system.md) | 生命周期钩子 | `src/hooks/hadamardHooks.ts` |
-| 12 | [记忆与梦境](12-memory-and-dream.md) | 记忆整合、Dream 过程 | `src/memory/*` |
+| 12 | [Compact](12-compact.md) | 会话压缩、设置与恢复状态 | `src/memory/*`、`src/runtime/hadamardCompact.ts` |
 | 13 | [工作流引擎](13-workflow-engine.md) | DAG 工作流、拓扑排序 | `src/workflow/*` |
 | 14 | [Swarm 系统](14-swarm-system.md) | 多 agent 协作、邮箱模式 | `src/swarm/*` |
 | 15 | [工作区与 Worktree](15-workspace-and-worktrees.md) | Git worktree 管理 | `src/workspace/*` |

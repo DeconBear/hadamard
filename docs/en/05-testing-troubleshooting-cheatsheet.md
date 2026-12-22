@@ -46,7 +46,9 @@ Check whether:
 Check whether:
 
 1. the skill is bundled, custom, or disk-loaded
-2. the skill directory is one of the configured search paths
+2. the same-name skill is resolved from the intended source; directory precedence is
+   project `.hadamard/skills` → project `.agents/skills` → custom `skillDirectories`
+   → user `~/.hadamard/skills` → user `~/.agents/skills` → bundled
 
 ## 3. Handy example commands
 
@@ -69,7 +71,7 @@ npm run example:hadamard-swarm
 5. `sdk.skills.listMetadata()`
 6. `sdk.runSkill(...)`
 7. `session.runSkill(...)`
-8. `session.extractMemory(...)`
+8. `session.compact(...)`
 9. `session.compactState(...)`
 10. `sdk.swarm.createTeam(...)`
 

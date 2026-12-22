@@ -85,10 +85,9 @@ Formatters (for `/help`-style output):
 - `formatHadamardAgents()` — registered agent definitions
 - `formatHadamardSkills()` — registered skill definitions
 - `formatHadamardTools()` — available tool catalog
-- `formatHadamardContextOverview()` — session + memory state
+- `formatHadamardContextOverview()` — session + compact state
 - `formatHadamardCompactResult()` — last compaction details
-- `formatHadamardDreamResult()` — last dream consolidation
-- `formatHadamardMemoryState()` — memory file status
+- `formatHadamardMemoryState()` — compact settings and state
 
 ## Code Details
 

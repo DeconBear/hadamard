@@ -82,12 +82,15 @@ const sdk = await createAgentSdk({
 
 ## 5. Skills：Hadamard SDK 现在已经可以直接用
 
-当前 Hadamard SDK 已经支持：
+当前 Hadamard SDK 支持 bundled skills、自定义 skills、磁盘目录自动加载，以及
+`inline` / `fork` 两种运行模式。目录加载的同名 skill 按以下优先级覆盖（从高到低）：
 
-1. bundled skills
-2. 自定义 skills
-3. 从 `~/.hadamard/skills`、`.hadamard/skills` 自动加载 skills
-4. `inline` / `fork` 两种运行模式
+1. 项目 `.hadamard/skills`
+2. 项目 `.agents/skills`
+3. 通过 `skillDirectories` 提供的自定义目录
+4. 用户 `~/.hadamard/skills`
+5. 用户 `~/.agents/skills`
+6. bundled skills
 
 常用入口：
 
@@ -126,39 +129,7 @@ const sdk = await createAgentSdk({
 
 - [examples/hadamard-skills.ts](../../examples/hadamard-skills.ts)
 
-## 6. Dream：长期记忆整合
-
-Hadamard SDK 现在也已经有独立的 `dream` 能力，用来对最近若干会话做一次记忆整合。
-
-常用入口：
-
-```ts
-const state = await sdk.dreamState();
-console.log(state);
-
-const session = await sdk.createSession({ title: 'Dream Demo' });
-const dreamResult = await session.dream({
-  extraContext: '把最近关于发布流程、工具使用方式和稳定约束整理成长期记忆。',
-});
-
-console.log(dreamResult.result?.text);
-```
-
-自动 dream 入口：
-
-```ts
-await sdk.memory.updateSettings({ autoDreamEnabled: true });
-await sdk.maybeAutoDream({
-  currentSessionId: session.id,
-  background: true,
-});
-```
-
-仓库示例：
-
-- [examples/hadamard-dream.ts](../../examples/hadamard-dream.ts)
-
-## 7. 权限、classifier、approver
+## 6. 权限、classifier、approver
 
 如果你不希望 agent 任意调用工具，可以配权限层。
 
@@ -216,7 +187,7 @@ console.log(restored.permissionContext);
 
 只有可序列化的模式和规则会写入会话；classifier 与 approver 回调需要由当前进程重新绑定。`bypassPermissions` 仍会执行硬安全检查，`acceptEdits` 只自动允许文件编辑工具，不会自动允许任意 shell 命令；`plan` 会阻止未被更高优先级规则或 classifier 明确允许的变更型工具。
 
-## 8. MCP 是干嘛的
+## 7. MCP 是干嘛的
 
 MCP 的作用是把“外部工具服务器”接进 SDK。
 
@@ -239,7 +210,7 @@ const sdk = await createAgentSdk({
 });
 ```
 
-## 9. clean 命令式 helper
+## 8. clean 命令式 helper
 
 Hadamard SDK 也提供命令式 helper：
 
@@ -250,10 +221,6 @@ const contextResult = await sdk.slashCommands.run('context');
 const memoryResult = await sdk.slashCommands.run('memory', {
   sessionId: 'your-session-id',
 });
-const dreamResult = await sdk.slashCommands.run('dream', {
-  sessionId: 'your-session-id',
-  args: '把最近稳定的项目约束整理进长期记忆。',
-});
 ```
 
 当前可用的 clean 命令替代包括：
@@ -261,12 +228,11 @@ const dreamResult = await sdk.slashCommands.run('dream', {
 1. `context`
 2. `compact`
 3. `memory`
-4. `dream`
-5. `tools`
-6. `skills`
-7. `agents`
+4. `tools`
+5. `skills`
+6. `agents`
 
-## 10. Plan 模式与 Goal 模式不是一回事
+## 9. Plan 模式与 Goal 模式不是一回事
 
 Plan 模式控制“这一阶段能不能产生修改”：
 
@@ -290,7 +256,7 @@ Goal 随 Session 保存。runtime 每轮只注入短目标上下文，并记录 
 
 可以先用 Plan 模式形成获批方案，再用 Goal 约束长时间实施。Plan 结束不表示 Goal 完成，Goal 存在也不会自动授予写权限。
 
-## 11. Managed Policy、OS Sandbox 与审计
+## 10. Managed Policy、OS Sandbox 与审计
 
 权限决策和 OS 隔离是两层：
 
@@ -322,7 +288,7 @@ Goal 随 Session 保存。runtime 每轮只注入短目标上下文，并记录 
 
 托管 deny 会在 `bypassPermissions` 之前生效。插件在安装、启用或信任前也会检查 registry、publisher 和 capability allowlist。Settings 会显示有效策略来源和锁定字段；决策审计写入独立的脱敏 append-only 日志。
 
-## 12. Typed Hooks 与插件包
+## 11. Typed Hooks 与插件包
 
 Typed Hooks 覆盖 Session、Turn、Model、Tool、Permission、Compact、Stop、Worktree 等生命周期事件，handler 可以是 command、prompt 或 HTTP。Hook 配置先做 schema 校验，再按稳定顺序执行；旧式三类 shell hook 仍通过兼容 adapter 工作。
 
@@ -338,7 +304,7 @@ Typed Hooks 覆盖 Session、Turn、Model、Tool、Permission、Compact、Stop�
 
 包 manifest 使用稳定 ID、SemVer、package-local entry、integrity、publisher、signature、capabilities 和 permissions。安装版本不可变，更新会安装新版本；符号链接、特殊文件、路径穿越和 integrity 不匹配会被拒绝。
 
-## 13. 模块化 Runtime 的 ToolRegistry 与 ToolPolicy
+## 12. 模块化 Runtime 的 ToolRegistry 与 ToolPolicy
 
 `tool(...)`、`permissions`、MCP 和 clean helpers 属于 `createAgentSdk()` 的高层组合接口。模块化 Runtime 使用更小的 `RuntimeTool` contract：
 

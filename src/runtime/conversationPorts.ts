@@ -46,10 +46,29 @@ export interface ConversationToolOptions {
   sandboxExecutor?: ToolExecutionContext['sandboxExecutor'];
 }
 
+export interface ConversationGoalStepContext {
+  iteration: number;
+  /** Tool calls already completed by this run but not yet settled on the Goal. */
+  toolCallCount: number;
+  /** Aggregated provider usage already consumed by this run. */
+  usage?: import('../provider/types.js').Usage;
+}
+
+export type ConversationGoalStepDecision =
+  | { kind: 'continue' }
+  | { kind: 'stop'; reason: string; message: string; error?: Error };
+
+export interface ConversationGoalControl {
+  /** Runs before every provider request, including tool-continuation steps. */
+  beforeStep(context: ConversationGoalStepContext): Promise<ConversationGoalStepDecision>;
+}
+
 export interface ConversationLifecycleOptions {
   hooks?: HadamardHooks;
   typedHookRunner?: HookRunner;
   emit?: (event: AgentEvent) => void;
+  /** First-class Goal control evaluated at every model/tool step boundary. */
+  goalControl?: ConversationGoalControl;
   /** Per-iteration request-config proposal hook (dsh agent/request equivalent). */
   onRequestProposal?: (context: import('../types.js').HadamardRequestProposalContext) =>
     | import('../types.js').HadamardRequestProposal

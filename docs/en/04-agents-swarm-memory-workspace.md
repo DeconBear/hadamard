@@ -1,4 +1,4 @@
-# 04. Agents, Swarm, Memory, and Workspace
+# 04. Agents, Swarm, Agent Memory, and Workspace
 
 This chapter covers the higher-level workflow features in the Hadamard SDK.
 
@@ -65,7 +65,10 @@ Prioritize correctness, regressions, and verification gaps.
 
 Place project definitions in `.hadamard/agents/*.md` and user definitions in
 `~/.hadamard/agents/*.md`. Programmatic definitions override project
-definitions, which override user definitions. Definitions can also constrain
+definitions, which override user definitions. `memory: project` gives the named
+agent an independent project-scoped memory at
+`.hadamard/agent-memory/<agent-name>/MEMORY.md`; it is separate from compact and
+project instruction loading. Definitions can also constrain
 nested agents, require MCP servers, preload skills, and opt into worktree
 isolation. A dirty delegated worktree is retained and its path is returned;
 an unchanged worktree is removed automatically.
@@ -129,36 +132,24 @@ const sdk = await createAgentSdk({
 });
 ```
 
-## 5. Memory and session memory
+## 5. Compact settings and project context
 
-The SDK provides:
-
-1. relevant memory selection
-2. session-memory prompt and summary helpers
-3. compact-state inspection
-4. automatic session-memory extraction once a session is large enough
-
-Main APIs:
+The `sdk.memory` facade exposes compact settings and state:
 
 ```ts
-const memory = sdk.memory;
-console.log(await memory.findRelevantMemories('how should I release this package?'));
+console.log(await sdk.memory.getSettings());
+await sdk.memory.updateSettings({ autoCompactEnabled: false });
+
+const state = await session.compactState({ includeBoundaries: true });
+console.log(state.compactCount, state.latestBoundary);
 ```
 
-At session level:
+Project instructions come from `AGENTS.md` and configured context rules. They are
+loaded independently of compact and named-agent memory.
 
-```ts
-const extraction = await session.extractMemory();
-const state = await session.compactState({
-  includeSessionMemory: true,
-  includeSummaryMessage: true,
-});
-```
-
-Repository examples:
+Repository example:
 
 - [examples/hadamard-memory.ts](../../examples/hadamard-memory.ts)
-- [examples/hadamard-session-memory.ts](../../examples/hadamard-session-memory.ts)
 
 ## 6. Buddy
 
@@ -183,38 +174,7 @@ await sdk.buddy.hatch({
 console.log(await sdk.buddy.state());
 ```
 
-## 7. Dream
-
-Dream is the Hadamard SDK's reflective memory-consolidation pass over recent sessions.
-
-```ts
-const state = await sdk.dreamState();
-console.log(state);
-
-const session = await sdk.createSession({ title: 'Dream demo' });
-const result = await session.dream({
-  extraContext: 'Consolidate stable release workflow notes and recurring project facts.',
-});
-
-console.log(result.result?.text);
-console.log(result.touchedFiles);
-```
-
-Auto-dream:
-
-```ts
-await sdk.memory.updateSettings({ autoDreamEnabled: true });
-await sdk.maybeAutoDream({
-  currentSessionId: session.id,
-  background: true,
-});
-```
-
-Repository example:
-
-- [examples/hadamard-dream.ts](../../examples/hadamard-dream.ts)
-
-## 8. Compact
+## 7. Compact
 
 The Hadamard SDK supports:
 

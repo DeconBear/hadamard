@@ -50,7 +50,7 @@ lifecycle, and hook invocation.
 
 **Recommendation**:
 1. Extract `SubagentOrchestrator` (delegation, background tasks, SendMessage)
-2. Extract `ContextAugmentor` (notifications, memory, dream, system prompt)
+2. Extract `ContextAugmentor` (notifications, project/agent context, system prompt)
 3. Keep `HadamardAgentClient` as facade delegating to these classes
 
 ### 3. `tool_use_id` Pairing Invariant
@@ -87,20 +87,14 @@ Cleanup runs independently with try/catch per step. Errors collected into
 `AggregateError`. One failing step (MCP disconnect) doesn't block others
 (background task cancellation).
 
-### 8. Flaky Test
-
-`tests/hadamard-dream.spec.ts` has a pre-existing flaky test (ENOENT on
-`project-memory.md`). The file may not exist when the test runs depending on
-test order and cleanup timing.
-
-### 9. Pipeline Error Silently Drops Items
+### 8. Pipeline Error Silently Drops Items
 
 In Dynamic Workflows (planned), pipeline stage errors drop the item to `null`
 and skip remaining stages. While this is intentional (one failed item shouldn't
 cascade-abort the pipeline), errors need to be collected and surfaced in the
 workflow result to avoid silent data loss.
 
-### 10. No Request Retry for Transient Failures
+### 9. No Request Retry for Transient Failures
 
 The ReAct loop doesn't retry on transient provider errors (network blips,
 rate limits). It relies on the model to handle errors reported via tool_result.

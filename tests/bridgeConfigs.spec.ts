@@ -32,6 +32,8 @@ const managedRuntimeProviderCases = [
   ['cursor', 'anthropic'],
 ] as const;
 
+const acpRuntimes = ['dsh', 'mcode'] as const;
+
 afterEach(async () => {
   await Promise.all(tempHomes.splice(0).map(h => rm(h, { recursive: true, force: true })));
 });
@@ -191,7 +193,7 @@ describe('bridgeConfigs persistence', () => {
 });
 
 describe('managed External CLI runtime gates', () => {
-  it('exports the complete six-runtime registry and wire-protocol mapping', () => {
+  it('exports the complete nine-runtime registry and wire-protocol mapping', () => {
     expect(MANAGED_EXTERNAL_CLI_RUNTIMES).toEqual([
       'claude',
       'codewhale',
@@ -200,6 +202,8 @@ describe('managed External CLI runtime gates', () => {
       'reasonix',
       'crush',
       'cursor',
+      'dsh',
+      'mcode',
     ]);
     expect(VALID_RUNTIMES).toEqual([
       'hadamard',
@@ -210,6 +214,8 @@ describe('managed External CLI runtime gates', () => {
       'reasonix',
       'crush',
       'cursor',
+      'dsh',
+      'mcode',
     ]);
     for (const [runtime, provider] of managedRuntimeProviderCases) {
       expect(isManagedExternalCliRuntime(runtime)).toBe(true);
@@ -217,6 +223,10 @@ describe('managed External CLI runtime gates', () => {
     }
     expect(isManagedExternalCliRuntime('hadamard')).toBe(false);
     expect(runtimeToProvider('hadamard')).toBeNull();
+    for (const runtime of acpRuntimes) {
+      expect(isManagedExternalCliRuntime(runtime)).toBe(true);
+      expect(runtimeToProvider(runtime)).toBeNull();
+    }
   });
 });
 

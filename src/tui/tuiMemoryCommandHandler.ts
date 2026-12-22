@@ -11,33 +11,7 @@ export interface TuiMemoryCommandPort {
     messagesRemoved?: number;
   }>;
   compactPromptMode(): string;
-  dreamState(): Promise<unknown>;
-  dream(): Promise<{
-    reason?: string;
-    skipped: boolean;
-    success: boolean;
-  }>;
-  selectDreamAction(): Promise<string | undefined>;
   appendStatic(lines: readonly string[]): void;
-}
-
-async function runDreamCommand(action: string, port: TuiMemoryCommandPort): Promise<void> {
-  if (action === 'status') {
-    const state = await port.dreamState();
-    port.appendStatic([`${A.dim}${JSON.stringify(state, null, 2)}${A.reset}`, '']);
-    return;
-  }
-  if (action !== 'run') {
-    port.appendStatic([...formatErrorLine('usage: /dream [run|status]'), '']);
-    return;
-  }
-  const result = await port.dream();
-  port.appendStatic([
-    ...formatInfoLine(
-      result.reason ?? (result.skipped ? 'dream skipped' : result.success ? 'dream completed' : 'dream failed'),
-    ),
-    '',
-  ]);
 }
 
 export async function runTuiMemoryCommand(
@@ -78,15 +52,6 @@ export async function runTuiMemoryCommand(
           `${A.green}\u2713 compacted${A.reset}${A.dim} \u00b7 ${result.messagesRemoved ?? '?'} messages summarized \u00b7 mode: ${port.compactPromptMode()}${A.reset}`,
           '',
         ]);
-      } catch (error) {
-        port.appendStatic([...formatErrorLine((error as Error).message), '']);
-      }
-      return true;
-    }
-    case 'dream': {
-      try {
-        const action = args || await port.selectDreamAction();
-        if (action) await runDreamCommand(action.toLowerCase(), port);
       } catch (error) {
         port.appendStatic([...formatErrorLine((error as Error).message), '']);
       }

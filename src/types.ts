@@ -756,28 +756,6 @@ export interface HadamardSkillDefinitionSummary {
   paths?: string[];
 }
 
-/**
- * Native CLI skill sources that the Hadamard runtime may reuse. User-level
- * sources are eligible by default; project-level sources remain disabled until
- * their source id is explicitly trusted.
- */
-export interface HadamardExternalSkillsOptions {
-  /** Limit discovery to these catalog source ids. Omit to use every external source. */
-  enabledSourceIds?: string[];
-  /** Exclude catalog sources without modifying their native runtime directories. */
-  disabledSourceIds?: string[];
-  /** Exclude individual catalog variants by their stable catalog id. */
-  disabledSkillIds?: string[];
-  /** Project source ids approved for this workspace, for example `codex:project`. */
-  trustedProjectSourceIds?: string[];
-  /** Resolve an invocation-name conflict to one catalog skill id. */
-  preferredSkillIds?: Record<string, string>;
-  /** Test/embedding seam for resolving native runtime home directories. */
-  osHomeDir?: string;
-  /** Environment seam for CLAUDE_CONFIG_DIR and CODEX_HOME overrides. */
-  env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
-}
-
 export type HadamardCleanToolCategory =
   | 'file'
   | 'task'
@@ -812,7 +790,6 @@ export type HadamardCleanSlashCommandName =
   | 'context'
   | 'compact'
   | 'memory'
-  | 'dream'
   | 'tools'
   | 'skills'
   | 'agents';
@@ -823,7 +800,6 @@ export interface HadamardCleanSlashCommandMetadata {
     | 'context.overview'
     | 'context.compact'
     | 'context.memoryState'
-    | 'context.dream'
     | 'context.tools'
     | 'context.skills'
     | 'context.agents';
@@ -853,7 +829,6 @@ export interface HadamardRunSlashCommandOptions {
   sessionId?: string;
   args?: string;
   compact?: AgentSessionCompactOptions;
-  dream?: HadamardDreamRunOptions;
   memory?: Omit<HadamardMemoryStateOptions, 'projectPath' | 'sessionId'>;
   overview?: HadamardCleanContextOverviewOptions;
   toolLookup?: HadamardCleanToolLookupOptions;
@@ -866,8 +841,6 @@ export interface HadamardRunSlashCommandResult {
     | HadamardCleanContextOverview
     | HadamardSessionCompactResult
     | HadamardMemoryState
-    | HadamardDreamRunResult
-    | HadamardDreamState
     | HadamardCleanToolMetadata[]
     | HadamardSkillDefinitionSummary[]
     | HadamardAgentDefinitionSummary[]
@@ -960,8 +933,6 @@ export interface CreateAgentSdkOptions {
   maxSubagentFanout?: number;
   skills?: HadamardSkillDefinition[];
   skillDirectories?: string[];
-  /** Reuse user-configured Claude Code, Codex, Cursor, cc-switch, and shared-agent skills. */
-  externalSkills?: boolean | HadamardExternalSkillsOptions;
   disableDefaultSkills?: boolean;
   loadDefaultSkillDirectories?: boolean;
   hooks?: HadamardHooks;
@@ -1188,7 +1159,19 @@ export interface CreateGitWorktreeWorkspaceOptions {
   metadata?: Record<string, string>;
 }
 
-export interface AgentRunOptions {
+export interface ModelRequestBudget {
+  maxToolIterations?: number;
+  maxToolUsesPerTool?: number;
+  maxBudgetUsd?: number;
+  maxDurationMs?: number;
+}
+
+export interface AgentRequestBudgetOptions {
+  /** Optional additional cost/time/per-tool request limits. Unset fields remain uncapped. */
+  requestBudget?: Omit<ModelRequestBudget, 'maxToolIterations'>;
+}
+
+export interface AgentRunOptions extends AgentRequestBudgetOptions {
   systemPrompt?: string;
   tools?: AgentToolDefinition[];
   mcpServers?: AgentMcpServerDefinition[];
@@ -1375,7 +1358,6 @@ export interface AgentRunResult {
   text: string;
   message: Message;
   messages: MessageParam[];
-  surfacedMemories?: HadamardSurfacedMemory[];
   stopReason: StopReason | null;
   incompleteReason?: string;
   maxToolIterationsExceeded?: boolean;
@@ -1405,76 +1387,6 @@ export interface AgentLoopCompactionRecord {
   preservedMessages: number;
   clearedToolResults: number;
   summary?: string;
-}
-
-export interface HadamardDreamConfig {
-  minHours: number;
-  minSessions: number;
-  scanIntervalMs: number;
-  minRolloutIdleHours?: number;
-  maxRolloutAgeDays?: number;
-  maxRolloutsPerStartup?: number;
-}
-
-export interface HadamardDreamPaths {
-  memoryDir: string;
-  teamMemoryDir: string;
-  memoryEntrypoint: string;
-  teamMemoryEntrypoint: string;
-  transcriptDir: string;
-  lockPath: string;
-  stateDbPath: string;
-  rawMemoriesPath: string;
-  rolloutSummariesDir: string;
-  memorySummaryPath: string;
-}
-
-export interface HadamardDreamState {
-  enabled: boolean;
-  autoMemoryEnabled: boolean;
-  config: HadamardDreamConfig;
-  paths: HadamardDreamPaths;
-  currentSessionId?: string;
-  lastConsolidatedAtMs: number;
-  lastConsolidatedAt?: string;
-  hoursSinceLastConsolidated: number;
-  sessionsSinceLastConsolidated: string[];
-  lockHeld: boolean;
-  eligibleRolloutCount?: number;
-  phase?: 'idle' | 'extracting' | 'consolidating';
-  leaseExpiresAt?: string;
-  lastError?: string;
-  canRun: boolean;
-  blockedReason?:
-    | 'disabled'
-    | 'time_gate'
-    | 'session_gate'
-    | 'locked'
-    | 'scan_throttled'
-    | 'missing_execution_profile';
-}
-
-export interface HadamardDreamRunOptions {
-  force?: boolean;
-  background?: boolean;
-  currentSessionId?: string;
-  extraContext?: string;
-  model?: string;
-  executionProfile?: import('./config/projectSettingsTypes.js').DreamExecutionProfileRef;
-  maxTokens?: number;
-  signal?: AbortSignal;
-}
-
-export interface HadamardDreamRunResult {
-  success: boolean;
-  skipped: boolean;
-  trigger: 'manual' | 'auto';
-  reason?: string;
-  state: HadamardDreamState;
-  touchedSessions: string[];
-  touchedFiles: string[];
-  result?: AgentRunResult;
-  task?: HadamardBackgroundTaskRecord;
 }
 
 export type HadamardCompactTrigger = 'auto' | 'manual' | 'reactive';
@@ -2208,16 +2120,10 @@ export interface SessionCheckpointSummary {
 
 export interface HadamardMemorySettings {
   autoCompactEnabled?: boolean;
-  autoMemoryEnabled?: boolean;
-  autoDreamEnabled?: boolean;
-  autoMemoryDirectory?: string;
 }
 
 export interface UpdateHadamardMemorySettingsInput {
   autoCompactEnabled?: boolean;
-  autoMemoryEnabled?: boolean;
-  autoDreamEnabled?: boolean;
-  autoMemoryDirectory?: string | null;
 }
 
 export interface HadamardMemoryPaths {
@@ -2226,10 +2132,6 @@ export interface HadamardMemoryPaths {
   projectPath: string;
   memoryBaseDir: string;
   projectStateDir: string;
-  autoMemoryDir: string;
-  autoMemoryEntrypoint: string;
-  teamMemoryDir: string;
-  teamMemoryEntrypoint: string;
   sessionId?: string;
 }
 
@@ -2245,8 +2147,6 @@ export interface HadamardSessionMemoryRuntimeState {
   pendingPostCompaction: boolean;
 }
 
-export interface AgentSessionDreamOptions extends HadamardDreamRunOptions {}
-
 export interface HadamardMemoryOptions {
   configPath?: string;
   homeDir?: string;
@@ -2254,19 +2154,10 @@ export interface HadamardMemoryOptions {
   sessionId?: string;
   enabledOverrides?: Partial<{
     autoCompact: boolean;
-    autoMemory: boolean;
-    autoDream: boolean;
   }>;
 }
 
-export interface HadamardMemoryPromptOptions extends HadamardMemoryOptions {
-  extraGuidelines?: string[];
-  skipIndex?: boolean;
-}
-
-export interface HadamardMemoryStateOptions extends HadamardMemoryPromptOptions {
-  includeCombinedPrompt?: boolean;
-}
+export interface HadamardMemoryStateOptions extends HadamardMemoryOptions {}
 
 export interface HadamardCompactStateOptions extends HadamardMemoryStateOptions {
   includeBoundaries?: boolean;
@@ -2277,11 +2168,8 @@ export interface HadamardMemoryState {
   settings: HadamardMemorySettings;
   enabled: {
     autoCompact: boolean;
-    autoMemory: boolean;
-    autoDream: boolean;
   };
   paths: HadamardMemoryPaths;
-  combinedPrompt?: string;
 }
 
 export interface HadamardCompactState extends HadamardMemoryState {
@@ -2303,41 +2191,6 @@ export interface HadamardCompactState extends HadamardMemoryState {
   latestBoundarySummary?: string;
   summaryMessage?: string;
   estimatedConversationTokens?: number;
-}
-
-export interface HadamardMemoryFileHeader {
-  filename: string;
-  filePath: string;
-  mtimeMs: number;
-  description?: string | null;
-  type?: string;
-  scope: 'private' | 'team';
-}
-
-export interface HadamardRelevantMemory {
-  filename: string;
-  path: string;
-  mtimeMs: number;
-  description?: string | null;
-  type?: string;
-  scope: 'private' | 'team';
-  score?: number;
-}
-
-export interface HadamardSurfacedMemory {
-  path: string;
-  content: string;
-  mtimeMs: number;
-  header: string;
-  limit?: number;
-  scope: 'private' | 'team';
-  freshnessText?: string;
-}
-
-export interface HadamardRelevantMemoryLookupOptions extends HadamardMemoryOptions {
-  recentTools?: string[];
-  alreadySurfacedPaths?: Iterable<string>;
-  limit?: number;
 }
 
 export interface HadamardPreservedSegment {
@@ -2634,7 +2487,7 @@ export type HadamardBridgeToolsOption = 'default' | 'none' | string[];
  * `-p` stream-json protocol; `pi` and `codex` reuse the same spawn + JSONL
  * pipeline with their own wire protocols.
  */
-export type RuntimeProviderId = 'claude' | 'pi' | 'codex' | 'codewhale' | 'reasonix' | 'crush' | 'cursor';
+export type RuntimeProviderId = 'claude' | 'pi' | 'codex' | 'codewhale' | 'reasonix' | 'crush' | 'cursor' | 'dsh' | 'mcode';
 
 /** Authentication source for an externally launched agent CLI. */
 export type HadamardBridgeAuthSource = 'native' | 'apiKey';

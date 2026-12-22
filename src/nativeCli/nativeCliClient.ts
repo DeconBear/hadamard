@@ -32,6 +32,7 @@ import {
 } from './nativeCliExecResolver.js';
 import { terminateManagedProcessTree } from './nativeCliProcessTree.js';
 import { createReasonixNativeCliClient } from './reasonixNativeCliClient.js';
+import { createAcpNativeCliClient } from './acpProvider.js';
 
 const MAX_RETAINED_EVENTS = 1_000;
 const MAX_RETAINED_ASSISTANT_MESSAGES = 128;
@@ -294,6 +295,10 @@ export async function createNativeCliClient(
     const executable = options.executable ?? await resolveNativeCliExecutable('crush');
     return createCrushNativeCliClient({ ...options, executable, runtime: 'crush' });
   }
+  if (options.runtime === 'dsh' || options.runtime === 'mcode') {
+    const executable = options.executable ?? await resolveNativeCliExecutable(options.runtime);
+    return createAcpNativeCliClient({ ...options, executable, runtime: options.runtime });
+  }
   return HadamardNativeCliClient.create(options);
 }
 
@@ -310,6 +315,8 @@ function buildRuntimeArgs(
     case 'crush': throw new HadamardBridgeProcessError('Crush uses its managed local runtime.');
     case 'pi': return buildPiArgs(prompt, options);
     case 'reasonix': throw new HadamardBridgeProcessError('Reasonix uses its managed ACP runtime.');
+    case 'dsh':
+    case 'mcode': throw new HadamardBridgeProcessError(`${runtime} uses its managed ACP runtime.`);
   }
 }
 
@@ -326,6 +333,8 @@ function createRuntimeNormalizer(
     case 'crush': throw new HadamardBridgeProcessError('Crush uses its managed local runtime.');
     case 'pi': return createPiNormalizer(prompt, options);
     case 'reasonix': throw new HadamardBridgeProcessError('Reasonix uses its managed ACP runtime.');
+    case 'dsh':
+    case 'mcode': throw new HadamardBridgeProcessError(`${runtime} uses its managed ACP runtime.`);
   }
 }
 

@@ -66,6 +66,7 @@ export {
 export {
   GoalExecutionBlockedError,
   decideGoalExecution,
+  goalConsumptionFromUsage,
   settleGoalRun,
   settleGoalRunFailure,
   isExploratoryTool,

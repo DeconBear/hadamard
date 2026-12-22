@@ -153,6 +153,7 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
   private nextId = 1;
   private started = false;
   private completed = false;
+  private failed = false;
   private cancelSent = false;
   private promptStarted = false;
   private pending: PendingRequest | undefined;
@@ -184,7 +185,7 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
   }
 
   nextTurn(options: ReasonixAcpTurnOptions): ReasonixAcpHandleResult {
-    if (!this.started || !this.completed || !this.sessionOpened || !this.nativeSessionId) {
+    if (!this.started || !this.completed || !this.sessionOpened || !this.nativeSessionId || this.failed) {
       throw new Error('Reasonix ACP session is not ready for another turn.');
     }
     this.validateBudget(options.maxBudgetUsd);
@@ -200,7 +201,7 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
   }
 
   canContinue(): boolean {
-    return this.sessionOpened && Boolean(this.nativeSessionId);
+    return this.sessionOpened && !this.failed && Boolean(this.nativeSessionId);
   }
 
   handle(record: Record<string, unknown>): ReasonixAcpHandleResult {
@@ -304,12 +305,13 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
         this.request('session/load', {
           sessionId: this.nativeSessionId,
           cwd: this.options.cwd,
+          mcpServers: [],
         }, 'session'),
       ], []);
     }
 
     return this.result([
-      this.request('session/new', { cwd: this.options.cwd }, 'session'),
+      this.request('session/new', { cwd: this.options.cwd, mcpServers: [] }, 'session'),
     ], []);
   }
 
@@ -324,6 +326,10 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
 
     this.sessionOpened = true;
     this.advertisedConfigOptions = sessionResult.configOptions;
+    const unsupported = this.unsupportedRequestedConfigOptions(this.advertisedConfigOptions);
+    if (unsupported.length > 0) {
+      return this.fail(`ACP agent cannot enforce the requested configuration: ${unsupported.join(', ')}. Advertise the matching config option or leave it unset.`);
+    }
     this.configChanges = this.requestedConfigChanges(this.advertisedConfigOptions);
     const initEvent = this.initEvent();
     const next = this.advanceConfiguration();
@@ -343,6 +349,23 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
       skills: [],
       plugins: [],
     });
+  }
+
+  private unsupportedRequestedConfigOptions(value: unknown): string[] {
+    const requested: Array<{ label: string; ids: string[]; value?: string }> = [
+      { label: 'model', ids: ['model'], value: this.options.model },
+      { label: 'effort', ids: ['effort'], value: this.options.effort },
+      {
+        label: 'maxBudgetUsd',
+        ids: ['budget', 'budgetUsd', 'budget_usd', 'maxBudgetUsd', 'max_budget_usd'],
+        value: this.options.maxBudgetUsd === undefined ? undefined : String(this.options.maxBudgetUsd),
+      },
+    ];
+    const advertised = Array.isArray(value) ? value.filter(isRecord) : [];
+    return requested
+      .filter(item => item.value !== undefined && item.value !== '')
+      .filter(item => !advertised.some(option => item.ids.includes(String(option.id ?? ''))))
+      .map(item => item.label);
   }
 
   private requestedConfigChanges(value: unknown): ConfigChange[] {
@@ -495,7 +518,7 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
     const stopReason = stringValue(result.stopReason)
       ?? stringValue(result.stop_reason)
       ?? 'end_turn';
-    const isError = stopReason !== 'end_turn';
+    const isError = stopReason === 'error' || stopReason === 'cancelled';
     const events: HadamardBridgeJsonEvent[] = [];
     if (this.assistantText) {
       events.push(bridgeEvent('assistant', {
@@ -517,6 +540,8 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
         : this.assistantText,
       stop_reason: stopReason,
       num_turns: 1,
+      ...(isRecord(result.usage) ? { usage: result.usage } : {}),
+      ...(typeof result.totalCostUsd === 'number' ? { total_cost_usd: result.totalCostUsd } : {}),
     }));
     this.completed = true;
     return this.result([], events);
@@ -524,6 +549,7 @@ class ReasonixAcpSessionState implements ReasonixAcpSession {
 
   private fail(message: string): ReasonixAcpHandleResult {
     this.completed = true;
+    this.failed = true;
     this.pending = undefined;
     return this.result([], [bridgeEvent('result', {
       subtype: 'error',

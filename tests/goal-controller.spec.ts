@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   GoalExecutionBlockedError,
   decideGoalExecution,
+  goalConsumptionFromUsage,
   settleGoalRun,
 } from '../src/goal/goalController.js';
 import { GoalService } from '../src/goal/goalService.js';
 import { GOAL_METADATA_KEY, type GoalSessionPort } from '../src/goal/goalStore.js';
 import type { Goal } from '../src/goal/types.js';
-import type { AgentRunResult } from '../src/types.js';
+import type { AgentRequestSummary, AgentRunResult } from '../src/types.js';
+import { aggregateRequestUsage } from '../src/runtime/modelRequestPolicy.js';
 
 class MemoryGoalPort implements GoalSessionPort {
   metadata: Record<string, unknown> = {};
@@ -51,6 +53,25 @@ describe('Goal runtime controller', () => {
     await service.create({ objective: 'ship' });
     await service.transition('paused');
     expect(decideGoalExecution(await service.read())).toMatchObject({ kind: 'stop', reason: 'paused' });
+  });
+
+  it('includes unsettled active-run tool usage in the budget gate', async () => {
+    const port = new MemoryGoalPort();
+    const service = new GoalService({ port });
+    await service.create({ objective: 'ship', budget: { maxToolIterations: 1 } });
+    expect(decideGoalExecution(await service.read(), {
+      additionalConsumption: { toolIterations: 1 },
+    })).toMatchObject({ kind: 'stop', reason: 'budget_exhausted' });
+  });
+
+  it('aggregates total_tokens across model requests before applying the Goal budget', () => {
+    const requests = [
+      { usage: { input_tokens: 100, output_tokens: 10, total_tokens: 100 } },
+      { usage: { input_tokens: 180, output_tokens: 10, total_tokens: 200 } },
+    ] as unknown as AgentRequestSummary[];
+    const usage = aggregateRequestUsage(requests);
+    expect(usage?.total_tokens).toBe(300);
+    expect(goalConsumptionFromUsage(usage, 0, 0).tokens).toBe(300);
   });
 
   it('accounts runtime usage without copying assistant text into progress evidence', async () => {

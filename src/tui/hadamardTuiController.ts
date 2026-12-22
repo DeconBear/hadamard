@@ -49,8 +49,7 @@ import {
   listProjectIssues,
   listScheduledAutomationTasks,
   resolveHadamardHome,
-  externalSkillPreferencesToRuntimeOptions,
-  readHadamardExternalSkillPreferences,
+
   patchManagedPluginSettings,
   readManagedPluginCatalog,
   listRouterProfiles,
@@ -177,6 +176,7 @@ import { runExtensionsCommandView } from '../ui/extensionsCommandView.js';
 import { runLspCommandView } from '../ui/lspCommandView.js';
 import { TuiUsageRoutingRuntime } from './tuiUsageRoutingRuntime.js';
 import { A, truncateToWidth, wrapToWidth } from './ansi.js';
+import { formatRunFeedbackCounts } from '../ui/runFeedback.js';
 import { InputEditor } from './editor.js';
 import { discoverHadamardPlugins } from './pluginCatalog.js';
 import { TuiScreen } from './screen.js';
@@ -346,20 +346,13 @@ export async function runHadamardTui(options: HadamardTuiOptions = {}): Promise<
     tools = [...byName.values()];
   };
   const createCleanSdk = async () => {
-    const [, externalSkillPreferences] = await Promise.all([
-      rebuildInteractiveTools(),
-      readHadamardExternalSkillPreferences({
-        hadamardHomeDir,
-        workDir,
-      }),
-    ]);
+    await rebuildInteractiveTools();
     return createAgentSdk({
       workDir,
       sessionDirectory: activeSessionDirectory,
       tools,
       managedPlugins: managedPluginSettings,
       permissionMode,
-      externalSkills: externalSkillPreferencesToRuntimeOptions(externalSkillPreferences),
       // Load user-managed stdio MCP servers from ~/.hadamard/mcp.json (gap #10).
       mcpServers: readMcpServerConfig().servers.map(s => (
         s.command
@@ -1321,7 +1314,11 @@ export async function runHadamardTui(options: HadamardTuiOptions = {}): Promise<
     const elapsed = Math.max(Math.round((Date.now() - runStartedAt) / 1000), 0);
     const frame = SPINNER_FRAMES[spinnerFrame % SPINNER_FRAMES.length];
     const note = statusNote ? ` · ${statusNote}` : '';
-    const queued = session.pendingInputCount > 0 ? ` · ${session.pendingInputCount} queued` : '';
+    const counts = formatRunFeedbackCounts({
+      queuedCount: session.pendingInputs.followUps.length,
+      steeringCount: session.pendingInputs.steering.length,
+    });
+    const queued = counts ? ` · ${counts}` : '';
     return [
       `${A.cyan}${frame}${A.reset} ${A.bold}Working…${A.reset}${A.dim} (${elapsed}s · ${runToolCount} tool${runToolCount === 1 ? '' : 's'}${note}${queued} · esc to interrupt)${A.reset}`,
       modeLine,
@@ -2553,7 +2550,7 @@ export async function runHadamardTui(options: HadamardTuiOptions = {}): Promise<
     if (!isManagedExternalCliRuntime(config.runtime)) {
       appendStatic([
         ...formatErrorLine(`External CLI control does not support runtime "${config.runtime}".`),
-        ...formatInfoLine('Supported external runtimes: Claude Code, CodeWhale, Pi, Codex, Reasonix, and Crush.'),
+        ...formatInfoLine('Supported external runtimes: Claude Code, CodeWhale, Pi, Codex, Reasonix, Crush, Cursor, DSH, and MCode.'),
         '',
       ]);
       return null;
@@ -2670,6 +2667,8 @@ export async function runHadamardTui(options: HadamardTuiOptions = {}): Promise<
         reasonix: 'Reasonix',
         crush: 'Crush',
         cursor: 'Cursor CLI',
+        dsh: 'DeepSeek Harness',
+        mcode: 'MiniMax Code',
       };
       const lines: string[] = [
         `${A.bold}${runtimeLabel[config.runtime]} native conversations${A.reset}`,
@@ -3379,6 +3378,8 @@ export async function runHadamardTui(options: HadamardTuiOptions = {}): Promise<
           codex: { provider: 'openai', label: 'codex' },
           crush: { provider: 'openai', label: 'crush' },
           cursor: { provider: 'anthropic', label: 'cursor' },
+          dsh: { provider: 'openai', label: 'dsh' },
+          mcode: { provider: 'openai', label: 'mcode' },
         };
         const curProvider = draft.provider;
         const curRuntime = draft.runtime;
@@ -4017,7 +4018,6 @@ export async function runHadamardTui(options: HadamardTuiOptions = {}): Promise<
           items: [
             { id: 'design', label: 'DESIGN', description: '.hadamard/design/design.md or design.html' },
             { id: 'plan', label: 'PLAN', description: 'Current plan document' },
-            { id: 'memory', label: 'MEMORY', description: 'Durable project memory entrypoint' },
             { id: 'rules', label: 'RULES', description: 'Directory-scoped AGENTS.md catalog' },
           ],
         });
@@ -4044,8 +4044,6 @@ export async function runHadamardTui(options: HadamardTuiOptions = {}): Promise<
           }
         } else if (selected === 'plan') {
           targetPath = planFilePath(sdk.config.workDir);
-        } else if (selected === 'memory') {
-          targetPath = (await sdk.memory.paths({ projectPath: sdk.config.workDir })).autoMemoryEntrypoint;
         } else {
           const registry = await readWorkspaceRegistry(hadamardHomeDir);
           const project = findWorkspaceProject(registry, sdk.config.workDir);
@@ -4069,24 +4067,13 @@ export async function runHadamardTui(options: HadamardTuiOptions = {}): Promise<
         runMemoryCommand: async input => {
           const { HadamardMemoryCommandService } = await import('../memory/memoryCommandService.js');
           return new HadamardMemoryCommandService({
-            memory: sdk.memory,
-            proposals: sdk.memoryProposals,
             compactConfig: sdk.config.compact,
             getState: () => session.compactState(),
           }).execute(input);
         },
         compact: summaryInstructions => session.compact({ summaryInstructions }),
         compactPromptMode: () => sdk.config.compact?.compactPromptMode ?? 'hybrid',
-        dreamState: () => session.dreamState(),
-        dream: () => session.dream({ force: true }),
-        selectDreamAction: () => selectItem({
-          title: 'Dream memory consolidation',
-          searchable: false,
-          items: [
-            { id: 'status', label: 'Show dream state' },
-            { id: 'run', label: 'Run consolidation now' },
-          ],
-        }),
+
         appendStatic,
       });
       if (memoryCommandHandled) return;

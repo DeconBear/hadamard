@@ -160,7 +160,7 @@ After the first version works, expand in this order:
 1. more local tools
 2. more clean skills
 3. session recovery with `sdk.sessions.list()` and `sdk.resumeSession(...)`
-4. memory and `session.extractMemory()`
+4. compaction with `session.compact(...)`
 5. swarm teammates
 6. workspace isolation
 

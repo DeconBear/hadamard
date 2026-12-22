@@ -5,7 +5,7 @@ import { appendProjectSettingsToPrompt } from '../config/projectSettings.js';
 
 export function buildTuiSystemPrompt(
   workDir: string,
-  projectSettings: Pick<ProjectSettings, 'context' | 'customPrompt' | 'projectRules'>,
+  projectSettings: Pick<ProjectSettings, 'context' | 'customPrompt'>,
   _hadamardHomeDir?: string,
   _projectWorkPaths?: string[],
 ): string {

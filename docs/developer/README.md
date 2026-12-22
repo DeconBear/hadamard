@@ -25,7 +25,7 @@ commands and contribution rules.
 | 09 | [Context Injection](09-context-injection.md) | System prompt, notifications, prefix-stable compaction | `src/runtime/agentClient.ts`, `src/runtime/hadamardCompact.ts` |
 | 10 | [Permissions](10-permissions.md) | Tool permission decision pipeline | `src/runtime/hadamardPermissions.ts` |
 | 11 | [Hooks System](11-hooks-system.md) | Lifecycle hooks (session/run/stop) | `src/hooks/hadamardHooks.ts` |
-| 12 | [Memory & Dream](12-memory-and-dream.md) | Memory consolidation, dream process | `src/memory/*` |
+| 12 | [Compact](12-compact.md) | Session compaction, settings, and recovery state | `src/memory/*`, `src/runtime/hadamardCompact.ts` |
 | 13 | [Workflow Engine](13-workflow-engine.md) | DAG workflow, topological sort | `src/workflow/*` |
 | 14 | [Swarm System](14-swarm-system.md) | Multi-agent swarm, mailbox pattern | `src/swarm/*` |
 | 15 | [Workspace & Worktrees](15-workspace-and-worktrees.md) | Git worktree management, temp directories | `src/workspace/*` |

@@ -399,7 +399,7 @@ export function getDefaultProviderId(): RuntimeProviderId {
     const bridge = (raw as { bridge?: unknown }).bridge;
     if (bridge && typeof bridge === 'object') {
       const dp = (bridge as { defaultProvider?: unknown }).defaultProvider;
-      if (dp === 'claude' || dp === 'pi' || dp === 'codex' || dp === 'codewhale' || dp === 'reasonix' || dp === 'crush' || dp === 'cursor') return dp;
+      if (dp === 'claude' || dp === 'pi' || dp === 'codex' || dp === 'codewhale' || dp === 'reasonix' || dp === 'crush' || dp === 'cursor' || dp === 'dsh' || dp === 'mcode') return dp;
     }
   }
   return 'claude';
@@ -414,6 +414,8 @@ export function resolveProvider(id?: RuntimeProviderId): RuntimeProvider {
   if (resolved === 'reasonix') return reasonixProvider;
   if (resolved === 'crush') return crushProvider;
   if (resolved === 'cursor') return cursorProvider;
+  if (resolved === 'dsh') return dshProvider;
+  if (resolved === 'mcode') return mcodeProvider;
   throw new HadamardBridgeProcessError(`Unknown bridge provider: ${String(resolved)}`);
 }
 
@@ -436,6 +438,8 @@ export async function detectBridgeProviders(
     reasonixProvider,
     crushProvider,
     cursorProvider,
+    dshProvider,
+    mcodeProvider,
   ];
   return Promise.all(providers.map(async provider => {
     let path: string | undefined;
@@ -1286,7 +1290,7 @@ function validateReasonixValue(value: string, label: string): string {
   return normalized;
 }
 
-class ReasonixAcpNormalizer implements BridgeEventNormalizer {
+export class ReasonixAcpNormalizer implements BridgeEventNormalizer {
   readonly interactive = true as const;
   readonly abortGraceMs = 300;
   private readonly session;
@@ -1324,6 +1328,41 @@ class ReasonixAcpNormalizer implements BridgeEventNormalizer {
       if (handled.done) control.endInput();
     }
     return handled.events;
+  }
+}
+
+class GenericAcpProvider extends BaseRuntimeProvider {
+  constructor(
+    readonly id: 'dsh' | 'mcode',
+    readonly displayName: string,
+  ) {
+    super();
+    this.pathBinary = id;
+  }
+
+  readonly pathBinary: string;
+
+  buildArgs(_prompt: string, options: HadamardBridgeRunOptions): string[] {
+    if (options.resume === true || options.continueMostRecent) {
+      throw new HadamardBridgeProcessError(`${this.id} ACP requires an exact native session id to resume.`);
+    }
+    return this.id === 'dsh' ? ['--profile', 'acp'] : ['acp'];
+  }
+
+  buildChildEnv(
+    baseEnv: Record<string, string>,
+    settingsEnv: Record<string, string>,
+    overrides?: Record<string, string>,
+  ): Record<string, string> {
+    return { ...baseEnv, ...settingsEnv, ...(overrides ?? {}) };
+  }
+
+  createNormalizer(prompt = '', options: HadamardBridgeRunOptions = {}): BridgeEventNormalizer {
+    return new ReasonixAcpNormalizer(prompt, options);
+  }
+
+  suggestedModels(): string[] {
+    return this.id === 'dsh' ? ['deepseek-flash'] : [];
   }
 }
 
@@ -1632,6 +1671,8 @@ export const codewhaleProvider: RuntimeProvider = new CodewhaleProvider();
 export const reasonixProvider: RuntimeProvider = new ReasonixProvider();
 export const crushProvider: RuntimeProvider = new CrushProvider();
 export const cursorProvider: RuntimeProvider = new CursorProvider();
+export const dshProvider: RuntimeProvider = new GenericAcpProvider('dsh', 'DeepSeek Harness (dsh --profile acp)');
+export const mcodeProvider: RuntimeProvider = new GenericAcpProvider('mcode', 'MiniMax Code (mcode acp)');
 
 export const BRIDGE_PROVIDERS: Record<RuntimeProviderId, RuntimeProvider> = {
   claude: claudeProvider,
@@ -1641,6 +1682,8 @@ export const BRIDGE_PROVIDERS: Record<RuntimeProviderId, RuntimeProvider> = {
   reasonix: reasonixProvider,
   crush: crushProvider,
   cursor: cursorProvider,
+  dsh: dshProvider,
+  mcode: mcodeProvider,
 };
 
 /**
@@ -1661,4 +1704,6 @@ export const BRIDGE_PROVIDER_CREDENTIALS: Record<RuntimeProviderId, string[]> = 
   codewhale: [],
   crush: [],
   cursor: ['CURSOR_API_KEY'],
+  dsh: ['DEEPSEEK_API_KEY'],
+  mcode: [],
 };

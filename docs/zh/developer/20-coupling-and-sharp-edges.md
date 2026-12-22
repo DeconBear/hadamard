@@ -47,13 +47,10 @@
 ### 7. `close()` 错误聚合
 清理步骤独立运行，错误收集为 `AggregateError`。
 
-### 8. 不稳定测试
-`tests/hadamard-dream.spec.ts` 有不稳定测试（ENOENT on project-memory.md）。
-
-### 9. 管道错误静默丢弃项
+### 8. 管道错误静默丢弃项
 Pipeline 阶段错误将该项丢弃为 null——需在结果中收集和报告错误。
 
-### 10. 无瞬态错误重试
+### 9. 无瞬态错误重试
 ReAct 循环不重试瞬态 provider 错误。
 
 ## 架构决策记录（ADR）

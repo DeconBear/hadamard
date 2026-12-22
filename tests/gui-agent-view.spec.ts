@@ -230,7 +230,7 @@ describe('GUI Project Agent execution view', () => {
     expect(js).toContain("title: 'Reference conversation'");
     expect(js).toContain("title: 'Search task history'");
     expect(js).toContain("api('/api/session-center/reference'");
-    expect(js).toContain('payload.activeSkillIds');
+    expect(js).toContain('state.snapshot?.skills');
     expect(js).toContain('invoke the registered Skill tool');
     expect(js).toContain('<hadamard-context type="');
     expect(js).toContain("event.key === 'ArrowLeft'");
@@ -249,7 +249,7 @@ describe('GUI Project Agent execution view', () => {
     expect(js).toContain('return loadState()');
   });
 
-  it('provides a two-section Customize workspace for plugin and skill management', () => {
+  it('provides a Customize workspace for plugin management', () => {
     const html = createHadamardGuiHtml();
     const js = createHadamardGuiClientScript();
     const css = createHadamardGuiStyles();
@@ -257,7 +257,7 @@ describe('GUI Project Agent execution view', () => {
 
     expect(html).toContain('<h1>Customize</h1>');
     expect(html).toContain('id="pluginsViewPluginsBtn"');
-    expect(html).toContain('id="pluginsViewSkillsBtn"');
+    expect(html).not.toContain('id="pluginsViewSkillsBtn"');
     expect(html).not.toContain('id="pluginsViewToolsBtn"');
     expect(html).not.toContain('id="pluginsViewMcpBtn"');
     expect(js).toContain("let url = '/api/customize/plugins'");
@@ -272,23 +272,6 @@ describe('GUI Project Agent execution view', () => {
     expect(js).toContain('E2B isolated desktop');
     expect(js).toContain('Run gh auth login in a terminal to configure credentials');
     expect(js).toContain('Persistent profile directory');
-    expect(js).toContain("api('/api/customize/skills'");
-    expect(js).toContain("action: 'source'");
-    expect(js).toContain("action: 'skill'");
-    expect(js).toContain("action: 'prefer'");
-    expect(js).toContain("clear: true");
-    expect(js).toContain('Trust & enable');
-    expect(js).toContain('Revoke trust');
-    expect(js).toContain('discovery or load warning');
-    expect(js).toContain('skill.origins || []');
-    expect(js).toContain('Clear choice');
-    expect(js).toContain('Collapsed by name. Expand a row for details');
-    expect(js).toContain('skillCatalogExpanded');
-    expect(js).toContain('collectSkillLocations');
-    expect(css).toContain('.skill-source-grid');
-    expect(css).toContain('.skill-catalog-row.is-active');
-    expect(css).toContain('.skill-catalog-row.is-disabled');
-    expect(css).toContain('.skill-catalog-row.is-open');
     expect(css).toContain('.region-body { flex: 1; min-height: 0; overflow: auto');
     expect(css).toContain('.plugin-market-grid');
     expect(css).toContain('.plugin-detail');

@@ -41,7 +41,6 @@ const UI_LOCATION_BY_COMMAND: Record<string, string[]> = {
   worktree: ['Projects > project > Git', 'Chat command palette'],
   diff: ['Projects > project > Git'],
   review: ['Projects > project > Git'],
-  dream: ['Settings > Memory'],
   memory: ['Settings > Memory'],
   compact: ['Chat composer'],
   tools: ['Chat command palette > Tools'],

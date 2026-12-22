@@ -214,7 +214,7 @@ export function aggregateRequestUsage(
   if (usages.length === 0) return undefined;
 
   const aggregate: Usage = { ...usages.at(-1) };
-  for (const field of ['input_tokens', 'output_tokens'] as const) {
+  for (const field of ['input_tokens', 'output_tokens', 'total_tokens'] as const) {
     const values = usages
       .map(usage => usage[field])
       .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));

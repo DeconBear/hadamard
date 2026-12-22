@@ -102,6 +102,11 @@ executeConversation(options)
 | 3 consecutive same-tool failures | Abort loop (prevents infinite retry) |
 | `max_tokens` exhaustion | Retry up to 3 times with extended `maxTokens` (exponential backoff) |
 | `maxToolIterations` reached | Stop loop (only if explicitly configured — default Infinity) |
+| `requestBudget.maxToolUsesPerTool`, `.maxBudgetUsd`, or `.maxDurationMs` exhausted | Throw `ModelRequestBudgetExceededError` before dispatching more work |
+
+`requestBudget` is a per-run option. Its fields are independently optional and
+uncapped by default; SDK callers and benchmark runs without a declared turn
+budget therefore keep the existing unlimited `maxToolIterations` behavior.
 
 ### Streaming vs Non-Streaming
 

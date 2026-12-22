@@ -218,28 +218,11 @@ export async function resolveRuntimeConfig(
   const globalAutoCompact = typeof loadedConfig?.raw?.autoCompactEnabled === 'boolean'
     ? loadedConfig.raw.autoCompactEnabled
     : DEFAULT_PROJECT_MEMORY_SETTINGS.compact.enabled;
-  const globalAutoMemory = typeof loadedConfig?.raw?.autoMemoryEnabled === 'boolean'
-    ? loadedConfig.raw.autoMemoryEnabled
-    : DEFAULT_PROJECT_MEMORY_SETTINGS.durableMemory.use;
-  const {
-    dreamExecutionProfile: projectDreamExecutionProfile,
-    ...projectDurableMemoryPatch
-  } = projectMemoryPatch?.durableMemory ?? {};
   const projectMemory = {
     compact: {
       ...DEFAULT_PROJECT_MEMORY_SETTINGS.compact,
       enabled: globalAutoCompact,
       ...(projectMemoryPatch?.compact ?? {}),
-    },
-    durableMemory: {
-      ...DEFAULT_PROJECT_MEMORY_SETTINGS.durableMemory,
-      use: globalAutoMemory,
-      ...projectDurableMemoryPatch,
-      ...(projectDreamExecutionProfile
-        ? { dreamExecutionProfile: projectDreamExecutionProfile }
-        : {}),
-      // Legacy global autoDreamEnabled is intentionally not inherited.
-      autoDream: projectMemoryPatch?.durableMemory?.autoDream === true,
     },
   };
   const compactOverrides = {

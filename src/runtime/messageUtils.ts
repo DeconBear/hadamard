@@ -1,5 +1,5 @@
 import type { Message, MessageParam, ToolResultBlockParam } from '../provider/types.js';
-import type { HadamardInvokedSkillRecord, HadamardSurfacedMemory } from '../types.js';
+import type { HadamardInvokedSkillRecord } from '../types.js';
 
 import { deepClone, isRecord } from './helpers.js';
 
@@ -15,14 +15,6 @@ export function buildUserMessage(input: string | MessageParam['content']): Messa
     role: 'user',
     content: normalizeUserContent(input),
   };
-}
-
-export function buildRelevantMemoryMessages(memories: readonly HadamardSurfacedMemory[]): MessageParam[] {
-  return memories.map(memory =>
-    buildUserMessage(
-      `<system-reminder>\n${memory.header}\n\n${memory.content}\n</system-reminder>`,
-    ),
-  );
 }
 
 export function buildInvokedSkillMessages(
