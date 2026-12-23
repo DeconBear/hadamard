@@ -254,6 +254,7 @@ export function linePoints(block: Pick<HcBlock, 'points'> & Partial<Pick<HcBlock
 export function shapeSvgMarkup(block: ShapeGeometryBlock): string {
   const shape = isHcShape(block.shape) ? block.shape : 'rect';
   const style = block.style || {};
+  if (shape === 'frame' && style.frameChrome === 'hidden') return '';
   const paint = shapePaint(shape, block);
   const common = paint.common;
   let geometry = '';
@@ -402,6 +403,7 @@ function escapeText(value: string): string {
 /** Text overlay used by PowerPoint-style shape labels in editor, exports and Present. */
 export function shapeTextMarkup(block: Pick<HcBlock, 'text' | 'style'>): string {
   const style = block.style || {};
+  if (style.frameChrome === 'hidden') return '';
   const align = style.align === 'left' ? 'flex-start' : style.align === 'right' ? 'flex-end' : 'center';
   const textAlign = style.align || 'center';
   const font = style.fontFamily ? String(style.fontFamily) : 'Inter, ui-sans-serif, system-ui, sans-serif';

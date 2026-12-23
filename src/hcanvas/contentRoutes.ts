@@ -4,6 +4,8 @@ import { contentTargetLink, parseContentLink } from './contentLinks.js';
 import { createHcanvasContentService, type HcanvasContentService } from './contentService.js';
 import type { HcFileService } from './fileWorkspace.js';
 import { HcLibraryStore } from './libraryStore.js';
+import { hcanvasConfigDir } from './dataRoot.js';
+import { HcSvgPresetStore } from './svgPresetsStore.js';
 import { HcValidationError, type HcStore } from './store.js';
 
 interface ContentRouteDeps {
@@ -17,6 +19,13 @@ interface ContentRouteDeps {
 export async function createContentRoutes(deps: ContentRouteDeps): Promise<(pathname: string, req: IncomingMessage, url: URL, res: ServerResponse) => Promise<boolean>> {
   const library = new HcLibraryStore(deps.store.root);
   await library.init();
+  const projectPresets = new HcSvgPresetStore(deps.store.root);
+  const userPresets = new HcSvgPresetStore(hcanvasConfigDir());
+  const presetStoreFor = (scope: unknown): HcSvgPresetStore => {
+    if (scope === 'project') return projectPresets;
+    if (scope === 'user') return userPresets;
+    throw new HcValidationError('Preset scope must be project or user.');
+  };
   const content = deps.content || await createHcanvasContentService(deps);
   return async (pathname, req, url, res) => {
     if (pathname === '/api/content/search' && req.method === 'GET') {
@@ -64,6 +73,24 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
     const actionMatch = pathname.match(/^\/api\/library\/agent-actions\/(action_[A-Za-z0-9_-]+)$/);
     if (actionMatch && req.method === 'DELETE') {
       await library.deleteAgentAction(actionMatch[1]!);
+      deps.json(res, 200, { ok: true });
+      return true;
+    }
+    if (pathname === '/api/svg-presets' && req.method === 'GET') {
+      deps.json(res, 200, { ok: true, project: await projectPresets.list(), user: await userPresets.list() });
+      return true;
+    }
+    if (pathname === '/api/svg-presets' && req.method === 'POST') {
+      const body = await deps.readBody(req);
+      const store = presetStoreFor(body.scope);
+      const preset = await store.save({ id: body.id, name: body.name, description: body.description, width: body.width, height: body.height, svg: body.svg });
+      deps.json(res, 201, { ok: true, preset });
+      return true;
+    }
+    const presetMatch = pathname.match(/^\/api\/svg-presets\/(project|user)\/(svgpreset_[A-Za-z0-9_-]+)$/);
+    if (presetMatch && req.method === 'DELETE') {
+      const store = presetStoreFor(presetMatch[1]);
+      await store.delete(presetMatch[2]!);
       deps.json(res, 200, { ok: true });
       return true;
     }

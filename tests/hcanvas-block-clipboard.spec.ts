@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cloneBlocksForPlacement, parseBlocksFromClipboard, serializeBlocksForClipboard } from '../src/hcanvas/blockClipboard.js';
+import { cloneBlocksForPlacement, expandSelectionWithFrameDescendants, parseBlocksFromClipboard, serializeBlocksForClipboard } from '../src/hcanvas/blockClipboard.js';
 import type { HcBlock } from '../src/hcanvas/types.js';
 
 function block(id: string, extra: Partial<HcBlock> = {}): HcBlock {
@@ -33,6 +33,21 @@ describe('hcanvas block clipboard', () => {
     expect(copies[2]).toMatchObject({ startBinding: 'block_3', endBinding: null });
     expect(source[1]!.frameId).toBe('frame');
     expect(source[0]!.x).toBe(10);
+  });
+
+  it('expands a frame selection recursively for nested containers', () => {
+    const page = [
+      block('outer', { shape: 'frame' }),
+      block('inner', { shape: 'frame', frameId: 'outer' }),
+      block('leaf', { frameId: 'inner' }),
+      block('other'),
+    ];
+    const expanded = expandSelectionWithFrameDescendants(page, [page[0]!]);
+    expect(expanded.map(item => item.id)).toEqual(['outer', 'inner', 'leaf']);
+    expect(expandSelectionWithFrameDescendants(page, [page[3]!]).map(item => item.id)).toEqual(['other']);
+    let sequence = 0;
+    const copies = cloneBlocksForPlacement(expanded, { offsetX: 24, offsetY: 24, nextZ: 5, createId: prefix => prefix + '_' + ++sequence });
+    expect(copies.map(item => item.frameId ?? null)).toEqual([null, 'block_1', 'block_2']);
   });
 
   it('detaches copied children when their frame is not included', () => {

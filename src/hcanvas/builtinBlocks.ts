@@ -55,7 +55,7 @@ function codeBody(block: HcBlock, mode: HcBlockRenderMode): string {
 }
 
 function shapeBody(block: HcBlock, mode: HcBlockRenderMode): string {
-  const frameLabel = mode === 'export' && block.shape === 'frame'
+  const frameLabel = mode === 'export' && block.shape === 'frame' && block.style?.frameChrome !== 'hidden'
     ? '<span style="position:absolute;left:10px;top:7px;font:600 11px Inter,sans-serif;color:#525d66;pointer-events:none">' + escapeHtml(block.name || 'Frame') + '</span>'
     : '';
   return '<div style="position:relative;width:100%;height:100%">' + shapeSvgMarkup(block) + frameLabel + (block.shape === 'frame' ? '' : shapeTextMarkup(block)) + '</div>';

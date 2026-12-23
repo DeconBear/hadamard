@@ -27,35 +27,63 @@ export function pluginFallbackMarkup(block: HcBlock): string {
     '<span>Unknown block type <strong>' + escapeHtml(block.type) + '</strong><br>Install the matching plugin to render it.</span></div>';
 }
 
+function hexInputValue(value: unknown): string | null {
+  const raw = String(value ?? '').trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
+  if (/^#[0-9a-fA-F]{3}$/.test(raw)) return '#' + raw[1] + raw[1] + raw[2] + raw[2] + raw[3] + raw[3];
+  return null;
+}
 function fieldMarkup(field: HcPluginField, value: unknown): string {
   const id = 'pluginField_' + field.key.replace(/[^a-zA-Z0-9_]/g, '_');
   if (field.kind === 'textarea') {
-    return '<div class="field"><span>' + escapeHtml(field.label) + '</span><textarea id="' + id + '" data-plugin-field="' + escapeHtml(field.key) + '" rows="3">' + escapeHtml(value) + '</textarea></div>';
+    return '<div class="field"><span>' + escapeHtml(field.label) + '</span><textarea id="' + id + '" data-plugin-field="' + escapeHtml(field.key) + '" rows="' + (field.rows || 3) + '">' + escapeHtml(value ?? '') + '</textarea></div>';
   }
   if (field.kind === 'select') {
     const options = (field.options || []).map(option => '<option value="' + escapeHtml(option.value) + '"' + (String(value ?? '') === option.value ? ' selected' : '') + '>' + escapeHtml(option.label) + '</option>').join('');
     return '<div class="field"><span>' + escapeHtml(field.label) + '</span><select id="' + id + '" data-plugin-field="' + escapeHtml(field.key) + '">' + options + '</select></div>';
   }
-  const type = field.kind === 'color' ? 'color' : field.kind === 'number' ? 'number' : 'text';
-  return '<div class="field"><span>' + escapeHtml(field.label) + '</span><input id="' + id + '" data-plugin-field="' + escapeHtml(field.key) + '" type="' + type + '" value="' + escapeHtml(value) + '"></div>';
+  const colorValue = field.kind === 'color' ? hexInputValue(value) : null;
+  const type = field.kind === 'color' ? (colorValue ? 'color' : 'text') : field.kind === 'number' ? 'number' : 'text';
+  const limits = (field.kind === 'number' ? (field.min !== undefined ? ' min="' + field.min + '"' : '') + (field.max !== undefined ? ' max="' + field.max + '"' : '') + (field.step !== undefined ? ' step="' + field.step + '"' : '') : '') + (field.placeholder ? ' placeholder="' + escapeHtml(field.placeholder) + '"' : '');
+  return '<div class="field"><span>' + escapeHtml(field.label) + '</span><input id="' + id + '" data-plugin-field="' + escapeHtml(field.key) + '" type="' + type + '" value="' + escapeHtml(colorValue ?? value ?? '') + '"' + limits + '></div>';
+}
+function resolveFields(plugin: NonNullable<ReturnType<typeof blockPlugin>>, block: HcBlock): HcPluginField[] {
+  if (plugin.fieldsForBlock) {
+    try { return plugin.fieldsForBlock(block); } catch { /* fall back to static fields */ }
+  }
+  return plugin.fields || [];
+}
+function fieldsMarkup(fields: HcPluginField[], data: Record<string, unknown>): string {
+  let html = '';
+  let section = '';
+  for (const field of fields) {
+    if (field.section && field.section !== section) {
+      section = field.section;
+      html += '<div class="inspector-subtitle">' + escapeHtml(section) + '</div>';
+    }
+    html += fieldMarkup(field, field.value !== undefined ? field.value : data[field.key]);
+  }
+  return html;
 }
 
 export function pluginInspectorMarkup(block: HcBlock): string {
   const plugin = blockPlugin(block.type);
-  if (!plugin || (!plugin.fields?.length && !plugin.actions?.length)) return '';
+  if (!plugin) return '';
+  const fields = resolveFields(plugin, block);
+  if (!fields.length && !plugin.actions?.length) return '';
   const data = block.data || {};
   const actions = plugin.actions?.length
     ? '<div class="plugin-actions">' + plugin.actions.map(action => '<button type="button" class="btn tiny" data-plugin-action="' + escapeHtml(action.id) + '" title="' + escapeHtml(action.hint || action.label) + '">' + escapeHtml(action.label) + '</button>').join('') + '</div>'
     : '';
   return '<section class="inspector-section"><div class="inspector-title">Plugin · ' + escapeHtml(plugin.label) + '</div>' +
-    (plugin.fields || []).map(field => fieldMarkup(field, data[field.key])).join('') +
+    fieldsMarkup(fields, data) +
     actions +
     '<p class="inspector-note">' + escapeHtml(plugin.hint || 'Plugin-defined block.') + '</p></section>';
 }
 
 export function bindPluginInspector(root: HTMLElement, block: HcBlock, onUpdate: (data: Record<string, unknown>) => void, onAction?: (action: import('../pluginManifest.js').HcPluginAction) => void): void {
   const plugin = blockPlugin(block.type);
-  const fields = plugin?.fields || [];
+  const fields = plugin ? resolveFields(plugin, block) : [];
   root.querySelectorAll<HTMLButtonElement>('[data-plugin-action]').forEach(button => button.addEventListener('click', () => {
     const action = plugin?.actions?.find(item => item.id === button.dataset.pluginAction);
     if (action && onAction) onAction(action);
@@ -65,8 +93,9 @@ export function bindPluginInspector(root: HTMLElement, block: HcBlock, onUpdate:
       const key = control.dataset.pluginField;
       if (!key) return;
       const field = fields.find(item => item.key === key);
-      const value = field?.kind === 'number' ? Number(control.value) : control.value;
-      onUpdate({ ...(block.data || {}), [key]: value });
+      const value = field?.kind === 'number' ? (control.value.trim() === '' ? '' : Number(control.value)) : control.value;
+      const nextData = plugin?.applyField ? plugin.applyField(block, key, value) : { ...(block.data || {}), [key]: value };
+      if (nextData) onUpdate(nextData);
     });
   });
 }

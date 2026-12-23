@@ -77,6 +77,7 @@ import type { HcBlockPlugin } from '../blockPlugins.js';
 import { createShapePicker, type ShapePicker } from './shapePicker.js';
 import { createHtmlInsertFlyout } from './htmlInsertFlyout.js';
 import { bindComponentPicker, bindPluginInspector, bindPluginPicker, componentPickerMarkup, getPluginCatalog, loadExternalPlugins, pluginInspectorMarkup, pluginPickerMarkup } from './pluginBlocks.js';
+import { bindSvgPresetGallery, bindSvgPresetSave, ensureSvgPresetsLoaded, svgPresetGalleryMarkup, svgPresetSaveMarkup } from './svgPresetUi.js';
 import { runPluginAction } from './pluginActions.js';
 import { installPluginIframeBridge } from './pluginIframeBridge.js';
 import { renderCanvasBlockContent } from './blockRenderers.js';
@@ -93,7 +94,7 @@ import { createSliceTool, type SliceTool } from './sliceTool.js';
 import { snapMove } from './smartGuides.js';
 import { bindResizeHandle as bindBlockResizeHandle, type ResizeDirection } from './resizeHandle.js';
 import { addLineEndpointHandles } from './lineEndpoints.js';
-import { cloneBlocksForPlacement, parseBlocksFromClipboard, serializeBlocksForClipboard } from '../blockClipboard.js';
+import { cloneBlocksForPlacement, expandSelectionWithFrameDescendants, parseBlocksFromClipboard, serializeBlocksForClipboard } from '../blockClipboard.js';
 import { constrainLinePoint, shapeDragBounds, type HcDragBounds } from '../drawing.js';
 import { applyOpLocally, invertOps as invertDocumentOps } from './documentHistory.js';
 import { SHORTCUTS_MODAL_HTML } from './shortcuts.js';
@@ -1413,7 +1414,7 @@ function editActiveBlock(): void {
 }
 async function copySelectedBlocks(cut = false): Promise<void> {
   const page = activePage();
-  const blocks = selectedBlocks();
+  const blocks = expandSelectionWithFrameDescendants(page?.blocks || [], selectedBlocks());
   if (!page || !blocks.length || page.mode === 'html') return;
   clipboardBlocks = cloneJson(blocks);
   clipboardPasteCount = 0;
@@ -1449,6 +1450,31 @@ async function pasteBlock(clipboardText?: string): Promise<void> {
   const result = await applyOps(copies.map(copy => ({ op: 'add_block', pageId: page.id, block: copy } as HcOp)), { refreshArtboard: true });
   if (result) setBlockSelection(copies.map(copy => copy.id), copies[copies.length - 1]?.id ?? null);
 }
+async function wrapSelectedInContainer(): Promise<void> {
+  const page = activePage();
+  const blocks = selectedBlocks();
+  if (!page || !blocks.length) { toast('Select at least one block to wrap in a container.', 'info'); return; }
+  const pad = 16;
+  const minX = Math.min(...blocks.map(block => block.x)) - pad;
+  const minY = Math.min(...blocks.map(block => block.y)) - pad;
+  const maxX = Math.max(...blocks.map(block => block.x + block.w)) + pad;
+  const maxY = Math.max(...blocks.map(block => block.y + block.h)) + pad;
+  const frame: HcBlock = {
+    id: genId('block'), type: 'shape', shape: 'frame', name: 'Container',
+    x: minX, y: minY, w: Math.max(40, maxX - minX), h: Math.max(40, maxY - minY),
+    z: Math.min(...blocks.map(block => block.z || 0)) - 1,
+    style: { fill: 'transparent', frameChrome: 'hidden' },
+  };
+  const ops: HcOp[] = [
+    { op: 'add_block', pageId: page.id, block: frame } as HcOp,
+    ...blocks.map(block => ({ op: 'update_block', pageId: page.id, blockId: block.id, patch: { frameId: frame.id } } as HcOp)),
+  ];
+  const result = await applyOps(ops, { refreshArtboard: true });
+  if (result) {
+    setBlockSelection([frame.id], frame.id);
+    toast('Wrapped ' + blocks.length + ' block' + (blocks.length === 1 ? '' : 's') + ' in a transparent container', 'success');
+  }
+}
 async function groupSelectedBlocks(): Promise<void> {
   const page = activePage();
   const blocks = selectedBlocks();
@@ -1475,7 +1501,7 @@ async function deleteSelectedBlocks(): Promise<void> {
 }
 async function duplicateActiveBlock(): Promise<void> {
   const page = activePage();
-  const blocks = selectedBlocks();
+  const blocks = expandSelectionWithFrameDescendants(page.blocks || [], selectedBlocks());
   if (!page || !blocks.length) return;
   const copies = cloneBlocksForPlacement(blocks, {
     offsetX: 24,
@@ -2495,12 +2521,9 @@ function cycleBlockSelectionAt(clientX: number, clientY: number, currentId: stri
 function beginBlockDrag(event: PointerEvent, block: HcBlock, handle: HTMLElement, wrap: HTMLDivElement): void {
   const page = activePage();
   if (!page) return;
-  const dragBlocks = selectedBlocks();
-  if (block.shape === 'frame') {
-    for (const child of page.blocks || []) {
-      if (child.frameId === block.id && !dragBlocks.some(item => item.id === child.id)) dragBlocks.push(child);
-    }
-  }
+  const dragBlocks = block.shape === 'frame'
+    ? expandSelectionWithFrameDescendants(page.blocks || [], selectedBlocks())
+    : selectedBlocks();
   const starts = new Map(dragBlocks.map(item => [item.id, { x: item.x, y: item.y, w: item.w, h: item.h }]));
   const historyBase = cloneJson(state.doc);
   const start = { x: event.clientX, y: event.clientY, moved: false }; const duplicateOnDrag = event.ctrlKey || event.metaKey;
@@ -2535,7 +2558,15 @@ function beginBlockDrag(event: PointerEvent, block: HcBlock, handle: HTMLElement
     const origins = dragBlocks.map(item => { const origin = starts.get(item.id)!; return { id: item.id, x: origin.x, y: origin.y, w: item.w, h: item.h }; });
     const snap = snapMove(page, origins, lockY ? 0 : rawX, lockX ? 0 : rawY, state.zoom, state.snap);
     showGuides(snap.guides);
-    for (const item of dragBlocks) {
+    if (dragBlocks.length > 1) {
+      const solid = dragBlocks.filter(item => !(item.shape === 'frame' && item.style?.frameChrome === 'hidden')).map(item => starts.get(item.id)!);
+      const box = solid.length ? solid : origins;
+      const minX = Math.min(...box.map(item => item.x)), minY = Math.min(...box.map(item => item.y));
+      const maxX = Math.max(...box.map(item => item.x + item.w)), maxY = Math.max(...box.map(item => item.y + item.h));
+      const dx = page.mode === 'infinite' ? snap.dx : Math.max(-minX, Math.min(page.width - maxX, snap.dx));
+      const dy = page.mode === 'infinite' ? snap.dy : Math.max(-minY, Math.min(page.height - maxY, snap.dy));
+      for (const item of dragBlocks) { const origin = starts.get(item.id)!; item.x = origin.x + dx; item.y = origin.y + dy; }
+    } else for (const item of dragBlocks) {
       const origin = starts.get(item.id)!;
       const next = clampBlockPosition(page, item, lockY ? origin.x : origin.x + snap.dx, lockX ? origin.y : origin.y + snap.dy);
       item.x = next.x; item.y = next.y;
@@ -2552,7 +2583,7 @@ function beginBlockDrag(event: PointerEvent, block: HcBlock, handle: HTMLElement
     if (start.moved) {
       const movedIds = new Set(dragBlocks.map(item => item.id));
       const hasBoundArrows = (page.blocks || []).some(item => item.type === 'arrow' && ((item.startBinding && movedIds.has(item.startBinding)) || (item.endBinding && movedIds.has(item.endBinding))));
-      const copies = duplicateOnDrag ? dragBlocks.map(item => { const origin = starts.get(item.id)!; return { ...cloneJson(item), id: genId('block'), x: origin.x, y: origin.y, z: Math.max(0, ...(page.blocks || []).map(block => block.z)) + 1, name: (item.name || 'Block') + ' copy' } as HcBlock; }) : [];
+      const copies = duplicateOnDrag ? cloneBlocksForPlacement(dragBlocks, { offsetX: 0, offsetY: 0, nextZ: Math.max(0, ...(page.blocks || []).map(block => block.z)) + 1, createId: genId }).map((copy, index) => { const source = dragBlocks[index]!; const origin = starts.get(source.id)!; return { ...copy, x: origin.x, y: origin.y, name: source.shape === 'frame' ? (source.name || 'Frame') + ' copy' : copy.name }; }) : [];
       const ops: HcOp[] = [...dragBlocks.map(item => ({ op: 'update_block' as const, pageId: page.id, blockId: item.id, patch: { x: item.x, y: item.y } })), ...copies.map(block => ({ op: 'add_block' as const, pageId: page.id, block }))];
       void applyOps(ops, { refreshArtboard: hasBoundArrows || Boolean(copies.length), historyBase: historyBase || undefined });
     }
@@ -3239,10 +3270,11 @@ function renderMultiSelectionInspector(blocks: HcBlock[]): void {
   let html = '<section class="inspector-section"><div class="inspector-title">Selection · ' + blocks.length + ' blocks</div>';
   html += '<p class="muted">' + blocks.map(block => esc(block.name || block.type)).join(' · ') + '</p>';
   if (groupIds.size) html += '<p class="muted">Group: ' + esc([...groupIds].join(', ')) + '</p>';
-  html += '<div class="actions-row"><button id="multiGroupBtn" class="btn tiny">Group</button><button id="multiUngroupBtn" class="btn tiny">Ungroup</button><button id="multiDuplicateBtn" class="btn tiny">Duplicate</button><button id="multiClearBtn" class="btn tiny">Clear</button><button id="multiDeleteBtn" class="btn tiny danger">Delete</button></div></section>';
+  html += '<div class="actions-row"><button id="multiGroupBtn" class="btn tiny">Group</button><button id="multiContainerBtn" class="btn tiny">Wrap in container</button><button id="multiUngroupBtn" class="btn tiny">Ungroup</button><button id="multiDuplicateBtn" class="btn tiny">Duplicate</button><button id="multiClearBtn" class="btn tiny">Clear</button><button id="multiDeleteBtn" class="btn tiny danger">Delete</button></div></section>';
   html += '<section class="inspector-section"><div class="inspector-title">Multi-transform</div><div class="hint-card">Drag any selected block to move the whole selection. Arrow keys nudge all selected blocks. Group keeps them selectable as one unit. Click empty canvas and drag to marquee-select.</div></section>';
   root.innerHTML = html;
   qs<HTMLButtonElement>('#multiGroupBtn')?.addEventListener('click', () => { void groupSelectedBlocks(); });
+  qs<HTMLButtonElement>('#multiContainerBtn')?.addEventListener('click', () => { void wrapSelectedInContainer(); });
   qs<HTMLButtonElement>('#multiUngroupBtn')?.addEventListener('click', () => { void ungroupSelectedBlocks(); });
   qs<HTMLButtonElement>('#multiDuplicateBtn')?.addEventListener('click', () => { void duplicateActiveBlock(); });
   qs<HTMLButtonElement>('#multiClearBtn')?.addEventListener('click', () => setBlockSelection([]));
@@ -3277,7 +3309,7 @@ function renderPageInspector(): void {
   if (page.mode === 'infinite') html += '<div class="hint-card">Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom, Shift+wheel to pan horizontally. Hold Space or middle-drag for temporary panning. Drag shapes to size them; exports crop to content.</div>';
   if (page.mode === 'canvas') html += '<div class="hint-card">Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom. Hold Space or middle-drag for temporary panning.</div>';
   html += '</section>';
-  if (page.mode === 'canvas' || page.mode === 'infinite') { html += componentPickerMarkup(); html += pluginPickerMarkup(); }
+  if (page.mode === 'canvas' || page.mode === 'infinite') { html += componentPickerMarkup(); html += svgPresetGalleryMarkup(); html += pluginPickerMarkup(); }
   root.innerHTML = html;
   bindPageInspector(page);
 }
@@ -3348,6 +3380,23 @@ function bindPageInspector(page: HcPage): void {
     toast('Plugins: ' + result.loaded + ' block' + (result.loaded === 1 ? '' : 's') + ' loaded' + (result.errors.length ? ' · ' + result.errors.length + ' error' + (result.errors.length === 1 ? '' : 's') : ''), result.errors.length ? 'error' : 'success');
     renderInspector();
   }, () => openManager());
+  bindSvgPresetGallery(el('inspectorPanel'), {
+    request: api,
+    toast,
+    confirm: message => confirmDialog(message),
+    onChanged: () => { if (state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector(); },
+    onInsert: preset => {
+      void addBlock('svg', {
+        name: preset.name,
+        w: preset.width,
+        h: preset.height,
+        data: { title: preset.name, background: 'transparent', svg: preset.svg },
+      } as Partial<HcBlock>);
+    },
+  });
+  void ensureSvgPresetsLoaded(api).then(loaded => {
+    if (loaded && state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector();
+  });
 }
 function renderBlockInspector(): void {
   const block = activeBlock();
@@ -3391,6 +3440,7 @@ function renderBlockInspector(): void {
   }
   html += '</section>';
   html += pluginInspectorMarkup(block);
+  html += svgPresetSaveMarkup(block);
   root.innerHTML = html;
   bindBlockInspector(block);
 }
@@ -3402,6 +3452,7 @@ function bindBlockInspector(block: HcBlock): void {
     renderInspector();
   };
   bindPluginInspector(el('inspectorPanel'), block, data => { void update({ data }); }, action => { void runPluginAction(block, action, { page, applyOps, createId: genId, select: setBlockSelection, toast }); });
+  bindSvgPresetSave(el('inspectorPanel'), block, { request: api, toast, onChanged: () => { if (state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector(); } });
   el<HTMLInputElement>('blockName').addEventListener('change', event => { void update({ name: (event.target as HTMLInputElement).value }, false); });
   el<HTMLInputElement>('blockX').addEventListener('change', event => { void update({ x: Number((event.target as HTMLInputElement).value) || 0 }); });
   el<HTMLInputElement>('blockY').addEventListener('change', event => { void update({ y: Number((event.target as HTMLInputElement).value) || 0 }); });

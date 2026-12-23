@@ -98,6 +98,10 @@ function renderShape(block: HcBlock): HTMLElement {
     label.textContent = block.name || 'Frame';
     shape.appendChild(label);
   }
+  if (block.shape === 'frame' && block.style?.frameChrome === 'hidden') {
+    shape.classList.add('shape-frame-invisible');
+    if (!block.frameId) shape.classList.add('shape-frame-root');
+  }
   return shape;
 }
 

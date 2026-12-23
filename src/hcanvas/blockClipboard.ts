@@ -27,6 +27,28 @@ export function parseBlocksFromClipboard(text: string): HcBlock[] | null {
   }
 }
 
+/** Expands a selection with the recursive children of any selected frame. */
+export function expandSelectionWithFrameDescendants(pageBlocks: HcBlock[], blocks: HcBlock[]): HcBlock[] {
+  const result: HcBlock[] = [];
+  const seen = new Set<string>();
+  const add = (block: HcBlock): void => {
+    if (seen.has(block.id)) return;
+    seen.add(block.id);
+    result.push(block);
+  };
+  blocks.forEach(add);
+  const queue = blocks.filter(block => block.shape === 'frame').map(block => block.id);
+  while (queue.length) {
+    const frameId = queue.shift()!;
+    for (const child of pageBlocks) {
+      if (child.frameId !== frameId || seen.has(child.id)) continue;
+      add(child);
+      if (child.shape === 'frame') queue.push(child.id);
+    }
+  }
+  return result;
+}
+
 export function cloneBlocksForPlacement(
   blocks: HcBlock[],
   options: {
