@@ -313,6 +313,7 @@ import {
   persistHadamardSettingsStore,
   resolveHadamardSettingsStore,
 } from '../config/hadamardSettingsStore.js';
+import { UsageQueryService } from '../usage/usageQueryService.js';
 import {
   patchWebSearchProviderSetting,
   publicWebSearchSettings,
@@ -9050,6 +9051,168 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
         // its full state response was interrupted or failed to assemble.
         await serverSessionResumeQueue;
         return json(res, 200, { session: sessionView(session) });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/agent-overview') {
+        try {
+          const homeDir = resolveGuiHomeDir();
+          const projectRoot = getHadamardProjectSessionDirectory(workDir, homeDir);
+          const sessionId = session.id;
+          const snapshot = session.snapshot();
+          const metadata = snapshot.metadata ?? {};
+          const rawSwitches = Array.isArray(metadata.__hadamardModelSwitches)
+            ? metadata.__hadamardModelSwitches as unknown[]
+            : [];
+          const modelSwitches = rawSwitches
+            .filter(item => item && typeof item === 'object' && !Array.isArray(item))
+            .map(item => {
+              const record = item as Record<string, unknown>;
+              return {
+                at: typeof record.at === 'string' ? record.at : '',
+                from: typeof record.from === 'string' ? record.from : '',
+                to: typeof record.to === 'string' ? record.to : '',
+                configName: typeof record.configName === 'string' ? record.configName : null,
+                source: typeof record.source === 'string' ? record.source : null,
+              };
+            })
+            .slice(-20);
+          const taskRecords = await new BackgroundTaskStore(projectRoot).list().catch(() => []);
+          const tasks = taskRecords
+            .filter(task =>
+              task.parentSessionId === sessionId
+              || task.sessionId === sessionId
+              || task.status === 'running'
+              || task.status === 'queued')
+            .slice(0, 12)
+            .map(task => ({
+              id: task.id,
+              description: (task.description || '').slice(0, 180),
+              agentName: task.agentName || task.subagentType || 'agent',
+              subagentType: task.subagentType || '',
+              status: task.status,
+              model: task.model ?? null,
+              createdAt: task.createdAt || '',
+              updatedAt: task.updatedAt || '',
+              startedAt: task.startedAt ?? null,
+              completedAt: task.completedAt ?? null,
+              currentToolName: task.currentToolName ?? null,
+              progressSummary: task.progressSummary ? task.progressSummary.slice(0, 180) : null,
+              error: task.error ? task.error.slice(0, 200) : null,
+              worktreeBranch: task.worktreeBranch ?? null,
+              worktreePath: task.worktreePath ?? null,
+            }));
+          let executions: Array<Record<string, unknown>> = [];
+          try {
+            const snapshots = await new AgentExecutionStore(projectRoot).listSnapshots();
+            const compactNode = (node: import('../ui/agentExecutionView.js').AgentExecutionNodeView): Record<string, unknown> => ({
+              id: node.id,
+              sessionId: node.sessionId,
+              displayName: node.displayName,
+              agentName: node.agentName,
+              model: node.model,
+              status: node.status,
+              lifecycle: node.lifecycle,
+              isActive: node.isActive,
+              isWaiting: node.isWaiting,
+              currentActivity: node.currentActivity
+                ? { kind: node.currentActivity.kind, summary: node.currentActivity.summary ?? null }
+                : null,
+              updatedAt: node.timing?.updatedAt ?? '',
+              children: node.children.map(compactNode),
+            });
+            executions = snapshots
+              .map(item => createAgentExecutionRootView(item))
+              .filter(view =>
+                view.rootSessionId === sessionId
+                || view.root?.sessionId === sessionId
+                || view.edges.some(edge =>
+                  edge.sourceSessionId === sessionId || edge.targetSessionId === sessionId))
+              .slice(0, 8)
+              .map(view => ({
+                rootExecutionId: view.rootExecutionId,
+                rootSessionId: view.rootSessionId,
+                displayName: view.displayName,
+                status: view.status,
+                lifecycle: view.lifecycle,
+                updatedAt: view.updatedAt,
+                nodeCount: view.nodeCount,
+                subagentCount: view.subagentCount,
+                currentActivity: view.currentActivity
+                  ? { kind: view.currentActivity.kind, summary: view.currentActivity.summary ?? null }
+                  : null,
+                root: view.root ? compactNode(view.root) : null,
+              }));
+          } catch { /* execution tree is best-effort */ }
+          let git: Record<string, unknown> = { isRepo: false, branch: null, changedCount: 0, changedFiles: [] };
+          try {
+            const info = await gitInfo();
+            if (info?.isRepo) {
+              const entries = Array.isArray(info.status)
+                ? info.status as Array<{ x?: string; y?: string; file?: string }>
+                : [];
+              git = {
+                isRepo: true,
+                branch: typeof info.branch === 'string' ? info.branch : null,
+                upstream: typeof info.upstream === 'string' ? info.upstream : null,
+                ahead: typeof info.ahead === 'number' ? info.ahead : 0,
+                behind: typeof info.behind === 'number' ? info.behind : 0,
+                changedCount: entries.length,
+                changedFiles: entries.slice(0, 10).map(entry => ({
+                  status: ((entry.x ?? '') + (entry.y ?? '')).trim(),
+                  file: entry.file ?? '',
+                })),
+              };
+            }
+          } catch { /* git summary is best-effort */ }
+          let today: Record<string, unknown> | null = null;
+          try {
+            const service = await UsageQueryService.open(homeDir);
+            try {
+              const now = new Date();
+              const start = new Date(now);
+              start.setHours(0, 0, 0, 0);
+              const summary = service.summary({ from: start.toISOString(), to: now.toISOString() });
+              today = { summary, from: start.toISOString(), to: now.toISOString() };
+            } finally {
+              service.close();
+            }
+          } catch { /* usage ledger is best-effort */ }
+          let budgets: Array<Record<string, unknown>> = [];
+          try {
+            const catalog = await usageRoutingRuntime?.admin?.catalog();
+            budgets = (catalog?.budgets ?? []).map(budget => ({
+              id: budget.id,
+              scope: budget.scope.kind === 'global' ? 'global' : budget.scope.kind + ':' + budget.scope.id,
+              period: budget.period,
+              metric: budget.metric,
+              limit: budget.limit,
+              action: budget.action,
+              enabled: budget.enabled !== false,
+            }));
+          } catch { /* budgets are best-effort */ }
+          return json(res, 200, {
+            session: {
+              id: sessionId,
+              title: snapshot.title ?? '',
+              model: snapshot.model ?? session.model ?? '',
+              agentMode: currentAgentMode(),
+              permissionMode: currentPermissionMode(),
+            },
+            modelSwitches,
+            sessionUsage: { inputTokens: totalInputTokens, outputTokens: totalOutputTokens, costUsd: totalCostUsd },
+            today,
+            budgets,
+            tasks,
+            executions,
+            worktree: {
+              workDir,
+              sessionWorkDir: typeof metadata.__hadamardWorkDir === 'string' ? metadata.__hadamardWorkDir : workDir,
+              worktreeBranch: typeof metadata.__hadamardWorktreeBranch === 'string' ? metadata.__hadamardWorktreeBranch : null,
+              git,
+            },
+          });
+        } catch (error) {
+          return json(res, 500, { error: error instanceof Error ? error.message : String(error) });
+        }
       }
       if (req.method === 'GET' && url.pathname === '/api/agent-executions') {
         const targetPath = await agentExecutionTargetPath(url.searchParams.get('path'));

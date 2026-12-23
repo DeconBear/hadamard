@@ -165,6 +165,12 @@ describe('GUI Project Agent execution view', () => {
     const css = createHadamardGuiStyles();
 
     expect(html).toContain('id="modelPickerBtn"');
+    expect(html).toContain('id="agentOverviewBtn"');
+    expect(html).toContain('data-aux="overview"');
+    expect(html).toContain('Agent overview');
+    expect(js).toContain('async function renderAuxOverview');
+    expect(js).toContain("api('/api/agent-overview')");
+    expect(js).toContain("openAuxView('overview')");
     expect(html).toContain('id="composerMetaRuntime"');
     expect(html).toContain('id="composerMetaRuntimeLabel"');
     expect(html).not.toContain('id="composerMetaEnv"');

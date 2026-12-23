@@ -279,6 +279,7 @@ export function createHadamardGuiHtml(): string {
           <button id="backToOverviewBtn" hidden class="icon-btn" title="Back to conversation list" aria-label="Back to conversation list">${guiIcon('chevronLeft')}</button>
           <button id="openLocationBtn" class="icon-btn" title="Open workspace folder" aria-label="Open workspace folder">${guiIcon('folder')}</button>
           <button id="conversationListToggleBtn" class="icon-btn" title="Show conversations" aria-label="Show conversations" aria-expanded="false" aria-controls="conversationListDrawer">${guiIcon('panelLeft')}</button>
+          <button id="agentOverviewBtn" class="icon-btn" title="Agent overview" aria-label="Agent overview" aria-pressed="false">${guiIcon('model')}</button>
           <button id="auxPanelToggleBtn" class="icon-btn" title="Toggle side panel" aria-label="Toggle side panel" aria-pressed="true">${guiIcon('panelRight')}</button>
         </div>
       </header>
@@ -390,6 +391,10 @@ export function createHadamardGuiHtml(): string {
             </header>
             <div class="aux-body" id="auxBody">
               <nav class="aux-launcher" id="auxLauncher" aria-label="Workbench actions">
+                <button type="button" class="aux-action" data-aux="overview">
+                  <span class="aux-action-icon">${guiIcon('model')}</span>
+                  <span class="aux-action-label">Agent overview</span>
+                </button>
                 <button type="button" class="aux-action" data-aux="review">
                   <span class="aux-action-icon">${guiIcon('review')}</span>
                   <span class="aux-action-label">Review</span>
@@ -2862,6 +2867,127 @@ body[data-sidebar-mode="nav"] .sidebar .sidebar-footer .nav-btn span:not(.nav-ic
 .aux-splitter:hover, .aux-splitter.dragging { background: var(--brand); opacity: .55; }
 .workbench-split.aux-collapsed .aux-splitter,
 .workbench-split.aux-collapsed .aux-splitter { display: none; }
+.aux-action.active { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--text-1); }
+.overview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+.overview-refresh { min-height: 26px; padding: 0 9px; font-size: 11px; }
+.overview-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px 18px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.overview-section {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-app);
+  padding: 10px 11px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.overview-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.overview-section-head h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-1);
+}
+.overview-subtle {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overview-model-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.overview-model-name { font-size: 13px; overflow-wrap: anywhere; }
+.overview-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: var(--bg-surface);
+  color: var(--text-2);
+  font-size: 10px;
+  line-height: 1.5;
+  text-transform: capitalize;
+}
+.overview-list { display: grid; gap: 5px; min-width: 0; }
+.overview-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 7px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  min-width: 0;
+}
+.overview-row-main { display: grid; gap: 2px; min-width: 0; }
+.overview-row-main strong { font-size: 11.5px; font-weight: 600; word-break: break-word; }
+.overview-row-main small { color: var(--text-2); font-size: 10.5px; line-height: 1.35; word-break: break-word; }
+.overview-empty { margin: 0; color: var(--text-2); font-size: 11px; line-height: 1.45; }
+.overview-error { margin: 0; color: var(--err); font-size: 11.5px; line-height: 1.45; }
+.overview-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.overview-metric {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  padding: 6px 8px;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.overview-metric-label { color: var(--text-muted); font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; }
+.overview-metric-value { font-size: 13px; font-weight: 650; }
+.overview-metric-hint { color: var(--text-2); font-size: 10px; }
+.overview-balances { display: grid; gap: 4px; }
+.overview-balance-row { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-2); }
+.overview-balance-row strong { color: var(--text-1); font-weight: 600; text-align: right; word-break: break-word; }
+.overview-kv { display: grid; gap: 4px; font-size: 11px; }
+.overview-kv > div { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.overview-kv span { color: var(--text-muted); flex: 0 0 52px; }
+.overview-kv code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; word-break: break-all; color: var(--text-1); }
+.overview-subhead { font-size: 11px; color: var(--text-2); }
+.overview-file-row { padding: 4px 6px; align-items: baseline; justify-content: flex-start; gap: 6px; }
+.overview-file-status { flex: 0 0 auto; font-family: ui-monospace, monospace; font-size: 10px; color: var(--brand); }
+.overview-file-name { font-size: 10.5px; min-width: 0; word-break: break-all; }
+.overview-tree { display: grid; gap: 3px; }
+.overview-tree-root { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 11px; padding: 4px 0 2px; }
+.overview-tree-node { display: flex; align-items: flex-start; gap: 6px; padding: 2px 0; font-size: 10.5px; }
+.overview-tree-dot { color: var(--brand); font-size: 8px; line-height: 1.7; }
+.overview-tree-copy { display: grid; gap: 1px; min-width: 0; }
+.overview-tree-copy strong { font-weight: 600; word-break: break-word; }
+.overview-tree-copy small { color: var(--text-2); font-size: 10px; word-break: break-word; }
+.overview-status { flex: 0 0 auto; }
+.overview-status-running, .overview-status-queued { border-color: color-mix(in srgb, var(--brand) 45%, var(--border)); color: var(--brand); }
+.overview-status-completed { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); color: var(--ok); }
+.overview-status-failed, .overview-status-error { border-color: color-mix(in srgb, var(--err) 45%, var(--border)); color: var(--err); }
 .aux-panel { flex: 0 0 var(--aux-panel-width, 340px); width: var(--aux-panel-width, 340px); min-width: 240px; max-width: min(82vw, 1600px); border-left: 1px solid var(--border); background: var(--bg-surface); display: flex; flex-direction: column; min-height: 0; transition: flex-basis .15s ease, width .15s ease, min-width .15s ease; }
 .workbench-split.resizing-aux .aux-panel { transition: none; }
 .aux-panel.collapsed { flex: 0 0 40px; width: 40px; min-width: 40px; max-width: 40px; }
@@ -5597,7 +5723,7 @@ function loadAuxPanelWidth() {
       const terminalHeight = Number(saved.terminalHeight);
       if (Number.isFinite(auxWidth)) state.workbenchLayouts[surface].auxWidth = Math.round(Math.max(AUX_PANEL_MIN_WIDTH, Math.min(AUX_PANEL_MAX_WIDTH, auxWidth)));
       if (Number.isFinite(terminalHeight)) state.workbenchLayouts[surface].terminalHeight = Math.round(Math.max(TERMINAL_DOCK_MIN_HEIGHT, Math.min(TERMINAL_DOCK_MAX_HEIGHT, terminalHeight)));
-      if (saved.auxView === null || ['review', 'git', 'browser', 'files'].includes(saved.auxView)) state.workbenchLayouts[surface].auxView = saved.auxView;
+      if (saved.auxView === null || ['overview', 'review', 'git', 'browser', 'files'].includes(saved.auxView)) state.workbenchLayouts[surface].auxView = saved.auxView;
       if (typeof saved.auxCollapsed === 'boolean' && (surface !== 'project' || parsed.version >= 2)) {
         const legacyEmptyLauncher = surface === 'conversation'
           && parsed.version !== 3
@@ -5631,6 +5757,13 @@ function applyAuxPanelWidth(width) {
   }
 }
 
+function syncAgentOverviewButton() {
+  const button = el('agentOverviewBtn');
+  if (!button) return;
+  const active = !state.auxCollapsed && state.auxView === 'overview';
+  button.classList.toggle('active', active);
+  button.setAttribute('aria-pressed', active ? 'true' : 'false');
+}
 function showAuxLauncher() {
   state.auxView = null;
   activeWorkbenchLayout().auxView = null;
@@ -5641,6 +5774,7 @@ function showAuxLauncher() {
   if (launcher) launcher.classList.remove('hidden');
   if (view) { view.classList.add('hidden'); view.textContent = ''; }
   if (closeBtn) closeBtn.classList.add('hidden');
+  syncAgentOverviewButton();
 }
 function syncAuxChrome() {
   const panel = el('auxPanel');
@@ -5653,6 +5787,7 @@ function syncAuxChrome() {
   } else {
     applyAuxPanelWidth(state.auxPanelWidth);
   }
+  syncAgentOverviewButton();
   const title = state.auxCollapsed ? 'Show panel' : 'Hide panel';
   for (const id of ['auxPanelToggleBtn', 'detailAuxPanelToggleBtn']) {
     const toggle = el(id);
@@ -5680,7 +5815,9 @@ function openAuxView(kind, reveal = true) {
   if (launcher) launcher.classList.add('hidden');
   if (view) view.classList.remove('hidden');
   if (closeBtn) closeBtn.classList.remove('hidden');
-  if (kind === 'review') renderAuxReview().catch(console.error);
+  syncAgentOverviewButton();
+  if (kind === 'overview') renderAuxOverview().catch(console.error);
+  else if (kind === 'review') renderAuxReview().catch(console.error);
   else if (kind === 'git') renderAuxGit().catch(console.error);
   else if (kind === 'browser') renderAuxBrowser();
   else if (kind === 'files') renderAuxFiles().catch(console.error);
@@ -5747,6 +5884,232 @@ function bindAuxPanelResize() {
     persistAuxPanelWidth();
   });
   handle.addEventListener('dblclick', () => { applyAuxPanelWidth(340); persistAuxPanelWidth(); });
+}
+function overviewEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+async function loadOverviewBalances(container) {
+  container.textContent = '';
+  const res = await api('/api/model-providers');
+  const payload = await res.json().catch(() => ({}));
+  const items = (payload.providers || []).filter(item => item.hasApiKey);
+  if (!res.ok) throw new Error(payload.error || 'Could not load providers.');
+  if (items.length === 0) {
+    container.appendChild(overviewEl('p', 'overview-empty', 'No connected providers.'));
+    return;
+  }
+  const rows = new Array(items.length);
+  await Promise.all(items.map(async (item, index) => {
+    let text = 'Unavailable';
+    try {
+      const accountRes = await api('/api/model-providers/account', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: item.id }),
+      });
+      const account = await accountRes.json().catch(() => ({}));
+      if (!accountRes.ok) text = account.error || 'Unavailable';
+      else if (account.status === 'unsupported') text = account.message || 'Balance query not supported';
+      else if (account.status === 'available') {
+        const balances = account.balances || account.balanceInfos || account.balance_infos || [];
+        if (Array.isArray(balances) && balances.length) {
+          text = balances.map(balance => [balance.currency || '', balance.total_balance ?? balance.available_balance ?? balance.total ?? ''].filter(Boolean).join(' ')).join(' · ');
+        } else if (account.available_balance !== undefined) text = 'Available ' + account.available_balance;
+        else text = 'Available';
+      } else if (account.error) text = account.error;
+      else text = 'Available';
+    } catch { text = 'Unavailable'; }
+    rows[index] = { label: item.label || item.id, text };
+  }));
+  for (const row of rows) {
+    const line = overviewEl('div', 'overview-balance-row');
+    line.appendChild(overviewEl('span', '', row.label));
+    line.appendChild(overviewEl('strong', '', row.text));
+    container.appendChild(line);
+  }
+}
+async function renderAuxOverview() {
+  const view = el('auxView');
+  if (!view) return;
+  view.textContent = '';
+  const header = overviewEl('div', 'aux-view-header overview-header');
+  header.appendChild(overviewEl('span', 'aux-view-title', 'Agent overview'));
+  const refresh = overviewEl('button', 'secondary-btn overview-refresh', 'Refresh');
+  refresh.type = 'button';
+  refresh.addEventListener('click', () => { void renderAuxOverview().catch(console.error); });
+  header.appendChild(refresh);
+  view.appendChild(header);
+  const scroll = overviewEl('div', 'overview-scroll');
+  view.appendChild(scroll);
+  scroll.appendChild(overviewEl('p', 'overview-empty', 'Loading agent overview…'));
+  try {
+    const res = await api('/api/agent-overview');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not load agent overview.');
+    scroll.textContent = '';
+    const addSection = (heading, subtitle) => {
+      const section = overviewEl('section', 'overview-section');
+      const head = overviewEl('div', 'overview-section-head');
+      head.appendChild(overviewEl('h3', '', heading));
+      if (subtitle) head.appendChild(overviewEl('span', 'overview-subtle', subtitle));
+      section.appendChild(head);
+      scroll.appendChild(section);
+      return section;
+    };
+    const addMetric = (parent, label, value, hint) => {
+      const card = overviewEl('div', 'overview-metric');
+      card.appendChild(overviewEl('span', 'overview-metric-label', label));
+      card.appendChild(overviewEl('strong', 'overview-metric-value', value == null || value === '' ? '—' : String(value)));
+      if (hint) card.appendChild(overviewEl('small', 'overview-metric-hint', hint));
+      parent.appendChild(card);
+    };
+    const money = (value) => typeof value === 'number' && Number.isFinite(value) ? '$' + value.toFixed(4) : '—';
+    const timeText = (iso) => {
+      if (!iso) return '';
+      const date = new Date(iso);
+      return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    };
+    const sourceLabel = (source) => source === 'agent' ? 'selected by agent' : source === 'preferred' ? 'preferred model' : 'manual';
+    const sessionInfo = data.session || {};
+    const modelSection = addSection('Model & switches', sessionInfo.agentMode ? 'mode ' + sessionInfo.agentMode : '');
+    const modelLine = overviewEl('div', 'overview-model-line');
+    modelLine.appendChild(overviewEl('strong', 'overview-model-name', sessionInfo.model || 'Unknown model'));
+    modelLine.appendChild(overviewEl('span', 'overview-pill', sessionInfo.permissionMode || 'default'));
+    modelSection.appendChild(modelLine);
+    const switches = Array.isArray(data.modelSwitches) ? data.modelSwitches : [];
+    if (switches.length === 0) {
+      modelSection.appendChild(overviewEl('p', 'overview-empty', 'No model switches yet. The preferred model or manual selection stays active.'));
+    } else {
+      const list = overviewEl('div', 'overview-list');
+      for (const item of switches.slice(-8).reverse()) {
+        const row = overviewEl('div', 'overview-row');
+        const main = overviewEl('div', 'overview-row-main');
+        main.appendChild(overviewEl('strong', '', (item.from || '—') + ' → ' + (item.to || '—')));
+        main.appendChild(overviewEl('small', '', [item.configName || '', sourceLabel(item.source), timeText(item.at)].filter(Boolean).join(' · ')));
+        row.appendChild(main);
+        list.appendChild(row);
+      }
+      modelSection.appendChild(list);
+    }
+
+    const usageSection = addSection('Usage & limits', 'today + current session');
+    const metrics = overviewEl('div', 'overview-metrics');
+    const todaySummary = data.today && data.today.summary ? data.today.summary : null;
+    const sessionUsage = data.sessionUsage || {};
+    addMetric(metrics, 'Today requests', todaySummary ? todaySummary.requests : '—');
+    addMetric(metrics, 'Today tokens', todaySummary ? formatUsageCompact(todaySummary.totalTokens || 0) : '—');
+    addMetric(metrics, 'Today cost', todaySummary ? money(todaySummary.costUsd) : '—');
+    addMetric(metrics, 'Session tokens', formatUsageCompact((sessionUsage.inputTokens || 0) + (sessionUsage.outputTokens || 0)));
+    addMetric(metrics, 'Session cost', money(sessionUsage.costUsd));
+    usageSection.appendChild(metrics);
+    const budgets = Array.isArray(data.budgets) ? data.budgets : [];
+    if (budgets.length === 0) {
+      usageSection.appendChild(overviewEl('p', 'overview-empty', 'No usage limits configured.'));
+    } else {
+      const list = overviewEl('div', 'overview-list');
+      for (const budget of budgets) {
+        const row = overviewEl('div', 'overview-row');
+        const main = overviewEl('div', 'overview-row-main');
+        main.appendChild(overviewEl('strong', '', budget.id || 'budget'));
+        main.appendChild(overviewEl('small', '', [budget.scope, budget.period, budget.metric + ' ' + budget.limit, budget.action, budget.enabled === false ? 'disabled' : 'active'].filter(Boolean).join(' · ')));
+        row.appendChild(main);
+        list.appendChild(row);
+      }
+      usageSection.appendChild(list);
+    }
+    const balanceBox = overviewEl('div', 'overview-balances');
+    balanceBox.appendChild(overviewEl('p', 'overview-empty', 'Checking provider balances…'));
+    usageSection.appendChild(balanceBox);
+    void loadOverviewBalances(balanceBox).catch(() => {
+      balanceBox.textContent = '';
+      balanceBox.appendChild(overviewEl('p', 'overview-empty', 'Provider balance unavailable.'));
+    });
+
+    const worktree = data.worktree || {};
+    const git = worktree.git || {};
+    const workSection = addSection('Worktree & changes', git.isRepo ? (git.branch || 'detached') : 'not a git repository');
+    if (git.isRepo) {
+      const kv = overviewEl('div', 'overview-kv');
+      const pathRow = overviewEl('div');
+      pathRow.appendChild(overviewEl('span', '', 'Path'));
+      pathRow.appendChild(overviewEl('code', '', worktree.sessionWorkDir || worktree.workDir || ''));
+      kv.appendChild(pathRow);
+      if (git.upstream) {
+        const upstream = overviewEl('div');
+        upstream.appendChild(overviewEl('span', '', 'Upstream'));
+        upstream.appendChild(overviewEl('code', '', git.upstream + ' (+' + (git.ahead || 0) + '/-' + (git.behind || 0) + ')'));
+        kv.appendChild(upstream);
+      }
+      workSection.appendChild(kv);
+      const changed = Array.isArray(git.changedFiles) ? git.changedFiles : [];
+      if (!git.changedCount || changed.length === 0) {
+        workSection.appendChild(overviewEl('p', 'overview-empty', 'Working tree is clean.'));
+      } else {
+        const titleRow = overviewEl('div', 'overview-subhead');
+        titleRow.appendChild(overviewEl('strong', '', String(git.changedCount) + ' changed file' + (git.changedCount === 1 ? '' : 's')));
+        workSection.appendChild(titleRow);
+        const list = overviewEl('div', 'overview-list');
+        for (const entry of changed) {
+          const row = overviewEl('div', 'overview-row overview-file-row');
+          row.appendChild(overviewEl('span', 'overview-file-status', entry.status || '·'));
+          row.appendChild(overviewEl('span', 'overview-file-name', entry.file || ''));
+          list.appendChild(row);
+        }
+        workSection.appendChild(list);
+      }
+    } else {
+      workSection.appendChild(overviewEl('p', 'overview-empty', 'Open a Git workspace to see branch and changed files.'));
+    }
+
+    const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    const executions = Array.isArray(data.executions) ? data.executions : [];
+    const agentsSection = addSection('Tasks & subagents', tasks.length || executions.length ? (tasks.length + ' tasks · ' + executions.length + ' execution trees') : 'none active');
+    if (tasks.length === 0 && executions.length === 0) {
+      agentsSection.appendChild(overviewEl('p', 'overview-empty', 'No background tasks or subagent runs for this session.'));
+    }
+    if (tasks.length > 0) {
+      const list = overviewEl('div', 'overview-list');
+      for (const task of tasks) {
+        const row = overviewEl('div', 'overview-row');
+        const main = overviewEl('div', 'overview-row-main');
+        main.appendChild(overviewEl('strong', '', (task.agentName || 'agent') + ' · ' + (task.status || 'unknown')));
+        main.appendChild(overviewEl('small', '', [task.description || '', task.model || '', task.progressSummary || task.currentToolName || '', timeText(task.updatedAt)].filter(Boolean).join(' · ')));
+        row.appendChild(main);
+        row.appendChild(overviewEl('span', 'overview-pill overview-status overview-status-' + String(task.status || 'unknown').toLowerCase(), task.status || ''));
+        list.appendChild(row);
+      }
+      agentsSection.appendChild(list);
+    }
+    if (executions.length > 0) {
+      const tree = overviewEl('div', 'overview-tree');
+      const appendNode = (node, depth) => {
+        if (!node) return;
+        const row = overviewEl('div', 'overview-tree-node');
+        row.style.paddingLeft = (depth * 12) + 'px';
+        row.appendChild(overviewEl('span', 'overview-tree-dot', '●'));
+        const copy = overviewEl('span', 'overview-tree-copy');
+        copy.appendChild(overviewEl('strong', '', node.displayName || node.agentName || 'agent'));
+        copy.appendChild(overviewEl('small', '', [node.model || '', node.status || '', node.currentActivity && node.currentActivity.summary ? node.currentActivity.summary : ''].filter(Boolean).join(' · ')));
+        row.appendChild(copy);
+        tree.appendChild(row);
+        for (const child of node.children || []) appendNode(child, depth + 1);
+      };
+      for (const execution of executions) {
+        const rootRow = overviewEl('div', 'overview-tree-root');
+        rootRow.appendChild(overviewEl('strong', '', execution.displayName || execution.rootExecutionId || 'execution'));
+        rootRow.appendChild(overviewEl('span', 'overview-pill overview-status', (execution.lifecycle || execution.status || '') + (execution.subagentCount ? ' · ' + execution.subagentCount + ' subagents' : '')));
+        tree.appendChild(rootRow);
+        appendNode(execution.root, 1);
+      }
+      agentsSection.appendChild(tree);
+    }
+  } catch (error) {
+    scroll.textContent = '';
+    scroll.appendChild(overviewEl('p', 'overview-error', error && error.message ? error.message : 'Could not load agent overview.'));
+  }
 }
 async function renderAuxReview() {
   const view = el('auxView');
@@ -6422,7 +6785,7 @@ function closeTerminalTab(id) {
 }
 function handleAuxAction(kind) {
   if (kind === 'terminal') openTerminalDock();
-  else if (kind === 'review' || kind === 'git' || kind === 'browser' || kind === 'files') openAuxView(kind);
+  else if (kind === 'overview' || kind === 'review' || kind === 'git' || kind === 'browser' || kind === 'files') openAuxView(kind);
 }
 let paneCounter = 0;
 // Lazily load the vendored xterm UMD assets (same-origin, allowed by script-src
@@ -26136,6 +26499,10 @@ document.querySelectorAll('#auxLauncher [data-aux]').forEach((button) => {
 el('auxCloseBtn').addEventListener('click', () => showAuxLauncher());
 el('auxPanelToggleBtn').addEventListener('click', () => toggleAuxPanel());
 el('detailAuxPanelToggleBtn').addEventListener('click', () => toggleAuxPanel());
+el('agentOverviewBtn')?.addEventListener('click', () => {
+  if (!state.auxCollapsed && state.auxView === 'overview') showAuxLauncher();
+  else openAuxView('overview');
+});
 el('terminalDockClose').addEventListener('click', () => {
   if (state.terminalHostMode === 'project') closeProjectTerminal();
   else closeTerminalDock();
