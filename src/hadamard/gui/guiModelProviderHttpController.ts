@@ -15,9 +15,19 @@ import {
   type ModelProviderPreset,
 } from '../provider/modelProviderPresets.js';
 import { json, readJson, type GuiHttpRouter } from './guiHttpRouter.js';
+import {
+  readConfiguredModelCatalog,
+  readPreferredModelFromRaw,
+  matchConfiguredModelChoice,
+  type PreferredModelRef,
+} from '../config/configuredModelCatalog.js';
+import { persistHadamardSettingsStore, resolveHadamardSettingsStore } from '../config/hadamardSettingsStore.js';
+import { isRecord } from '../runtime/helpers.js';
 
 export interface GuiModelProviderHttpControllerPort {
   homeDir(): string;
+  /** Apply a newly saved preferred model to the live GUI runtime and return its state. */
+  applyPreferredModel?: (preferred: PreferredModelRef | null) => Promise<unknown> | unknown;
 }
 
 export interface GuiModelProviderLocalUsage {
@@ -91,9 +101,11 @@ export function registerGuiModelProviderHttpController(
   router: GuiHttpRouter,
   port: GuiModelProviderHttpControllerPort,
 ): void {
-  router.route('GET', '/api/model-providers', (_req, res) => {
+  router.route('GET', '/api/model-providers', async (_req, res) => {
     try {
       const configs = readBridgeConfigs(port.homeDir()).configs;
+      const store = await resolveHadamardSettingsStore({ homeDir: port.homeDir() }).catch(() => null);
+      const preferredModel = store ? readPreferredModelFromRaw(store.raw) : null;
       const allProviders = MODEL_PROVIDER_PRESETS.map((preset) => {
         const config = configs.find(candidate => candidate.name === preset.configName);
         return {
@@ -110,7 +122,38 @@ export function registerGuiModelProviderHttpController(
       const providers = allProviders.filter(provider =>
         provider.hasApiKey && Array.isArray(provider.models) && provider.models.length > 0);
       const available = allProviders.filter(provider => !provider.hasApiKey);
-      json(res, 200, { providers, available });
+      json(res, 200, { providers, available, preferredModel });
+    } catch (error) {
+      respondError(res, error);
+    }
+  });
+
+  router.route('POST', '/api/model-providers/preferred', async (req, res) => {
+    try {
+      const body = await requestBody(req);
+      const clear = body.clear === true;
+      const store = await resolveHadamardSettingsStore({ homeDir: port.homeDir() });
+      const raw = structuredClone(store.raw);
+      const bridge = isRecord(raw.bridge) ? { ...raw.bridge } : {};
+      let preferred: PreferredModelRef | null = null;
+      if (clear) {
+        delete bridge.preferredModel;
+      } else {
+        const catalog = await readConfiguredModelCatalog({ homeDir: port.homeDir() });
+        const match = matchConfiguredModelChoice(catalog, {
+          config: typeof body.config === 'string' ? body.config : undefined,
+          model: typeof body.model === 'string' ? body.model : undefined,
+        });
+        if (!match.ok) throw new ModelProviderError(match.error, 'invalid-request');
+        preferred = { config: match.choice.config, model: match.choice.model };
+        bridge.enabled = true;
+        bridge.defaultConfig = preferred.config;
+        bridge.preferredModel = preferred;
+      }
+      raw.bridge = bridge;
+      await persistHadamardSettingsStore(store.configPath, raw);
+      const state = port.applyPreferredModel ? await port.applyPreferredModel(preferred) : undefined;
+      json(res, 200, { preferredModel: preferred, ...(state !== undefined ? { state } : {}) });
     } catch (error) {
       respondError(res, error);
     }

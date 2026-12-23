@@ -96,6 +96,9 @@ export async function executeConversation(
 
   let workDir = options.sessionWorkDir ?? options.config.workDir;
   let model = options.model ?? options.config.model;
+  let activeModelApi = options.modelApi;
+  let activeProvider = options.config.provider;
+  let activeBaseURL = options.config.baseURL;
   let effort =
     options.effort === 'auto'
       ? undefined
@@ -326,6 +329,20 @@ export async function executeConversation(
     }
     iterationReused = false;
 
+    // SelectModel tool: consume a pending model switch before this iteration's
+    // compaction and provider request so the next request uses the new model
+    // (and provider client) immediately.
+    const pendingModelSwitch = await options.consumeModelSwitch?.();
+    if (pendingModelSwitch) {
+      model = pendingModelSwitch.model;
+      activeModelApi = pendingModelSwitch.modelApi;
+      if (pendingModelSwitch.provider) activeProvider = pendingModelSwitch.provider;
+      activeBaseURL = pendingModelSwitch.baseURL;
+      if (typeof pendingModelSwitch.maxTokens === 'number' && pendingModelSwitch.maxTokens > 0) {
+        maxTokensOverride = pendingModelSwitch.maxTokens;
+      }
+    }
+
     const goalResult = await completeConversationGoalStop(options, {
       iteration, model, startedAt, finalMessage, messages: conversation, hookStopReason,
       toolCalls, requestSummaries, permissionDecisions, loopCompactions,
@@ -354,7 +371,7 @@ export async function executeConversation(
     // Code's per-iteration autocompact and never throws.
     const loopCompact = await extensions.autoCompact(conversation, {
       model,
-      modelApi: options.modelApi,
+      modelApi: activeModelApi,
       compactConfig: options.config.compact,
       systemPrompt,
       tools: providerTools,
@@ -437,7 +454,7 @@ export async function executeConversation(
     effort = proposedSettings.effort;
     if (proposedSettings.maxTokensProposed) maxTokensOverride = proposedSettings.maxTokens;
 
-    const useAnthropicContextManagement = isAnthropicAPI(options.config.baseURL);
+    const useAnthropicContextManagement = isAnthropicAPI(activeBaseURL);
     // Never rewrite historical tool_result content on the wire. Sliding-window
     // local microcompact breaks automatic prefix caches (DeepSeek / MiniMax /
     // other Anthropic-compatible hosts). Align with Claude Code: keep
@@ -552,8 +569,8 @@ export async function executeConversation(
     let message: Awaited<ReturnType<ModelApi['createMessage']>>;
     try {
       message = options.streaming
-        ? await consumeStream(request, options.modelApi, iteration, options.emit, options.runId)
-        : await options.modelApi.createMessage(request);
+        ? await consumeStream(request, activeModelApi, iteration, options.emit, options.runId)
+        : await activeModelApi.createMessage(request);
     } catch (error) {
       // Mid-stream interruptions (socket loss after response headers) never hit
       // the provider-level retry loop; retry the whole iteration here.
@@ -570,7 +587,7 @@ export async function executeConversation(
         modelFallbackUsed,
         streamInterruptionRetries,
         reactiveCompactAttempted,
-        modelApi: options.modelApi,
+        modelApi: activeModelApi,
         conversation,
         compactConfig: options.config.compact,
         systemPrompt,
@@ -753,7 +770,7 @@ export async function executeConversation(
           systemPrompt: options.systemPrompt,
           tools: options.tools,
           mcpServers: options.mcpServers,
-          model: options.model,
+          model,
           maxTokens: options.maxTokens,
           temperature: options.temperature,
           topP: options.topP,
@@ -1067,7 +1084,17 @@ export async function executeConversation(
         name: toolUse.name,
       });
       return executeConversationToolUse({
-        options,
+        options: {
+          ...options,
+          model,
+          modelApi: activeModelApi,
+          config: {
+            ...options.config,
+            provider: activeProvider,
+            baseURL: activeBaseURL,
+            model,
+          },
+        },
         iteration,
         toolUse,
         adapter: toolMap.get(toolUse.name),

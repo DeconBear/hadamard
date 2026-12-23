@@ -1001,6 +1001,15 @@ export function createHadamardGuiHtml(): string {
       <section class="settings-panel" data-settings-panel="models">
         <h1>Models</h1>
         <p class="muted">Connect model providers and choose which models are available in chat.</p>
+        <div class="settings-group model-preferred-group">
+          <h2>Preferred model</h2>
+          <p class="muted">The agent starts with this model and may switch to another configured model when the task benefits from it.</p>
+          <div class="settings-help-row">
+            <span><strong>Preferred model</strong><small id="settingsPreferredModelHint">Used for new chats and as the agent's default model choice.</small></span>
+            <select id="settingsPreferredModel" class="model-preferred-select" aria-label="Preferred model"></select>
+          </div>
+          <p id="settingsPreferredModelStatus" class="muted"></p>
+        </div>
         <div id="modelProviderPresets" class="model-provider-groups" aria-live="polite"><p class="muted">Loading providers…</p></div>
         <details class="settings-advanced">
           <summary>Advanced model settings</summary>

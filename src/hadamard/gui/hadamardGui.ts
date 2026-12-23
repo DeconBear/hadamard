@@ -415,6 +415,7 @@ import { rejectMismatchedGuiSession } from './guiSessionHttpGuard.js';
 import { registerGuiSettingsHttpController } from './guiSettingsHttpController.js';
 import { registerGuiModelProviderHttpController } from './guiModelProviderHttpController.js';
 import { buildGuiConfiguredModels } from './guiConfiguredModels.js';
+import { parsePreferredModelRef, pruneInvalidPreferredModel } from '../config/configuredModelCatalog.js';
 import { appendGuiLedgerUsage, createGuiUsageRoutingRuntime, runGuiUsageRoutingCommand, type GuiUsageRoutingPort } from './guiUsageRoutingRuntime.js';
 import { registerGuiTeamHttpController } from './guiTeamHttpController.js';
 import { registerGuiAgentHttpController } from './guiAgentHttpController.js';
@@ -4775,6 +4776,9 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
         [RUNTIME_MODEL_METADATA_KEY]: config?.model ?? modelLabel ?? null,
         [AGENT_SELECTION_METADATA_KEY]: activeAgentSelectionName,
         [ROUTER_NAME_METADATA_KEY]: activeRouter?.name ?? null,
+        // Cleared before each run; executeRun writes it back only when the
+        // agent actually switched models via SelectModel during that run.
+        __hadamardAgentModelSelection: null,
       });
     } catch (error) {
       if (strict) throw error;
@@ -4790,6 +4794,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
     let configName = typeof metadataConfigName === 'string' ? metadataConfigName.trim() : '';
     let stored = configName ? findBridgeConfig(configName, resolveGuiHomeDir()) : undefined;
     let usingAppDefault = false;
+    let preferredModel: { config: string; model: string } | null = null;
     if (!stored && !storedRouter) {
       const store = await resolveHadamardSettingsStore({
         configPath: options.configPath,
@@ -4798,8 +4803,10 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       const raw = store && isPlainRecord(store.raw) ? store.raw : {};
       const bridgeBlock = isPlainRecord(raw.bridge) ? raw.bridge : {};
       const defaultName = typeof bridgeBlock.defaultConfig === 'string' ? bridgeBlock.defaultConfig.trim() : '';
-      if (bridgeBlock.enabled === true && defaultName) {
-        stored = findBridgeConfig(defaultName, resolveGuiHomeDir());
+      preferredModel = parsePreferredModelRef(bridgeBlock.preferredModel);
+      const preferredConfigName = preferredModel?.config || defaultName;
+      if (bridgeBlock.enabled === true && preferredConfigName) {
+        stored = findBridgeConfig(preferredConfigName, resolveGuiHomeDir());
         if (stored) {
           configName = stored.name;
           usingAppDefault = true;
@@ -4814,7 +4821,17 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
     }
     activeRouter = null;
     routedModelLabel = null;
-    const model = usingAppDefault ? stored.model : session.metadata[RUNTIME_MODEL_METADATA_KEY];
+    const preferred = preferredModel;
+    const preferredMatches = Boolean(
+      usingAppDefault
+      && preferred
+      && preferred.config === stored.name
+      && (stored.model === preferred.model
+        || (stored.models ?? []).some(entry => entry.name === preferred.model)),
+    );
+    const model = usingAppDefault
+      ? (preferredMatches ? preferred!.model : stored.model)
+      : session.metadata[RUNTIME_MODEL_METADATA_KEY];
     const config = typeof model === 'string' && model.trim()
       ? { ...stored, model: model.trim() }
       : stored;
@@ -4834,7 +4851,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       disableBridge();
     }
   }
-  async function updatePersistedBridgeDefaultConfig(name: string | null): Promise<void> {
+  async function updatePersistedBridgeDefaultConfig(name: string | null, model?: string | null): Promise<void> {
     const store = await resolveHadamardSettingsStore({
       configPath: options.configPath,
       homeDir: currentHomeInput(),
@@ -4842,8 +4859,17 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
     if (!store) return;
     const raw = structuredClone(store.raw);
     const bridge = isPlainRecord(raw.bridge) ? { ...raw.bridge } : {};
-    if (name && name.trim()) bridge.defaultConfig = name.trim();
-    else delete bridge.defaultConfig;
+    if (name && name.trim()) {
+      const trimmedName = name.trim();
+      bridge.defaultConfig = trimmedName;
+      if (typeof model === 'string' && model.trim()) {
+        bridge.preferredModel = { config: trimmedName, model: model.trim() };
+      } else if (model === null) {
+        delete bridge.preferredModel;
+      }
+    } else {
+      delete bridge.defaultConfig;
+    }
     raw.bridge = bridge;
     await persistHadamardSettingsStore(store.configPath, raw);
     await loadJsonConfigFile(store.configPath).catch(() => undefined);
@@ -4859,10 +4885,24 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       homeDir: currentHomeInput(),
     }).catch(() => undefined);
     if (!store) return;
-    const raw = store.raw && isPlainRecord(store.raw) ? store.raw : {};
-    const bridge = isPlainRecord(raw.bridge) ? raw.bridge : {};
+    const raw = structuredClone(store.raw ?? {});
+    const bridge = isPlainRecord(raw.bridge) ? { ...raw.bridge } : null;
+    if (!bridge) return;
     const current = typeof bridge.defaultConfig === 'string' ? bridge.defaultConfig.trim() : '';
-    if (current && current === name) await updatePersistedBridgeDefaultConfig(null);
+    const preferred = parsePreferredModelRef(bridge.preferredModel);
+    let changed = false;
+    if (current && current === name) {
+      delete bridge.defaultConfig;
+      changed = true;
+    }
+    if (preferred?.config === name) {
+      delete bridge.preferredModel;
+      changed = true;
+    }
+    if (!changed) return;
+    raw.bridge = bridge;
+    await persistHadamardSettingsStore(store.configPath, raw);
+    await loadJsonConfigFile(store.configPath).catch(() => undefined);
   }
 
   await migrateLegacyExternalSessionBinding();
@@ -7388,10 +7428,55 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       const result = await stream.result;
       if (!streamedTextSeen && result.text) send({ type: 'delta', text: result.text });
       if (result.incompleteReason) send({ type: 'notice', message: `run incomplete: ${result.incompleteReason}` });
+      // The main agent may have selected another configured model mid-run via
+      // SelectModel; adopt its bridge config + model so the next turn and the
+      // composer picker stay on the agent's choice.
+      const agentModelSelectionRaw = runSession.metadata?.__hadamardAgentModelSelection;
+      let agentSelectedModel: string | undefined;
+      if (agentModelSelectionRaw && typeof agentModelSelectionRaw === 'object') {
+        const selection = agentModelSelectionRaw as { config?: unknown; model?: unknown };
+        const selConfig = typeof selection.config === 'string' ? selection.config.trim() : '';
+        const selModel = typeof selection.model === 'string' ? selection.model.trim() : '';
+        if (selConfig && selModel) {
+          agentSelectedModel = selModel;
+          if (runSession.id === session.id) {
+            const stored = findBridgeConfig(selConfig, resolveGuiHomeDir());
+            const modelAllowed = Boolean(stored && (stored.model === selModel
+              || (stored.models ?? []).some(entry => entry.name === selModel)));
+            if (stored && modelAllowed) {
+              const from = runBridgeModelApi?.model ?? runBridgeConfig?.model ?? session.model;
+              const config = { ...stored, model: selModel };
+              try {
+                await activateBridgeConfig(config, { allowDirectProviderWhenBridgeDisabled: true });
+                activeAgentSelectionName = null;
+                activeRouter = null;
+                routedModelLabel = null;
+                await session.setModel(selModel);
+                const previous = Array.isArray(session.metadata.__hadamardModelSwitches)
+                  ? session.metadata.__hadamardModelSwitches as unknown[]
+                  : [];
+                await session.mergeMetadata({
+                  [HADAMARD_CONTEXT_WINDOW_METADATA_KEY]: undefined,
+                  __hadamardModelSwitches: [
+                    ...previous,
+                    { at: new Date().toISOString(), from, to: selModel, configName: config.name, source: 'agent' },
+                  ].slice(-50),
+                });
+                await persistSessionRuntimeMetadata(session, activeBridgeConfig, bridgeModelLabel, true);
+                if (from !== selModel) {
+                  send({ type: 'notice', message: `model -> ${config.name} · ${selModel} (selected by agent)` });
+                }
+              } catch { /* keep the previous config if activating the selected one fails */ }
+            }
+          }
+        }
+      }
       const effectiveModel = externalCliConfig?.model
         ?? (externalCliConfig ? externalCliConfig.runtime : undefined)
+        ?? agentSelectedModel
         ?? hadamardModel
         ?? routed?.model
+        ?? result.model
         ?? runBridgeModelApi?.model
         ?? runSession.model;
       recordUsage(effectiveModel, (result as any).usage, (result as any).runId);
@@ -8066,7 +8151,43 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
       return { ok: true, acknowledged: true };
     },
   });
-  registerGuiModelProviderHttpController(httpRouter, { homeDir: resolveGuiHomeDir });
+  registerGuiModelProviderHttpController(httpRouter, {
+    homeDir: resolveGuiHomeDir,
+    applyPreferredModel: async (preferred) => {
+      if (preferred) {
+        const stored = findBridgeConfig(preferred.config, resolveGuiHomeDir());
+        if (stored) {
+          try {
+            await withRuntimeMutation(async () => {
+              const running = [...runs.values()].some(record =>
+                record.desc.sessionId === session.id && record.desc.status === 'running');
+              if (running) return;
+              const from = activeBridgeModelApi?.model ?? activeBridgeConfig?.model ?? session.model;
+              const config = { ...stored, model: preferred.model };
+              await activateBridgeConfig(config, { allowDirectProviderWhenBridgeDisabled: true });
+              activeAgentSelectionName = null;
+              activeRouter = null;
+              routedModelLabel = null;
+              if (config.model) await session.setModel(config.model);
+              const previous = Array.isArray(session.metadata.__hadamardModelSwitches)
+                ? session.metadata.__hadamardModelSwitches as unknown[]
+                : [];
+              await session.mergeMetadata({
+                [HADAMARD_CONTEXT_WINDOW_METADATA_KEY]: undefined,
+                __hadamardModelSwitches: [
+                  ...previous,
+                  { at: new Date().toISOString(), from, to: config.model, configName: config.name, source: 'preferred' },
+                ].slice(-50),
+              });
+              await persistSessionRuntimeMetadata(session, activeBridgeConfig, bridgeModelLabel, true);
+            });
+          } catch { /* preference is persisted; applying it to the open chat is best-effort */ }
+        }
+      }
+      invalidateHeavyState();
+      return await state();
+    },
+  });
   const usageRoutingRuntime = await createGuiUsageRoutingRuntime({ router: httpRouter, homeDir: resolveGuiHomeDir(), workDir, secretStore: options.keywaySecretStore, admin: options.usageRoutingAdmin, onRouteSelected: selection => withRuntimeMutation(async () => { disableBridge(); activeRouter = null; routedModelLabel = null; activeBridgeModelApi = { model: selection.model, modelApi: selection.modelApi, maxTokens: 32000 }; bridgeModelLabel = selection.model; bridgeMode = true; activeKeywayRouteAlias = selection.routeAlias; await persistSessionRuntimeMetadata(); }) });
   function parseDeleteStrategy(raw: unknown): DeleteFallbackStrategy {
     if (!isPlainRecord(raw)) return { type: 'leave' };
@@ -10113,6 +10234,10 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
             }));
         }
         addBridgeConfig(config, resolveGuiHomeDir());
+        await pruneInvalidPreferredModel({
+          homeDir: resolveGuiHomeDir(),
+          configPath: options.configPath,
+        }).catch(() => undefined);
         // Rebuild the active execution path as well as its display state. This
         // matters for Direct API configs because their ModelApi captures the
         // prior model/base URL/key, and for CLI configs because the manager
@@ -10139,6 +10264,10 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
             }
             removeBridgeConfig(name, resolveGuiHomeDir());
             await clearPersistedBridgeDefaultConfigIfMatches(name);
+            await pruneInvalidPreferredModel({
+              homeDir: resolveGuiHomeDir(),
+              configPath: options.configPath,
+            }).catch(() => undefined);
             if (activeBridgeConfig?.name === name) {
               disableBridge();
               await persistSessionRuntimeMetadata();
@@ -10230,7 +10359,7 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
             routedModelLabel = null;
             await persistSessionRuntimeMetadata();
             if (body.setDefault === true) {
-              await updatePersistedBridgeDefaultConfig(cfg.name);
+              await updatePersistedBridgeDefaultConfig(cfg.name, cfg.model ?? null);
             }
           });
         } catch (error) {

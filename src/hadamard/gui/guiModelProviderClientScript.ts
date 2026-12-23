@@ -1,6 +1,91 @@
 /** Settings → Models provider cards. Runs in the existing GUI script scope. */
 export const GUI_MODEL_PROVIDER_CLIENT_SCRIPT = String.raw`
-const modelProviderState = { items: [], available: [], loading: false, accounts: {}, editorId: null };
+const modelProviderState = { items: [], available: [], loading: false, accounts: {}, editorId: null, preferred: null };
+
+function preferredModelKey(ref) {
+  return ref && ref.config && ref.model ? ref.config + '::' + ref.model : '';
+}
+
+function renderPreferredModelControl() {
+  const select = el('settingsPreferredModel');
+  if (!select) return;
+  const hint = el('settingsPreferredModelHint');
+  const status = el('settingsPreferredModelStatus');
+  const connected = modelProviderState.items.filter(item =>
+    item.hasApiKey && modelProviderModels(item).length > 0);
+  const options = [];
+  for (const item of connected) {
+    const configName = item.configName || ('provider:' + item.id);
+    for (const model of modelProviderModels(item)) {
+      options.push({
+        value: configName + '::' + model.name,
+        config: configName,
+        model: model.name,
+        label: (item.label || item.id) + ' · ' + model.name,
+      });
+    }
+  }
+  select.textContent = '';
+  if (!options.length) {
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = 'No configured models';
+    select.appendChild(empty);
+    select.disabled = true;
+    if (hint) hint.textContent = 'Add a provider and models to choose a preferred model.';
+    return;
+  }
+  select.disabled = false;
+  const preferredKey = preferredModelKey(modelProviderState.preferred);
+  if (!preferredKey) {
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Choose a preferred model';
+    select.appendChild(placeholder);
+  }
+  for (const option of options) {
+    const node = document.createElement('option');
+    node.value = option.value;
+    node.textContent = option.label;
+    node.dataset.config = option.config;
+    node.dataset.model = option.model;
+    select.appendChild(node);
+  }
+  const selected = options.find(option => option.value === preferredKey);
+  select.value = selected ? preferredKey : '';
+  if (hint) {
+    hint.textContent = selected
+      ? 'Current preferred model: ' + selected.label
+      : 'Used for new chats and as the agent\'s default model choice.';
+  }
+  select.onchange = async () => {
+    const value = select.value;
+    if (!value) return;
+    const chosen = options.find(option => option.value === value);
+    if (!chosen) return;
+    select.disabled = true;
+    if (status) { status.textContent = 'Saving preferred model…'; status.dataset.tone = ''; }
+    try {
+      const payload = await modelProviderRequest('/api/model-providers/preferred', {
+        config: chosen.config,
+        model: chosen.model,
+      });
+      modelProviderState.preferred = payload.preferredModel || { config: chosen.config, model: chosen.model };
+      if (payload.state) {
+        state.snapshot = payload.state;
+        applyLoadedState();
+      }
+      renderPreferredModelControl();
+      if (status) { status.textContent = 'Preferred model saved: ' + chosen.label; status.dataset.tone = 'ok'; }
+    } catch (error) {
+      select.disabled = false;
+      if (status) {
+        status.textContent = error instanceof Error ? error.message : String(error);
+        status.dataset.tone = 'error';
+      }
+    }
+  };
+}
 
 function modelProviderSvg(name) {
   const paths = {
@@ -110,6 +195,7 @@ function modelProviderCreateElement(tag, className, text) {
 function renderModelProviders() {
   const root = el('modelProviderPresets');
   if (!root) return;
+  renderPreferredModelControl();
   root.textContent = '';
   root.className = 'model-provider-groups';
   if (modelProviderState.loading && !modelProviderState.items.length) {
@@ -311,6 +397,7 @@ async function loadModelProviders() {
     if (!response.ok) throw new Error(payload.error || 'Could not load providers.');
     modelProviderState.items = payload.providers || payload.items || [];
     modelProviderState.available = payload.available || [];
+    modelProviderState.preferred = payload.preferredModel || null;
     modelProviderState.loading = false;
     renderModelProviders();
     for (const item of modelProviderState.items) {

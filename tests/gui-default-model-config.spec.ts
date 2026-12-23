@@ -95,4 +95,49 @@ describe('GUI persisted default provider config', () => {
       await server.close();
     }
   });
+
+  it('applies and restores the preferred model chosen in Settings for current and new chats', async () => {
+    const { server, configPath, request } = await bootGui();
+    try {
+      const saved = await request('/api/model-providers/preferred', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ config: 'provider:deepseek', model: 'deepseek-v4-pro' }),
+      });
+      expect(saved.status).toBe(200);
+      expect(saved.body.preferredModel).toEqual({ config: 'provider:deepseek', model: 'deepseek-v4-pro' });
+      expect(saved.body.state.bridgeState?.activeConfig?.model).toBe('deepseek-v4-pro');
+      expect(saved.body.state.session?.model).toBe('deepseek-v4-pro');
+
+      const raw = JSON.parse(await readFile(configPath, 'utf8')) as {
+        bridge?: { defaultConfig?: string; preferredModel?: { config?: string; model?: string } };
+      };
+      expect(raw.bridge?.defaultConfig).toBe('provider:deepseek');
+      expect(raw.bridge?.preferredModel).toEqual({ config: 'provider:deepseek', model: 'deepseek-v4-pro' });
+
+      const fresh = await request('/api/session/new', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mode: 'react' }),
+      });
+      expect(fresh.status).toBe(200);
+      expect(fresh.body.bridgeState?.activeConfig?.name).toBe('provider:deepseek');
+      expect(fresh.body.bridgeState?.activeConfig?.model).toBe('deepseek-v4-pro');
+      expect(fresh.body.session?.model).toBe('deepseek-v4-pro');
+
+      const cleared = await request('/api/model-providers/preferred', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clear: true }),
+      });
+      expect(cleared.status).toBe(200);
+      expect(cleared.body.preferredModel).toBeNull();
+      const afterClear = JSON.parse(await readFile(configPath, 'utf8')) as {
+        bridge?: { preferredModel?: unknown };
+      };
+      expect(afterClear.bridge?.preferredModel).toBeUndefined();
+    } finally {
+      await server.close();
+    }
+  });
 });

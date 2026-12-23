@@ -63,6 +63,14 @@ export interface ConversationGoalControl {
   beforeStep(context: ConversationGoalStepContext): Promise<ConversationGoalStepDecision>;
 }
 
+export interface ConversationModelSwitch {
+  model: string;
+  modelApi: ModelApi;
+  provider?: 'anthropic' | 'openai';
+  baseURL?: string;
+  maxTokens?: number;
+}
+
 export interface ConversationLifecycleOptions {
   hooks?: HadamardHooks;
   typedHookRunner?: HookRunner;
@@ -74,6 +82,11 @@ export interface ConversationLifecycleOptions {
     | import('../../types.js').HadamardRequestProposal
     | void
     | Promise<import('../../types.js').HadamardRequestProposal | void>;
+  /**
+   * Internal mid-run model switch (SelectModel tool): consumed between steps
+   * and applied to the next provider request, including a new ModelApi.
+   */
+  consumeModelSwitch?: () => ConversationModelSwitch | undefined | Promise<ConversationModelSwitch | undefined>;
 }
 
 export interface ConversationQueueOptions {

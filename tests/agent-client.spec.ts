@@ -1731,6 +1731,8 @@ describe('HadamardAgentClient', () => {
       model: 'test-model',
       sessionDirectory: firstSessionDirectory,
       modelApi: firstModelApi,
+      // Keep this assertion hermetic: detected host CLIs add bridge:* subagents.
+      bridgeRuntimeProbe: async () => [],
     });
 
     try {
@@ -1776,6 +1778,7 @@ describe('HadamardAgentClient', () => {
         create: () => makeMessage([{ type: 'text', text: 'No default agents.' }]),
       }),
       disableDefaultAgents: true,
+      bridgeRuntimeProbe: async () => [],
     });
 
     try {

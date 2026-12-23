@@ -104,6 +104,20 @@ try {
   assert.equal(await page.locator('[data-settings-panel="models"] summary').first().textContent(), 'Advanced model settings');
   await page.screenshot({ path: path.join(ARTIFACTS, 'models.png'), fullPage: true });
 
+  const preferredSelect = page.locator('#settingsPreferredModel');
+  assert.equal(await preferredSelect.locator('option').count(), 2, 'preferred model picker lists the connected model');
+  await preferredSelect.selectOption('provider:minimax::MiniMax-M4');
+  await page.waitForFunction(() =>
+    document.querySelector('#settingsPreferredModelStatus')?.textContent?.includes('Preferred model saved'));
+  const preferredState = await page.evaluate(async () => {
+    const response = await fetch('/api/model-providers', {
+      headers: { 'x-hadamard-token': window.__HADAMARD_TOKEN__ },
+    });
+    return response.json();
+  });
+  assert.deepEqual(preferredState.preferredModel, { config: 'provider:minimax', model: 'MiniMax-M4' });
+  await page.screenshot({ path: path.join(ARTIFACTS, 'models-preferred.png'), fullPage: true });
+
   assert(await page.locator('.settings-tab[data-settings-tab="agents"]').isVisible(), 'Agents settings tab is visible in full Settings');
   assert(await page.locator('.settings-tab[data-settings-tab="general"]').isVisible(), 'General settings tab is visible');
   assert(await page.locator('[data-settings-panel="models"]').isVisible(), 'Models settings panel remains visible');

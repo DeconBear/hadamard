@@ -253,6 +253,8 @@ import { AgentRunStream } from './agentRunStream.js';
 import { SessionTurnCoordinator } from '../../runtime-v2/sessionTurnCoordinator.js';
 import { withDeadline } from './deadline.js';
 import { executeConversation } from './conversationEngine.js';
+import { createModelSelectionTool, type SelectedModelClient } from './modelSelectionTool.js';
+import type { ConfiguredModelChoice } from '../config/configuredModelCatalog.js';
 import { asError, createId, deepClone, isRecord, nowIso, truncateText } from './helpers.js';
 import { tool } from './tools.js';
 import {
@@ -716,6 +718,8 @@ export class HadamardAgentClient {
   /** Names of `paths:`-conditional skills activated by touching matching files. */
   private readonly activatedConditionalSkills = new Set<string>();
   private readonly pendingDelegations = new Map<string, PendingDelegationRecord[]>();
+  /** SelectModel requests waiting for the next request in a run. */
+  private readonly pendingModelSelections = new Map<string, SelectedModelClient>();
   private readonly pendingRuntimeNotifications = new Map<
     string,
     Array<{ taskId: string; text: string }>
@@ -977,6 +981,13 @@ export class HadamardAgentClient {
       }));
     }
     this.replaceDefaultTool(this.createSendMessageTool());
+    this.replaceDefaultTool(createModelSelectionTool({
+      homeDir: () => this.config.homeDir,
+      resolveModelClient: choice => this.resolveConfiguredModelClient(choice),
+      onSelect: (selection, context) => {
+        this.pendingModelSelections.set(context.runId, selection);
+      },
+    }));
     this.replaceDefaultTool(this.createBackgroundTaskListTool());
     this.replaceDefaultTool(this.createBackgroundTaskGetTool());
     this.replaceDefaultTool(this.createBackgroundTaskStopTool());
@@ -2721,6 +2732,7 @@ export class HadamardAgentClient {
     }
     const workDir = this.resolveRunWorkDir(options);
     let activeWorkDir = workDir;
+    let lastModelSelection: SelectedModelClient | undefined;
     const model = this.resolveModel(options.model ?? session?.model);
     const goalService = await this.resolveGoalService(session, liveSession);
     let goalExecutionDecision: GoalExecutionDecision = { kind: 'run', mode: 'work' };
@@ -3215,6 +3227,19 @@ export class HadamardAgentClient {
           skipRunStartedEvent,
           skipInitialInput,
           onRequestProposal: options.requestProposal,
+          consumeModelSwitch: () => {
+            const pending = this.pendingModelSelections.get(runId);
+            if (!pending) return undefined;
+            this.pendingModelSelections.delete(runId);
+            lastModelSelection = pending;
+            return {
+              model: pending.model,
+              modelApi: withModelRequestBudget(pending.modelApi, options.requestBudget),
+              ...(pending.provider ? { provider: pending.provider } : {}),
+              baseURL: pending.baseURL,
+              ...(typeof pending.maxTokens === 'number' && pending.maxTokens > 0 ? { maxTokens: pending.maxTokens } : {}),
+            };
+          },
           modelApi: withModelRequestBudget(options.modelApi ?? this.modelApi, options.requestBudget),
           config: runtimeConfig,
           mcpManager: this.mcpManager,
@@ -3233,6 +3258,15 @@ export class HadamardAgentClient {
         }),
       );
       await flushTranscript();
+      if (lastModelSelection && liveSession) {
+        await liveSession.mergeMetadata({
+          __hadamardAgentModelSelection: {
+            config: lastModelSelection.config,
+            model: lastModelSelection.model,
+            at: nowIso(),
+          },
+        }).catch(() => undefined);
+      }
       const result: AgentRunResult = {
         ...rawResult,
         executionId: executionIdentity.rootExecutionId,
@@ -3310,6 +3344,7 @@ export class HadamardAgentClient {
       }
       throw error;
     } finally {
+      this.pendingModelSelections.delete(runId);
       this.conversationRestoreStack.pop();
     }
   }
@@ -5381,6 +5416,29 @@ export class HadamardAgentClient {
    * — in plain SDK context that surfaces as a hard delegation error (the GUI
    * fallback-toggle semantics live in the GUI layer, not here).
    */
+  /** Resolve a SelectModel choice into a fresh provider client for its bridge config. */
+  private async resolveConfiguredModelClient(choice: ConfiguredModelChoice): Promise<SelectedModelClient> {
+    const resolved = resolveTargetRef(
+      { kind: 'model', config: choice.config, model: choice.model },
+      { homeDir: this.config.homeDir },
+    );
+    const routed = await buildRouteModelApi({
+      model: resolved.model || choice.model,
+      provider: resolved.provider,
+      baseURL: resolved.baseURL,
+      apiKey: resolved.apiKey,
+    });
+    return {
+      config: choice.config,
+      model: choice.model,
+      label: choice.label,
+      ...(resolved.provider ? { provider: resolved.provider } : {}),
+      baseURL: resolved.baseURL,
+      modelApi: routed.modelApi,
+      ...(routed.maxTokens > 0 ? { maxTokens: routed.maxTokens } : {}),
+    };
+  }
+
   private async resolveDefinitionModelClient(
     definition: HadamardAgentDefinition,
   ): Promise<{ model: string; modelApi: import('../../types.js').ModelApi } | undefined> {
