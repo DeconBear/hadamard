@@ -385,6 +385,8 @@ function openModelProviderEditor(id) {
 function closeModelProviderEditor() {
   const modal = el('modelProviderAddModal');
   if (modal) modal.classList.add('hidden');
+  const key = el('modelProviderAddKey');
+  if (key) key.value = '';
 }
 
 async function loadModelProviders() {

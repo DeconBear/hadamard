@@ -85,13 +85,16 @@ describe('GUI runtime local config reuse', { timeout: 60_000 }, () => {
       });
 
       const stateBefore = await api<{
-        settings: { apiKey: string };
+        settings: { apiKey?: string; apiKeyConfigured: boolean; apiKeyMasked: string };
         bridgeState: {
           runtimeDiscovery: Array<{ runtime: string; localConfig: null | { model: string; baseURL: string; hasApiKey: boolean } }>;
         };
       }>(server, '/api/state');
       expect(stateBefore.status).toBe(200);
-      expect(stateBefore.body.settings.apiKey).toBe('test-key');
+      expect(stateBefore.body.settings.apiKey).toBeUndefined();
+      expect(stateBefore.body.settings.apiKeyConfigured).toBe(true);
+      expect(stateBefore.body.settings.apiKeyMasked).not.toContain('test-key');
+      expect(JSON.stringify(stateBefore.body)).not.toContain('test-key');
       expect(stateBefore.body.bridgeState.runtimeDiscovery.find((item) => item.runtime === 'claude')?.localConfig)
         .toMatchObject({
           model: 'claude-local-model',
@@ -99,7 +102,7 @@ describe('GUI runtime local config reuse', { timeout: 60_000 }, () => {
           hasApiKey: true,
         });
 
-      const clearedDefaultKey = await api<{ settings: { apiKey: string; apiKeyConfigured: boolean } }>(
+      const clearedDefaultKey = await api<{ settings: { apiKey?: string; apiKeyConfigured: boolean; apiKeyMasked: string } }>(
         server,
         '/api/settings',
         {
@@ -109,7 +112,8 @@ describe('GUI runtime local config reuse', { timeout: 60_000 }, () => {
         },
       );
       expect(clearedDefaultKey.status).toBe(200);
-      expect(clearedDefaultKey.body.settings).toMatchObject({ apiKey: '', apiKeyConfigured: false });
+      expect(clearedDefaultKey.body.settings.apiKey).toBeUndefined();
+      expect(clearedDefaultKey.body.settings).toMatchObject({ apiKeyConfigured: false, apiKeyMasked: '(none)' });
 
       const migrated = await api<{ ok: boolean; dataRoot: { root: string } }>(server, '/api/settings/data-root', {
         method: 'POST',
@@ -166,7 +170,7 @@ describe('GUI runtime local config reuse', { timeout: 60_000 }, () => {
       });
       expect(configured.status).toBe(200);
       const configuredJson = JSON.stringify(configured.body);
-      expect(configuredJson).toContain('child-only-secret');
+      expect(configuredJson).not.toContain('child-only-secret');
       const bridgeState = (configured.body as {
         bridgeState?: { configs?: Array<Record<string, unknown>> };
       }).bridgeState;
@@ -174,8 +178,9 @@ describe('GUI runtime local config reuse', { timeout: 60_000 }, () => {
         execution: 'cli',
         authSource: 'apiKey',
         hasApiKey: true,
-        apiKey: 'child-only-secret',
       });
+      expect(bridgeState?.configs?.[0]?.apiKey).toBeUndefined();
+      expect(String(bridgeState?.configs?.[0]?.apiKeyMasked)).not.toContain('child-only-secret');
     } finally {
       await server.close();
     }

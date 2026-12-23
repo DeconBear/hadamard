@@ -420,7 +420,8 @@ describe('TUI and GUI parity', () => {
     expect(html).toContain('id="bridgeDefaultEffortField"');
     expect(js).toContain('defaultBridgeConfigView');
     expect(js).toContain('editingDefaultBridgeConfig');
-    expect(js).toContain("setField('bridgeCfgApiKey', cfg ? (cfg.apiKey || '') : '')");
+    expect(js).toContain("setField('bridgeCfgApiKey', '')");
+    expect(js).not.toContain("setField('bridgeCfgApiKey', cfg ? (cfg.apiKey");
     // Dedicated first-level Bridge region: bridge-mode switch + configs live outside Settings.
     expect(html).toContain('id="navBridge"');
     expect(html).toContain('data-region="bridge" id="regionBridge"');

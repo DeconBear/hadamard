@@ -3318,7 +3318,6 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
         mediumModel: env.HADAMARD_DEFAULT_MEDIUM_MODEL ?? '',
         maxModel: env.HADAMARD_DEFAULT_MAX_MODEL ?? '',
         apiKeyConfigured: Boolean(env.HADAMARD_API_KEY || env.HADAMARD_AUTH_TOKEN),
-        apiKey: env.HADAMARD_API_KEY ?? env.HADAMARD_AUTH_TOKEN ?? '',
         apiKeyMasked: maskApiKey(env.HADAMARD_API_KEY ?? env.HADAMARD_AUTH_TOKEN ?? ''),
         preferences: store ? readGuiPreferences(store.raw) : DEFAULT_GUI_PREFERENCES,
         extensions: BUILT_IN_EXTENSIONS.map(definition => ({
@@ -3394,7 +3393,6 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
           credentialProvider: c.credentialProvider ?? '',
           trustProjectResources: c.trustProjectResources === true,
           hasApiKey: Boolean(c.apiKey),
-          apiKey: c.apiKey ?? '',
           apiKeyMasked: c.apiKey ? maskApiKey(c.apiKey) : '',
           baseURL: c.baseURL ?? '',
           model: c.model ?? '',

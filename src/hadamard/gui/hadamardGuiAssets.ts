@@ -22315,8 +22315,8 @@ function defaultBridgeConfigView() {
     execution: 'api',
     authSource: 'apiKey',
     provider: settings.provider || 'anthropic',
-    apiKey: settings.apiKey || '',
-    hasApiKey: Boolean(settings.apiKey),
+    apiKey: '',
+    hasApiKey: settings.apiKeyConfigured === true || Boolean(settings.apiKeyMasked),
     apiKeyMasked: settings.apiKeyMasked || '',
     baseURL: settings.baseURL || '',
     model,
@@ -23068,10 +23068,12 @@ async function applyReuseConfig(configName) {
   setField('bridgeCfgCredentialProvider', cfg.credentialProvider || '');
   el('bridgeCfgTrustProject').checked = cfg.trustProjectResources === true;
   setField('bridgeCfgBaseUrl', cfg.baseURL || '');
-  setField('bridgeCfgApiKey', cfg.apiKey || '');
+  setField('bridgeCfgApiKey', '');
   el('bridgeCfgApiKey').type = 'password';
   el('bridgeCfgApiKeyToggle').innerHTML = guiIcon('eye');
-  el('bridgeCfgApiKey').placeholder = 'Paste API key';
+  el('bridgeCfgApiKey').placeholder = cfg.hasApiKey || cfg.apiKeyMasked
+    ? 'Leave blank to keep the saved key'
+    : 'Paste API key';
   draftBridgeModels = Array.isArray(cfg.models)
     ? cfg.models.map(m => ({ ...m, name: m.name, context1M: m.context1M || false, modality: m.modality || 'text' }))
     : [];
@@ -23093,10 +23095,12 @@ function openBridgeEditor(cfg) {
   el('bridgeCfgExecution').disabled = editingDefaultBridgeConfig;
   setField('bridgeCfgCredentialProvider', cfg ? (cfg.credentialProvider || '') : '');
   el('bridgeCfgTrustProject').checked = Boolean(cfg && cfg.trustProjectResources);
-  setField('bridgeCfgApiKey', cfg ? (cfg.apiKey || '') : '');
+  setField('bridgeCfgApiKey', '');
   el('bridgeCfgApiKey').type = 'password';
   el('bridgeCfgApiKeyToggle').innerHTML = guiIcon('eye');
-  el('bridgeCfgApiKey').placeholder = 'Paste API key';
+  el('bridgeCfgApiKey').placeholder = cfg && (cfg.hasApiKey || cfg.apiKeyMasked)
+    ? 'Leave blank to keep the saved key'
+    : 'Paste API key';
   setField('bridgeCfgBaseUrl', cfg ? (cfg.baseURL || '') : '');
   setField('bridgeDefaultEffort', cfg ? (cfg.effort || '') : '');
   el('bridgeDefaultEffortField').classList.toggle('hidden', !editingDefaultBridgeConfig);
