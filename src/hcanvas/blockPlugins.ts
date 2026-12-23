@@ -2,6 +2,7 @@ import type { HcBlock } from './types.js';
 import { calloutPlugin } from './plugins/callout.js';
 import type { HcPluginAction, HcPluginRendererDefinition } from './pluginManifest.js';
 import { sliderPlugin } from './plugins/slider.js';
+import { svgGraphicPlugin } from './plugins/svgGraphic.js';
 
 export type HcPluginFieldKind = 'text' | 'textarea' | 'color' | 'select' | 'number';
 
@@ -65,3 +66,4 @@ export function clearExternalBlockPlugins(): void {
 
 registerBlockPlugin(calloutPlugin as HcBlockPlugin);
 registerBlockPlugin(sliderPlugin as HcBlockPlugin);
+registerBlockPlugin(svgGraphicPlugin as HcBlockPlugin);

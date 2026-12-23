@@ -146,6 +146,7 @@ export function exportCss(): string {
     '.hc-page{position:relative;overflow:hidden;background:#fff;box-shadow:0 8px 40px rgba(15,23,42,.12);}',
     '.hc-page-canvas[style*="f8f6f1"]{background-color:#f8f6f1;background-image:radial-gradient(rgba(80,70,55,.14) 1px,transparent 1px);background-size:22px 22px;}',
     '.hc-block{position:absolute;}',
+    '.hc-svg-graphic>svg{width:100%;height:100%;display:block;}',
     '.hc-md{font:16px/1.65 Inter,ui-sans-serif,system-ui,sans-serif;color:#334155;}',
     '.hc-md h1,.hc-md h2,.hc-md h3{font-family:Georgia,serif;letter-spacing:-.03em;line-height:1.15;margin:0 0 12px;}',
     '.hc-md h1{font-size:34px}.hc-md h2{font-size:26px}.hc-md h3{font-size:20px}',

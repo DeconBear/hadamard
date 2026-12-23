@@ -4,6 +4,7 @@ import type { HcBlock } from '../src/hcanvas/types.js';
 import { renderDeclarativeTemplate, validatePluginManifest } from '../src/hcanvas/pluginManifest.js';
 import { materializePluginPagePreset } from '../src/hcanvas/client/pluginBlocks.js';
 import { listComponentPlugins } from '../src/hcanvas/blockPlugins.js';
+import { renderBlockBody } from '../src/hcanvas/builtinBlocks.js';
 
 function calloutBlock(data: Record<string, unknown>): HcBlock {
   return {
@@ -117,5 +118,43 @@ describe('hcanvas style-linked components', () => {
     expect(html).toContain('Speed');
     expect(html).toContain('75');
     expect(html).toContain('#0ea5e9');
+  });
+});
+describe('hcanvas SVG graphic code component', () => {
+  const render = (svg: string, background = '#ffffff') => {
+    const plugin = blockPlugin('svg')!;
+    return plugin.renderHtml({ id: 'block_svg', type: 'svg', x: 0, y: 0, w: 480, h: 270, z: 1, data: { title: 'Chart', background, svg } });
+  };
+
+  it('registers a reusable component with linked code fields', () => {
+    const svg = listComponentPlugins().find(plugin => plugin.type === 'svg');
+    expect(svg?.label).toBe('SVG graphic');
+    expect(svg?.component).toBe(true);
+    expect(svg?.fields?.map(field => field.key)).toEqual(['title', 'background', 'svg']);
+    expect(svg?.defaultData().svg).toContain('<svg');
+  });
+
+  it('renders sanitized SVG code with gradients and filter definitions', () => {
+    const source = '<svg viewBox="0 0 100 100"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient><filter id="f"><feGaussianBlur stdDeviation="2"/></filter></defs><rect width="100" height="100" fill="url(#g)" filter="url(#f)"/></svg>';
+    const html = render(source);
+    expect(html).toContain('hc-svg-graphic');
+    expect(html).toContain('<linearGradient id="g">');
+    expect(html).toContain('feGaussianBlur');
+    expect(html).toContain('background:#ffffff');
+  });
+
+  it('rejects script, event handlers and external references without throwing', () => {
+    const script = render('<svg viewBox="0 0 100 100"><script>alert(1)</script><rect width="10" height="10"/></svg>');
+    expect(script).toContain('SVG graphic error');
+    expect(script).not.toContain('<script>alert(1)</script>');
+    expect(render('<svg viewBox="0 0 10 10" onload="alert(1)"></svg>')).toContain('SVG graphic error');
+    expect(render('<svg viewBox="0 0 10 10"><image href="https://example.com/a.png"/></svg>')).toContain('SVG graphic error');
+    expect(render('<svg viewBox="0 0 10 10"><rect fill="url(https://example.com/a.svg#x)"/></svg>')).toContain('SVG graphic error');
+  });
+
+  it('renders through the shared block renderer used by exports', () => {
+    const html = renderBlockBody({ id: 'block_svg', type: 'svg', x: 0, y: 0, w: 480, h: 270, z: 1, data: { title: 'Curve', background: 'transparent', svg: '<svg viewBox="0 0 10 10"><path d="M0 0L10 10" stroke="#000"/></svg>' } });
+    expect(html).toContain('<path d="M0 0L10 10"');
+    expect(html).toContain('background:transparent');
   });
 });
