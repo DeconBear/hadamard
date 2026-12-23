@@ -5981,7 +5981,16 @@ async function renderAuxOverview() {
     const modelSection = addSection('Model & switches', modeNames[sessionInfo.agentMode] || sessionInfo.agentMode || '');
     const modelLine = overviewEl('div', 'overview-model-line');
     const modelId = String(sessionInfo.model || 'M').trim();
-    modelLine.appendChild(overviewEl('span', 'overview-model-mark', (modelId.charAt(0) || 'M').toUpperCase()));
+    const modelMark = overviewEl('span', 'overview-model-mark');
+    const modelLogoSvg = modelProviderLogoSvg(sessionInfo.providerId || '');
+    if (modelLogoSvg) {
+      modelMark.classList.add('has-logo');
+      modelMark.dataset.provider = sessionInfo.providerId || '';
+      modelMark.innerHTML = modelLogoSvg;
+    } else {
+      modelMark.textContent = (modelId.charAt(0) || 'M').toUpperCase();
+    }
+    modelLine.appendChild(modelMark);
     const modelCopy = overviewEl('div', 'overview-model-copy');
     modelCopy.appendChild(overviewEl('strong', 'overview-model-name', sessionInfo.model || 'Unknown model'));
     modelCopy.appendChild(overviewEl('span', 'overview-model-caption', 'Active session model'));

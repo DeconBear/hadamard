@@ -9189,11 +9189,25 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
               enabled: budget.enabled !== false,
             }));
           } catch { /* budgets are best-effort */ }
+          let providerId = typeof activeBridgeConfig?.name === 'string' && activeBridgeConfig.name.startsWith('provider:')
+            ? activeBridgeConfig.name.slice('provider:'.length)
+            : '';
+          if (!providerId) {
+            try {
+              const currentModel = snapshot.model ?? session.model ?? '';
+              const configs = readBridgeConfigs(resolveGuiHomeDir()).configs;
+              const matched = configs.find(config =>
+                (activeBridgeConfig && config.name === activeBridgeConfig.name)
+                || (currentModel && config.model === currentModel));
+              if (matched?.name?.startsWith('provider:')) providerId = matched.name.slice('provider:'.length);
+            } catch { /* provider logo lookup is best-effort */ }
+          }
           return json(res, 200, {
             session: {
               id: sessionId,
               title: snapshot.title ?? '',
               model: snapshot.model ?? session.model ?? '',
+              providerId,
               agentMode: currentAgentMode(),
               permissionMode: currentPermissionMode(),
             },

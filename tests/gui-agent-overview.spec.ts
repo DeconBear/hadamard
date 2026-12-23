@@ -38,6 +38,7 @@ describe('GUI Agent overview API', () => {
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.session).toMatchObject({ model: 'offline-test-model', agentMode: 'react' });
+      expect(typeof body.session.providerId).toBe('string');
       expect(Array.isArray(body.modelSwitches)).toBe(true);
       expect(body.sessionUsage).toMatchObject({ inputTokens: 0, outputTokens: 0 });
       expect(body.today?.summary).toMatchObject({ requests: expect.any(Number), totalTokens: expect.any(Number) });

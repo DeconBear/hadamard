@@ -379,4 +379,9 @@ body.aux-panel-open .manager-fab { opacity: 0; pointer-events: none; transform: 
 .model-provider-enabled input[type="checkbox"]:checked::after { transform: translateX(16px); }
 .settings-view .model-provider-actions .primary { border-radius: 9px; background: #14161a; border-color: #14161a; font-weight: 600; }
 .settings-view .model-provider-actions .primary:hover { background: #282c35; border-color: #282c35; }
+/* Provider logos keep their own colors on a neutral tile; the letter fallback keeps the brand gradient. */
+.model-provider-avatar.has-logo, .model-provider-avatar.has-logo[data-provider] { background: #ffffff; color: #14161a; box-shadow: inset 0 0 0 1px rgba(16,24,40,.09), 0 1px 3px rgba(16,24,40,.08); }
+.model-provider-avatar.has-logo svg { display: block; width: 21px; height: 21px; }
+.overview-model-mark.has-logo { background: #ffffff; color: #14161a; box-shadow: inset 0 0 0 1px rgba(16,24,40,.09), 0 1px 3px rgba(16,24,40,.08); }
+.overview-model-mark.has-logo svg { display: block; width: 21px; height: 21px; }
 `;

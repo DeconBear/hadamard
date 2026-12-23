@@ -50,4 +50,15 @@ describe('simplified model and Agent settings', () => {
     expect(script).toContain("runtime: 'hadamard'");
     expect(() => new Function(script)).not.toThrow();
   });
+
+  it('shows built-in provider logos on the card avatar with a letter fallback', () => {
+    const script = createHadamardGuiClientScript();
+    expect(script).toContain('const MODEL_PROVIDER_LOGO_SVGS = {');
+    for (const id of ['deepseek', 'kimi', 'minimax', 'zhipu']) {
+      expect(script).toContain(id + ": '<svg viewBox=\"0 0 24 24\"");
+    }
+    expect(script).toContain("'kimi-code': 'kimi', zcode: 'zhipu'");
+    expect(script).toContain("model-provider-avatar' + (providerLogoSvg ? ' has-logo' : '')");
+    expect(script).toContain("avatar.textContent = String(item.label || item.id || '?').slice(0, 1).toUpperCase();");
+  });
 });
