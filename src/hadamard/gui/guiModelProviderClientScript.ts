@@ -54,9 +54,7 @@ function renderPreferredModelControl() {
   const selected = options.find(option => option.value === preferredKey);
   select.value = selected ? preferredKey : '';
   if (hint) {
-    hint.textContent = selected
-      ? 'Current preferred model: ' + selected.label
-      : 'Used for new chats and as the agent\'s default model choice.';
+    hint.textContent = "Used for new chats and as the agent's default model choice.";
   }
   select.onchange = async () => {
     const value = select.value;

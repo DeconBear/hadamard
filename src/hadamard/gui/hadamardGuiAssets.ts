@@ -54,6 +54,7 @@ import {
 import { SIMPLIFIED_POLISH_STYLES } from './guiSimplifiedPolishStyles.js';
 import { WORKSPACE_POLISH_STYLES } from './guiWorkspacePolishStyles.js';
 import { CUSTOMIZE_POLISH_STYLES } from './guiCustomizePolishStyles.js';
+import { REFINED_LIGHT_STYLES } from './guiRefinedLightStyles.js';
 
 function guiIcon(name: string): string {
   if (name === HADAMARD_BRAND_ICON) return hadamardBrandIconHtml();
@@ -983,7 +984,7 @@ export function createHadamardGuiHtml(): string {
           <h2>Preferred model</h2>
           <p class="muted">The agent starts with this model and may switch to another configured model when the task benefits from it.</p>
           <div class="settings-help-row">
-            <span><strong>Preferred model</strong><small id="settingsPreferredModelHint">Used for new chats and as the agent's default model choice.</small></span>
+            <span><strong>Active chat model</strong><small id="settingsPreferredModelHint">Used for new chats and as the agent's default model choice.</small></span>
             <select id="settingsPreferredModel" class="model-preferred-select" aria-label="Preferred model"></select>
           </div>
           <p id="settingsPreferredModelStatus" class="muted"></p>
@@ -5190,6 +5191,7 @@ ${getCapabilityCenterStyles()}
 ${SIMPLIFIED_POLISH_STYLES}
 ${WORKSPACE_POLISH_STYLES}
 ${CUSTOMIZE_POLISH_STYLES}
+${REFINED_LIGHT_STYLES}
 }`;
 }
 
@@ -5387,13 +5389,13 @@ const state = {
   activeTabId: null,
   auxView: null,
   auxCollapsed: true,
-  auxPanelWidth: 340,
+  auxPanelWidth: 360,
   auxFileViewMode: 'source',
   terminalDockHeight: 260,
   activeWorkbenchSurface: 'conversation',
   workbenchLayouts: {
-    conversation: { auxWidth: 340, terminalHeight: 260, auxView: null, auxCollapsed: true, terminalVisible: false },
-    project: { auxWidth: 340, terminalHeight: 260, auxView: null, auxCollapsed: true, terminalVisible: false },
+    conversation: { auxWidth: 360, terminalHeight: 260, auxView: null, auxCollapsed: true, terminalVisible: false },
+    project: { auxWidth: 360, terminalHeight: 260, auxView: null, auxCollapsed: true, terminalVisible: false },
   },
   filesBrowsePath: null,
   browserUrl: 'https://',
@@ -5745,7 +5747,7 @@ function persistAuxPanelWidth() {
 }
 
 function applyAuxPanelWidth(width) {
-  const next = Math.round(Math.max(AUX_PANEL_MIN_WIDTH, Math.min(AUX_PANEL_MAX_WIDTH, Number(width) || 340)));
+  const next = Math.round(Math.max(AUX_PANEL_MIN_WIDTH, Math.min(AUX_PANEL_MAX_WIDTH, Number(width) || 360)));
   state.auxPanelWidth = next;
   activeWorkbenchLayout().auxWidth = next;
   const split = activeWorkbenchSplit();
@@ -5781,6 +5783,7 @@ function syncAuxChrome() {
   if (panel) panel.classList.toggle('collapsed', state.auxCollapsed);
   const split = activeWorkbenchSplit();
   if (split) split.classList.toggle('aux-collapsed', state.auxCollapsed);
+  document.body.classList.toggle('aux-panel-open', !state.auxCollapsed);
   if (panel && state.auxCollapsed) {
     panel.style.width = '';
     panel.style.flexBasis = '';
@@ -5966,18 +5969,27 @@ async function renderAuxOverview() {
       if (hint) card.appendChild(overviewEl('small', 'overview-metric-hint', hint));
       parent.appendChild(card);
     };
-    const money = (value) => typeof value === 'number' && Number.isFinite(value) ? '$' + value.toFixed(4) : '—';
+    const money = (value) => typeof value === 'number' && Number.isFinite(value) ? (value === 0 ? '$0.00' : '$' + value.toFixed(4)) : '—';
     const timeText = (iso) => {
       if (!iso) return '';
       const date = new Date(iso);
       return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     };
     const sourceLabel = (source) => source === 'agent' ? 'selected by agent' : source === 'preferred' ? 'preferred model' : 'manual';
+    const modeNames = { react: 'ReAct', 'react-ptc': 'ReAct-PTC', codeact: 'CodeAct', hybrid: 'Hybrid' };
     const sessionInfo = data.session || {};
-    const modelSection = addSection('Model & switches', sessionInfo.agentMode ? 'mode ' + sessionInfo.agentMode : '');
+    const modelSection = addSection('Model & switches', modeNames[sessionInfo.agentMode] || sessionInfo.agentMode || '');
     const modelLine = overviewEl('div', 'overview-model-line');
-    modelLine.appendChild(overviewEl('strong', 'overview-model-name', sessionInfo.model || 'Unknown model'));
-    modelLine.appendChild(overviewEl('span', 'overview-pill', sessionInfo.permissionMode || 'default'));
+    const modelId = String(sessionInfo.model || 'M').trim();
+    modelLine.appendChild(overviewEl('span', 'overview-model-mark', (modelId.charAt(0) || 'M').toUpperCase()));
+    const modelCopy = overviewEl('div', 'overview-model-copy');
+    modelCopy.appendChild(overviewEl('strong', 'overview-model-name', sessionInfo.model || 'Unknown model'));
+    modelCopy.appendChild(overviewEl('span', 'overview-model-caption', 'Active session model'));
+    modelLine.appendChild(modelCopy);
+    const permissionTitle = permissionPresetForValue(permissionSelectValue(sessionInfo.permissionMode)).title;
+    const modePill = overviewEl('span', 'overview-pill overview-mode-pill', permissionTitle);
+    modePill.title = sessionInfo.permissionMode || '';
+    modelLine.appendChild(modePill);
     modelSection.appendChild(modelLine);
     const switches = Array.isArray(data.modelSwitches) ? data.modelSwitches : [];
     if (switches.length === 0) {
@@ -5985,7 +5997,7 @@ async function renderAuxOverview() {
     } else {
       const list = overviewEl('div', 'overview-list');
       for (const item of switches.slice(-8).reverse()) {
-        const row = overviewEl('div', 'overview-row');
+        const row = overviewEl('div', 'overview-row overview-switch-row');
         const main = overviewEl('div', 'overview-row-main');
         main.appendChild(overviewEl('strong', '', (item.from || '—') + ' → ' + (item.to || '—')));
         main.appendChild(overviewEl('small', '', [item.configName || '', sourceLabel(item.source), timeText(item.at)].filter(Boolean).join(' · ')));
@@ -6007,11 +6019,11 @@ async function renderAuxOverview() {
     usageSection.appendChild(metrics);
     const budgets = Array.isArray(data.budgets) ? data.budgets : [];
     if (budgets.length === 0) {
-      usageSection.appendChild(overviewEl('p', 'overview-empty', 'No usage limits configured.'));
+      usageSection.appendChild(overviewEl('p', 'overview-empty overview-empty-inline', 'No usage limits configured.'));
     } else {
       const list = overviewEl('div', 'overview-list');
       for (const budget of budgets) {
-        const row = overviewEl('div', 'overview-row');
+        const row = overviewEl('div', 'overview-row overview-budget-row');
         const main = overviewEl('div', 'overview-row-main');
         main.appendChild(overviewEl('strong', '', budget.id || 'budget'));
         main.appendChild(overviewEl('small', '', [budget.scope, budget.period, budget.metric + ' ' + budget.limit, budget.action, budget.enabled === false ? 'disabled' : 'active'].filter(Boolean).join(' · ')));
@@ -6046,16 +6058,24 @@ async function renderAuxOverview() {
       workSection.appendChild(kv);
       const changed = Array.isArray(git.changedFiles) ? git.changedFiles : [];
       if (!git.changedCount || changed.length === 0) {
-        workSection.appendChild(overviewEl('p', 'overview-empty', 'Working tree is clean.'));
+        workSection.appendChild(overviewEl('p', 'overview-empty overview-empty-inline', 'Working tree is clean.'));
       } else {
         const titleRow = overviewEl('div', 'overview-subhead');
         titleRow.appendChild(overviewEl('strong', '', String(git.changedCount) + ' changed file' + (git.changedCount === 1 ? '' : 's')));
         workSection.appendChild(titleRow);
-        const list = overviewEl('div', 'overview-list');
+        const list = overviewEl('div', 'overview-list overview-file-list');
         for (const entry of changed) {
           const row = overviewEl('div', 'overview-row overview-file-row');
-          row.appendChild(overviewEl('span', 'overview-file-status', entry.status || '·'));
-          row.appendChild(overviewEl('span', 'overview-file-name', entry.file || ''));
+          const rawStatus = String(entry.status || '').trim();
+          const statusKind = rawStatus.includes('?') ? 'untracked'
+            : rawStatus.includes('A') ? 'added'
+            : rawStatus.includes('D') ? 'deleted'
+            : rawStatus.includes('R') ? 'renamed'
+            : 'modified';
+          row.appendChild(overviewEl('span', 'overview-file-status is-' + statusKind, rawStatus || '·'));
+          const fileEl = overviewEl('span', 'overview-file-name', entry.file || '');
+          fileEl.title = entry.file || '';
+          row.appendChild(fileEl);
           list.appendChild(row);
         }
         workSection.appendChild(list);
@@ -6073,7 +6093,7 @@ async function renderAuxOverview() {
     if (tasks.length > 0) {
       const list = overviewEl('div', 'overview-list');
       for (const task of tasks) {
-        const row = overviewEl('div', 'overview-row');
+        const row = overviewEl('div', 'overview-row overview-task-row');
         const main = overviewEl('div', 'overview-row-main');
         main.appendChild(overviewEl('strong', '', (task.agentName || 'agent') + ' · ' + (task.status || 'unknown')));
         main.appendChild(overviewEl('small', '', [task.description || '', task.model || '', task.progressSummary || task.currentToolName || '', timeText(task.updatedAt)].filter(Boolean).join(' · ')));
@@ -8356,7 +8376,15 @@ function updateConversationSummary() {
     || snap.bridgeState?.activeModelLabel
     || snap.session?.model
     || 'default';
-  el('workspace').textContent = (snap.workDir || '') + ' - ' + model + ' - ' + permissionPresetForValue(permissionSelectValue(snap.permissionMode)).title + ' - mode:' + (snap.agentMode || 'react') + ' - effort:' + snap.effort + ' - team:' + (snap.activeTeamName || 'none');
+  const permission = permissionPresetForValue(permissionSelectValue(snap.permissionMode)).title;
+  const modeLabels = { react: 'ReAct', 'react-ptc': 'ReAct-PTC', codeact: 'CodeAct', hybrid: 'Hybrid' };
+  const modeLabel = modeLabels[snap.agentMode || 'react'] || String(snap.agentMode || '');
+  el('workspace').textContent = [
+    snap.workDir || '',
+    model,
+    permission === 'Full access' ? '' : permission,
+    modeLabel === 'ReAct' ? '' : modeLabel,
+  ].filter(Boolean).join(' · ');
 }
 function workspaceHtmlPreviewDocument(source) {
   const parsed = new DOMParser().parseFromString(String(source || ''), 'text/html');
