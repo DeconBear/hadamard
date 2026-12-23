@@ -3193,6 +3193,9 @@ button.composer-meta-chip:hover {
   background: var(--surface-hover);
   color: var(--text-1);
 }
+/* The provider/runtime label is intentionally hidden; the composer meta row
+   shows the workspace and the fixed execution mode (ReAct) only. */
+#composerMetaRuntime { display: none !important; }
 .composer-meta-icon {
   width: 14px;
   height: 14px;

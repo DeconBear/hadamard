@@ -205,6 +205,7 @@ describe('GUI Project Agent execution view', () => {
     expect(css).toContain('.picker-detail-item');
     expect(css).toContain('.picker-row-trailing');
     expect(css).toContain('.model-picker-btn-copy');
+    expect(css).toContain('#composerMetaRuntime { display: none !important; }');
     expect(css).toContain('border-radius: 999px');
     expect(css).toContain('var(--model-picker-menu-width');
     expect(css).toContain('.model-picker-flyout {\n  position: absolute;\n  right: 0;');
