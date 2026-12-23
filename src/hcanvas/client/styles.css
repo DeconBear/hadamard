@@ -272,6 +272,7 @@ button { cursor: pointer; }
   padding: 6px 8px; font-size: 11.5px; outline: none;
 }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.field textarea[data-plugin-field="svg"] { min-height: 220px; resize: vertical; white-space: pre; tab-size: 2; font: 10.5px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
 .field-row { display: flex; gap: 6px; }
 .field-row .field { flex: 1; }
 .swatch-row { display: flex; align-items: center; gap: 7px; }

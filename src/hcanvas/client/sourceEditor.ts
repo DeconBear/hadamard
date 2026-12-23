@@ -16,6 +16,26 @@ export function openSourceEditorFor(options: SourceEditorOptions): void {
     return;
   }
   if (block) {
+    if (block.type === 'svg') {
+      options.openCodeModal({
+        title: (block.name || 'SVG graphic') + ' · SVG source',
+        kind: 'svg',
+        value: String(block.data?.svg || ''),
+        language: 'xml',
+        save: async next => {
+          const result = await options.applyOps([{
+            op: 'update_block', pageId: page.id, blockId: block.id,
+            patch: { data: { ...(block.data || {}), svg: next } },
+          }], {
+            refreshArtboard: true,
+            ...(options.pageToken ? { basePageTokens: { [page.id]: options.pageToken } } : {}),
+          });
+          if (!result) throw new Error('SVG changes were not saved.');
+          return true;
+        },
+      });
+      return;
+    }
     const kind = block.type;
     const isExec = kind === 'exec';
     const value = kind === 'markdown' ? (block.markdown || '') : (kind === 'code' || isExec) ? (block.code || '') : kind === 'text' ? (block.text || '') : (block.html || '');

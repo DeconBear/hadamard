@@ -31,7 +31,7 @@ function svgData(block: HcBlock): { title: string; background: string; svg: stri
 export const svgGraphicPlugin = {
   type: 'svg',
   label: 'SVG graphic',
-  hint: 'Code-drawn vector graphic from sanitized SVG markup',
+  hint: 'Code-drawn vector graphic; double-click the block or use Edit SVG code for the source editor',
   component: true,
   defaultSize: { w: 480, h: 270 },
   defaultData: () => ({ title: 'Vector figure', background: '#ffffff', svg: DEFAULT_SVG }),

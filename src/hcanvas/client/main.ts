@@ -2613,7 +2613,7 @@ function bindBlockEvents(wrap: HTMLDivElement, block: HcBlock): void {
         if (event.key === 'Escape') { event.preventDefault(); text.blur(); }
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); text.blur(); }
       });
-    } else if (block.type === 'markdown' || block.type === 'code') openSourceEditor({ pageId: activePage()!.id, blockId: block.id });
+    } else if (block.type === 'markdown' || block.type === 'code' || block.type === 'svg') openSourceEditor({ pageId: activePage()!.id, blockId: block.id });
     else if (block.type === 'math') openFormulaModal(block);
     else if (block.type === 'image') openImageModal(block);
   });
@@ -3363,7 +3363,7 @@ function renderBlockInspector(): void {
   html += notebookReferenceInspectorMarkup(block);
   html += '<div class="actions-row">';
   if (block.type === 'html') html += '<button id="blockEditHtmlBtn" class="btn tiny primary">Edit HTML</button><button id="blockSourceBtn" class="btn tiny">Source</button>';
-  if (block.type === 'markdown' || block.type === 'code' || block.type === 'text') html += '<button id="blockSourceBtn" class="btn tiny">Edit source</button>';
+  if (block.type === 'markdown' || block.type === 'code' || block.type === 'text' || block.type === 'svg') html += '<button id="blockSourceBtn" class="btn tiny' + (block.type === 'svg' ? ' primary' : '') + '">' + (block.type === 'svg' ? 'Edit SVG code' : 'Edit source') + '</button>';
   if (block.type === 'math') html += '<button id="blockMathEditBtn" class="btn tiny primary">Edit formula</button>';
   if (block.type === 'image') html += '<button id="blockImageBtn" class="btn tiny">Set image URL</button>';
   html += notebookReferenceActionMarkup(block);

@@ -5,6 +5,7 @@ import { renderDeclarativeTemplate, validatePluginManifest } from '../src/hcanva
 import { materializePluginPagePreset } from '../src/hcanvas/client/pluginBlocks.js';
 import { listComponentPlugins } from '../src/hcanvas/blockPlugins.js';
 import { renderBlockBody } from '../src/hcanvas/builtinBlocks.js';
+import { openSourceEditorFor } from '../src/hcanvas/client/sourceEditor.js';
 
 function calloutBlock(data: Record<string, unknown>): HcBlock {
   return {
@@ -156,5 +157,25 @@ describe('hcanvas SVG graphic code component', () => {
     const html = renderBlockBody({ id: 'block_svg', type: 'svg', x: 0, y: 0, w: 480, h: 270, z: 1, data: { title: 'Curve', background: 'transparent', svg: '<svg viewBox="0 0 10 10"><path d="M0 0L10 10" stroke="#000"/></svg>' } });
     expect(html).toContain('<path d="M0 0L10 10"');
     expect(html).toContain('background:transparent');
+  });
+
+  it('opens SVG code in the human source editor and saves through update_block', async () => {
+    let opened: { title: string; kind: string; value: string; language: string; save: (next: string) => Promise<boolean> } | null = null;
+    const ops: unknown[] = [];
+    openSourceEditorFor({
+      page: { id: 'page_1', name: 'Figures', mode: 'canvas', width: 400, height: 300, background: '#ffffff', blocks: [] },
+      block: { id: 'block_svg', type: 'svg', x: 0, y: 0, w: 400, h: 300, z: 1, data: { title: 'Figure', background: '#ffffff', svg: '<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>' } },
+      openCodeModal: options => { opened = options; },
+      applyOps: async nextOps => { ops.push(...nextOps); return { id: 'doc_1' } as never; },
+    });
+    expect(opened?.kind).toBe('svg');
+    expect(opened?.language).toBe('xml');
+    expect(opened?.value).toContain('<rect width="10" height="10"/>');
+    const saved = await opened!.save('<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>');
+    expect(saved).toBe(true);
+    expect(ops[0]).toMatchObject({
+      op: 'update_block', pageId: 'page_1', blockId: 'block_svg',
+      patch: { data: { title: 'Figure', background: '#ffffff', svg: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>' } },
+    });
   });
 });
