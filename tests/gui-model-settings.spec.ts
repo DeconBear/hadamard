@@ -25,14 +25,20 @@ describe('simplified model and Agent settings', () => {
     expect(models).not.toContain('id="bridgeModeEnabled"');
   });
 
-  it('keeps ACP configuration, background work, and native history in Agents', () => {
-    const agents = panel(createHadamardGuiHtml(), 'agents');
+  it('keeps external agents in Integrations and native history in Advanced', () => {
+    const html = createHadamardGuiHtml();
+    const agents = panel(html, 'agents');
     expect(agents).toContain('<h2>ACP configs</h2>');
     expect(agents).toContain('id="bridgeModeEnabled"');
     expect(agents).toContain('id="runtimeDiscoveryList"');
     expect(agents).toContain('Background CLI work');
-    expect(agents).toContain('CLI conversation history');
+    expect(agents).not.toContain('CLI conversation history');
     expect(agents).toContain('Only external CLI/ACP configs are listed here');
+    const advanced = panel(html, 'advanced');
+    expect(advanced).toContain('CLI conversation history');
+    expect(advanced).toContain('Legacy shell hooks');
+    expect(advanced).toContain('Language servers');
+    expect(advanced).toContain('settingsDeveloperTools');
   });
 
   it('reuses the existing config/activation APIs in the provider card script', () => {

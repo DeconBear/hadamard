@@ -118,7 +118,7 @@ try {
   assert.deepEqual(preferredState.preferredModel, { config: 'provider:minimax', model: 'MiniMax-M4' });
   await page.screenshot({ path: path.join(ARTIFACTS, 'models-preferred.png'), fullPage: true });
 
-  assert(await page.locator('.settings-tab[data-settings-tab="agents"]').isVisible(), 'Agents settings tab is visible in full Settings');
+  assert(await page.locator('.settings-tab[data-settings-tab="integrations"]').isVisible(), 'Integrations settings tab is visible in full Settings');
   assert(await page.locator('.settings-tab[data-settings-tab="general"]').isVisible(), 'General settings tab is visible');
   assert(await page.locator('[data-settings-panel="models"]').isVisible(), 'Models settings panel remains visible');
 

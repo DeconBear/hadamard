@@ -129,8 +129,10 @@ describe('TUI and GUI parity', () => {
   it('keeps every Settings navigation item paired with a non-empty panel', () => {
     const html = createHadamardGuiHtml();
     const tabs = [...html.matchAll(/data-settings-tab="([^"]+)"/gu)].map(match => match[1]);
+    const groups = [...html.matchAll(/data-settings-group="([^"]+)"/gu)].map(match => match[1]);
     const panels = [...html.matchAll(/data-settings-panel="([^"]+)"/gu)].map(match => match[1]);
-    expect(new Set(tabs)).toEqual(new Set(panels));
+    expect(new Set(tabs)).toEqual(new Set(['general', 'models', 'integrations', 'workspace', 'appearance', 'advanced']));
+    expect(new Set(groups)).toEqual(new Set(tabs));
     for (const panel of panels) {
       expect(html).toMatch(new RegExp(
         `data-settings-panel="${panel}"[^>]*>[\\s\\S]*?<h1>[^<]+</h1>`,
@@ -208,12 +210,16 @@ describe('TUI and GUI parity', () => {
     expect(html).toContain('id="onboardingMultimodal"');
     expect(html).toContain('data-settings-tab="general"');
     expect(html).toContain('data-settings-tab="models"');
+    expect(html).toContain('data-settings-tab="integrations"');
+    expect(html).toContain('data-settings-tab="workspace"');
+    expect(html).toContain('data-settings-tab="appearance"');
+    expect(html).toContain('data-settings-tab="advanced"');
     expect(html).not.toContain('data-settings-tab="capabilities"');
     expect(html).not.toContain('data-settings-panel="capabilities"');
-    expect(html).toContain('data-settings-tab="devices"');
+    expect(html).not.toContain('data-settings-tab="devices"');
     expect(html).toContain('data-settings-panel="devices"');
     expect(html).not.toContain('data-settings-tab="automation"');
-    expect(html).toContain('data-settings-tab="sessions"');
+    expect(html).not.toContain('data-settings-tab="sessions"');
     expect(html).not.toContain('data-settings-tab="memory"');
     expect(html).not.toContain('data-settings-panel="memory"');
     expect(html).not.toContain('id="settingsRouterStatus"');
@@ -290,7 +296,8 @@ describe('TUI and GUI parity', () => {
     expect(html).not.toContain('data-settings-panel="env"');
     expect(html).not.toContain('data-settings-tab="browser"');
     expect(html).not.toContain('data-settings-tab="computer"');
-    expect(html).toContain('data-settings-tab="worktree"');
+    expect(html).toContain('data-settings-tab="workspace"');
+    expect(html).toContain('data-settings-panel="worktree"');
     expect(html).toContain('id="navAutomation"');
     expect(html).toContain('id="regionAutomation"');
     expect(gui).toContain('settingsRaw,');
@@ -352,7 +359,8 @@ describe('TUI and GUI parity', () => {
     expect(gui).toContain('buildGraphTeamFromTemplate');
     expect(gui).toContain('insertParallelBlock');
     expect(gui).toContain('insertLoopBlock');
-    expect(html).toContain('id="settingsSessionsList"');
+    expect(html).not.toContain('id="settingsSessionsList"');
+    expect(html).toContain('id="settingsArchivedList"');
     expect(html).not.toContain('id="settingsMemoryStatusBtn"');
     expect(gui).not.toContain('id="projectDreamProfile"');
     expect(gui).not.toContain('id="projectDreamEffort"');
@@ -572,8 +580,10 @@ describe('TUI and GUI parity', () => {
     expect(js).toContain('function setSessionResumePending');
     expect(js).toContain('async function performResumeSession');
     expect(js).toContain("api('/api/session/active'");
-    expect(html).toContain('id="sidebarSessionsBlock"');
-    expect(js).toContain('state.snapshot?.unregisteredSessions');
+    expect(html).not.toContain('id="sidebarSessionsBlock"');
+    expect(js).not.toContain('state.snapshot?.unregisteredSessions');
+    expect(js).toContain('sidebarExpandedWorkspaces');
+    expect(js).toContain('project.allSessions');
     expect(js).not.toContain('refreshSessionInBackground');
     expect(js).toContain('renderMarkdownInto');
     expect(js).toContain('updateStreamingToolInput');

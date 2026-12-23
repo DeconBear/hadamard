@@ -161,10 +161,7 @@ export function createHadamardGuiHtml(): string {
           </div>
           <div id="sidebarRecentList" class="sidebar-recents-list"></div>
         </div>
-        <div class="sidebar-recents-block" id="sidebarSessionsBlock">
-          <h2 class="sidebar-recents-heading">Sessions</h2>
-          <div id="sidebarSessionsList" class="sidebar-recents-list"></div>
-        </div>
+
       </section>
       <div class="sidebar-footer">
         <button id="settingsBtn" class="nav-btn" aria-label="Settings" title="Settings"><span class="nav-icon">${guiIcon('gear')}</span><span>Settings</span></button>
@@ -946,26 +943,17 @@ export function createHadamardGuiHtml(): string {
         <h2>Personal</h2>
         <button type="button" class="settings-tab active" data-settings-tab="general"><span class="settings-icon">${guiIcon('gear')}</span>General</button>
         <button type="button" class="settings-tab" data-settings-tab="models"><span class="settings-icon">${guiIcon('model')}</span>Models</button>
-        <button type="button" class="settings-tab" data-settings-tab="agents"><span class="settings-icon">${guiIcon('team')}</span>Agents</button>
-        <button type="button" class="settings-tab" data-settings-tab="appearance"><span class="settings-icon">${guiIcon('palette')}</span>Appearance</button>
-        <button type="button" class="settings-tab" data-settings-tab="shortcuts"><span class="settings-icon">${guiIcon('keyboard')}</span>Keyboard shortcuts</button>
-        <button type="button" class="settings-tab" data-settings-tab="sessions"><span class="settings-icon">${guiIcon('chat')}</span>Chats</button>
+        <button type="button" class="settings-tab" data-settings-tab="appearance"><span class="settings-icon">${guiIcon('palette')}</span>Appearance &amp; Shortcuts</button>
       </section>
       <section>
-        <h2>Integrations</h2>
-        <button type="button" class="settings-tab" data-settings-tab="mcp"><span class="settings-icon">${guiIcon('plug')}</span>MCP servers</button>
-        <button type="button" class="settings-tab" data-settings-tab="hcanvas"><span class="settings-icon">${guiIcon('panelRight')}</span>Hcanvas</button>
-        <button type="button" class="settings-tab" data-settings-tab="devices"><span class="settings-icon">${guiIcon('computer')}</span>Devices</button>
-      </section>
-      <section>
-        <h2>Coding</h2>
-        <button type="button" class="settings-tab" data-settings-tab="hooks"><span class="settings-icon">${guiIcon('hooks')}</span>Hooks</button>
-        <button type="button" class="settings-tab" data-settings-tab="git"><span class="settings-icon">${guiIcon('git')}</span>Git</button>
-        <button type="button" class="settings-tab" data-settings-tab="worktree"><span class="settings-icon">${guiIcon('worktree')}</span>Worktrees</button>
+        <h2>System</h2>
+        <button type="button" class="settings-tab" data-settings-tab="integrations"><span class="settings-icon">${guiIcon('plug')}</span>Integrations</button>
+        <button type="button" class="settings-tab" data-settings-tab="workspace"><span class="settings-icon">${guiIcon('git')}</span>Workspace</button>
+        <button type="button" class="settings-tab" data-settings-tab="advanced"><span class="settings-icon">${guiIcon('terminal')}</span>Advanced</button>
       </section>
     </aside>
     <form id="settingsForm" class="settings-main">
-      <section class="settings-panel active" data-settings-panel="general">
+<section class="settings-panel active" data-settings-group="general" data-settings-panel="general">
         <h1>General</h1>
         <div class="settings-group">
           <h2>Data storage</h2>
@@ -982,23 +970,8 @@ export function createHadamardGuiHtml(): string {
             <button type="button" id="settingsUpdateUpgrade" class="primary" disabled>Upgrade</button>
           </div>
         </div>
-        <div class="settings-group" id="settingsTerminalGroup" hidden>
-          <h2>Terminal</h2>
-          <label class="settings-row"><span><strong>Default shell</strong><small>New Windows terminals use this shell. Existing tabs keep their current shell.</small></span><select id="settingsWindowsTerminalShell"><option value="powershell">PowerShell</option><option value="cmd">Command Prompt (cmd)</option></select></label>
-        </div>
-        <div class="settings-group">
-          <h2>Personalization</h2>
-          <p class="muted">Built-in extensions and optional Hadamard modules.</p>
-          <div id="settingsExtensionsList" class="settings-card-list"></div>
-          <div id="settingsModulesList" class="settings-card-list"></div>
-        </div>
-        <div class="settings-group">
-          <h2>Language servers</h2>
-          <div class="settings-help-row"><span><strong>Auto-detect installed servers</strong><small>Use supported language servers found on PATH.</small></span><label class="switch-field"><input type="checkbox" id="settingsAutoDetectLanguageServers"></label></div>
-          <div id="settingsLanguageServersList" class="settings-card-list compact"></div>
-        </div>
       </section>
-      <section class="settings-panel" data-settings-panel="models">
+<section class="settings-panel" data-settings-group="models" data-settings-panel="models">
         <h1>Models</h1>
         <p class="muted">Connect model providers and choose which models are available in chat.</p>
         <div class="settings-group model-preferred-group">
@@ -1031,9 +1004,9 @@ export function createHadamardGuiHtml(): string {
         </div>
         </details>
       </section>
-      <section class="settings-panel" data-settings-panel="agents">
-        <h1>Agents</h1>
-        <p class="muted">External ACP agents and native CLI runtimes. Hadamard main-loop model providers are configured under <strong>Models</strong>.</p>
+<section class="settings-panel" data-settings-group="integrations" data-settings-panel="agents">
+        <h1>Integrations</h1>
+        <p class="muted">External agents, MCP servers, Hcanvas and Devices in one place. Hadamard model providers stay under <strong>Models</strong>.</p>
         <section class="settings-group">
           <h2>External Agent connections</h2>
           <label class="check-row"><input id="bridgeModeEnabled" type="checkbox">Enable external Agent connections</label>
@@ -1071,53 +1044,8 @@ export function createHadamardGuiHtml(): string {
           <p id="externalCliRunsStatus" class="muted">Background runs stay attached to the chat where they were started.</p>
           <div id="externalCliRunsList" class="settings-card-list compact"></div>
         </div>
-        <div class="settings-group">
-          <div class="settings-group-head">
-            <div>
-              <h2>CLI conversation history</h2>
-<p class="muted">Read-only sessions from each runtime's native local store.</p>
-            </div>
-            <button type="button" id="externalCliHistoryRefresh" class="secondary-btn">Load history</button>
-          </div>
-          <div class="external-cli-history-filters">
-            <label>Runtime<select id="externalCliHistoryRuntime"><option value="">All managed CLIs</option><option value="claude">Claude Code</option><option value="codewhale">CodeWhale</option><option value="pi">Pi</option><option value="codex">Codex</option><option value="reasonix">Reasonix</option><option value="dsh">DeepSeek Harness</option><option value="mcode">MiniMax Code</option><option value="opencode">OpenCode</option><option value="crush">Crush</option><option value="cursor">Cursor CLI</option></select></label>
-            <label>Search<input id="externalCliHistoryQuery" autocomplete="off" placeholder="Title, workspace, or session id"></label>
-          </div>
-          <p id="externalCliHistoryStatus" class="muted">History stays on this machine and never reads authentication files.</p>
-          <div id="externalCliHistoryList" class="settings-card-list compact"></div>
-          <div class="settings-action-row"><button type="button" id="externalCliHistoryMore" class="secondary-btn hidden">Load more</button></div>
-        </div>
       </section>
-      ${usageRoutingHtml}
-      <section class="settings-panel" data-settings-panel="appearance">
-        <h1>Appearance</h1>
-        <div class="settings-group two-col">
-          <label>Theme<select id="settingsTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-          <label>Density<select id="settingsDensity"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
-          <label class="check-row"><input id="settingsEnterToSend" type="checkbox">Enter sends message</label>
-          <label class="check-row"><input id="settingsAutoScroll" type="checkbox">Auto-scroll transcript</label>
-          <label class="check-row"><input id="settingsDeveloperTools" type="checkbox">Developer tools <span class="muted">(extra diagnostics)</span></label>
-        </div>
-      </section>
-      <section class="settings-panel" data-settings-panel="shortcuts">
-        <h1>Keyboard shortcuts</h1>
-        <p class="muted">Click a binding and press a new key combination. Shortcuts show <code>Ctrl</code> on Windows/Linux and <code>⌘</code> on macOS. Backspace clears a binding.</p>
-        <div id="settingsShortcutsList" class="settings-group shortcut-list"></div>
-      </section>
-      <section class="settings-panel" data-settings-panel="sessions">
-        <h1>Chats</h1>
-        <div class="settings-group">
-          <h2>Session management</h2>
-          <p id="settingsSessionSummary" class="muted"></p>
-          <div id="settingsSessionsList" class="settings-card-list"></div>
-        </div>
-        <div class="settings-group">
-          <h2>Archived</h2>
-          <p class="muted">Archived chats are hidden from the session list but preserved on disk. Restore to make them visible again, or permanently delete them.</p>
-          <div id="settingsArchivedList" class="settings-card-list"></div>
-        </div>
-      </section>
-      <section class="settings-panel" data-settings-panel="mcp">
+<section class="settings-panel" data-settings-group="integrations" data-settings-panel="mcp">
         <h1>MCP servers</h1>
         <div class="settings-group">
           <p>Inspect MCP-provided tools and open the full MCP drawer.</p>
@@ -1142,7 +1070,7 @@ export function createHadamardGuiHtml(): string {
           <div id="mcpServersList" class="settings-card-list"></div>
         </div>
       </section>
-      <section class="settings-panel" data-settings-panel="hcanvas">
+<section class="settings-panel" data-settings-group="integrations" data-settings-panel="hcanvas">
         <h1>Hcanvas</h1>
         <div class="settings-group">
           <h2>Connection</h2>
@@ -1160,7 +1088,7 @@ export function createHadamardGuiHtml(): string {
           <p class="muted">When connected, this agent receives <code>hcanvas_context</code>, <code>hcanvas_list</code>, <code>hcanvas_read</code>, <code>hcanvas_search</code>, <code>hcanvas_apply</code>, <code>hcanvas_notebook_read</code> and <code>hcanvas_notebook_apply</code>. Writes use Hcanvas revisions and audit.</p>
         </div>
       </section>
-      <section class="settings-panel" data-settings-panel="devices">
+<section class="settings-panel" data-settings-group="integrations" data-settings-panel="devices">
         <h1>Devices</h1>
         <p class="muted">Connect your phone to this computer.</p>
         <div class="device-mode-tabs" role="tablist">
@@ -1170,26 +1098,9 @@ export function createHadamardGuiHtml(): string {
         <div id="devicesPanelBody" class="devices-panel-body"></div>
         <p id="devicesNotice" class="muted" role="status"></p>
       </section>
-      <section class="settings-panel" data-settings-panel="hooks">
-        <h1>Hooks</h1>
-        <div class="settings-group">
-          <div class="settings-group-head"><div><h2>Lifecycle hooks</h2><p class="muted">Run a command, prompt check, or HTTP callback at runtime lifecycle events. Matchers are optional regular expressions. Blocking is supported where the lifecycle can still be stopped.</p></div><button type="button" id="settingsTypedHookAdd" class="primary">+ New hook</button></div>
-          <div id="settingsTypedHooksIssues" class="muted"></div>
-          <div id="settingsTypedHooksList"></div>
-        </div>
-        <div class="settings-group">
-          <h2>Legacy shell hooks</h2>
-          <p class="muted">Compatibility settings for <code>hooks.PreToolUse</code>, <code>PostToolUse</code>, and <code>SessionStart</code>. They remain active and can be toggled or removed here; use lifecycle hooks above for new automation.</p>
-          <div class="settings-action-row">
-            <button type="button" id="settingsHooksOpenConfig" class="secondary-btn">Open settings.json</button>
-            <button type="button" id="settingsHooksRefresh" class="secondary-btn">Refresh</button>
-          </div>
-          <p id="settingsHooksPath" class="muted"></p>
-          <div id="settingsHooksList"></div>
-        </div>
-      </section>
-      <section class="settings-panel" data-settings-panel="git">
-        <h1>Git</h1>
+<section class="settings-panel" data-settings-group="workspace" data-settings-panel="git">
+        <h1>Workspace</h1>
+        <p class="muted">Git, worktrees and lifecycle hooks for the active workspace.</p>
         <div class="settings-group">
           <h2>Repository</h2>
           <p id="settingsGitSummary" class="muted">Reading repository…</p>
@@ -1203,7 +1114,7 @@ export function createHadamardGuiHtml(): string {
           <div class="settings-help-row"><span><strong>Show branch in composer</strong><small>Display the current git branch chip above the message box.</small></span><label class="switch-field"><input type="checkbox" id="settingsShowBranchInComposer"></label></div>
         </div>
       </section>
-      <section class="settings-panel" data-settings-panel="worktree">
+<section class="settings-panel" data-settings-group="workspace" data-settings-panel="worktree">
         <h1>Worktrees</h1>
         <div class="settings-group">
           <div class="settings-command-row">
@@ -1217,6 +1128,78 @@ export function createHadamardGuiHtml(): string {
           </div>
         </div>
       </section>
+<section class="settings-panel" data-settings-group="workspace" data-settings-panel="hooks">
+        <h1>Hooks</h1>
+        <div class="settings-group">
+          <div class="settings-group-head"><div><h2>Lifecycle hooks</h2><p class="muted">Run a command, prompt check, or HTTP callback at runtime lifecycle events. Matchers are optional regular expressions. Blocking is supported where the lifecycle can still be stopped.</p></div><button type="button" id="settingsTypedHookAdd" class="primary">+ New hook</button></div>
+          <div id="settingsTypedHooksIssues" class="muted"></div>
+          <div id="settingsTypedHooksList"></div>
+        </div>
+      </section>
+<section class="settings-panel" data-settings-group="appearance" data-settings-panel="appearance">
+        <h1>Appearance &amp; Shortcuts</h1>
+        <div class="settings-group two-col">
+          <label>Theme<select id="settingsTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label>Density<select id="settingsDensity"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+          <label class="check-row"><input id="settingsEnterToSend" type="checkbox">Enter sends message</label>
+          <label class="check-row"><input id="settingsAutoScroll" type="checkbox">Auto-scroll transcript</label>
+        </div>
+      </section>
+<section class="settings-panel" data-settings-group="appearance" data-settings-panel="shortcuts">
+        <h1>Keyboard shortcuts</h1>
+        <p class="muted">Click a binding and press a new key combination. Shortcuts show <code>Ctrl</code> on Windows/Linux and <code>⌘</code> on macOS. Backspace clears a binding.</p>
+        <div id="settingsShortcutsList" class="settings-group shortcut-list"></div>
+      </section>
+      <section class="settings-panel" data-settings-panel="advanced" data-settings-group="advanced">        <h1>Advanced</h1>        <div class="settings-group">          <h2>Diagnostics</h2>          <label class="check-row"><input id="settingsDeveloperTools" type="checkbox">Developer tools <span class="muted">(extra diagnostics)</span></label>        </div>        <div class="settings-group" id="settingsTerminalGroup" hidden>
+          <h2>Terminal</h2>
+          <label class="settings-row"><span><strong>Default shell</strong><small>New Windows terminals use this shell. Existing tabs keep their current shell.</small></span><select id="settingsWindowsTerminalShell"><option value="powershell">PowerShell</option><option value="cmd">Command Prompt (cmd)</option></select></label>
+        </div>
+        <div class="settings-group">
+          <h2>Personalization</h2>
+          <p class="muted">Built-in extensions and optional Hadamard modules.</p>
+          <div id="settingsExtensionsList" class="settings-card-list"></div>
+          <div id="settingsModulesList" class="settings-card-list"></div>
+        </div>
+        <div class="settings-group">
+          <h2>Language servers</h2>
+          <div class="settings-help-row"><span><strong>Auto-detect installed servers</strong><small>Use supported language servers found on PATH.</small></span><label class="switch-field"><input type="checkbox" id="settingsAutoDetectLanguageServers"></label></div>
+          <div id="settingsLanguageServersList" class="settings-card-list compact"></div>
+        </div>
+        <div class="settings-group">
+          <div class="settings-group-head">
+            <div>
+              <h2>CLI conversation history</h2>
+<p class="muted">Read-only sessions from each runtime's native local store.</p>
+            </div>
+            <button type="button" id="externalCliHistoryRefresh" class="secondary-btn">Load history</button>
+          </div>
+          <div class="external-cli-history-filters">
+            <label>Runtime<select id="externalCliHistoryRuntime"><option value="">All managed CLIs</option><option value="claude">Claude Code</option><option value="codewhale">CodeWhale</option><option value="pi">Pi</option><option value="codex">Codex</option><option value="reasonix">Reasonix</option><option value="dsh">DeepSeek Harness</option><option value="mcode">MiniMax Code</option><option value="opencode">OpenCode</option><option value="crush">Crush</option><option value="cursor">Cursor CLI</option></select></label>
+            <label>Search<input id="externalCliHistoryQuery" autocomplete="off" placeholder="Title, workspace, or session id"></label>
+          </div>
+          <p id="externalCliHistoryStatus" class="muted">History stays on this machine and never reads authentication files.</p>
+          <div id="externalCliHistoryList" class="settings-card-list compact"></div>
+          <div class="settings-action-row"><button type="button" id="externalCliHistoryMore" class="secondary-btn hidden">Load more</button></div>
+        </div>
+        <div class="settings-group">
+          <h2>Legacy shell hooks</h2>
+          <p class="muted">Compatibility settings for <code>hooks.PreToolUse</code>, <code>PostToolUse</code>, and <code>SessionStart</code>. They remain active and can be toggled or removed here; use lifecycle hooks above for new automation.</p>
+          <div class="settings-action-row">
+            <button type="button" id="settingsHooksOpenConfig" class="secondary-btn">Open settings.json</button>
+            <button type="button" id="settingsHooksRefresh" class="secondary-btn">Refresh</button>
+          </div>
+          <p id="settingsHooksPath" class="muted"></p>
+          <div id="settingsHooksList"></div>
+        </div>
+      </section><section class="settings-panel" data-settings-panel="sessions" data-settings-group="advanced">
+        <h1>Archived chats</h1>
+        <div class="settings-group">
+          <h2>Archived</h2>
+          <p class="muted">Archived or orphaned chats are hidden from the sidebar but preserved on disk. Restore to make them visible again, or permanently delete them.</p>
+          <div id="settingsArchivedList" class="settings-card-list"></div>
+        </div>
+      </section>
+      ${usageRoutingHtml}
       <div class="settings-autosave-status" aria-live="polite">
         <span id="settingsStatus" class="muted"></span>
       </div>
@@ -2811,6 +2794,19 @@ body[data-sidebar-mode="nav"] .sidebar .sidebar-footer .nav-btn span:not(.nav-ic
   color: var(--text-2);
   white-space: nowrap;
 }
+.sr-session-toggle {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 4px 10px 6px 26px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.sr-session-toggle:hover { color: var(--text-1); }
 .sr-session-empty {
   margin: 0 8px 2px 26px;
   font-size: 11px;
@@ -4408,6 +4404,17 @@ body.settings-open .manager-shell { display: none; }
 }
 .settings-panel { display: none; width: min(720px, 100%); max-width: 720px; }
 .settings-panel.active { display: block; }
+.settings-panel.active ~ .settings-panel.active {
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+.settings-panel.active ~ .settings-panel.active > h1 {
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 16px;
+  color: var(--text-2);
+}
 .settings-panel h1 { font-size: 18px; font-weight: 650; margin: 0 0 28px; color: var(--text-1); letter-spacing: -0.01em; }
 .settings-group {
   margin-bottom: 0;
@@ -7367,27 +7374,24 @@ async function runSettingsCommand(command, status = 'Running command...') {
   }
 }
 let activeSettingsTab = 'general';
+const SETTINGS_TAB_ALIASES = {
+  agents: 'integrations',
+  mcp: 'integrations',
+  hcanvas: 'integrations',
+  devices: 'integrations',
+  git: 'workspace',
+  worktree: 'workspace',
+  hooks: 'workspace',
+  shortcuts: 'appearance',
+  sessions: 'advanced',
+  extensions: 'advanced',
+  personalization: 'advanced',
+};
 function renderSettingsCommandPanels() {
   const snapshot = state.snapshot || {};
-  if (activeSettingsTab === 'mcp') {
+  if (activeSettingsTab === 'integrations') {
     renderSettingsCardList('settingsMcpList', (snapshot.tools || []).filter(tool => tool.provider === 'mcp'), (root, tool) => {
       addSettingsCard(root, tool.name, tool.server || 'mcp', tool.description);
-    });
-  }
-  if (activeSettingsTab === 'sessions') {
-    const session = snapshot.session || {};
-    el('settingsSessionSummary').textContent = describeParts([
-      'Current: ' + (session.title || session.id || 'new chat'),
-      (snapshot.sessions || []).length + ' visible chats',
-    ]);
-    renderSettingsCardList('settingsSessionsList', snapshot.sessions || [], (root, item) => {
-      addSettingsCard(root, item.title || item.id, describeParts([item.model, item.status, (item.messageCount || 0) + ' messages']), item.id, [
-        { label: item.id === session.id ? 'Current' : 'Open', disabled: item.id === session.id, handler: async () => {
-          el('settingsStatus').textContent = 'Opening chat...';
-          await resumeSession(item.id);
-          if (!el('settingsModal').classList.contains('hidden')) el('settingsStatus').textContent = 'Opened';
-        } },
-      ]);
     });
   }
 }
@@ -7462,9 +7466,9 @@ function renderProjects() {
       project.activeWorkPath,
       project.pinned === true,
       project.workPaths || [],
-      (project.recentSessions || []).map(item => [item.id, item.title, item.updatedAt]),
+      (project.allSessions || project.recentSessions || []).map(item => [item.id, item.title, item.updatedAt]),
     ]),
-    (snap.unregisteredSessions || []).map(item => [item.id, item.title, item.brief, item.projectPath, item.updatedAt]),
+    [...sidebarExpandedWorkspaces],
     snap.session?.id || '',
     [...state.sessionUnread],
     [...runningSessionIds()],
@@ -7479,6 +7483,7 @@ function sidebarRecentsProjects() {
   const recent = projects.filter((p) => !p.pinned);
   return { pinned, recent };
 }
+const sidebarExpandedWorkspaces = new Set();
 function appendSidebarProjectGroup(root, project) {
   const group = document.createElement('div');
   group.className = 'sr-project';
@@ -7549,14 +7554,18 @@ function appendSidebarProjectGroup(root, project) {
     ]);
   });
   group.appendChild(row);
-  const sessions = Array.isArray(project.recentSessions) ? project.recentSessions : [];
-  if (sessions.length === 0) {
+  const allSessions = Array.isArray(project.allSessions) && project.allSessions.length > 0
+    ? project.allSessions
+    : (Array.isArray(project.recentSessions) ? project.recentSessions : []);
+  const expanded = sidebarExpandedWorkspaces.has(project.path);
+  const visibleSessions = expanded ? allSessions : allSessions.slice(0, 3);
+  if (visibleSessions.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'sr-session-empty';
     empty.textContent = 'No conversations yet';
     group.appendChild(empty);
   } else {
-    for (const session of sessions) {
+    for (const session of visibleSessions) {
       const srow = document.createElement('button');
       srow.type = 'button';
       const isRunning = runningSessionIds().has(session.id);
@@ -7577,6 +7586,23 @@ function appendSidebarProjectGroup(root, project) {
       });
       group.appendChild(srow);
     }
+    if (allSessions.length > 3) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'sr-session-toggle';
+      toggle.textContent = expanded
+        ? 'Show less'
+        : 'Show all (' + allSessions.length + ')';
+      toggle.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (sidebarExpandedWorkspaces.has(project.path)) sidebarExpandedWorkspaces.delete(project.path);
+        else sidebarExpandedWorkspaces.add(project.path);
+        sidebarRenderKey = '';
+        renderSidebarRecents();
+      });
+      group.appendChild(toggle);
+    }
   }
   root.appendChild(group);
 }
@@ -7584,12 +7610,9 @@ function renderSidebarRecents() {
   const pinnedRoot = el('sidebarPinnedList');
   const recentRoot = el('sidebarRecentList');
   const pinnedBlock = el('sidebarPinnedBlock');
-  const sessionsRoot = el('sidebarSessionsList');
-  const sessionsBlock = el('sidebarSessionsBlock');
   if (!pinnedRoot || !recentRoot) return;
   pinnedRoot.textContent = '';
   recentRoot.textContent = '';
-  if (sessionsRoot) sessionsRoot.textContent = '';
   const { pinned, recent } = sidebarRecentsProjects();
   if (pinnedBlock) pinnedBlock.classList.toggle('hidden', pinned.length === 0);
   for (const project of pinned) appendSidebarProjectGroup(pinnedRoot, project);
@@ -7609,25 +7632,6 @@ function renderSidebarRecents() {
     recentRoot.appendChild(empty);
   } else {
     for (const project of recent) appendSidebarProjectGroup(recentRoot, project);
-  }
-  const unregistered = state.snapshot?.unregisteredSessions || [];
-  if (sessionsBlock) sessionsBlock.classList.toggle('hidden', unregistered.length === 0);
-  if (sessionsRoot) {
-    for (const item of unregistered) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'sr-session-row';
-      row.title = item.projectPath || item.title;
-      const title = document.createElement('span');
-      title.className = 'sr-session-title';
-      title.textContent = item.brief || item.title || item.id;
-      const time = document.createElement('span');
-      time.className = 'sr-session-time';
-      time.textContent = item.updatedAt ? formatRelativeTimeShort(item.updatedAt) : '';
-      row.append(title, time);
-      row.addEventListener('click', () => void openSidebarSession(item.projectPath, item.id));
-      sessionsRoot.appendChild(row);
-    }
   }
 }
 async function setProjectPinned(projectPath, pinned) {
@@ -24126,19 +24130,37 @@ ${GUI_MODEL_PROVIDER_CLIENT_SCRIPT}
 
 function showSettingsTab(tab) {
   const requested = String(tab || 'general');
-  const hasTab = !!document.querySelector('.settings-tab[data-settings-tab="' + requested + '"]');
-  activeSettingsTab = hasTab ? requested : 'general';
+  const mapped = SETTINGS_TAB_ALIASES[requested] || requested;
+  const hasTab = !!document.querySelector('.settings-tab[data-settings-tab="' + mapped + '"]');
+  activeSettingsTab = hasTab ? mapped : 'general';
   document.querySelectorAll('.settings-tab').forEach(button => button.classList.toggle('active', button.dataset.settingsTab === activeSettingsTab));
-  document.querySelectorAll('.settings-panel').forEach(panel => panel.classList.toggle('active', panel.dataset.settingsPanel === activeSettingsTab));
-  if (activeSettingsTab === 'git') refreshGitSettingsSummary().catch(() => undefined);
+  document.querySelectorAll('.settings-panel').forEach(panel => {
+    const group = panel.dataset.settingsGroup || panel.dataset.settingsPanel || '';
+    panel.classList.toggle('active', group === activeSettingsTab);
+  });
   if (activeSettingsTab === 'models') void loadModelProviders();
-  if (activeSettingsTab === 'agents') renderBridgeConfigs();
-  if (activeSettingsTab === 'hooks') refreshHooksSettings().catch(() => undefined);
-  if (activeSettingsTab === 'shortcuts') renderShortcutsPanel();
-  if (activeSettingsTab === 'devices') void loadDevicesSettings();
-  if (activeSettingsTab === 'sessions') renderArchived();
+  if (activeSettingsTab === 'integrations') {
+    renderBridgeConfigs();
+    void loadDevicesSettings();
+    void renderHcanvasIntegration().catch(() => undefined);
+  }
+  if (activeSettingsTab === 'workspace') {
+    refreshGitSettingsSummary().catch(() => undefined);
+    refreshHooksSettings().catch(() => undefined);
+  }
+  if (activeSettingsTab === 'appearance') renderShortcutsPanel();
+  if (activeSettingsTab === 'advanced') {
+    renderArchived();
+    refreshHooksSettings().catch(() => undefined);
+  }
   if (activeSettingsTab === 'usage-routing') void refreshUsageRouting();
   renderSettingsCommandPanels();
+  if (requested !== activeSettingsTab) {
+    const legacyPanel = document.querySelector('.settings-panel.active[data-settings-panel="' + requested + '"]');
+    if (legacyPanel && typeof legacyPanel.scrollIntoView === 'function') {
+      legacyPanel.scrollIntoView({ block: 'start' });
+    }
+  }
 }
 // ── Assistant widget (global FAB + Global/Project scope) ───
 // Talks to /api/manager/* with scope=global|project. Global uses assistant

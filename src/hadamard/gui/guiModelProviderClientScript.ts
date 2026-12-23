@@ -259,29 +259,19 @@ function renderModelProviders() {
     head.append(toggle, badge, edit);
 
     const body = modelProviderCreateElement('div', 'model-provider-models');
+    const preferredForItem = modelProviderState.preferred
+      && modelProviderState.preferred.config === item.configName
+      ? modelProviderState.preferred.model
+      : '';
     for (const model of models) {
-      const row = modelProviderCreateElement('div', 'model-provider-model-row' + (model.name === item.model ? ' is-default' : ''));
+      const isPreferred = Boolean(preferredForItem && model.name === preferredForItem);
+      const row = modelProviderCreateElement('div', 'model-provider-model-row' + (isPreferred ? ' is-default is-preferred' : ''));
       row.dataset.model = model.name;
-      const defaultLabel = modelProviderCreateElement('label', 'model-provider-default');
-      const radio = document.createElement('input');
-      radio.type = 'radio';
-      radio.name = 'model-provider-default-' + item.id;
-      radio.value = model.name;
-      radio.checked = model.name === item.model;
-      radio.dataset.providerDefault = item.id;
       const copy = modelProviderCreateElement('span', 'model-provider-model-copy');
       copy.append(
         modelProviderCreateElement('strong', 'model-provider-model-name', model.name),
-        modelProviderCreateElement('small', 'model-provider-model-role', 'Default model'),
+        modelProviderCreateElement('small', 'model-provider-model-role', isPreferred ? 'Preferred model' : 'Configured model'),
       );
-      defaultLabel.append(radio, copy);
-      radio.addEventListener('change', () => {
-        if (!radio.checked) return;
-        body.querySelectorAll('.model-provider-model-row').forEach((candidate) => {
-          const input = candidate.querySelector('input[type="radio"]');
-          candidate.classList.toggle('is-default', Boolean(input && input.checked));
-        });
-      });
 
       const refresh = modelProviderCreateElement('button', 'icon-btn model-provider-row-action');
       refresh.type = 'button';
@@ -301,7 +291,7 @@ function renderModelProviders() {
       enabled.dataset.providerModelEnabled = item.id;
       enabled.setAttribute('aria-label', 'Enable ' + model.name);
       enabledLabel.appendChild(enabled);
-      row.append(defaultLabel, refresh, enabledLabel);
+      row.append(copy, refresh, enabledLabel);
       body.appendChild(row);
     }
 
@@ -442,8 +432,11 @@ async function saveModelProvider(id, discover, activate) {
       : [...document.querySelectorAll('[data-provider-model-enabled="' + id + '"]:checked')]
         .map(input => input.value);
     const models = allModels.filter(model => enabledNames.includes(model.name));
-    const defaultInput = document.querySelector('[data-provider-default="' + id + '"]:checked');
-    const candidate = defaultInput?.value || item.model || models[0]?.name;
+    const preferredForItem = modelProviderState.preferred
+      && modelProviderState.preferred.config === item.configName
+      ? modelProviderState.preferred.model
+      : '';
+    const candidate = preferredForItem || item.model || models[0]?.name;
     const selected = models.some(model => model.name === candidate) ? candidate : models[0]?.name;
     if (!selected) throw new Error('Select at least one enabled model for ' + item.label + '.');
     const config = await modelProviderRequest('/api/bridge/config', {

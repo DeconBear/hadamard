@@ -209,6 +209,9 @@ describe('configured model catalog and preferred model', () => {
       defaultConfig: 'provider:deepseek',
       preferredModel: { config: 'provider:deepseek', model: 'deepseek-v4-pro' },
     });
+    const savedConfigs = JSON.parse(await readFile(path.join(homeDir, 'bridge-configs.json'), 'utf8'));
+    expect(savedConfigs.configs.find((item: { name: string }) => item.name === 'provider:deepseek').model)
+      .toBe('deepseek-v4-pro');
 
     const after = await invoke(port, 'GET', '/api/model-providers');
     expect(after.body.preferredModel).toEqual({ config: 'provider:deepseek', model: 'deepseek-v4-pro' });

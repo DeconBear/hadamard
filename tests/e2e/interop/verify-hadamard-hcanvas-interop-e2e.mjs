@@ -57,7 +57,7 @@ try {
   await page.locator('[data-settings-panel="general"]').waitFor({ state: 'visible' });
   await page.locator('[data-settings-tab="models"]').click();
   await page.locator('[data-settings-panel="models"]').waitFor({ state: 'visible' });
-  assert('Full Settings shows Models and Hcanvas tabs', await page.locator('[data-settings-tab="hcanvas"]').isVisible());
+  assert('Full Settings shows Models and Integrations tabs', await page.locator('[data-settings-tab="integrations"]').isVisible());
   let tools = [];
   const deadline = Date.now() + 8000;
   do {

@@ -1387,12 +1387,85 @@ async function listUnregisteredGuiSessions(
   return candidates.slice(0, Math.max(0, limit));
 }
 
+/**
+ * Sessions whose stored project path is not registered in Workspaces still
+ * belong to a real folder on disk. Merge such folders back into the sidebar as
+ * workspace groups; orphan sessions whose folder disappeared stay hidden from
+ * the sidebar (and remain recoverable from session search/archive).
+ */
+async function discoverOrphanWorkspaceProjects(
+  homeDir: string,
+  registeredProjectPaths: readonly string[],
+): Promise<Awaited<ReturnType<typeof listKnownProjects>>> {
+  const registeredKeys = new Set(registeredProjectPaths.map(normalizeFsPath));
+  const groups = new Map<string, {
+    path: string;
+    name: string;
+    sessions: SidebarRecentSession[];
+    lastUsedAt: string;
+  }>();
+  const existsCache = new Map<string, boolean>();
+  for (const item of await discoverProjectSessions(homeDir)) {
+    const summary = item.summary;
+    if (
+      isEmptyUserSessionSummary(summary)
+      || summary.kind === 'manager'
+      || summary.kind === 'agent'
+    ) continue;
+    const resolvedPath = path.resolve(item.projectPath);
+    const key = normalizeFsPath(resolvedPath);
+    if (registeredKeys.has(key)) continue;
+    let exists = existsCache.get(key);
+    if (exists === undefined) {
+      exists = await pathExists(resolvedPath);
+      existsCache.set(key, exists);
+    }
+    if (!exists) continue;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        path: resolvedPath,
+        name: path.basename(resolvedPath) || resolvedPath,
+        sessions: [],
+        lastUsedAt: '',
+      };
+      groups.set(key, group);
+    }
+    const session: SidebarRecentSession = {
+      id: summary.id,
+      title: summary.title || summary.id,
+      ...(summary.brief ? { brief: summary.brief } : {}),
+      updatedAt: summary.updatedAt || '',
+    };
+    group.sessions.push(session);
+    if ((session.updatedAt || '') > group.lastUsedAt) group.lastUsedAt = session.updatedAt || '';
+  }
+  return [...groups.values()].map(group => {
+    group.sessions.sort((left, right) => (right.updatedAt || '').localeCompare(left.updatedAt || ''));
+    return {
+      name: group.name,
+      path: group.path,
+      workPaths: [group.path],
+      activeWorkPath: group.path,
+      sessionCount: group.sessions.length,
+      active: false,
+      pinned: false,
+      lastUsedAt: group.lastUsedAt,
+      note: '',
+      status: 'not_started' as ProjectStatus,
+      recentSessions: group.sessions.slice(0, 3),
+      allSessions: group.sessions,
+      issueCounts: { total: 0, open: 0, review: 0, closed: 0 },
+    };
+  });
+}
+
 async function projectSessionOverview(
   workDir: string,
   homeDir: string,
   recentLimit = 3,
   workPaths: string[] = [workDir],
-): Promise<{ count: number; lastUsedAt: string; recentSessions: SidebarRecentSession[] }> {
+): Promise<{ count: number; lastUsedAt: string; recentSessions: SidebarRecentSession[]; allSessions: SidebarRecentSession[] }> {
   const projectRoot = getHadamardProjectSessionDirectory(workDir, homeDir);
   const workKeys = new Set(workPaths.map(normalizeFsPath));
   let count = 0;
@@ -1417,6 +1490,7 @@ async function projectSessionOverview(
     count,
     lastUsedAt,
     recentSessions: candidates.slice(0, Math.max(0, recentLimit)),
+    allSessions: candidates,
   };
 }
 
@@ -1443,6 +1517,7 @@ async function listKnownProjects(homeDir: string, currentWorkDir: string) {
     note: string;
     status: ProjectStatus;
     recentSessions: SidebarRecentSession[];
+    allSessions: SidebarRecentSession[];
     issueCounts: { total: number; open: number; review: number; closed: number };
   }>();
   const maxIso = (a: string, b: string) => (!a ? b : !b ? a : (a > b ? a : b));
@@ -1475,6 +1550,7 @@ async function listKnownProjects(homeDir: string, currentWorkDir: string) {
       note: existing?.note ?? '',
       status: existing?.status ?? 'not_started',
       recentSessions: existing?.recentSessions ?? [],
+      allSessions: existing?.allSessions ?? [],
       issueCounts: existing?.issueCounts ?? { total: 0, open: 0, review: 0, closed: 0 },
     });
   };
@@ -1528,6 +1604,7 @@ async function listKnownProjects(homeDir: string, currentWorkDir: string) {
     project.lastUsedAt = maxIso(project.lastUsedAt, overview.lastUsedAt);
     project.status = meta.status;
     project.recentSessions = overview.recentSessions;
+    project.allSessions = overview.allSessions;
     const issues = await listProjectIssues(
       project.path,
       homeDir,
@@ -3159,8 +3236,18 @@ export async function startHadamardGuiServer(options: HadamardGuiOptions = {}): 
     const buildHeavyState = async (): Promise<HeavyState> => {
       const projects = await listKnownProjects(homeDir, workDir);
       const registeredProjectPaths = projects.flatMap(project => project.workPaths);
+      const orphanProjects = await discoverOrphanWorkspaceProjects(homeDir, registeredProjectPaths)
+        .catch(() => []);
+      const mergedProjects = [...projects, ...orphanProjects].sort((left, right) => {
+        if (left.pinned !== right.pinned) return left.pinned ? -1 : 1;
+        if (left.active !== right.active) return left.active ? -1 : 1;
+        const leftTs = Date.parse(left.lastUsedAt || '') || 0;
+        const rightTs = Date.parse(right.lastUsedAt || '') || 0;
+        if (leftTs !== rightTs) return rightTs - leftTs;
+        return left.name.localeCompare(right.name);
+      });
       const unregisteredSessions = await listUnregisteredGuiSessions(homeDir, registeredProjectPaths);
-      const next: HeavyState = { key: cacheKey, at: Date.now(), projects, unregisteredSessions };
+      const next: HeavyState = { key: cacheKey, at: Date.now(), projects: mergedProjects, unregisteredSessions };
       if (!heavyStateCache || heavyStateCache.key === cacheKey) heavyStateCache = next;
       return next;
     };

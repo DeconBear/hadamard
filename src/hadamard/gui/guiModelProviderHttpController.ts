@@ -2,6 +2,7 @@ import type { UsageSummary } from '../usage/contracts.js';
 import { UsageQueryService } from '../usage/usageQueryService.js';
 import {
   readBridgeConfigs,
+  writeBridgeConfigs,
   type PersistedBridgeConfig,
 } from '../parity/bridgeConfigs.js';
 import {
@@ -152,6 +153,16 @@ export function registerGuiModelProviderHttpController(
       }
       raw.bridge = bridge;
       await persistHadamardSettingsStore(store.configPath, raw);
+      if (preferred) {
+        const configs = readBridgeConfigs(port.homeDir()).configs;
+        const target = configs.find(config => config.name === preferred.config);
+        if (target && target.model !== preferred.model) {
+          writeBridgeConfigs({
+            configs: configs.map(config =>
+              config.name === preferred.config ? { ...config, model: preferred.model } : config),
+          }, port.homeDir());
+        }
+      }
       const state = port.applyPreferredModel ? await port.applyPreferredModel(preferred) : undefined;
       json(res, 200, { preferredModel: preferred, ...(state !== undefined ? { state } : {}) });
     } catch (error) {

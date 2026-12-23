@@ -240,7 +240,7 @@ try {
   await page.locator('#settingsModal').waitFor({ state: 'visible' });
   assert.equal(stateRequests.length, stateRequestsBeforeSettings, 'Settings opens without an extra /api/state request');
   assert(await page.locator('[data-settings-panel="general"]').isVisible(), 'General settings panel is restored');
-  assert(await page.locator('.settings-tab[data-settings-tab="agents"]').isVisible(), 'Full settings tabs are visible');
+  assert(await page.locator('.settings-tab[data-settings-tab="integrations"]').isVisible(), 'Full settings tabs are visible');
   await page.screenshot({ path: path.join(artifacts, 'settings-general.png'), fullPage: true });
   await page.locator('[data-settings-tab="models"]').click();
   await page.locator('[data-settings-panel="models"]').waitFor({ state: 'visible' });
@@ -291,7 +291,7 @@ try {
 
   await page.locator('#settingsBtn').click();
   await page.locator('#settingsModal').waitFor({ state: 'visible' });
-  await page.locator('[data-settings-tab="devices"]').click();
+  await page.locator('[data-settings-tab="integrations"]').click();
   await page.locator('[data-settings-panel="devices"]').waitFor({ state: 'visible' });
   await page.locator('#devicesPanelBody .device-card').waitFor({ state: 'visible' });
   const lanText = await page.locator('#devicesPanelBody').innerText();
