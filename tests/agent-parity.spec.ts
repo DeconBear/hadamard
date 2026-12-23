@@ -6,14 +6,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
-  createHadamardComputerUseToolkit,
   createAgentSdk,
   tool,
   type ModelApi,
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 let messageCounter = 0;
@@ -475,153 +474,6 @@ describe('Hadamard advanced parity features', () => {
     }
   });
 
-  it('can replace private computer-use tooling with public executor-backed tools', async () => {
-    const sessionDirectory = await createTempDir('hadamard-computer-');
-    const calls: string[] = [];
-    const modelApi = new MockModelApi({
-      create: async (_request, index) => {
-        if (index === 0) {
-          return makeMessage(
-            [
-              { type: 'text', text: 'Opening the browser.' },
-              {
-                type: 'tool_use',
-                id: 'toolu_open_url',
-                name: 'computer_use',
-                input: { action: 'open_url', args: { url: 'https://example.com' } },
-              },
-            ],
-            'tool_use',
-          );
-        }
-        return makeMessage([{ type: 'text', text: 'Browser opened.' }]);
-      },
-    });
-
-    const sdk = await createAgentSdk({
-      model: 'test-model',
-      sessionDirectory,
-      modelApi,
-      approver: async () => ({
-        behavior: 'allow',
-        reason: 'Approved for the computer-use integration test.',
-      }),
-      computerUse: {
-        executor: {
-          openUrl: async (url) => {
-            calls.push(`open:${url}`);
-          },
-          typeText: async (text) => {
-            calls.push(`type:${text}`);
-          },
-          keyPress: async (keys) => {
-            calls.push(`keys:${keys.join('+')}`);
-          },
-          readClipboard: async () => 'clipboard',
-          writeClipboard: async (text) => {
-            calls.push(`clipboard:${text}`);
-          },
-          takeScreenshot: async (outputPath) => outputPath,
-        },
-      },
-    });
-
-    try {
-      const result = await sdk.run('Open the browser.');
-      expect(result.toolCalls[0]?.publicName).toBe('computer_use');
-      expect((await sdk.listToolMetadata()).filter(tool => tool.name.startsWith('computer')))
-        .toEqual([expect.objectContaining({ name: 'computer_use' })]);
-      expect(sdk.skills.listMetadata().map(skill => skill.name)).toContain('computer-use');
-      expect(calls).toContain('open:https://example.com');
-    } finally {
-      await sdk.close();
-    }
-  });
-
-  it('supports multi-step public computer-use workflows', async () => {
-    const sessionDirectory = await createTempDir('hadamard-computer-workflow-');
-    const calls: string[] = [];
-    const modelApi = new MockModelApi({
-      create: async (_request, index) => {
-        if (index === 0) {
-          return makeMessage(
-            [
-              { type: 'text', text: 'Running a workflow.' },
-              {
-                type: 'tool_use',
-                id: 'toolu_workflow',
-                name: 'computer_use',
-                input: {
-                  action: 'run_workflow',
-                  args: {
-                    steps: [
-                      { action: 'open_url', url: 'https://example.com' },
-                      { action: 'type_text', text: 'release-ready' },
-                      { action: 'keypress', keys: ['ENTER'] },
-                      { action: 'wait', durationMs: 1 },
-                      { action: 'take_screenshot', outputPath: 'artifacts/release.png' },
-                    ],
-                  },
-                },
-              },
-            ],
-            'tool_use',
-          );
-        }
-        return makeMessage([{ type: 'text', text: 'Workflow completed.' }]);
-      },
-    });
-
-    const sdk = await createAgentSdk({
-      model: 'test-model',
-      sessionDirectory,
-      modelApi,
-      approver: async () => ({
-        behavior: 'allow',
-        reason: 'Approved for the computer-use workflow test.',
-      }),
-      computerUse: {
-        executor: {
-          openUrl: async (url) => {
-            calls.push(`open:${url}`);
-          },
-          typeText: async (text) => {
-            calls.push(`type:${text}`);
-          },
-          keyPress: async (keys) => {
-            calls.push(`keys:${keys.join('+')}`);
-          },
-          readClipboard: async () => 'clipboard',
-          writeClipboard: async (text) => {
-            calls.push(`clipboard:${text}`);
-          },
-          takeScreenshot: async (outputPath) => {
-            calls.push(`screenshot:${outputPath}`);
-            return outputPath;
-          },
-        },
-      },
-    });
-
-    try {
-      const result = await sdk.run('Run the release UI workflow.');
-      const workflowOutput = result.toolCalls[0]?.output as
-        | { stepCount?: number; results?: Array<Record<string, unknown>> }
-        | undefined;
-
-      expect(result.toolCalls[0]?.publicName).toBe('computer_use');
-      expect(workflowOutput?.stepCount).toBe(5);
-      expect(calls).toEqual([
-        'open:https://example.com',
-        'type:release-ready',
-        'keys:ENTER',
-        expect.stringMatching(/^screenshot:.*[\\/]artifacts[\\/]release\.png$/),
-      ]);
-    } finally {
-      await sdk.close();
-    }
-  });
-
   it('exposes browser-use through one SDK dispatcher and one Skill', async () => {
     const sessionDirectory = await createTempDir('hadamard-browser-dispatcher-');
     let closed = false;
@@ -655,92 +507,5 @@ describe('Hadamard advanced parity features', () => {
     expect(sdk.skills.listMetadata().map(skill => skill.name)).toContain('playwright');
     await sdk.close();
     expect(closed).toBe(true);
-  });
-
-  it('provides a composable computer-use toolkit with focus-aware workflow steps', async () => {
-    const sessionDirectory = await createTempDir('hadamard-computer-toolkit-');
-    const calls: string[] = [];
-    const toolkit = createHadamardComputerUseToolkit({
-      executor: {
-        openUrl: async (url) => {
-          calls.push(`open:${url}`);
-        },
-        focusWindow: async (title) => {
-          calls.push(`focus:${title}`);
-        },
-        typeText: async (text) => {
-          calls.push(`type:${text}`);
-        },
-        keyPress: async (keys) => {
-          calls.push(`keys:${keys.join('+')}`);
-        },
-        readClipboard: async () => 'release clipboard text',
-        writeClipboard: async (text) => {
-          calls.push(`clipboard:${text}`);
-        },
-        takeScreenshot: async (outputPath) => {
-          calls.push(`screenshot:${outputPath}`);
-          return outputPath;
-        },
-      },
-    });
-    const modelApi = new MockModelApi({
-      create: async (_request, index) => {
-        if (index === 0) {
-          return makeMessage(
-            [
-              { type: 'text', text: 'Running a richer browser workflow.' },
-              {
-                type: 'tool_use',
-                id: 'toolu_workflow_focus',
-                name: 'computer_run_workflow',
-                input: {
-                  steps: [
-                    { action: 'open_url', url: 'https://example.com/releases' },
-                    { action: 'focus_window', title: 'Example Domain' },
-                    { action: 'write_clipboard', text: 'release checklist' },
-                    { action: 'read_clipboard' },
-                    { action: 'take_screenshot', outputPath: 'artifacts/focus.png' },
-                  ],
-                },
-              },
-            ],
-            'tool_use',
-          );
-        }
-        return makeMessage([{ type: 'text', text: 'Toolkit workflow completed.' }]);
-      },
-    });
-
-    const sdk = await createAgentSdk({
-      model: 'test-model',
-      sessionDirectory,
-      modelApi,
-      approver: async () => ({
-        behavior: 'allow',
-        reason: 'Approved for the computer-use toolkit test.',
-      }),
-      tools: toolkit.tools,
-      mcpServers: [toolkit.mcpServer],
-    });
-
-    try {
-      const result = await sdk.run('Run the focus-aware release workflow.');
-      const workflowOutput = result.toolCalls[0]?.output as
-        | { stepCount?: number; results?: Array<Record<string, unknown>> }
-        | undefined;
-
-      expect(toolkit.mcpServer.name).toBe('hadamard-computer-use');
-      expect(result.toolCalls[0]?.publicName).toBe('computer_run_workflow');
-      expect(workflowOutput?.stepCount).toBe(5);
-      expect(calls).toEqual([
-        'open:https://example.com/releases',
-        'focus:Example Domain',
-        'clipboard:release checklist',
-        expect.stringMatching(/^screenshot:.*[\\/]artifacts[\\/]focus\.png$/),
-      ]);
-    } finally {
-      await sdk.close();
-    }
   });
 });

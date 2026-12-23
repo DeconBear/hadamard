@@ -10,7 +10,7 @@ import type {
   ModelStreamEvent,
   ResolvedModel,
 } from '../../src/providers-v2/types.js';
-import type { McpClientLike } from '../../src/mcp/connectionManager.js';
+import type { McpClientLike } from '../../src/hadamard/mcp/connectionManager.js';
 
 const BENCH_USAGE: Usage = Object.freeze({
   requests: 1,

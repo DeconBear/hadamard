@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CodeIntelligenceService } from '../src/codeIntel/codeIntelligenceService.js';
-import { LanguageServerRegistry } from '../src/codeIntel/languageServerRegistry.js';
+import { CodeIntelligenceService } from '../src/hadamard/codeIntel/codeIntelligenceService.js';
+import { LanguageServerRegistry } from '../src/hadamard/codeIntel/languageServerRegistry.js';
 
 const tempDirs: string[] = [];
 

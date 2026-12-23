@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RepeatCallGuard,
   canonicalizeToolArguments,
-} from '../src/runtime/repeatCallGuard.js';
+} from '../src/hadamard/runtime/repeatCallGuard.js';
 
 describe('canonicalizeToolArguments', () => {
   it('normalizes object key order', () => {

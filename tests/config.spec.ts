@@ -13,8 +13,8 @@ import {
   loadJsonConfigFile,
   resolveRuntimeConfig,
 } from '../src/index.js';
-import { migrateLegacyHadamardProjectData } from '../src/config/projectSessionDirectory.js';
-import { addBridgeConfig } from '../src/parity/bridgeConfigs.js';
+import { migrateLegacyHadamardProjectData } from '../src/hadamard/config/projectSessionDirectory.js';
+import { addBridgeConfig } from '../src/hadamard/parity/bridgeConfigs.js';
 
 const tempDirs: string[] = [];
 

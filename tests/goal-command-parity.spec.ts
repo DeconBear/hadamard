@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ProjectGoalApi } from '../src/goal/projectGoalApi.js';
-import { interactiveCommandUsage } from '../src/ui/commandSurface.js';
+import { ProjectGoalApi } from '../src/hadamard/goal/projectGoalApi.js';
+import { interactiveCommandUsage } from '../src/hadamard/ui/commandSurface.js';
 
 const roots: string[] = [];
 
@@ -60,36 +60,36 @@ describe('Goal interactive surface parity', () => {
   it('keeps TUI and GUI wired to the same ProjectGoalApi command method', async () => {
     const [tui, gui] = await Promise.all([
       Promise.all([
-        readFile(path.resolve('src/tui/hadamardTui.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/hadamardTuiController.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiRuntimeLifecycle.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiFramePresenter.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiInputController.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiMemoryCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiConfigurationCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiBasicCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiPlanCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiSessionCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiWorkflowCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiWorktreeCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiBridgeCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiTeamCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiIssueCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiAssistantCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiManagerCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiWorkspaceCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiContextCommandHandler.ts'), 'utf8'),
-        readFile(path.resolve('src/tui/tuiCatalogCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/hadamardTui.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/hadamardTuiController.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiRuntimeLifecycle.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiFramePresenter.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiInputController.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiMemoryCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiConfigurationCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiBasicCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiPlanCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiSessionCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiWorkflowCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiWorktreeCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiBridgeCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiTeamCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiIssueCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiAssistantCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiManagerCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiWorkspaceCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiContextCommandHandler.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/tui/tuiCatalogCommandHandler.ts'), 'utf8'),
       ]).then(parts => parts.join('\n')),
       Promise.all([
-        readFile(path.resolve('src/gui/hadamardGui.ts'), 'utf8'),
-        readFile(path.resolve('src/gui/hadamardGuiAssets.ts'), 'utf8'),
-        readFile(path.resolve('src/gui/guiHttpRouter.ts'), 'utf8'),
-        readFile(path.resolve('src/gui/guiShellHttpController.ts'), 'utf8'),
-        readFile(path.resolve('src/gui/guiChatHttpController.ts'), 'utf8'),
-        readFile(path.resolve('src/gui/guiSettingsHttpController.ts'), 'utf8'),
-        readFile(path.resolve('src/gui/guiTeamHttpController.ts'), 'utf8'),
-        readFile(path.resolve('src/gui/guiAgentHttpController.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/gui/hadamardGui.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/gui/hadamardGuiAssets.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/gui/guiHttpRouter.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/gui/guiShellHttpController.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/gui/guiChatHttpController.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/gui/guiSettingsHttpController.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/gui/guiTeamHttpController.ts'), 'utf8'),
+        readFile(path.resolve('src/hadamard/gui/guiAgentHttpController.ts'), 'utf8'),
       ]).then(parts => parts.join('\n')),
     ]);
     expect(tui).toContain('sdk.goals.command(session, args)');
@@ -100,7 +100,7 @@ describe('Goal interactive surface parity', () => {
     expect(gui).toContain('function setComposerChip(chip)');
     expect(gui).toContain("setComposerChip({ kind: 'command', name: 'plan' })");
     expect(gui).not.toContain("setComposerCommand('/plan ')");
-    expect(gui).toContain("setComposerChip({ kind: 'plugin'");
+    expect(gui).not.toContain("setComposerChip({ kind: 'plugin'");
     expect(gui).toContain("setComposerChip({ kind: 'skill'");
     expect(gui).not.toContain('composerGoalMode');
     expect(gui).not.toContain('goalModeChip');

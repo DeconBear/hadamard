@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 
-import { AppServer } from '../src/app-server/index.js';
+import { AppServer } from '../src/hadamard/app-server/index.js';
 import {
   createPairingCompletion,
   createSignedDeviceLinkRequest,
@@ -19,8 +19,8 @@ import {
   withoutSecrets,
   DEFAULT_DEVICE_LINK_LIMITS,
   type DeviceIdentityCredentials,
-} from '../src/device-link/index.js';
-import type { HadamardAgentClient } from '../src/runtime/agentClient.js';
+} from '../src/hadamard/device-link/index.js';
+import type { HadamardAgentClient } from '../src/hadamard/runtime/agentClient.js';
 
 const roots: string[] = [];
 const servers: DeviceLinkWssServer[] = [];

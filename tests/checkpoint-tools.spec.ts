@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createCheckpointTools } from '../src/checkpoint/checkpointTools.js';
+import { createCheckpointTools } from '../src/hadamard/checkpoint/checkpointTools.js';
 
 describe('checkpoint tools', () => {
   it('keeps restore interactive and requires an explicit confirmation literal', async () => {

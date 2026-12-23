@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { getHadamardProjectSessionDirectory } from '../src/config/projectSessionDirectory.js';
-import { addBridgeConfig, readBridgeConfigs } from '../src/parity/bridgeConfigs.js';
-import { SessionStore } from '../src/storage/sessionStore.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { getHadamardProjectSessionDirectory } from '../src/hadamard/config/projectSessionDirectory.js';
+import { addBridgeConfig, readBridgeConfigs } from '../src/hadamard/parity/bridgeConfigs.js';
+import { SessionStore } from '../src/hadamard/storage/sessionStore.js';
 
 const tempDirs: string[] = [];
 

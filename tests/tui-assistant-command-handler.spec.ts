@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { TeamGraphProposal } from '../src/team/teamProposalService.js';
-import { stripAnsi } from '../src/tui/ansi.js';
+import type { TeamGraphProposal } from '../src/hadamard/team/teamProposalService.js';
+import { stripAnsi } from '../src/hadamard/tui/ansi.js';
 import {
   runTuiAssistantCommand,
   type TuiAssistantCommandPort,
-} from '../src/tui/tuiAssistantCommandHandler.js';
+} from '../src/hadamard/tui/tuiAssistantCommandHandler.js';
 
 function proposal(): TeamGraphProposal {
   return {

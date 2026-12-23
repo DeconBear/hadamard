@@ -19,11 +19,11 @@ import {
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 import type {
   HadamardBackgroundTaskManager,
   ReserveHadamardBackgroundTaskInputResult,
-} from '../src/runtime/hadamardBackgroundTasks.js';
+} from '../src/hadamard/runtime/hadamardBackgroundTasks.js';
 
 const tempDirs: string[] = [];
 let messageId = 0;

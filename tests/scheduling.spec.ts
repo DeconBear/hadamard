@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { parseCron, nextCronTime, msUntilNextCron } from '../src/scheduling/cron.js';
-import { TaskScheduler, InMemoryTaskStore } from '../src/scheduling/scheduler.js';
+import { parseCron, nextCronTime, msUntilNextCron } from '../src/hadamard/scheduling/cron.js';
+import { TaskScheduler, InMemoryTaskStore } from '../src/hadamard/scheduling/scheduler.js';
 import type { ScheduledTaskDefinition } from '../src/types.js';
 
 // ─── Helpers ──────────────────────────────────────────────────

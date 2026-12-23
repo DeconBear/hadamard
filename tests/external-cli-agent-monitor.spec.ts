@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ExternalCliRunSnapshot } from '../src/parity/externalCliRuntimeManager.js';
-import { createExternalCliAgentExecutionSnapshots } from '../src/gui/externalCliAgentMonitor.js';
-import { createAgentExecutionProjectView } from '../src/ui/agentExecutionView.js';
+import type { ExternalCliRunSnapshot } from '../src/hadamard/parity/externalCliRuntimeManager.js';
+import { createExternalCliAgentExecutionSnapshots } from '../src/hadamard/gui/externalCliAgentMonitor.js';
+import { createAgentExecutionProjectView } from '../src/hadamard/ui/agentExecutionView.js';
 
 function run(
   runId: string,

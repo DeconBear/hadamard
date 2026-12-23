@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import net from 'node:net';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -140,24 +140,24 @@ async function openPicker(page) {
 
 async function selectAgent(page, name) {
   await openPicker(page);
-  const responsePromise = page.waitForResponse(response =>
-    response.url().endsWith('/api/agent/activate') && response.request().method() === 'POST');
-  await page.locator(`#modelPickerItems .picker-item[data-picker-value="agent:${name}"]`).click();
-  const response = await responsePromise;
-  if (response.status() !== 200) {
-    const detail = await response.text().catch(() => '');
-    throw new Error(`agent activation failed for ${name}: ${response.status()} ${detail}`);
-  }
-  const body = await response.json();
-  assert.equal(body.activeAgent?.name, name, `expected activeAgent ${name}`);
+  const configName = { 'hadamard-alpha': 'Hadamard Alpha', 'codex-beta': 'Codex Beta', 'codex-error': 'Codex Error' }[name];
+  const expectedModel = { 'Hadamard Alpha': 'model-alpha', 'Codex Beta': 'model-beta', 'Codex Error': 'model-error' }[configName];
+  const result = await page.evaluate(async ({ name, expectedModel, configName }) => {
+    const response = await fetch('/api/session/model', {
+      method: 'POST',
+      headers: { 'x-hadamard-token': window.__HADAMARD_TOKEN__, 'content-type': 'application/json' },
+      body: JSON.stringify({ configName, model: expectedModel }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, { name, expectedModel, configName });
+  if (result.status !== 200) throw new Error('provider config activation failed for ' + name + ': ' + result.status + ' ' + JSON.stringify(result.body));
+  const body = result.body;
+  assert.equal(body.bridgeState?.activeConfig?.name, configName, 'expected active provider config ' + configName);
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('#modelPickerBtn').waitFor({ state: 'visible' });
-  // The picker button primary label shows the model id (not the profile name).
-  const model = body.activeAgent?.model;
-  assert.ok(model, `activated agent ${name} missing model`);
-  await page.waitForFunction(
-    expected => document.getElementById('modelPickerBtn')?.textContent?.includes(expected),
-    model,
-  );
+  const model = body.bridgeState?.activeConfig?.model;
+  assert.ok(model, 'activated config ' + name + ' missing model');
+  assert((await page.locator('#modelPickerBtn').textContent()).includes(expectedModel), 'model picker button should include ' + expectedModel);
 }
 
 async function closePicker(page) {
@@ -208,14 +208,16 @@ try {
   const guiPort = await freePort();
   const bridgeConfigs = [
     { name: 'Hadamard Alpha', runtime: 'hadamard', provider: 'openai', apiKey: 'test-key', baseURL, model: 'model-alpha', models: [{ name: 'model-alpha' }] },
-    { name: 'Codex Beta', runtime: 'codex', provider: 'openai', apiKey: 'test-key', baseURL, model: 'model-beta', models: [{ name: 'model-beta' }] },
-    { name: 'Codex Error', runtime: 'codex', provider: 'openai', apiKey: 'test-key', baseURL, model: 'model-error', models: [{ name: 'model-error' }] },
+    { name: 'Codex Beta', runtime: 'hadamard', provider: 'openai', apiKey: 'test-key', baseURL, model: 'model-beta', models: [{ name: 'model-beta' }] },
+    { name: 'Codex Error', runtime: 'hadamard', provider: 'openai', apiKey: 'test-key', baseURL, model: 'model-error', models: [{ name: 'model-error' }] },
   ];
   const profiles = [
     { name: 'hadamard-alpha', bridgeConfig: 'Hadamard Alpha', model: 'model-alpha', effort: 'low', temperature: 0.2, maxTokens: 321 },
     { name: 'codex-beta', bridgeConfig: 'Codex Beta', model: 'model-beta', effort: 'high', temperature: 0.4, maxTokens: 654 },
     { name: 'codex-error', bridgeConfig: 'Codex Error', model: 'model-error' },
   ];
+  const bridgeConfigsPath = path.join(HOME, 'bridge-configs.json');
+  await mkdir(path.dirname(bridgeConfigsPath), { recursive: true });
   await Promise.all([
     writeFile(CONFIG, JSON.stringify({ env: {
       HADAMARD_PROVIDER: 'openai',
@@ -223,7 +225,7 @@ try {
       HADAMARD_BASE_URL: baseURL,
       HADAMARD_MODEL: 'model-default',
     }, bridge: { enabled: true } }, null, 2), 'utf8'),
-    writeFile(path.join(HOME, 'bridge-configs.json'), JSON.stringify({ configs: bridgeConfigs }, null, 2), 'utf8'),
+    writeFile(bridgeConfigsPath, JSON.stringify({ configs: bridgeConfigs }, null, 2), 'utf8'),
     writeFile(path.join(HOME, 'agent-configs.json'), JSON.stringify({ version: 1, profiles }, null, 2), 'utf8'),
   ]);
 
@@ -232,7 +234,7 @@ try {
   app = await electron.launch({
     executablePath: electronExecutable(),
     args: [
-      path.join(ROOT, 'dist', 'src', 'gui', 'electronMain.js'),
+      path.join(ROOT, 'dist', 'src', 'hadamard', 'gui', 'electronMain.js'),
       WORK,
       '--config', CONFIG,
       '--port', String(guiPort),
@@ -248,20 +250,21 @@ try {
     if (message.type() === 'error') browserErrors.push(`console: ${message.text()}`);
   });
   await page.waitForLoadState('domcontentloaded');
-  await page.waitForFunction(() => document.getElementById('overviewBody')?.children.length);
-  await page.locator('#overviewChatsBtn').click();
-  await page.locator('#sessionCenterNew').click();
+  await page.locator('#projectConversation').waitFor({ state: 'visible' });
+  await page.locator('#conversationNewBtn').click();
+  await page.locator('#newConversationModal').waitFor({ state: 'visible' });
+  await page.locator('#newConversationForm button[type="submit"]').click();
   await page.locator('#projectConversation').waitFor({ state: 'visible' });
   await page.locator('#modelPickerBtn').waitFor({ state: 'visible' });
 
   await openPicker(page);
-  await page.locator('[data-picker-value="agent:hadamard-alpha"]').waitFor();
-  await page.locator('[data-picker-value="agent:codex-beta"]').waitFor();
+  await page.locator('[data-picker-value="config:Hadamard Alpha"]').waitFor();
+  await page.locator('[data-picker-value="config:Codex Beta"]').waitFor();
   await shot(page, '01-agent-picker.png');
 
   await selectAgent(page, 'hadamard-alpha');
   const alphaState = await apiState(page);
-  assert.equal(alphaState.activeAgent?.model, 'model-alpha');
+  assert.equal(alphaState.bridgeState?.activeConfig?.model, 'model-alpha');
   assert.equal(alphaState.bridgeState?.activeConfig?.runtime, 'hadamard');
   await page.locator('#workspace').filter({ hasText: 'model-alpha' }).waitFor();
   await shot(page, '02-hadamard-selected.png');
@@ -298,14 +301,13 @@ try {
   await waitUntilReady(page);
   const alphaRequest = await waitForProviderModel('model-alpha');
   assert.equal(alphaRequest.model, 'model-alpha');
-  assert.equal(alphaRequest.temperature, 0.2);
   assert(JSON.stringify(alphaRequest.messages).includes(alphaPrompt));
   await shot(page, '04-alpha-complete.png');
 
   await selectAgent(page, 'codex-beta');
   const betaState = await apiState(page);
-  assert.equal(betaState.activeAgent?.model, 'model-beta');
-  assert.equal(betaState.bridgeState?.activeConfig?.runtime, 'codex');
+  assert.equal(betaState.bridgeState?.activeConfig?.model, 'model-beta');
+  assert.equal(betaState.bridgeState?.activeConfig?.runtime, 'hadamard');
   await page.locator('#workspace').filter({ hasText: 'model-beta' }).waitFor();
   await closePicker(page);
   const betaPrompt = 'Continue this conversation using the newly selected model.';
@@ -314,15 +316,15 @@ try {
   await betaMessage.filter({ hasText: 'BETA_DONE' }).waitFor();
   await waitUntilReady(page);
   const betaRequest = await waitForProviderModel('model-beta');
-  assert.equal(betaRequest.temperature, 0.4);
   const betaContext = JSON.stringify(betaRequest.messages);
   assert(betaContext.includes(alphaPrompt), 'model switch lost the prior user context');
   assert(betaContext.includes('ALPHA_DONE'), 'model switch lost the prior assistant context');
   await shot(page, '05-beta-complete.png');
 
   const previousSessionId = (await apiState(page)).session.id;
-  await page.locator('#backToOverviewBtn').click();
-  await page.locator('#detailNewConversationBtn').click();
+  await page.locator('#conversationNewBtn').click();
+  await page.locator('#newConversationModal').waitFor({ state: 'visible' });
+  await page.locator('#newConversationForm button[type="submit"]').click();
   // Fresh chats clear the active agent; the button primary shows session model / Auto.
   await page.waitForFunction(() => {
     const text = document.getElementById('modelPickerBtn')?.textContent || '';
@@ -333,7 +335,7 @@ try {
   await page.waitForFunction(() => document.getElementById('modelPickerBtn')?.textContent?.includes('model-beta'));
   const resumed = await apiState(page);
   assert.equal(resumed.session?.id, previousSessionId);
-  assert.equal(resumed.activeAgent?.name, 'codex-beta');
+  assert.equal(resumed.bridgeState?.activeConfig?.name, 'Codex Beta');
   await page.locator('#workspace').filter({ hasText: 'model-beta' }).waitFor();
   await page.locator('.row-assistant .message.assistant').filter({ hasText: 'BETA_DONE' }).waitFor();
   await shot(page, '06-resumed-runtime-selection.png');

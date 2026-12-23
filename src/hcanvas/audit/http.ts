@@ -128,11 +128,21 @@ export function beginHcanvasHttpAudit(input: { req: IncomingMessage; res: Server
     if (context.settled) return;
     context.settled = true;
     const failed = interrupted || res.statusCode >= 400;
-    store.settle(context.operationId, interrupted ? 'interrupted' : failed ? 'failed' : 'succeeded', {
-      ...(context.resultRevision !== undefined ? { resultRevision: context.resultRevision } : {}),
-      ...(context.errorCode ? { errorCode: context.errorCode } : {}),
-      ...(context.errorMessage ? { errorMessage: context.errorMessage } : failed ? { errorMessage: 'HTTP ' + res.statusCode } : {}),
-    });
+    try {
+      store.settle(context.operationId, interrupted ? 'interrupted' : failed ? 'failed' : 'succeeded', {
+        ...(context.resultRevision !== undefined ? { resultRevision: context.resultRevision } : {}),
+        ...(context.errorCode ? { errorCode: context.errorCode } : {}),
+        ...(context.errorMessage ? { errorMessage: context.errorMessage } : failed ? { errorMessage: 'HTTP ' + res.statusCode } : {}),
+      });
+    } catch (error) {
+      const candidate = error as { code?: string; message?: string };
+      if (candidate.code === 'ERR_INVALID_STATE' && candidate.message?.includes('database is not open')) {
+        // A response close event can arrive after server shutdown closes SQLite.
+        // Startup recovery marks the still-running operation needs_reconciliation.
+        return;
+      }
+      throw error;
+    }
   };
   res.once('finish', () => finish(false));
   res.once('close', () => { if (!res.writableEnded) finish(true); });

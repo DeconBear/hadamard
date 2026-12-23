@@ -11,19 +11,19 @@ const externalCliAuthProbe = vi.hoisted(() => vi.fn(async (runtime: string) => (
   message: `${runtime} test authentication is configured.`,
 })));
 
-vi.mock('../src/parity/externalCliAuth.js', async importOriginal => ({
-  ...await importOriginal<typeof import('../src/parity/externalCliAuth.js')>(),
+vi.mock('../src/hadamard/parity/externalCliAuth.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/hadamard/parity/externalCliAuth.js')>(),
   probeExternalCliAuth: externalCliAuthProbe,
 }));
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { writeBridgeConfigs } from '../src/parity/bridgeConfigs.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { writeBridgeConfigs } from '../src/hadamard/parity/bridgeConfigs.js';
 import {
   ExternalCliRuntimeManager,
   type ExternalCliClientLike,
   type ExternalCliRunStreamLike,
   type ExternalCliSessionLike,
-} from '../src/parity/externalCliRuntimeManager.js';
+} from '../src/hadamard/parity/externalCliRuntimeManager.js';
 import type {
   HadamardBridgeJsonEvent,
   HadamardBridgeRunOptions,
@@ -31,7 +31,7 @@ import type {
   HadamardBridgeSessionCreateOptions,
   CreateHadamardBridgeSdkOptions,
 } from '../src/types.js';
-import type { AgentExecutionProjectView } from '../src/ui/agentExecutionView.js';
+import type { AgentExecutionProjectView } from '../src/hadamard/ui/agentExecutionView.js';
 
 const tempDirs: string[] = [];
 const managedRuntimeProviderCases = [
@@ -44,6 +44,7 @@ const managedRuntimeProviderCases = [
   ['cursor', 'anthropic'],
   ['dsh', 'openai'],
   ['mcode', 'openai'],
+  ['opencode', 'openai'],
 ] as const;
 
 class FakeRunStream implements ExternalCliRunStreamLike {
@@ -264,7 +265,7 @@ afterEach(async () => {
 });
 
 describe('GUI External CLI runtime', () => {
-  it('accepts configuration and authentication gates for all nine managed runtimes', async () => {
+  it('accepts configuration and authentication gates for all ten managed runtimes', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'hadamard-gui-runtime-gates-'));
     tempDirs.push(root);
     const homeDir = path.join(root, 'home');
@@ -333,6 +334,7 @@ describe('GUI External CLI runtime', () => {
         'cursor',
         'dsh',
         'mcode',
+        'opencode',
       ]);
       expect(auth.body.runtimes.every(item =>
         item.state === 'configured' && item.source === 'native-cli')).toBe(true);
@@ -346,6 +348,7 @@ describe('GUI External CLI runtime', () => {
         'cursor',
         'dsh',
         'mcode',
+        'opencode',
       ]);
     } finally {
       await server.close();

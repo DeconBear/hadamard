@@ -1,4 +1,4 @@
-import type { UsageCounters, UsageEventV2 } from '../usage/contracts.js';
+import type { UsageCounters, UsageEventV2 } from '../core/usageContracts.js';
 
 export type KeywayJson = null | boolean | number | string | KeywayJson[] | { [key: string]: KeywayJson };
 
@@ -146,8 +146,8 @@ export interface KeywayStorePort {
   saveRoute(route: KeywayGatewayRoutePort): void;
   listRoutes(): Promise<readonly KeywayGatewayRoutePort[]>;
   deleteRoute(routeId: string): boolean;
-  saveBudgetPolicy(policy: import('../usage/contracts.js').BudgetPolicy): void;
-  listManagedBudgetPolicies(): Promise<readonly import('../usage/contracts.js').BudgetPolicy[]>;
+  saveBudgetPolicy(policy: import('../core/usageContracts.js').BudgetPolicy): void;
+  listManagedBudgetPolicies(): Promise<readonly import('../core/usageContracts.js').BudgetPolicy[]>;
   deleteBudgetPolicy(policyId: string): boolean;
 }
 

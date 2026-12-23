@@ -14,10 +14,10 @@ import {
   type ResolvedModel,
 } from '../src/providers-v2/index.js';
 import type { AgentSpec, JsonObject, OutputItem, Usage } from '../src/core/index.js';
-import { HarnessStorage } from '../src/harness/storage.js';
-import { HarnessFileJournal } from '../src/harness/fileJournal.js';
-import { createHarnessEngine, type HarnessEngine } from '../src/harness/engine.js';
-import { HarnessTaskService } from '../src/harness/taskService.js';
+import { HarnessStorage } from '../src/hadamard/harness/storage.js';
+import { HarnessFileJournal } from '../src/hadamard/harness/fileJournal.js';
+import { createHarnessEngine, type HarnessEngine } from '../src/hadamard/harness/engine.js';
+import { HarnessTaskService } from '../src/hadamard/harness/taskService.js';
 
 export interface HarnessTestStack {
   dir: string;

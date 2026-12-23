@@ -7,7 +7,7 @@ const GROUPS = [
   ['core', '/src/core/'],
   ['runtime', '/src/runtime-v2/'],
   ['providers', '/src/providers-v2/'],
-  ['orchestration', '/src/orchestration/'],
+  ['orchestration', '/src/hadamard/orchestration/'],
 ];
 
 const summary = JSON.parse(await readFile(COVERAGE_SUMMARY, 'utf8'));

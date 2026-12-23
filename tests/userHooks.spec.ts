@@ -5,7 +5,7 @@ import {
   createPreToolUseHookClassifier,
   normalizeUserHooksConfig,
   toSettingsHooksBlock,
-} from '../src/hooks/userHooks.js';
+} from '../src/hadamard/hooks/userHooks.js';
 
 describe('readPreToolUseHooks', () => {
   it('reads a hooks.PreToolUse[] block from settings', () => {

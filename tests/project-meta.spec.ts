@@ -10,7 +10,7 @@ import {
   projectMetaPath,
   readProjectMeta,
   writeProjectMeta,
-} from '../src/gui/projectMeta.js';
+} from '../src/hadamard/gui/projectMeta.js';
 
 describe('projectMeta', () => {
   let homeDir = '';

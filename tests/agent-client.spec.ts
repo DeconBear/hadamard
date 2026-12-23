@@ -8,19 +8,18 @@ import { z } from 'zod';
 import {
   HadamardProviderApiError,
   createAgentSdk,
-  patchManagedPluginSettings,
   SessionStore,
   tool,
   type ModelApi,
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 import {
   getHadamardAgentTemplate,
   hadamardAgentTemplateToDefinition,
-} from '../src/runtime/agentTemplates.js';
-import { extractTextFromContent } from '../src/runtime/messageUtils.js';
+} from '../src/hadamard/runtime/agentTemplates.js';
+import { extractTextFromContent } from '../src/hadamard/runtime/messageUtils.js';
 
 const tempDirs: string[] = [];
 let messageCounter = 0;
@@ -328,30 +327,6 @@ describe('HadamardAgentClient', () => {
       expect(await sdk.sessions.list()).toEqual([]);
       await expect(new SessionStore(sessionDirectory).load(session.id)).rejects.toThrow();
       await expect(sdk.resumeSession(session.id)).rejects.toThrow();
-    } finally {
-      await sdk.close();
-    }
-  });
-
-  it('loads managed plugin capabilities inside the SDK runtime', async () => {
-    const sessionDirectory = await createSessionDirectory();
-    const managedPlugins: Record<string, unknown> = {};
-    patchManagedPluginSettings(managedPlugins, 'github', {
-      enabled: true,
-      hostname: 'github.com',
-    });
-    const sdk = await createAgentSdk({
-      model: 'test-model',
-      sessionDirectory,
-      managedPlugins,
-      modelApi: new MockModelApi({
-        create: () => makeMessage([{ type: 'text', text: 'ok' }]),
-      }),
-    });
-
-    try {
-      expect(sdk.skills.listMetadata().map(skill => skill.name)).toContain('github');
-      expect((await sdk.listToolMetadata()).some(tool => tool.name.startsWith('github_'))).toBe(false);
     } finally {
       await sdk.close();
     }

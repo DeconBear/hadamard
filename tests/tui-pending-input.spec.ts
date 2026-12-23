@@ -4,7 +4,7 @@ import {
   recallLatestFollowUp,
   restoreAbandonedFollowUp,
   submitActiveInput,
-} from '../src/tui/pendingInput.js';
+} from '../src/hadamard/tui/pendingInput.js';
 
 describe('TUI pending input policy', () => {
   it('maps Enter to follow-up and Shift+Enter to steering', () => {

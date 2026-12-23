@@ -15,7 +15,18 @@ Bridge SDK 提供兼容层，将第三方 agent 运行时（Claude Code）封装
 
 ### 通用 ACP provider
 
-`directCliProvider` 也支持 `dsh`（`dsh --profile acp`）和 `mcode`（`mcode acp`）。通用 provider 使用 stdio JSON-RPC，完成 `initialize`、`session/new` / 精确 `session/load`、`session/prompt`，并归一化流式文本、工具生命周期、权限应答和 stop reason。同一原生 session 的后续轮次复用托管子进程；两者默认使用各自的原生登录与配置，不复制凭据到 Hadamard。
+`directCliProvider` 也支持 `dsh`（`dsh --profile acp`）、`mcode`（`mcode acp`）和 `opencode`（`opencode acp`）。通用 provider 使用 stdio JSON-RPC，完成 `initialize`、`session/new` / 精确 `session/load`、`session/prompt`，并归一化流式文本、工具生命周期、权限应答和 stop reason。同一原生 session 的后续轮次复用托管子进程；三者默认使用各自的原生登录与配置，不复制凭据到 Hadamard。
+
+GUI/TUI 启动时通过 `detectBridgeProvidersCached()` 在后台自动发现可信的已安装 Agent，无需手工注册。检测不发送 prompt，也不读取认证文件；安装或卸载后可显式刷新。自动注册只表示 runtime 可选择，不代表原生登录已就绪。
+
+### 模型与 Agents 设置
+
+Settings → Models 只管理 Hadamard 直连模型；Settings → Agents 管理 ACP/外部
+CLI。`GET /api/model-providers` 返回公开 preset/config 状态，
+`POST /api/model-providers/models` 动态发现模型，`POST /api/model-providers/account`
+返回官方支持的账户快照和本地用量，均不返回 secret。只有真实模型目录验证成功的
+连接显示在 Models 首页，未配置或 fallback-only 供应商不显示为已验证连接。
+DeepSeek 与 Kimi 开放平台使用官方余额接口；没有公开余额接口的编程套餐显示控制台与本地 ledger。
 
 ### Bridge SDK 流程
 

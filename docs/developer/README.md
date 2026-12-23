@@ -35,7 +35,7 @@ commands and contribution rules.
 | 19 | [Benchmark Harness](19-benchmark-harness.md) | Benchmark runner, cases, grading | `bench/*` |
 | 20 | [Coupling & Sharp Edges](20-coupling-and-sharp-edges.md) | Cross-cutting concerns, known issues | (cross-module) |
 | 21 | [Model Team](21-model-team.md) | Panel/Router/Discussion/Executor-Reviewer | `src/team/*` |
-| 22 | [Tavily & Web Search](22-tavily-and-search.md) | AI-optimized search, Tavily integration | `src/tools/tavilySearch.ts` |
+| 22 | [Web Search & Fetch](22-tavily-and-search.md) | Provider-native search, optional Tavily/Exa fallbacks | `src/hadamard/search/*`, `src/hadamard/tools/hadamardWebTools.ts` |
 
 ## Repo at a Glance
 

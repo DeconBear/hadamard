@@ -26,7 +26,7 @@ import {
   type RunEvent,
   type RunEventContext,
   type TraceContext,
-} from '../events/index.js';
+} from '../core/events/index.js';
 import { ModelRegistry } from '../providers-v2/registry.js';
 import type {
   ModelCallContext,
@@ -35,8 +35,8 @@ import type {
   ModelStreamEvent,
   ModelToolDefinition,
 } from '../providers-v2/types.js';
-import { AsyncQueue } from '../runtime/asyncQueue.js';
-import { SessionTurnCoordinator } from '../runtime/sessionTurnCoordinator.js';
+import { AsyncQueue } from './asyncQueue.js';
+import { SessionTurnCoordinator } from './sessionTurnCoordinator.js';
 import {
   MiddlewarePipeline,
   MiddlewareRegistry,

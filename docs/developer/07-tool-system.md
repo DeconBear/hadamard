@@ -202,9 +202,8 @@ export function createHadamardCoreTools(
   // Do not enable these stubs alongside agentClient defaults.
   if (options.taskTools === true) tools.push(...createHadamardTaskTools());
   if (options.miscTools === true) tools.push(...createHadamardMiscTools());
-  // TavilySearch auto-loads when TAVILY_API_KEY is set.
-  // ExaSearch is not in core tools; enable via managed plugin "exa"
-  // (EXA_API_KEY or ~/.exa/config.json).
+  // WebSearch uses provider-native web tools first, then optional
+  // Tavily / Exa backends (configured in Customize > Tools), then DuckDuckGo.
   return tools;
 }
 ```

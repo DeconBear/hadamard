@@ -6,9 +6,9 @@ import {
   EventDispatcher,
   InMemoryEventSink,
   RunEventSequencer,
-} from '../src/events/runEvents.js';
-import { OpenTelemetryRunEventSink } from '../src/events/openTelemetry.js';
-import { SensitiveDataRedactionProcessor } from '../src/events/processors.js';
+} from '../src/hadamard/events/runEvents.js';
+import { OpenTelemetryRunEventSink } from '../src/hadamard/events/openTelemetry.js';
+import { SensitiveDataRedactionProcessor } from '../src/hadamard/events/processors.js';
 
 describe('run event envelope', () => {
   it('assigns monotonic sequence and reconstructable parent/child trace context', () => {

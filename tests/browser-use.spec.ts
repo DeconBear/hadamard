@@ -2,16 +2,16 @@ import {
   createHadamardBrowserTools,
   createHadamardBrowserUseToolkit,
   type HadamardBrowserSessionLike,
-} from '../src/browser/hadamardBrowserTools.js';
+} from '../src/hadamard/browser/hadamardBrowserTools.js';
 import {
   readHadamardBrowserSettings,
   writeHadamardBrowserSettings,
-} from '../src/browser/browserSettings.js';
+} from '../src/hadamard/browser/browserSettings.js';
 import {
   HadamardBrowserSession,
   resolveBrowserScreenshotPath,
-} from '../src/browser/hadamardBrowserSession.js';
-import { decideHadamardToolPermission } from '../src/runtime/hadamardPermissions.js';
+} from '../src/hadamard/browser/hadamardBrowserSession.js';
+import { decideHadamardToolPermission } from '../src/hadamard/runtime/hadamardPermissions.js';
 import { realpathSync } from 'node:fs';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import os from 'node:os';

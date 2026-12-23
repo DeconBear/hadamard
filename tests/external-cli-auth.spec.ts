@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { probeExternalCliAuth } from '../src/parity/externalCliAuth.js';
+import { probeExternalCliAuth } from '../src/hadamard/parity/externalCliAuth.js';
 
 describe('external CLI authentication probe', () => {
   it('reports Claude native OAuth without exposing credential data', async () => {

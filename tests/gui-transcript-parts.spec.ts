@@ -10,9 +10,9 @@ import {
   parseDiffStats,
   resetTranscriptStore,
   toolInputHint,
-} from '../src/gui/transcript/parts.js';
-import { getTranscriptClientScript } from '../src/gui/transcript/clientBundle.js';
-import { getTranscriptStyles } from '../src/gui/transcript/styles.js';
+} from '../src/hadamard/gui/transcript/parts.js';
+import { getTranscriptClientScript } from '../src/hadamard/gui/transcript/clientBundle.js';
+import { getTranscriptStyles } from '../src/hadamard/gui/transcript/styles.js';
 
 describe('transcript parts reducer', () => {
   it('streams assistant text and finalizes on tool.call', () => {
@@ -182,7 +182,7 @@ describe('transcript helpers', () => {
 describe('transcript scroll helpers', () => {
   it('tracks stick-to-bottom and jump visibility', async () => {
     const { createStickToBottomState, shouldShowJumpButton, updateStickFromScroll } = await import(
-      '../src/gui/transcript/scroll.js'
+      '../src/hadamard/gui/transcript/scroll.js'
     );
     const state = createStickToBottomState(80);
     expect(updateStickFromScroll(state, 0, 1000, 400)).toBe(false);

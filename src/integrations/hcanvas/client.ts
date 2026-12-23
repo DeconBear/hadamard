@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { readLivePeers, type IntegrationPeerManifest } from '../peers.js';
+import type { HcanvasReferenceV1, HcanvasSnapshotRequestV1 } from './references.js';
 
 export class HcanvasIntegrationUnavailableError extends Error {
   constructor(message = 'Hcanvas is not running. Open Hcanvas, then retry.') {
@@ -71,6 +72,10 @@ export class HcanvasIntegrationClient {
     }
   }
 
+  hasCapability(capability: string): boolean { return this.peer.capabilities?.includes(capability) === true; }
+  snapshot(input: HcanvasSnapshotRequestV1): Promise<{ ok: true; reference: HcanvasReferenceV1 }> {
+    return this.request('api/integration/v1/snapshot', { method: 'POST', body: JSON.stringify(input) });
+  }
   context(): Promise<HcanvasContext> { return this.request<HcanvasContext>('api/integration/v1/context'); }
   listDocuments(): Promise<{ ok: boolean; docs: unknown[] }> { return this.request('api/docs'); }
   readDocument(docId: string): Promise<{ ok: boolean; doc: unknown }> { return this.request('api/docs/' + encodeURIComponent(docId)); }
@@ -105,8 +110,9 @@ export async function liveHcanvasClient(preferredWorkspace?: string): Promise<Hc
 export async function hcanvasIntegrationStatus(preferredWorkspace?: string): Promise<{
   connected: boolean;
   peer: IntegrationPeerManifest | null;
+  capabilities: string[];
 }> {
   const peers = await readLivePeers('hcanvas', { removeWhenDead: true });
   const peer = selectHcanvasPeer(peers, preferredWorkspace);
-  return { connected: Boolean(peer), peer };
+  return { connected: Boolean(peer), peer, capabilities: peer?.capabilities ?? [] };
 }

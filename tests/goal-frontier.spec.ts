@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { executeGoalCommand } from '../src/goal/goalCommandService.js';
-import { decideGoalExecution } from '../src/goal/goalController.js';
-import { GoalService } from '../src/goal/goalService.js';
-import { GOAL_METADATA_KEY, type GoalSessionPort } from '../src/goal/goalStore.js';
-import type { Goal, GoalTurnReceipt } from '../src/goal/types.js';
+import { executeGoalCommand } from '../src/hadamard/goal/goalCommandService.js';
+import { decideGoalExecution } from '../src/hadamard/goal/goalController.js';
+import { GoalService } from '../src/hadamard/goal/goalService.js';
+import { GOAL_METADATA_KEY, type GoalSessionPort } from '../src/hadamard/goal/goalStore.js';
+import type { Goal, GoalTurnReceipt } from '../src/hadamard/goal/types.js';
 
 class MemoryGoalPort implements GoalSessionPort {
   metadata: Record<string, unknown> = {};

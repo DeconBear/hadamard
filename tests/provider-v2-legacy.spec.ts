@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelApi, ModelRequest as LegacyRequest, ModelStreamHandle } from '../src/types.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 import {
   LegacyModelApiProvider,
   ModelProviderLegacyAdapter,

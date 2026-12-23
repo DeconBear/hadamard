@@ -15,7 +15,7 @@ import {
   reconcileHadamardContextMessages,
   serializeProjectInstructionState,
   stripLegacyHadamardProjectContextSection,
-} from '../src/memory/projectInstructionContext.js';
+} from '../src/hadamard/memory/projectInstructionContext.js';
 
 const tempDirs: string[] = [];
 

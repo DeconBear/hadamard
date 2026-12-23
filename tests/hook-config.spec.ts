@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseTypedHooks } from '../src/hooks/hookConfig.js';
+import { parseTypedHooks } from '../src/hadamard/hooks/hookConfig.js';
 
 describe('typed hook config', () => {
   it('validates handlers without discarding other valid hooks', () => {

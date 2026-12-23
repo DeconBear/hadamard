@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { estimateTuiContextTokens, nextTuiContextTokenEstimate } from '../src/tui/tuiContextUsage.js';
+import { estimateTuiContextTokens, nextTuiContextTokenEstimate } from '../src/hadamard/tui/tuiContextUsage.js';
 
 describe('TUI context usage', () => {
   it('tracks the current request estimate instead of aggregate run usage', () => {

@@ -5,13 +5,13 @@ import {
   type BudgetNotification,
   type BudgetStorePort,
   type BudgetTransactionPort,
-} from '../src/usage/budgetService.js';
+} from '../src/hadamard/usage/budgetService.js';
 import type {
   BudgetDecision,
   BudgetReservation,
   BudgetReservationOutcome,
   UsageCounters,
-} from '../src/usage/contracts.js';
+} from '../src/hadamard/usage/contracts.js';
 
 const emptyUsage: UsageCounters = {
   requests: 0,

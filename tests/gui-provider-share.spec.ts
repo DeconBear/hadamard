@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildProviderSharePayload,
   PROVIDER_SHARE_QR_TYPE,
-} from '../src/device-link/providerShare.js';
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { writeBridgeConfigs, type PersistedBridgeConfig } from '../src/parity/bridgeConfigs.js';
+} from '../src/hadamard/device-link/providerShare.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { writeBridgeConfigs, type PersistedBridgeConfig } from '../src/hadamard/parity/bridgeConfigs.js';
 
 const tempDirs: string[] = [];
 

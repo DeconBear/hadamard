@@ -95,8 +95,9 @@ bridge 在 PATH 上找到 `claude`，以 `-p --output-format stream-json --verbo
 | Cursor CLI | `'cursor'` | `cursor-agent` | `cursor-agent --trust -p <prompt> --output-format stream-json --stream-partial-output` | stream-json |
 | DeepSeek Harness | `'dsh'` | `dsh` | `dsh --profile acp` | ACP stdio |
 | MiniMax Code | `'mcode'` | `mcode` | `mcode acp` | ACP stdio |
+| OpenCode | `'opencode'` | `opencode` | `opencode acp` | ACP stdio |
 
-DSH 与 MCode 默认复用各自的原生登录和配置。Hadamard 通过 `initialize` → `session/new`（或精确 `session/load`）→ `session/prompt` 建立会话，转发流式文本、工具状态和取消；同一 provider 的后续轮次复用原生 session。权限请求采用一次性决策：`bypassPermissions` 允许，`acceptEdits` 仅允许编辑，其余模式拒绝。
+DSH、MCode 与 OpenCode 默认复用各自的原生登录和配置。Hadamard 通过 `initialize` → `session/new`（或精确 `session/load`）→ `session/prompt` 建立会话，转发流式文本、工具状态和取消；同一 provider 的后续轮次复用原生 session。权限请求采用一次性决策：`bypassPermissions` 允许，`acceptEdits` 仅允许编辑，其余模式拒绝。
 
 ```ts
 const sdk = await createHadamardBridgeSdk({
@@ -119,7 +120,23 @@ reasonix → DEEPSEEK_*；crush → OPENAI_*/ANTHROPIC_*；cursor → `CURSOR_AP
 **Introspection 降级** 适用于 pi/codex/reasonix/crush/cursor（启动事件不含 tools/skills 清单）。
 run/stream/session 等生命周期方法七家完整对齐。
 
-## 1.3 环境覆盖与自动检测
+## 1.3 设置页：Models 与 Agents
+
+Settings → **Models** 只配置 Hadamard 主 loop 的直连模型。内置 DeepSeek、
+Kimi Code、MiniMax、ZCode（GLM Coding Plan）和 Kimi 开放平台模板；用户填写
+API Key 后，Hadamard 查询可用模型并复用现有 config 保存/激活逻辑。只有真实
+模型目录验证成功的连接才显示在 Models 首页；未配置或验证失败的供应商只出现在
+添加弹窗中，动态目录不可用时不会用内置回退冒充验证成功。
+
+账户信息按官方能力显示：DeepSeek 与 Kimi 开放平台支持余额查询；Kimi Code、
+MiniMax M Plan 和 ZCode 的套餐额度与普通 API 余额不同，显示官方控制台及
+Hadamard 本地 usage ledger，不混用或伪造余额。
+
+Settings → **Agents** 统一配置 ACP/外部 CLI、Bridge 开关、后台运行和原生会话。
+它不再混入 Hadamard 主模型配置。GUI/TUI 启动时自动发现已安装的 Agent，
+无需手工注册；自动发现只表示已安装，不代表原生登录可用。
+
+## 1.4 环境覆盖与自动检测
 
 ### `HADAMARD_<PROVIDER>_PATH`
 
@@ -163,6 +180,13 @@ const providers = await detectBridgeProviders();
 返回每个已注册 provider 的条目，包含 best-effort `--version` 探测。
 被 CLI 的 `/bridge` 向导、TUI 的 `/bridge` 控制面板、GUI 的 Settings→Bridge 面板使用。
 
+GUI/TUI 启动时会在后台自动扫描，无需手工注册；共享缓存由
+`detectBridgeProvidersCached()` 提供。扫描只解析可信命令和版本，不发送模型
+prompt，也不读取认证文件。安装或卸载 Agent 后，使用 GUI 的刷新、TUI 的
+`/bridge detect`，或 `detectBridgeProvidersCached({ refresh: true })` 重新扫描。
+自动注册表示 runtime 可选择，不等于已有登录；首次运行时仍由该 Agent 自己
+报告缺少的原生认证。
+
 ### TUI 运行时切换
 
 在 TUI 中，`/bridge` 打开已保存连接配置的控制面板。选中一个配置即将其激活为当前运行时：
@@ -192,7 +216,7 @@ const providers = await detectBridgeProviders();
 （baseURL 含 anthropic 时 pi 用 `ANTHROPIC_*`）；`reasonix` → `DEEPSEEK_API_KEY`；
 `crush` → `OPENAI_API_KEY`；`cursor` → `CURSOR_API_KEY`。实现：`src/parity/bridgeConfigs.ts`（`buildConfigEnv`）。
 
-## 1.4 问题排查——没有检测到 runtime？
+## 1.5 问题排查——没有检测到 runtime？
 
 1. **安装 CLI**（`npm i -g @anthropic-ai/claude-code`、`npm i -g codewhale`、…）
    并重启 shell 确保它在 `PATH` 上。

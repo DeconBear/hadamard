@@ -13,15 +13,15 @@ import {
   findAgentProfile,
   listSelectableAgents,
   upsertAgentProfile,
-} from '../src/config/agentProfiles.js';
+} from '../src/hadamard/config/agentProfiles.js';
 import {
   loadRouterProfile,
   saveRouterProfile,
-} from '../src/router/modelRouter.js';
+} from '../src/hadamard/router/modelRouter.js';
 import {
   loadTeamDefinition,
   saveTeamDefinition,
-} from '../src/team/teamDefinitions.js';
+} from '../src/hadamard/team/teamDefinitions.js';
 import type { TeamDefinition } from '../src/types.js';
 
 const tempDirs: string[] = [];

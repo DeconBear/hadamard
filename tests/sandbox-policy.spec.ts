@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { resolveSandboxPolicy } from '../src/sandbox/policyResolver.js';
+import { resolveSandboxPolicy } from '../src/hadamard/sandbox/policyResolver.js';
 
 describe('sandbox policy resolver', () => {
   it('only tightens roots, network access, limits, and disable authority', () => {

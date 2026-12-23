@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { DesignDocumentStore, EngineeringProfileService } from '../src/design/index.js';
+import { DesignDocumentStore, EngineeringProfileService } from '../src/hadamard/design/index.js';
 
 describe('Engineering Profile proposal and confirmation', () => {
   it('keeps Design, AGENTS, policy, and validators as independent reviewable patches', async () => {

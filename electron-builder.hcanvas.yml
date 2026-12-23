@@ -10,10 +10,12 @@ directories:
   output: dist_electron/canvas
   buildResources: assets
 extraMetadata:
-  main: dist/src/hcanvas/electronMain.js
+  main: dist/hcanvas-node/hcanvas/electronMain.js
 files:
-  - dist/**/*
-  - bin/**/*
+  - dist/hcanvas-node/**/*
+  - dist/hcanvas/**/*
+  - bin/hcanvas.js
+  - bin/hcanvas-desktop.js
   - assets/hcanvas-icon.png
   - assets/hcanvas-icon.ico
   - package.json

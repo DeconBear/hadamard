@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { HadamardProviderApiError } from '../src/errors.js';
-import HadamardProviderClient, { normalizeProviderUsage } from '../src/provider/client.js';
-import OpenaiProviderClient from '../src/provider/openai-client.js';
-import { OpenaiModelApi } from '../src/provider/openai-model-api.js';
-import { resolveProviderRetryPolicy } from '../src/provider/retryPolicy.js';
-import { HadamardModelApi } from '../src/runtime/hadamardModelApi.js';
+import HadamardProviderClient, { normalizeProviderUsage } from '../src/hadamard/provider/client.js';
+import OpenaiProviderClient from '../src/hadamard/provider/openai-client.js';
+import { OpenaiModelApi } from '../src/hadamard/provider/openai-model-api.js';
+import { resolveProviderRetryPolicy } from '../src/hadamard/provider/retryPolicy.js';
+import { HadamardModelApi } from '../src/hadamard/runtime/hadamardModelApi.js';
 
 function makeCompletionResponse(): Response {
   return new Response(JSON.stringify({

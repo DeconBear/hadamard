@@ -86,7 +86,7 @@ const developerSidebar = [
       { text: 'Benchmark Harness', link: '/developer/19-benchmark-harness' },
       { text: 'Coupling & Sharp Edges', link: '/developer/20-coupling-and-sharp-edges' },
       { text: 'Model Team', link: '/developer/21-model-team' },
-      { text: 'Tavily & Web Search', link: '/developer/22-tavily-and-search' }
+      { text: 'Web Search & Fetch', link: '/developer/22-tavily-and-search' }
     ],
   },
 ];
@@ -118,7 +118,7 @@ const zhDeveloperSidebar = [
       { text: 'Benchmark 测试框架', link: '/zh/developer/19-benchmark-harness' },
       { text: '耦合与尖锐边缘', link: '/zh/developer/20-coupling-and-sharp-edges' },
       { text: 'Model Team 多模型协作', link: '/zh/developer/21-model-team' },
-      { text: 'Tavily Search 与网络搜索', link: '/zh/developer/22-tavily-and-search' }
+      { text: '网络搜索与抓取', link: '/zh/developer/22-tavily-and-search' }
     ],
   },
 ];

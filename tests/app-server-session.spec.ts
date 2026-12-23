@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AppServer } from '../src/app-server/index.js';
-import type { HadamardAgentClient } from '../src/runtime/agentClient.js';
-import type { AgentSession } from '../src/runtime/agentSession.js';
+import { AppServer } from '../src/hadamard/app-server/index.js';
+import type { HadamardAgentClient } from '../src/hadamard/runtime/agentClient.js';
+import type { AgentSession } from '../src/hadamard/runtime/agentSession.js';
 
 describe('AppServer sessions', () => {
   it('initializes, creates, opens, and exposes session trees', async () => {

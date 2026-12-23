@@ -13,7 +13,7 @@ import {
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 

@@ -8,8 +8,10 @@ import {
   clearLoadedJsonConfig,
   loadJsonConfigFile,
   detectBridgeProviders,
+  detectBridgeProvidersCached,
 } from '../src/index.js';
-import { BRIDGE_PROVIDER_CREDENTIALS, claudeProvider, piProvider, codexProvider, cursorProvider } from '../src/parity/bridgeProviders.js';
+import { _clearBridgeProviderDetectionCache } from '../src/hadamard/parity/bridgeProviderDiscovery.js';
+import { BRIDGE_PROVIDER_CREDENTIALS, claudeProvider, piProvider, codexProvider, cursorProvider } from '../src/hadamard/parity/bridgeProviders.js';
 
 const tempDirs: string[] = [];
 const fixtureCliPath = path.resolve(process.cwd(), 'tests', 'fixtures', 'fake-hadamard-runtime-cli.mjs');
@@ -24,6 +26,7 @@ const providerPathEnvKeys = [
   'HADAMARD_CURSOR_PATH',
   'HADAMARD_DSH_PATH',
   'HADAMARD_MCODE_PATH',
+  'HADAMARD_OPENCODE_PATH',
 ] as const;
 const originalProviderPaths = new Map(
   providerPathEnvKeys.map(key => [key, process.env[key]] as const),
@@ -31,6 +34,7 @@ const originalProviderPaths = new Map(
 const originalProbePidFile = process.env.HADAMARD_BRIDGE_PROBE_PID_FILE;
 
 afterEach(async () => {
+  _clearBridgeProviderDetectionCache();
   clearLoadedJsonConfig();
   if (originalConfigDir == null) {
     delete process.env.HADAMARD_CONFIG_DIR;
@@ -83,7 +87,7 @@ async function createHangingVersionExecutable(): Promise<{
   const wrapperPath = path.join(tempDir, 'hang-version.cmd');
   await writeFile(
     wrapperPath,
-    `@echo off\r\n"${process.execPath}" "${scriptPath}" %*\r\n`,
+    `@echo off\r\n"${process.execPath}" "%~dp0/hang-version.mjs" %*\r\n`,
     'utf8',
   );
   return { executablePath: wrapperPath, pidFile };
@@ -159,10 +163,10 @@ describe('Bridge provider: resolveExecutable precedence', () => {
 });
 
 describe('detectBridgeProviders', () => {
-  it('returns entries for all nine registered providers', async () => {
+  it('returns entries for all ten registered providers', async () => {
     maskProviderExecutablesAsMissing();
     const results = await detectBridgeProviders();
-    expect(results).toHaveLength(9);
+    expect(results).toHaveLength(10);
 
     for (const entry of results) {
       expect(entry).toHaveProperty('id');
@@ -204,10 +208,10 @@ describe('detectBridgeProviders', () => {
     // present, regardless of what's on PATH).
     const results = await detectBridgeProviders();
     expect(results.find(r => r.id === 'codex')).toBeDefined();
-    expect(results).toHaveLength(9);
+    expect(results).toHaveLength(10);
   });
 
-  it('bounds direct probes and avoids unkillable Windows batch-shim trees', async () => {
+  it('bounds direct probes and reclaims Windows shim targets', async () => {
     const { executablePath, pidFile } = await createHangingVersionExecutable();
     process.env.HADAMARD_BRIDGE_PROBE_PID_FILE = pidFile;
     for (const key of providerPathEnvKeys) process.env[key] = executablePath;
@@ -216,11 +220,9 @@ describe('detectBridgeProviders', () => {
     const results = await detectBridgeProviders({ probeTimeoutMs: 750 });
     const elapsedMs = Date.now() - startedAt;
 
-    expect(results).toHaveLength(9);
+    expect(results).toHaveLength(10);
     expect(results.every(result => result.available && result.version === undefined)).toBe(true);
-    // Windows batch shims are deliberately not executed because restricted
-    // hosts may deny taskkill /T; direct probes on other platforms time out.
-    expect(elapsedMs).toBeLessThan(process.platform === 'win32' ? 5_000 : 4_000);
+    expect(elapsedMs).toBeLessThan(4_000);
 
     const pidText = await readFile(pidFile, 'utf8').catch(error => {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
@@ -232,14 +234,22 @@ describe('detectBridgeProviders', () => {
       .filter(Boolean)
       .map(Number)
       .filter(Number.isFinite);
-    if (process.platform === 'win32') {
-      expect(pids).toEqual([]);
-      return;
-    }
     expect(pids.length).toBeGreaterThan(0);
     const alivePids = pids.filter(isProcessAlive);
     expect(alivePids, `Timed-out provider probes still alive: ${alivePids.join(', ')}`).toEqual([]);
   }, 10_000);
+
+  it('shares startup discovery and rescans only on explicit refresh', async () => {
+    maskProviderExecutablesAsMissing();
+    const first = await detectBridgeProvidersCached();
+    const cached = await detectBridgeProvidersCached();
+    expect(cached).toBe(first);
+    expect(cached).toHaveLength(10);
+
+    const refreshed = await detectBridgeProvidersCached({ refresh: true });
+    expect(refreshed).not.toBe(first);
+    expect(refreshed).toEqual(first);
+  });
 });
 
 describe('Bridge provider: probeVersion (best-effort)', () => {
@@ -248,6 +258,15 @@ describe('Bridge provider: probeVersion (best-effort)', () => {
     // directly. probeVersion wraps in try/catch → undefined.
     const version = await claudeProvider.probeVersion(fixtureCliPath);
     expect(version).toBeUndefined();
+  });
+
+  it.skipIf(process.platform !== 'win32')('resolves an npm-style .cmd shim and reads its real version', async () => {
+    const directory = await createTempDir('bridge-prov-version-shim-');
+    const scriptPath = path.join(directory, 'version.mjs');
+    const wrapperPath = path.join(directory, 'agent.cmd');
+    await writeFile(scriptPath, "console.log('1.2.3');\n", 'utf8');
+    await writeFile(wrapperPath, `@echo off\r\n"${process.execPath}" "%~dp0/version.mjs" %*\r\n`, 'utf8');
+    await expect(claudeProvider.probeVersion(wrapperPath)).resolves.toBe('1.2.3');
   });
 
   it('returns a version for a real binary without consulting a shell profile', async () => {
@@ -259,7 +278,7 @@ describe('Bridge provider: probeVersion (best-effort)', () => {
 describe('BRIDGE_PROVIDER_CREDENTIALS', () => {
   // Advisory display data only — surfaces which env var each provider's CLI
   // reads so the TUI /bridge board can show credential readiness.
-  it('covers all nine providers', () => {
+  it('covers all ten providers', () => {
     expect(Object.keys(BRIDGE_PROVIDER_CREDENTIALS).sort()).toEqual([
       'claude',
       'codewhale',
@@ -268,6 +287,7 @@ describe('BRIDGE_PROVIDER_CREDENTIALS', () => {
       'cursor',
       'dsh',
       'mcode',
+      'opencode',
       'pi',
       'reasonix',
     ]);

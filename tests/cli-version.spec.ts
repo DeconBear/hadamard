@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { hasVersionFlag, readPackageVersion } from '../src/cli/version.js';
+import { hasVersionFlag, readPackageVersion } from '../src/hadamard/cli/version.js';
 
 const tempDirs: string[] = [];
 

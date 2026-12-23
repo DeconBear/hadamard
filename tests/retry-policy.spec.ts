@@ -9,8 +9,8 @@ import type { ModelApi, ModelRequest } from '../src/index.js';
 import {
   DEFAULT_RETRY_BACKOFF,
   resolveProviderRetryPolicy,
-} from '../src/provider/retryPolicy.js';
-import type { Message } from '../src/provider/types.js';
+} from '../src/hadamard/provider/retryPolicy.js';
+import type { Message } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 

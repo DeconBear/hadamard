@@ -8,8 +8,8 @@ import {
   buildDecomposeIssuePrompt,
   buildManagerSystemPrompt,
   createManagerTools,
-} from '../src/manager/projectManager.js';
-import { listProjectIssues } from '../src/issues/issueStore.js';
+} from '../src/hadamard/manager/projectManager.js';
+import { listProjectIssues } from '../src/hadamard/issues/issueStore.js';
 import type { AgentToolDefinition, ToolExecutionContext } from '../src/types.js';
 
 const tempDirs: string[] = [];

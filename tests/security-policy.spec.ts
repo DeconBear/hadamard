@@ -15,19 +15,19 @@ import {
   type ExecuteConversationOptions,
   type ToolPolicyCall,
 } from '../src/index.js';
-import { HadamardContributionHost } from '../src/contrib/contributionHost.js';
+import { HadamardContributionHost } from '../src/hadamard/contrib/contributionHost.js';
 import {
   InMemoryToolPolicyListenerRegistry,
   createBuiltInToolPolicyContribution,
   toolPolicyFactoryKey,
   toolPolicyListenerRegistryKey,
-} from '../src/runtime/toolPolicyPipeline.js';
+} from '../src/hadamard/runtime/toolPolicyPipeline.js';
 import {
   createSecurityPolicyContribution,
   createSecurityPreListener,
   findDangerousCommandViolation,
   findProtectedPathViolation,
-} from '../src/extensions/securityPolicy.js';
+} from '../src/hadamard/extensions/securityPolicy.js';
 
 const tempDirs: string[] = [];
 

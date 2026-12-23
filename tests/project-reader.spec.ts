@@ -3,11 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import * as guiMeta from '../src/gui/projectMeta.js';
-import * as coreMeta from '../src/project/projectMeta.js';
-import { encodeHadamardProjectPath } from '../src/config/projectSessionDirectory.js';
-import { createProjectIssue, listProjectIssues, resolveIssueStorePath, writeIssueStore } from '../src/issues/issueStore.js';
-import { createProjectReader, countProjectIssues, readProjectIssueSnapshot } from '../src/project/projectReader.js';
+import * as guiMeta from '../src/hadamard/gui/projectMeta.js';
+import * as coreMeta from '../src/hadamard/project/projectMeta.js';
+import { encodeHadamardProjectPath } from '../src/hadamard/config/projectSessionDirectory.js';
+import { createProjectIssue, listProjectIssues, resolveIssueStorePath, writeIssueStore } from '../src/hadamard/issues/issueStore.js';
+import { createProjectReader, countProjectIssues, readProjectIssueSnapshot } from '../src/hadamard/project/projectReader.js';
 
 const roots: string[] = [];
 afterEach(async () => {

@@ -6,7 +6,7 @@ import {
   DEFAULT_TEAM_PREFERENCES,
   readTeamPreferences,
   writeTeamPreferences,
-} from '../src/team/teamPreferences.js';
+} from '../src/hadamard/team/teamPreferences.js';
 
 describe('team preferences (plan §3.3 / Phase 0)', () => {
   it('defaults to manual mode: autoInvoke off, confirm on, no default team', () => {
@@ -40,10 +40,10 @@ describe('team preferences (plan §3.3 / Phase 0)', () => {
     const root = join(import.meta.dirname, '..');
     for (const [label, files] of [
       ['TUI', [
-        join(root, 'src', 'tui', 'hadamardTui.ts'),
-        join(root, 'src', 'tui', 'hadamardTuiController.ts'),
+        join(root, 'src', 'hadamard', 'tui', 'hadamardTui.ts'),
+        join(root, 'src', 'hadamard', 'tui', 'hadamardTuiController.ts'),
       ]],
-      ['GUI', [join(root, 'src', 'gui', 'hadamardGui.ts')]],
+      ['GUI', [join(root, 'src', 'hadamard', 'gui', 'hadamardGui.ts')]],
     ] as const) {
       const source = files.map(file => readFileSync(file, 'utf8')).join('\n');
       expect(source, label).toContain('activeTeamTool && teamPrefs.autoInvoke ?');

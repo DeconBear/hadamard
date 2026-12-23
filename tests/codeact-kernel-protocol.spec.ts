@@ -4,7 +4,7 @@ import {
   KernelLineDecoder,
   KernelProtocolError,
   parseKernelInboundMessage,
-} from '../src/codeact/index.js';
+} from '../src/hadamard/codeact/index.js';
 
 describe('CodeAct kernel protocol', () => {
   it('decodes fragmented JSON lines without confusing user stdout for framing', () => {

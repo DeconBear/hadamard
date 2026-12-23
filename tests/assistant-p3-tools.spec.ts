@@ -3,15 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createAssistantGlobalTools } from '../src/manager/assistantGlobalTools.js';
-import { AssistantProposalStore } from '../src/manager/assistantProposals.js';
-import { TeamProposalStore } from '../src/team/teamProposalService.js';
-import { loadTeamDefinition, saveTeamDefinition } from '../src/team/teamDefinitions.js';
-import { addBridgeConfig, findBridgeConfig } from '../src/parity/bridgeConfigs.js';
-import { listAgentProfiles, upsertAgentProfile, writeAgentProfiles } from '../src/config/agentProfiles.js';
-import { loadRouterProfile, saveRouterProfile } from '../src/router/modelRouter.js';
-import { saveWorkflow } from '../src/workflow/workflowPersistence.js';
-import { upsertScheduledAutomationTask } from '../src/scheduling/taskPersistence.js';
+import { createAssistantGlobalTools } from '../src/hadamard/manager/assistantGlobalTools.js';
+import { AssistantProposalStore } from '../src/hadamard/manager/assistantProposals.js';
+import { TeamProposalStore } from '../src/hadamard/team/teamProposalService.js';
+import { loadTeamDefinition, saveTeamDefinition } from '../src/hadamard/team/teamDefinitions.js';
+import { addBridgeConfig, findBridgeConfig } from '../src/hadamard/parity/bridgeConfigs.js';
+import { listAgentProfiles, upsertAgentProfile, writeAgentProfiles } from '../src/hadamard/config/agentProfiles.js';
+import { loadRouterProfile, saveRouterProfile } from '../src/hadamard/router/modelRouter.js';
+import { saveWorkflow } from '../src/hadamard/workflow/workflowPersistence.js';
+import { upsertScheduledAutomationTask } from '../src/hadamard/scheduling/taskPersistence.js';
 import type { AgentToolDefinition, TeamDefinition } from '../src/types.js';
 
 let workDir: string;

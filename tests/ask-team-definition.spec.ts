@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { createTeamTool } from '../src/team/modelTeam.js';
-import { BUILT_IN_TEAM_DEFINITIONS, listTeamAgentLabels } from '../src/team/teamDefinitions.js';
-import { isSingleAgentSquadType } from '../src/team/teamPropose.js';
+import { createTeamTool } from '../src/hadamard/team/modelTeam.js';
+import { BUILT_IN_TEAM_DEFINITIONS, listTeamAgentLabels } from '../src/hadamard/team/teamDefinitions.js';
+import { isSingleAgentSquadType } from '../src/hadamard/team/teamPropose.js';
 
 describe('askTeamDefinition squad dispatch', () => {
   it('treats agent and subagent as single-agent squad types', () => {

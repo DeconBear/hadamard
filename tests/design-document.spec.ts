@@ -3,9 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { DesignDocumentService } from '../src/design/designDocumentService.js';
-import { DesignDocumentStore } from '../src/design/designDocumentStore.js';
-import { serializeDesignDocument } from '../src/design/designSchema.js';
+import { DesignDocumentService } from '../src/hadamard/design/designDocumentService.js';
+import { DesignDocumentStore } from '../src/hadamard/design/designDocumentStore.js';
+import { serializeDesignDocument } from '../src/hadamard/design/designSchema.js';
 
 let workDir: string;
 let homeDir: string;

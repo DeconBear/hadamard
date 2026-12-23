@@ -4,10 +4,10 @@ import {
   getTeamAgentRunnerFactory,
   hasTeamAgentRunnerFactory,
   resolveTeamAgentRunnerFactory,
-} from '../src/application/teamAgentRunnerRegistry.js';
+} from '../src/hadamard/application/teamAgentRunnerRegistry.js';
 import type { CreateAgentSdkOptions } from '../src/types.js';
-import { createModelTeam } from '../src/team/modelTeam.js';
-import { runMemberAgent } from '../src/team/teamRuntime.js';
+import { createModelTeam } from '../src/hadamard/team/modelTeam.js';
+import { runMemberAgent } from '../src/hadamard/team/teamRuntime.js';
 
 describe('TeamAgentRunner port', () => {
   it('bootstraps the default factory on demand from a direct team import', async () => {

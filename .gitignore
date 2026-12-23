@@ -62,6 +62,13 @@ packages/hadamard-canvas/*
 !packages/hadamard-canvas/npm-README.md
 !packages/hadamard-canvas/CHANGELOG.md
 
+# Generated npm package staging for orchadama
+packages/orchadama/*
+!packages/orchadama/package.json
+!packages/orchadama/README.md
+!packages/orchadama/CHANGELOG.md
+!packages/orchadama/DSL.md
+
 # Local test output and generated test artifacts
 # Test sources under tests/ remain tracked for CI; these are local run products.
 test-results/

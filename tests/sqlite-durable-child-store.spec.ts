@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { DurableChildRecord } from '../src/orchestration/index.js';
-import { SqliteDurableChildStore, SqliteStorageV2 } from '../src/node/index.js';
+import type { DurableChildRecord } from '../src/hadamard/orchestration/index.js';
+import { SqliteDurableChildStore, SqliteStorageV2 } from '../src/hadamard/node/index.js';
 
 describe('SqliteDurableChildStore', () => {
   it('persists, enumerates, and CAS-updates children across connection restart', async () => {

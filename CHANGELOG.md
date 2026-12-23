@@ -16,6 +16,12 @@ The format is based on Keep a Changelog, with automated updates from GitHub Rele
 - Add the dedicated Electron shell and loopback-token HTTP UI launched by `hadamard-harness`; the existing full-suite `hadamard-gui --surface harness` module window remains available separately
 - Add Harness contract, tool-policy, approval, cancellation, checkpoint, restart-recovery and browser E2E coverage, plus `build:harness` and `test:harness:e2e` scripts
 
+### Changed
+
+- Remove Hadamard's built-in managed plugin system and custom plugin packages; Customize now exposes only Skills, Tools and MCP, while Playwright `browser_use` becomes a default internal capability and Computer Use is removed (use MCP for desktop control)
+- Unify `WebSearch`/`WebFetch` behind provider-native search/fetch (DeepSeek Search/Fetch, Anthropic/MiniMax server tools, OpenAI Responses) with optional Tavily/Exa fallbacks configured in Customize > Tools, then DuckDuckGo; remove standalone `TavilySearch`/`ExaSearch` tools
+- Expose configured CLI bridge agents and detected external CLI runtimes as `bridge:<name>` subagents through `Agent`/`Task`, including background execution, worktree, execution tree, cancellation and timeout parity
+
 ## v0.4.22 - 2026-08-31
 
 ### Highlights

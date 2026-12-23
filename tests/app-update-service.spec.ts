@@ -7,7 +7,7 @@ import {
   createUnsupportedAppUpdateController,
   fetchLatestGithubRelease,
   type NativeAppUpdater,
-} from '../src/update/appUpdateService.js';
+} from '../src/hadamard/update/appUpdateService.js';
 
 function fakeUpdater() {
   const listeners = new Map<string, (...args: any[]) => void>();

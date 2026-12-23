@@ -6,12 +6,12 @@ import type {
   AgentExecutionSnapshot,
   AgentExecutionStatus,
   AgentExecutionTimestamps,
-} from '../src/runtime/agentExecution.js';
+} from '../src/hadamard/runtime/agentExecution.js';
 import {
   createAgentExecutionProjectView,
   createAgentExecutionRootView,
   formatAgentExecutionTreeLines,
-} from '../src/ui/agentExecutionView.js';
+} from '../src/hadamard/ui/agentExecutionView.js';
 
 function at(second: number): string {
   return new Date(Date.UTC(2026, 6, 16, 0, 0, second)).toISOString();

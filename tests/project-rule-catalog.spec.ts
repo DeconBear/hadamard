@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mkdtemp } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { ProjectRuleCatalogService } from '../src/rules/projectRuleCatalog.js';
+import { ProjectRuleCatalogService } from '../src/hadamard/rules/projectRuleCatalog.js';
 
 describe('ProjectRuleCatalogService', () => {
   it('catalogs nested AGENTS.md across work paths and resolves directory scope', async () => {

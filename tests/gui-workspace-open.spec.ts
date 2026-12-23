@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
 
 const tempDirs: string[] = [];
 
@@ -186,6 +186,69 @@ describe('GUI workspace open', () => {
       expect(manager.body.config.readScope).toBe('workspace+docs');
       const plan = await api<{ milestones: Array<{ title: string }> }>(server, 'api/plan');
       expect(plan.body.milestones).toEqual([{ title: 'Shared' }]);
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
+
+  it('creates a new workspace folder and validates names and duplicates', async () => {
+    const root = await tempRoot('hadamard-gui-workspace-create-');
+    const homeDir = path.join(root, 'home');
+    const workDir = path.join(root, 'work');
+    const parent = path.join(root, 'projects');
+    await Promise.all([
+      mkdir(workDir, { recursive: true }),
+      mkdir(parent, { recursive: true }),
+      mkdir(homeDir, { recursive: true }),
+    ]);
+    const server = await startHadamardGuiServer({
+      workDir,
+      homeDir,
+      configPath: path.join(homeDir, 'settings.json'),
+      host: '127.0.0.1',
+      port: 45000 + Math.floor(Math.random() * 10000),
+    });
+    try {
+      const create = (body: Record<string, unknown>) => api<{ ok?: boolean; path?: string; error?: string }>(
+        server,
+        'api/workspace/create',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+
+      const created = await create({ parent: `"${parent}"`, name: ' new-project ' });
+      expect(created.status).toBe(201);
+      const target = path.join(parent, 'new-project');
+      expect(path.normalize(created.body.path || '')).toBe(path.normalize(target));
+      await access(target);
+
+      const duplicate = await create({ parent, name: 'new-project' });
+      expect(duplicate.status).toBe(409);
+      expect(duplicate.body.error).toMatch(/already exists/i);
+
+      const invalid = await create({ parent, name: '../escape' });
+      expect(invalid.status).toBe(400);
+      expect(invalid.body.error).toMatch(/single folder name/i);
+
+      const missingName = await create({ parent, name: '   ' });
+      expect(missingName.status).toBe(400);
+      expect(missingName.body.error).toMatch(/name is required/i);
+
+      const opened = await api<{ workDir: string; projects: Array<{ path: string; active: boolean }> }>(
+        server,
+        'api/project/open',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ path: target }),
+        },
+      );
+      expect(opened.status).toBe(200);
+      expect(path.normalize(opened.body.workDir)).toBe(path.normalize(target));
+      expect(opened.body.projects.some(project => project.active && path.normalize(project.path) === path.normalize(target))).toBe(true);
     } finally {
       await server.close();
     }

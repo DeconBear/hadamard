@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { WorkflowEngine } from '../src/workflow/workflowEngine.js';
+import { WorkflowEngine } from '../src/hadamard/workflow/workflowEngine.js';
 import type {
   WorkflowDefinition,
   WorkflowStepResult,
   WorkflowRunResult,
-} from '../src/workflow/types.js';
+} from '../src/hadamard/workflow/types.js';
 
 function createMockSdk() {
   const sessions: Array<{

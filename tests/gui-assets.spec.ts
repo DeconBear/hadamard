@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { resolveGuiAssetRoots, resolveGuiAssetsDir, resolveGuiIconPath } from '../src/gui/guiAssets.js';
+import { resolveGuiAssetRoots, resolveGuiAssetsDir, resolveGuiIconPath } from '../src/hadamard/gui/guiAssets.js';
 
 describe('GUI asset paths', () => {
   it('resolves hadamard-icon from repo assets/', () => {

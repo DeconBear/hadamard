@@ -12,17 +12,17 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getDefaultHadamardAgents } from '../src/runtime/defaultHadamardAgents.js';
+import { getDefaultHadamardAgents } from '../src/hadamard/runtime/defaultHadamardAgents.js';
 import {
   getHadamardAgentTemplate,
   getHadamardAgentTemplates,
   hadamardAgentTemplateToDefinition,
-} from '../src/runtime/agentTemplates.js';
-import { createHadamardTaskTool } from '../src/runtime/hadamardAgents.js';
-import { decideHadamardToolPermission } from '../src/runtime/hadamardPermissions.js';
-import { createHadamardCoreTools } from '../src/tools/hadamardCoreTools.js';
-import { serializeAgentDefinitionMarkdown } from '../src/config/agentDefinitionMigration.js';
-import { parseAgentDefinitionMarkdown } from '../src/runtime/hadamardAgentDefinitions.js';
+} from '../src/hadamard/runtime/agentTemplates.js';
+import { createHadamardTaskTool } from '../src/hadamard/runtime/hadamardAgents.js';
+import { decideHadamardToolPermission } from '../src/hadamard/runtime/hadamardPermissions.js';
+import { createHadamardCoreTools } from '../src/hadamard/tools/hadamardCoreTools.js';
+import { serializeAgentDefinitionMarkdown } from '../src/hadamard/config/agentDefinitionMigration.js';
+import { parseAgentDefinitionMarkdown } from '../src/hadamard/runtime/hadamardAgentDefinitions.js';
 import type {
   AgentToolDefinition,
   HadamardAgentDefinition,

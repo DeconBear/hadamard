@@ -8,7 +8,7 @@ import {
   jsonSchemaToPythonType,
   renderCodeActHostSdk,
   sanitizeCodeActName,
-} from '../src/codeact/codeActSdk.js';
+} from '../src/hadamard/codeact/codeActSdk.js';
 import type { AgentToolDefinition } from '../src/types.js';
 
 function makeTool(

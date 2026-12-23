@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { stripAnsi } from '../src/tui/ansi.js';
-import { runTuiWorktreeCommand } from '../src/tui/tuiWorktreeCommandHandler.js';
+import { stripAnsi } from '../src/hadamard/tui/ansi.js';
+import { runTuiWorktreeCommand } from '../src/hadamard/tui/tuiWorktreeCommandHandler.js';
 
 describe('runTuiWorktreeCommand', () => {
   it('returns false for unrelated commands', async () => {

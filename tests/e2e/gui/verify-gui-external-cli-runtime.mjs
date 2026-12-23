@@ -1173,13 +1173,13 @@ try {
     writeFile(CONFIG, JSON.stringify({ env: {} }, null, 2), 'utf8'),
     writeFile(ELECTRON_BOOTSTRAP, [
       "import { app } from 'electron';",
-      `const entryPath = ${JSON.stringify(path.join(ROOT, 'dist', 'src', 'gui', 'electronMain.js'))};`,
+      `const entryPath = ${JSON.stringify(path.join(ROOT, 'dist', 'src', 'hadamard', 'gui', 'electronMain.js'))};`,
       `const bootstrapPath = ${JSON.stringify(ELECTRON_BOOTSTRAP)};`,
       'const bootstrapIndex = process.argv.findIndex(value => value.toLowerCase() === bootstrapPath.toLowerCase());',
       "if (bootstrapIndex < 0) throw new Error('Electron E2E bootstrap argument was not found.');",
       'process.argv.splice(1, bootstrapIndex, entryPath);',
       'app.disableHardwareAcceleration();',
-      `await import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'dist', 'src', 'gui', 'electronMain.js')).href)});`,
+      `await import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'dist', 'src', 'hadamard', 'gui', 'electronMain.js')).href)});`,
       '',
     ].join('\n'), 'utf8'),
     writeFile(path.join(HOME, 'bridge-configs.json'), JSON.stringify({

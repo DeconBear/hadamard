@@ -30,7 +30,7 @@ import {
   type OrchestrationRuntime,
   type OrchestrationScope,
   type WorkflowNode,
-} from '../src/orchestration/index.js';
+} from '../src/hadamard/orchestration/index.js';
 import { RuntimeServices } from '../src/runtime-v2/index.js';
 
 type Handler = (

@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToolExecutionError } from '../src/errors.js';
 import { createHadamardFileTools } from '../src/index.js';
-import { resolveSandboxPolicy } from '../src/sandbox/policyResolver.js';
-import { SandboxExecutor } from '../src/sandbox/sandboxExecutor.js';
+import { resolveSandboxPolicy } from '../src/hadamard/sandbox/policyResolver.js';
+import { SandboxExecutor } from '../src/hadamard/sandbox/sandboxExecutor.js';
 import type { AgentToolDefinition, ToolExecutionContext } from '../src/types.js';
 
 const tempDirs: string[] = [];

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { HookRunner } from '../src/hooks/hookRunner.js';
-import type { HookHandlerAdapter } from '../src/hooks/hookTypes.js';
+import { HookRunner } from '../src/hadamard/hooks/hookRunner.js';
+import type { HookHandlerAdapter } from '../src/hadamard/hooks/hookTypes.js';
 
 describe('HookRunner', () => {
   it('runs matching hooks in order, dedupes ids, and stops on block', async () => {

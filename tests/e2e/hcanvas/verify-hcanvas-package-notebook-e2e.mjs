@@ -27,7 +27,7 @@ function assert(name, condition, detail = '') {
 
 async function main() {
   await access(path.join(packageRoot, 'bin', 'hcanvas.js'));
-  await access(path.join(packageRoot, 'dist', 'src', 'hcanvas', 'server.js'));
+  await access(path.join(packageRoot, 'dist', 'hcanvas-node', 'hcanvas', 'server.js'));
   const workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-package-notebook-'));
   try {
     const home = path.join(workspace, '.home');

@@ -4,10 +4,10 @@ import {
   HadamardKeywayProviderExecutor,
   bridgeUsage,
   probeKeywayNativeTargetAuth,
-} from '../src/keyway/keywayProviderExecutor.js';
-import { NATIVE_CLI_DEFAULT_MODEL } from '../src/nativeCli/keywayNativeCliAdapter.js';
+} from '../src/hadamard/keyway/keywayProviderExecutor.js';
+import { NATIVE_CLI_DEFAULT_MODEL } from '../src/hadamard/nativeCli/keywayNativeCliAdapter.js';
 import type { KeywayProviderRequestPort } from '../src/keyway/keywayPorts.js';
-import type { Message } from '../src/provider/types.js';
+import type { Message } from '../src/hadamard/provider/types.js';
 import type { HadamardBridgeRunResult, ModelApi, ModelRequest } from '../src/types.js';
 
 function managedRequest(operation: 'generate' | 'stream' = 'generate'): KeywayProviderRequestPort {

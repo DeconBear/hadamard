@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { TaskWorktreeCoordinator } from '../src/worktree/taskWorktreeCoordinator.js';
+import { TaskWorktreeCoordinator } from '../src/hadamard/worktree/taskWorktreeCoordinator.js';
 
 const execFile = promisify(execFileCallback);
 const tempDirs: string[] = [];

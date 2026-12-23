@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createHadamardNativeCliClient,
   NATIVE_CLI_DEFAULT_MODEL,
-} from '../src/nativeCli/keywayNativeCliAdapter.js';
+} from '../src/hadamard/nativeCli/keywayNativeCliAdapter.js';
 
 const temporaryDirectories: string[] = [];
 const fakeCodexCli = path.resolve(process.cwd(), 'tests', 'fixtures', 'fake-codex-cli.mjs');
@@ -180,7 +180,7 @@ describe('Hadamard-owned native CLI client', () => {
     }
   });
 
-  it.each(['dsh', 'mcode'] as const)('runs %s through the generic managed ACP provider across turns', async runtime => {
+  it.each(['dsh', 'mcode', 'opencode'] as const)('runs %s through the generic managed ACP provider across turns', async runtime => {
     const workDir = await temporaryDirectory(`hadamard-owned-${runtime}-`);
     const client = await createHadamardNativeCliClient(
       { runtime },

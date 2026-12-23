@@ -5,7 +5,7 @@ import type {
   ToolCallItem,
   Usage,
 } from '../core/index.js';
-import type { RunEventContext } from '../events/index.js';
+import type { RunEventContext } from '../core/events/index.js';
 
 export type SerializedRunStatus =
   | 'running'

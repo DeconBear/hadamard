@@ -4,7 +4,7 @@ import {
   createReasonixAcpSession,
   type CreateReasonixAcpSessionOptions,
   type ReasonixAcpJsonRpcRecord,
-} from '../src/parity/reasonixAcpSession.js';
+} from '../src/hadamard/parity/reasonixAcpSession.js';
 
 const baseOptions: CreateReasonixAcpSessionOptions = {
   prompt: 'Inspect the graph',
@@ -79,7 +79,7 @@ describe('Reasonix ACP session state machine', () => {
       method: 'initialize',
       params: {
         protocolVersion: 1,
-        clientInfo: { name: 'actoviq-agent-sdk', title: 'Hadamard' },
+        clientInfo: { name: 'actoviq-agent-sdk', title: 'Hadamard', version: '0.5.0' },
         clientCapabilities: {},
       },
     });

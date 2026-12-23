@@ -7,7 +7,7 @@ import {
   createRelayToken,
   HadamardRelayServer,
   OpaqueRelayCodec,
-} from '../src/relay/index.js';
+} from '../src/hadamard/relay/index.js';
 
 const servers: HadamardRelayServer[] = [];
 const sockets: WebSocket[] = [];

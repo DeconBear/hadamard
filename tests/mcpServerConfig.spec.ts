@@ -10,7 +10,7 @@ import {
   removeMcpServer,
   writeMcpServerConfig,
   getMcpConfigPath,
-} from '../src/mcp/mcpServerConfig.js';
+} from '../src/hadamard/mcp/mcpServerConfig.js';
 
 const tempHomes: string[] = [];
 

@@ -8,7 +8,7 @@
  * - Model output = max per official docs
  * - Agent autonomously decides when to converge
  */
-import { createAgentSdk, loadDefaultHadamardSettings, createTavilySearchTool, createTeamTool } from '../../src/index.js';
+import { createAgentSdk, loadDefaultHadamardSettings, createHadamardWebTools, createTeamTool } from '../../src/index.js';
 import type { TeamDefinition } from '../../src/types.js';
 import type { AgentConfig, BenchmarkTask, RunMetrics, ToolCallRecord } from './types.js';
 import { buildBenchmarkPrompt } from './prompt.js';
@@ -36,8 +36,8 @@ export async function runHadamardAgent(
 ): Promise<{ answer: string; metrics: RunMetrics }> {
   await loadDefaultHadamardSettings().catch(() => {});
 
-  // Tools: TavilySearch always, Team tool if configured
-  const tools = [createTavilySearchTool()];
+  // Tools: WebSearch/WebFetch always, Team tool if configured
+  const tools = [...createHadamardWebTools()];
   if (agent.hasTeamTool) tools.push(createTeamTool(TEAM_DEF));
 
   const sdk = await createAgentSdk({

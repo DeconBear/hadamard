@@ -34,7 +34,7 @@ describe('source architecture', () => {
 
   it('keeps embedded Keyway execution independent from the parity runtime', async () => {
     const root = path.resolve(import.meta.dirname, '..');
-    const files = await glob('**/*.ts', { cwd: path.join(root, 'src', 'keyway'), absolute: true });
+    const files = await glob('**/*.ts', { cwd: path.join(root, 'src', 'hadamard', 'keyway'), absolute: true });
     const violations: string[] = [];
     for (const file of files) {
       const source = await readFile(file, 'utf8');
@@ -66,7 +66,7 @@ describe('source architecture', () => {
     ];
     const violations: string[] = [];
     for (const name of ownedFiles) {
-      const file = path.join(root, 'src', 'nativeCli', name);
+      const file = path.join(root, 'src', 'hadamard', 'nativeCli', name);
       const source = await readFile(file, 'utf8');
       if (/from\s+['"]\.\.\/parity(?:\/|['"])/u.test(source)) {
         violations.push(path.relative(root, file));
@@ -78,7 +78,7 @@ describe('source architecture', () => {
   it('does not route Keyway native targets through the bridge SDK fallback', async () => {
     const root = path.resolve(import.meta.dirname, '..');
     const source = await readFile(
-      path.join(root, 'src', 'nativeCli', 'keywayNativeCliAdapter.ts'),
+      path.join(root, 'src', 'hadamard', 'nativeCli', 'keywayNativeCliAdapter.ts'),
       'utf8',
     );
     expect(source).not.toMatch(/hadamardBridgeSdk|createHadamardBridgeSdk/u);

@@ -14,7 +14,7 @@
 4. 支持本地工具调用
 5. 支持 clean skills
 6. 支持在代码里指定工作目录
-7. 支持后续继续扩展 MCP、compact、buddy、swarm 和 computer-use
+7. 支持后续继续扩展 MCP、compact、buddy、swarm 和内置浏览器能力
 
 ## 一、准备工作
 

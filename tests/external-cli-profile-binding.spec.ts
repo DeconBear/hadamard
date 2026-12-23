@@ -6,8 +6,8 @@ import {
   externalCliSessionMatchesConfig,
   namedExternalCliManagedProfileId,
   type ExternalCliSessionSummary,
-} from '../src/parity/externalCliSessions.js';
-import { createCrushSessionReference } from '../src/parity/crushSessionHistory.js';
+} from '../src/hadamard/parity/externalCliSessions.js';
+import { createCrushSessionReference } from '../src/hadamard/parity/crushSessionHistory.js';
 
 function summary(
   runtime: ExternalCliSessionSummary['runtime'],

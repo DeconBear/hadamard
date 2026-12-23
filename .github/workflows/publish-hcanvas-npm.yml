@@ -117,13 +117,13 @@ jobs:
 
       - name: Typecheck
         if: steps.npm_version.outputs.exists != 'true'
-        run: npm run typecheck
+        run: npm run typecheck:hcanvas
 
       - name: Run Hcanvas unit and architecture checks
         if: steps.npm_version.outputs.exists != 'true'
         run: |
           npm run architecture:check
-          npx vitest run tests/hcanvas-*.spec.ts --reporter=dot
+          npm run test:hcanvas
 
       # Full browser/Notebook/extension E2E runs in the reusable verify job of
       # Publish Hcanvas before installers/release assets are produced. This

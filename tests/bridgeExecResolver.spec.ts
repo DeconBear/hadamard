@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { resolveExecutableInvocation } from '../src/parity/bridgeExecResolver.js';
+import { resolveExecutableInvocation } from '../src/hadamard/parity/bridgeExecResolver.js';
 
 const tempRoots: string[] = [];
 

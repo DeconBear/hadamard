@@ -212,7 +212,7 @@ jobs:
         run: node node_modules/electron/install.js
 
       - name: Build Hcanvas and Agent runtime
-        run: npm run build
+        run: npm run build:hcanvas
 
       - name: Run managed Agent panel E2E
         run: npm run test:hcanvas:agent-panel:e2e

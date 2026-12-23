@@ -2,20 +2,20 @@ import { describe, expect, it, vi } from 'vitest';
 
 const askTeamDefinition = vi.fn();
 
-vi.mock('../src/team/modelTeam.js', async importOriginal => {
-  const original = await importOriginal<typeof import('../src/team/modelTeam.js')>();
+vi.mock('../src/hadamard/team/modelTeam.js', async importOriginal => {
+  const original = await importOriginal<typeof import('../src/hadamard/team/modelTeam.js')>();
   return { ...original, askTeamDefinition: (...args: unknown[]) => askTeamDefinition(...args) };
 });
 
-vi.mock('../src/config/resolveRuntimeConfig.js', async importOriginal => {
-  const original = await importOriginal<typeof import('../src/config/resolveRuntimeConfig.js')>();
+vi.mock('../src/hadamard/config/resolveRuntimeConfig.js', async importOriginal => {
+  const original = await importOriginal<typeof import('../src/hadamard/config/resolveRuntimeConfig.js')>();
   return {
     ...original,
     resolveRuntimeConfig: vi.fn(async (options: { model?: string }) => ({ model: options.model ?? 'settings-default-model' })),
   };
 });
 
-import { AcpServer, TeamAcpEngine, mapTeamEventToAcpUpdates } from '../src/acp/index.js';
+import { AcpServer, TeamAcpEngine, mapTeamEventToAcpUpdates } from '../src/hadamard/acp/index.js';
 import type { GraphTeamResult, TeamDefinition, TeamEvent } from '../src/types.js';
 
 const CHANNEL = { notify: vi.fn(), request: vi.fn(async () => ({})) };

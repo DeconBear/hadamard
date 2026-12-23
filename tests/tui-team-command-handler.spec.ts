@@ -5,11 +5,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ModelTeamResult, TeamDefinition } from '../src/types.js';
-import { stripAnsi } from '../src/tui/ansi.js';
+import { stripAnsi } from '../src/hadamard/tui/ansi.js';
 import {
   runTuiTeamCommand,
   type TuiTeamCommandPort,
-} from '../src/tui/tuiTeamCommandHandler.js';
+} from '../src/hadamard/tui/tuiTeamCommandHandler.js';
 
 const roots: string[] = [];
 

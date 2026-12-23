@@ -13,7 +13,7 @@ import {
   type ResolvedModel,
 } from '../src/providers-v2/index.js';
 import { AgentRuntime, RuntimeServices } from '../src/runtime-v2/index.js';
-import { AgentRuntimeBridgeAdapter } from '../src/surfaces/index.js';
+import { AgentRuntimeBridgeAdapter } from '../src/hadamard/surfaces/index.js';
 
 const MODEL: ResolvedModel = {
   providerId: 'bridge-test',

@@ -4,11 +4,6 @@ import type {
   Usage,
 } from '../core/index.js';
 import type {
-  ModelApi as LegacyModelApi,
-  ModelRequest as LegacyRequest,
-  ModelStreamHandle as LegacyStreamHandle,
-} from '../types.js';
-import type {
   ContentBlock as LegacyContentBlock,
   ContentBlockParam as LegacyContentBlockParam,
   Message as LegacyMessage,
@@ -17,7 +12,34 @@ import type {
   Tool as LegacyTool,
   ToolChoice as LegacyToolChoice,
   Usage as LegacyUsage,
-} from '../provider/types.js';
+} from '../core/providerTypes.js';
+
+export interface LegacyModelRequest {
+  model: string;
+  messages: LegacyMessageParam[];
+  max_tokens: number;
+  system?: string;
+  temperature?: number;
+  top_p?: number;
+  tools?: LegacyTool[];
+  tool_choice?: LegacyToolChoice;
+  metadata?: Record<string, unknown>;
+  stop_sequences?: string[];
+  effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  signal?: AbortSignal;
+}
+
+export interface LegacyModelStreamHandle extends AsyncIterable<LegacyStreamEvent> {
+  finalMessage(): Promise<LegacyMessage>;
+}
+
+export interface LegacyModelApi {
+  createMessage(request: LegacyModelRequest): Promise<LegacyMessage>;
+  streamMessage(request: LegacyModelRequest): LegacyModelStreamHandle;
+}
+
+type LegacyRequest = LegacyModelRequest;
+type LegacyStreamHandle = LegacyModelStreamHandle;
 
 import { BaseModelProvider, isRecord } from './adapter-base.js';
 import {

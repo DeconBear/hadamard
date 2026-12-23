@@ -9,7 +9,7 @@ import {
   isTeamGraphV3,
   orchestrateGraph,
   graphNodeRef,
-} from '../src/team/teamGraph.js';
+} from '../src/hadamard/team/teamGraph.js';
 import type { TeamDefinition, TeamEvent, TeamGraphNode } from '../src/types.js';
 
 function v3Def(partial: Partial<TeamDefinition>): TeamDefinition {
@@ -256,7 +256,7 @@ describe('orchestrateGraph v3 engine', () => {
 
 describe('void Return display answer', () => {
   it('formats multi-agent advisory reports when engine answer is empty', async () => {
-    const { resolveGraphDisplayAnswer, formatExpertPanelReports } = await import('../src/team/modelTeam.js');
+    const { resolveGraphDisplayAnswer, formatExpertPanelReports } = await import('../src/hadamard/team/modelTeam.js');
     const reports = [
       { id: 'a', model: 'm1', report: 'alpha', toolCalls: 0, durationMs: 0 },
       { id: 'b', model: 'm2', report: 'beta', toolCalls: 0, durationMs: 0 },
@@ -271,7 +271,7 @@ describe('void Return display answer', () => {
   });
 
   it('uses FINALIZE body from primary output for convergent void Return', async () => {
-    const { resolveGraphDisplayAnswer } = await import('../src/team/modelTeam.js');
+    const { resolveGraphDisplayAnswer } = await import('../src/hadamard/team/modelTeam.js');
     expect(resolveGraphDisplayAnswer({
       returnMode: 'void',
       returnValue: null,
@@ -284,9 +284,9 @@ describe('void Return display answer', () => {
 
 describe('runtime / disk / GUI consistency', () => {
   it('graph built-in presets are graph v3 JSON with Task and Return ports', async () => {
-    const { BUILT_IN_TEAM_DEFINITIONS } = await import('../src/team/teamDefinitions.js');
-    const { graphNodeKind } = await import('../src/team/teamGraph.js');
-    const { TEAM_READ_ONLY_EXPERT_TOOL_NAMES } = await import('../src/team/teamRuntime.js');
+    const { BUILT_IN_TEAM_DEFINITIONS } = await import('../src/hadamard/team/teamDefinitions.js');
+    const { graphNodeKind } = await import('../src/hadamard/team/teamGraph.js');
+    const { TEAM_READ_ONLY_EXPERT_TOOL_NAMES } = await import('../src/hadamard/team/teamRuntime.js');
     for (const [name, def] of Object.entries(BUILT_IN_TEAM_DEFINITIONS)) {
       expect(def.mode, name).toBe('graph');
       expect(def.version, name).toBe(3);
@@ -308,7 +308,7 @@ describe('runtime / disk / GUI consistency', () => {
   });
 
   it('createModelTeam canonicalizes legacy panel-analysis to graph v3 for runtime', async () => {
-    const { createModelTeam } = await import('../src/team/modelTeam.js');
+    const { createModelTeam } = await import('../src/hadamard/team/modelTeam.js');
     const team = createModelTeam({
       name: 'unified-panel',
       mode: 'panel-analysis',

@@ -4,17 +4,17 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 
 import type { AgentSpec } from '../../src/core/index.js';
-import { McpConnectionManager } from '../../src/mcp/connectionManager.js';
-import type { MessageParam } from '../../src/provider/types.js';
+import { McpConnectionManager } from '../../src/hadamard/mcp/connectionManager.js';
+import type { MessageParam } from '../../src/hadamard/provider/types.js';
 import {
   LegacyModelApiProvider,
   ModelProviderLegacyAdapter,
 } from '../../src/providers-v2/legacy.js';
 import { ModelRegistry } from '../../src/providers-v2/registry.js';
-import { AsyncQueue } from '../../src/runtime/asyncQueue.js';
-import { prepareHadamardProviderRequestMessages } from '../../src/runtime/hadamardApiMicrocompact.js';
+import { AsyncQueue } from '../../src/runtime-v2/asyncQueue.js';
+import { prepareHadamardProviderRequestMessages } from '../../src/hadamard/runtime/hadamardApiMicrocompact.js';
 import { RuntimeServices } from '../../src/runtime-v2/services.js';
-import { RunTreeController } from '../../src/orchestration/scope.js';
+import { RunTreeController } from '../../src/hadamard/orchestration/scope.js';
 import { SqliteStorageV2 } from '../../src/storage-v2/sqliteStorage.js';
 import type { HadamardCompactConfig } from '../../src/types.js';
 

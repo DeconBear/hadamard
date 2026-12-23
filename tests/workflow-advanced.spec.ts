@@ -12,7 +12,7 @@ import {
   listWorkflows,
   deleteWorkflow,
   isWorkflowsDisabled,
-} from '../src/workflow/workflowPersistence.js';
+} from '../src/hadamard/workflow/workflowPersistence.js';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -35,7 +35,7 @@ function createMockSdk() {
 
 describe('WorkflowScriptRuntime trust boundary', () => {
   it('rejects scripts that were not explicitly marked trusted', async () => {
-    const { WorkflowScriptRuntime } = await import('../src/workflow/workflowScriptRuntime.js');
+    const { WorkflowScriptRuntime } = await import('../src/hadamard/workflow/workflowScriptRuntime.js');
     const runtime = new WorkflowScriptRuntime({ sdk: createMockSdk() as any });
 
     await expect(runtime.execute(
@@ -47,7 +47,7 @@ describe('WorkflowScriptRuntime trust boundary', () => {
   });
 
   it('enforces a wall-clock deadline for asynchronous trusted scripts', async () => {
-    const { WorkflowScriptRuntime } = await import('../src/workflow/workflowScriptRuntime.js');
+    const { WorkflowScriptRuntime } = await import('../src/hadamard/workflow/workflowScriptRuntime.js');
     const neverResolvingSdk = {
       createSession: async () => ({
         id: 'never',
@@ -73,7 +73,7 @@ describe('WorkflowScriptRuntime trust boundary', () => {
 
 describe('StructuredOutput schema enforcement', () => {
   it('agent call with schema passes schema to tool', async () => {
-    const { WorkflowScriptRuntime } = await import('../src/workflow/workflowScriptRuntime.js');
+    const { WorkflowScriptRuntime } = await import('../src/hadamard/workflow/workflowScriptRuntime.js');
     const sdk = {
       createSession: async () => ({
         id: 's1',
@@ -109,7 +109,7 @@ describe('StructuredOutput schema enforcement', () => {
   });
 
   it('retry on schema mismatch with valid JSON', async () => {
-    const { WorkflowScriptRuntime } = await import('../src/workflow/workflowScriptRuntime.js');
+    const { WorkflowScriptRuntime } = await import('../src/hadamard/workflow/workflowScriptRuntime.js');
     let callCount = 0;
     const sdk = {
       createSession: async () => ({
@@ -260,7 +260,7 @@ describe('Workflow persistence', () => {
 
 describe('Workflow resume state', () => {
   it('captures and restores resume state', async () => {
-    const { WorkflowScriptRuntime } = await import('../src/workflow/workflowScriptRuntime.js');
+    const { WorkflowScriptRuntime } = await import('../src/hadamard/workflow/workflowScriptRuntime.js');
     const sdk = createMockSdk();
 
     const runtime = new WorkflowScriptRuntime({ sdk: sdk as any, trust: 'trusted' });

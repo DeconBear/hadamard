@@ -5,12 +5,12 @@ import {
   decideGoalExecution,
   goalConsumptionFromUsage,
   settleGoalRun,
-} from '../src/goal/goalController.js';
-import { GoalService } from '../src/goal/goalService.js';
-import { GOAL_METADATA_KEY, type GoalSessionPort } from '../src/goal/goalStore.js';
-import type { Goal } from '../src/goal/types.js';
+} from '../src/hadamard/goal/goalController.js';
+import { GoalService } from '../src/hadamard/goal/goalService.js';
+import { GOAL_METADATA_KEY, type GoalSessionPort } from '../src/hadamard/goal/goalStore.js';
+import type { Goal } from '../src/hadamard/goal/types.js';
 import type { AgentRequestSummary, AgentRunResult } from '../src/types.js';
-import { aggregateRequestUsage } from '../src/runtime/modelRequestPolicy.js';
+import { aggregateRequestUsage } from '../src/hadamard/runtime/modelRequestPolicy.js';
 
 class MemoryGoalPort implements GoalSessionPort {
   metadata: Record<string, unknown> = {};
@@ -181,7 +181,7 @@ describe('Goal runtime controller', () => {
   });
 
   it('edits the objective in place without discarding progress', async () => {
-    const { executeGoalCommand } = await import('../src/goal/goalCommandService.js');
+    const { executeGoalCommand } = await import('../src/hadamard/goal/goalCommandService.js');
     const port = new MemoryGoalPort();
     const service = new GoalService({ port });
     await service.create({ objective: 'ship the first cut' });
@@ -215,7 +215,7 @@ describe('Goal runtime controller', () => {
     await service.create({ objective: 'ship' });
     await service.beginWorkItem('goal-work:1');
     expect((await service.read())!.workItems[0]?.status).toBe('running');
-    const { settleGoalRunFailure } = await import('../src/goal/goalController.js');
+    const { settleGoalRunFailure } = await import('../src/hadamard/goal/goalController.js');
     await settleGoalRunFailure(service, {
       runId: 'run-abort',
       workItemId: 'goal-work:1',

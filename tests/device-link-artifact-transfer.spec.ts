@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   DeviceLinkArtifactTransferService,
   type DeviceLinkArtifactManifest,
-} from '../src/device-link/index.js';
+} from '../src/hadamard/device-link/index.js';
 
 const roots: string[] = [];
 

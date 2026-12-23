@@ -8,10 +8,10 @@ import {
   buildTerminalNotifySequence,
   formatTaskSettledNotification,
   resolveTaskNotificationOptions,
-} from '../src/extensions/taskNotifications.js';
+} from '../src/hadamard/extensions/taskNotifications.js';
 import { createAgentSdk } from '../src/index.js';
 import type { ModelApi, ModelRequest, ModelStreamHandle } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 import type { HadamardBackgroundTaskRecord } from '../src/types.js';
 
 const tempDirs: string[] = [];

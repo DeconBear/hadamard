@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 
 const root = path.resolve(import.meta.dirname, '..', '..', '..');
 const electronExe = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
-const mainPath = path.join(root, 'dist', 'src', 'harness', 'desktop', 'electronMain.js');
+const mainPath = path.join(root, 'dist', 'src', 'hadamard', 'harness', 'desktop', 'electronMain.js');
 const debugPort = Number(process.env.HARNESS_DESKTOP_DEBUG_PORT || 9224);
 let electronProcess;
 let browser;

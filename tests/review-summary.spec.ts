@@ -4,7 +4,7 @@ import {
   buildReviewPrompt,
   parseReviewSummary,
   generateReviewSummary,
-} from '../src/review/reviewSummaryService.js';
+} from '../src/hadamard/review/reviewSummaryService.js';
 
 describe('reviewSummaryService', () => {
   describe('buildReviewPrompt', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveEffectiveAgentRunOptions } from '../src/runtime/effectiveAgentRunOptions.js';
+import { resolveEffectiveAgentRunOptions } from '../src/hadamard/runtime/effectiveAgentRunOptions.js';
 
 describe('resolveEffectiveAgentRunOptions', () => {
   it('applies every persisted Agent option with Agent values above surface defaults', () => {

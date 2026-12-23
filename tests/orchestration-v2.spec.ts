@@ -29,7 +29,7 @@ import {
   type OrchestrationRuntime,
   type OrchestrationScope,
   type WorkflowNode,
-} from '../src/orchestration/index.js';
+} from '../src/hadamard/orchestration/index.js';
 
 interface FakeResponse {
   readonly output: unknown;

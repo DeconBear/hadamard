@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { HARNESS_TOOL_NAMES } from '../src/harness/contracts.js';
+import { HARNESS_TOOL_NAMES } from '../src/hadamard/harness/contracts.js';
 import { createHarnessTestStack, ScriptedProvider, textResponse, waitForTaskStatus, waitForVerification, type HarnessTestStack } from './harness-test-support.js';
 
 const stacks: HarnessTestStack[] = [];

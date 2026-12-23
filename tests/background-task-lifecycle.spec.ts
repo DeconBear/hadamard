@@ -6,8 +6,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HadamardBackgroundTaskManager } from '../src/runtime/hadamardBackgroundTasks.js';
-import { BackgroundTaskStore } from '../src/storage/backgroundTaskStore.js';
+import { HadamardBackgroundTaskManager } from '../src/hadamard/runtime/hadamardBackgroundTasks.js';
+import { BackgroundTaskStore } from '../src/hadamard/storage/backgroundTaskStore.js';
 
 const tempDirs: string[] = [];
 

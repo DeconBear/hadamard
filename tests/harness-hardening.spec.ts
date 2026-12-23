@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { runHarnessCommand } from '../src/harness/command.js';
+import { runHarnessCommand } from '../src/hadamard/harness/command.js';
 import {
   createHarnessTestStack,
   ScriptedProvider,

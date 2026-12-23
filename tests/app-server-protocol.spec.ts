@@ -8,8 +8,8 @@ import {
   APP_SERVER_PROTOCOL_VERSION,
   parseAppServerRequest,
   StdioAppServerTransport,
-} from '../src/app-server/index.js';
-import type { HadamardAgentClient } from '../src/runtime/agentClient.js';
+} from '../src/hadamard/app-server/index.js';
+import type { HadamardAgentClient } from '../src/hadamard/runtime/agentClient.js';
 
 describe('app-server protocol', () => {
   it('accepts versioned requests and rejects malformed input', () => {

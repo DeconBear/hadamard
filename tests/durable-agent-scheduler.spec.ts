@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DurableChildRecord } from '../src/orchestration/background.js';
-import { DurableAgentScheduler } from '../src/scheduling/durableAgentScheduler.js';
+import type { DurableChildRecord } from '../src/hadamard/orchestration/background.js';
+import { DurableAgentScheduler } from '../src/hadamard/scheduling/durableAgentScheduler.js';
 
 describe('DurableAgentScheduler', () => {
   it('maps invocations to unique durable children and disables scheduler replay', async () => {

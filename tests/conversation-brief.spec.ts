@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { extractConversationBrief } from '../src/runtime/messageUtils.js';
-import type { MessageParam } from '../src/provider/types.js';
+import { extractConversationBrief } from '../src/hadamard/runtime/messageUtils.js';
+import type { MessageParam } from '../src/hadamard/provider/types.js';
 
 describe('extractConversationBrief', () => {
   it('uses the first real user prompt', () => {

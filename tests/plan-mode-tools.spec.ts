@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { getHadamardProjectSessionDirectory } from '../src/config/projectSessionDirectory.js';
+import { getHadamardProjectSessionDirectory } from '../src/hadamard/config/projectSessionDirectory.js';
 import {
   buildPlanFileName,
   createPlanModeTools,
@@ -15,7 +15,7 @@ import {
   PLAN_CURRENT_POINTER,
   planFilePath,
   readPlanFile,
-} from '../src/tools/planMode/PlanModeTools.js';
+} from '../src/hadamard/tools/planMode/PlanModeTools.js';
 import type { HadamardPermissionMode } from '../src/types.js';
 
 const tempDirs: string[] = [];

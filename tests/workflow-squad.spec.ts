@@ -4,7 +4,7 @@ import {
   executeWorkflowTree,
   runWorkflowSquad,
   validateWorkflowSquad,
-} from '../src/team/workflowSquad.js';
+} from '../src/hadamard/team/workflowSquad.js';
 import type { TeamDefinition, WorkflowNode } from '../src/types.js';
 
 function agent(id: string, children: WorkflowNode[] = []): WorkflowNode {

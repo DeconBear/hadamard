@@ -2,7 +2,7 @@
  * Graph team scaffolds + insertable Parallel / Loop blocks.
  */
 import { describe, it, expect } from 'vitest';
-import { validateTeamGraph } from '../src/team/teamGraph.js';
+import { validateTeamGraph } from '../src/hadamard/team/teamGraph.js';
 import {
   buildGraphTeamFromTemplate,
   insertLoopAsNestedTeam,
@@ -12,7 +12,7 @@ import {
   scaffoldMinimalGraphTeam,
   scaffoldParallelPanelGraph,
   scaffoldReviewLoopGraph,
-} from '../src/team/teamGraphScaffold.js';
+} from '../src/hadamard/team/teamGraphScaffold.js';
 
 describe('teamGraphScaffold', () => {
   it('scaffoldMinimalGraphTeam passes validateTeamGraph', () => {

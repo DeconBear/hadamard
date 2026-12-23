@@ -4,9 +4,9 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { resolveScheduledAutomationWorkflow } from '../src/scheduling/index.js';
-import { saveTeamDefinition } from '../src/team/teamDefinitions.js';
-import { saveWorkflow } from '../src/workflow/workflowPersistence.js';
+import { resolveScheduledAutomationWorkflow } from '../src/hadamard/scheduling/index.js';
+import { saveTeamDefinition } from '../src/hadamard/team/teamDefinitions.js';
+import { saveWorkflow } from '../src/hadamard/workflow/workflowPersistence.js';
 
 describe('Automation workflow targets', () => {
   let workDir: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { KeywayModelApi } from '../src/keyway/keywayModelApi.js';
+import { KeywayModelApi } from '../src/hadamard/keyway/keywayModelApi.js';
 import type {
   KeywayCorePort,
   KeywayExecutionHandlePort,

@@ -2,9 +2,9 @@
  * Model Team feature tests — v0.5.0
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createModelTeam, createTeamTool, ModelTeam, orchestratePanel } from '../src/team/modelTeam.js';
-import { AgentPool, getGlobalAgentPool, resetGlobalAgentPool } from '../src/team/agentPool.js';
-import { getModelPricing, estimateCost, clearPricingCache } from '../src/team/pricing.js';
+import { createModelTeam, createTeamTool, ModelTeam, orchestratePanel } from '../src/hadamard/team/modelTeam.js';
+import { AgentPool, getGlobalAgentPool, resetGlobalAgentPool } from '../src/hadamard/team/agentPool.js';
+import { getModelPricing, estimateCost, clearPricingCache } from '../src/hadamard/team/pricing.js';
 import type { TeamDefinition, ExpertPanelReport, TeamEvent } from '../src/types.js';
 
 describe('AgentPool', () => {

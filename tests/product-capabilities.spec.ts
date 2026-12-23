@@ -4,11 +4,11 @@ import {
   getProductCapability,
   productCapabilities,
   searchProductCapabilities,
-} from '../src/help/productCapabilities.js';
+} from '../src/hadamard/help/productCapabilities.js';
 import {
   HADAMARD_INTERACTIVE_COMMANDS,
   SUBCOMMANDS,
-} from '../src/ui/commandSurface.js';
+} from '../src/hadamard/ui/commandSurface.js';
 
 describe('product capability registry', () => {
   it('covers every shared GUI/TUI command and subcommand', () => {

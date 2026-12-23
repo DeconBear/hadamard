@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { stripAnsi } from '../src/tui/ansi.js';
-import { formatSessionHistory } from '../src/tui/tuiSessionHistory.js';
-import { buildSessionTranscriptEvents } from '../src/ui/sessionTranscriptView.js';
+import { stripAnsi } from '../src/hadamard/tui/ansi.js';
+import { formatSessionHistory } from '../src/hadamard/tui/tuiSessionHistory.js';
+import { buildSessionTranscriptEvents } from '../src/hadamard/ui/sessionTranscriptView.js';
 
 describe('session transcript replay', () => {
   it('pairs tool_use with tool_result and keeps user/assistant text', () => {

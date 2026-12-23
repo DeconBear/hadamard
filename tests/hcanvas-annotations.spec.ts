@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HcStore } from '../src/hcanvas/store.js';
-import { createHcanvasTools } from '../src/integrations/hcanvas/tools.js';
 
 const dirs: string[] = [];
 async function tempStore() {
@@ -56,8 +55,4 @@ describe('Hcanvas annotations', () => {
     expect(added.annotation.target).toEqual({ kind: 'document' });
   });
 
-  it('exposes annotation operations to Hadamard agents', () => {
-    const tools = createHcanvasTools();
-    expect(tools.some(tool => tool.name === 'hcanvas_annotations')).toBe(true);
-  });
 });

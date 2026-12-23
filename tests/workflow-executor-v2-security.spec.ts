@@ -16,12 +16,12 @@ import {
   WorkflowMessageLimitError,
   WorkflowOutputLimitError,
   WorkflowTimeoutError,
-} from '../src/workflow-v2/index.js';
+} from '../src/hadamard/workflow-v2/index.js';
 import type {
   SandboxWorkflowExecutor,
   UntrustedWorkflowExecutionRequest,
   WorkflowExecutionResult,
-} from '../src/workflow-v2/index.js';
+} from '../src/hadamard/workflow-v2/index.js';
 
 /** Match production resolveWorkspace: expand 8.3 /var symlink forms. */
 const realpathNative = promisify(realpathCallback.native);

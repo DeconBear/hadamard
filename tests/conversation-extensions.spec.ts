@@ -7,20 +7,20 @@ import { z } from 'zod';
 
 import { tool } from '../src/index.js';
 import type { AgentToolDefinition, ModelApi, ModelRequest } from '../src/index.js';
-import type { Message, MessageParam, ToolUseBlock } from '../src/provider/types.js';
-import { executeConversation } from '../src/runtime/conversationEngine.js';
-import type { ConversationExtensionPoints } from '../src/runtime/conversationExtensions.js';
-import { McpConnectionManager } from '../src/mcp/connectionManager.js';
-import { resolveRuntimeConfig } from '../src/config/resolveRuntimeConfig.js';
-import { HadamardContributionHost } from '../src/contrib/contributionHost.js';
+import type { Message, MessageParam, ToolUseBlock } from '../src/hadamard/provider/types.js';
+import { executeConversation } from '../src/hadamard/runtime/conversationEngine.js';
+import type { ConversationExtensionPoints } from '../src/hadamard/runtime/conversationExtensions.js';
+import { McpConnectionManager } from '../src/hadamard/mcp/connectionManager.js';
+import { resolveRuntimeConfig } from '../src/hadamard/config/resolveRuntimeConfig.js';
+import { HadamardContributionHost } from '../src/hadamard/contrib/contributionHost.js';
 import {
   conversationExtensionsFactoryKey,
   createBuiltInConversationExtensions,
   createBuiltInConversationExtensionsContribution,
-} from '../src/runtime/conversationExtensions.js';
+} from '../src/hadamard/runtime/conversationExtensions.js';
 import type { AgentEvent } from '../src/index.js';
-import type { ExecuteConversationOptions } from '../src/runtime/conversationPorts.js';
-import type { TrajectoryEvent } from '../src/runtime/trajectoryEvents.js';
+import type { ExecuteConversationOptions } from '../src/hadamard/runtime/conversationPorts.js';
+import type { TrajectoryEvent } from '../src/hadamard/runtime/trajectoryEvents.js';
 
 const tempDirs: string[] = [];
 let messageId = 0;

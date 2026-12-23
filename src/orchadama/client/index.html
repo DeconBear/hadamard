@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>orchadama</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/boot.js" defer></script>
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">o</span><strong>orchadama</strong><span class="edition">editor</span></div>
+    <div class="document-title">Main orchestration <span id="revision">revision —</span></div>
+    <div class="actions"><button id="reload" class="secondary">Reload</button><button id="save" class="primary" disabled>Save</button></div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="eyebrow">WORKSPACE</div>
+      <button class="selected"><span class="file-icon">◇</span>Main orchestration</button>
+      <button id="importButton" class="import-button">Import legacy Agent / Graph</button>
+      <input id="importFile" type="file" accept=".json,.md,.js,.cjs,.mjs,.ts" hidden>
+      <div class="sidebar-section"><span>Language</span><strong>orchadama DSL · v1</strong></div>
+      <div class="sidebar-section"><span>Execution</span><strong>Mock Test Run only</strong></div>
+      <p class="sidebar-note">Canvas and code share one AST. Layout is saved independently. No real agents or external tools are executed.</p>
+    </aside>
+    <main class="canvas-pane">
+      <div class="pane-tabs"><button class="active">Canvas</button><span id="canvasState" class="badge">loading</span></div>
+      <div class="canvas-toolbar">
+        <button id="addAgent" title="Add an agent after the selected node">+ Agent</button>
+        <button id="connectNode" title="Connect the selected node to another node">Connect</button>
+        <button id="deleteNode" title="Delete the selected non-entry node">Delete</button>
+        <span class="toolbar-spacer"></span>
+        <button id="openRun" class="run-button">Test Run · Mock</button>
+      </div>
+      <div id="canvasStage">
+        <div id="canvasWorld">
+          <svg id="canvasEdges" aria-hidden="true"></svg>
+          <div id="canvasNodes"></div>
+          <div id="canvasEmpty">Add statements in code or create an Agent to begin.</div>
+        </div>
+      </div>
+      <div class="inspector">
+        <div><span class="eyebrow">SELECTION</span><strong id="selectedNode">None</strong></div>
+        <label>Label<input id="nodeLabel" disabled placeholder="Select a node"></label>
+      </div>
+    </main>
+    <section class="editor-pane">
+      <div class="pane-tabs"><button class="active">Code</button><span id="dirty" class="badge">loading</span></div>
+      <div id="editor" aria-label="Orchestration source editor"></div>
+      <div id="status" role="status">Loading document…</div>
+    </section>
+  </div>
+  <section id="runDrawer" class="run-drawer hidden" aria-label="Mock Test Run">
+    <header><div><strong>Test Run</strong><span>Deterministic mock execution · no providers</span></div><button id="closeRun" aria-label="Close Test Run">×</button></header>
+    <div class="run-inputs">
+      <label>Input JSON<textarea id="runInput" spellcheck="false">{}</textarea></label>
+      <label>Node mocks JSON<textarea id="runMocks" spellcheck="false">{}</textarea></label>
+    </div>
+    <div class="run-actions"><button id="executeRun" class="primary">Run simulation</button><span id="runSummary"></span></div>
+    <pre id="runTrace">No test run yet.</pre>
+  </section>
+</body>
+</html>

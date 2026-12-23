@@ -6,10 +6,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { WorktreeService, generateWorktreeName } from '../src/worktree/worktreeService.js';
-import { parseWorktreeInclude, matchesPattern as matchesWorktreeIncludePattern } from '../src/worktree/worktreeInclude.js';
-import { ENTER_WORKTREE_TOOL_NAME, createEnterWorktreeTool } from '../src/tools/enterWorktree.js';
-import { EXIT_WORKTREE_TOOL_NAME, createExitWorktreeTool } from '../src/tools/exitWorktree.js';
+import { WorktreeService, generateWorktreeName } from '../src/hadamard/worktree/worktreeService.js';
+import { parseWorktreeInclude, matchesPattern as matchesWorktreeIncludePattern } from '../src/hadamard/worktree/worktreeInclude.js';
+import { ENTER_WORKTREE_TOOL_NAME, createEnterWorktreeTool } from '../src/hadamard/tools/enterWorktree.js';
+import { EXIT_WORKTREE_TOOL_NAME, createExitWorktreeTool } from '../src/hadamard/tools/exitWorktree.js';
 
 describe('WorktreeService', () => {
   it('creates a WorktreeService with default settings', () => {
@@ -104,7 +104,7 @@ describe('.worktreeinclude', () => {
 
 describe('EnterWorktree tool', () => {
   it('is registered by createHadamardCoreTools by default', async () => {
-    const { createHadamardCoreTools } = await import('../src/tools/hadamardCoreTools.js');
+    const { createHadamardCoreTools } = await import('../src/hadamard/tools/hadamardCoreTools.js');
     const tools = createHadamardCoreTools({ cwd: process.cwd() });
     expect(tools.some((tool) => tool.name === ENTER_WORKTREE_TOOL_NAME)).toBe(true);
     expect(tools.some((tool) => tool.name === EXIT_WORKTREE_TOOL_NAME)).toBe(true);

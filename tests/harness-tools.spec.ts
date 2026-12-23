@@ -3,9 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createHarnessToolPolicy, createHarnessToolRegistry } from '../src/harness/tools/index.js';
+import { createHarnessToolPolicy, createHarnessToolRegistry } from '../src/hadamard/harness/tools/index.js';
 import type { ToolExecutionContext } from '../src/runtime-v2/tools.js';
-import type { HarnessPermissionMode } from '../src/harness/contracts.js';
+import type { HarnessPermissionMode } from '../src/hadamard/harness/contracts.js';
 
 const dirs: string[] = [];
 afterEach(async () => { await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true }))); });

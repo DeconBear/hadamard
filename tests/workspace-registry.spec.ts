@@ -14,7 +14,7 @@ import {
   setWorkspacePinned,
   workspaceActiveWorkPath,
   workspaceWorkPaths,
-} from '../src/gui/workspaceRegistry.js';
+} from '../src/hadamard/gui/workspaceRegistry.js';
 
 describe('workspaceRegistry', () => {
   const dirs: string[] = [];

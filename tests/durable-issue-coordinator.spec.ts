@@ -5,8 +5,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentSpec, JsonValue } from '../src/core/index.js';
-import { DurableIssueCoordinator } from '../src/issues/durableIssueCoordinator.js';
-import { SqliteDurableChildStore, SqliteStorageV2 } from '../src/node/index.js';
+import { DurableIssueCoordinator } from '../src/hadamard/issues/durableIssueCoordinator.js';
+import { SqliteDurableChildStore, SqliteStorageV2 } from '../src/hadamard/node/index.js';
 
 const roots: string[] = [];
 

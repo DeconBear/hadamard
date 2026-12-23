@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   LANGUAGE_SERVER_PRESETS,
   resolveLanguageServerDefinitions,
-} from '../src/codeIntel/languageServerPresets.js';
-import type { LanguageServerDefinition } from '../src/codeIntel/types.js';
+} from '../src/hadamard/codeIntel/languageServerPresets.js';
+import type { LanguageServerDefinition } from '../src/hadamard/codeIntel/types.js';
 
 const availableProbe = (available: string[]) =>
   async (command: string) => available.includes(command);

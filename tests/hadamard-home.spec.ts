@@ -11,7 +11,7 @@ import {
   resolveHadamardHome,
   summarizeHadamardHome,
   writeHadamardHomePointer,
-} from '../src/config/hadamardHome.js';
+} from '../src/hadamard/config/hadamardHome.js';
 
 const tempDirs: string[] = [];
 const previousHadamardHome = process.env.HADAMARD_HOME;

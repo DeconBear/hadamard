@@ -1,64 +1,36 @@
-# 22 — Tavily Search 与网络搜索
+# 22 — Web Search and Fetch
 
-v0.5.0 新增的 AI 优化搜索后端。位置：`src/tools/tavilySearch.ts`
+Hadamard exposes a single built-in `WebSearch` tool and a `WebFetch` tool (`src/hadamard/tools/hadamardWebTools.ts`). Search prefers the active model provider's native web capability; Tavily and Exa are optional internal fallbacks implemented in `src/hadamard/search/providerWeb.ts` and `src/hadamard/search/webSearchSettings.ts`.
 
-## 架构
+## WebSearch priority chain
 
-纯 TypeScript 实现，零 Python 依赖。通过 Tavily REST API 直接 `fetch()` 调用。
-
-```
-TavilySearch 工具
-    │
-    ├── Key 解析：
-    │   ├── TAVILY_API_KEY 环境变量
-    │   └── ~/.tavily/config.json (自动检测)
-    │
-    ├── API 调用: POST https://api.tavily.com/search
-    │   参数: query, depth, topic, max_results, include_answer, include_domains...
-    │
-    └── 结果格式化：
-         ├── AI Answer (摘要)
-         ├── 结构化 Results (title, url, content, score)
-         └── Images (可选)
+```text
+WebSearch execution order:
+  1. Provider-native search
+     - DeepSeek Search API (/v1/tools/search)
+     - Anthropic / MiniMax server web_search tools (/anthropic/v1/messages, Responses)
+     - OpenAI Responses web_search
+  2. Tavily (enabled with a configured key in Customize > Tools)
+  3. Exa (enabled with a configured key in Customize > Tools)
+  4. DuckDuckGo JSON API
+  5. DuckDuckGo HTML fallback
 ```
 
-## 特性
+`WebFetch` prefers the provider-native fetch capability (for example DeepSeek Fetch API `/v1/tools/fetch`) and falls back to a regular HTTP fetch when unavailable.
 
-| 参数 | 说明 |
-|---|---|
-| `depth: "basic"` | 快速搜索 (1-2s) |
-| `depth: "advanced"` | 全面研究 (5-10s) |
-| `topic: "general"` | 全网搜索 |
-| `topic: "news"` | 最近 7 天新闻 |
-| `max_results` | 1-20 条结果 |
-| `include_answer` | AI 生成的答案摘要 |
-| `include_domains` | 限定域名 |
-| `exclude_domains` | 排除域名 |
+Native tool injection into the main request is limited to endpoints known to support it: official Anthropic hosts, Anthropic-compatible endpoints with an `/anthropic` path, and DeepSeek Chat Completions (`deepseek_web_search` for `deepseek-flash*` models). Custom gateways are never injected with unknown tools; tool-level fallbacks still apply.
 
-## WebSearch 优先级链
+## Configuring Tavily / Exa
 
-```
-WebSearch 执行顺序:
-  1. Provider web_search (Anthropic/MiniMax 原生工具)
-  2. 🆕 TavilySearch (TAVILY_API_KEY 存在时)
-  3. DuckDuckGo JSON API
-  4. DuckDuckGo HTML
-```
+Open **Customize → Tools → Web search** in the desktop app:
 
-`createHadamardCoreTools()` 在检测到 Tavily key 时自动加载。
+- Independent switches enable Tavily or Exa.
+- API keys can be stored in `~/.hadamard/settings.json` under `webSearch.tavily` / `webSearch.exa`, or supplied by environment variables (`TAVILY_API_KEY`, `EXA_API_KEY`) or local config files (`~/.tavily/config.json`, `~/.exa/config.json`).
+- The UI only reports whether a credential exists and its source, never the secret itself.
+- Legacy `managedPlugins.tavily` / `managedPlugins.exa` settings migrate to `webSearch` on read/write.
 
-## /tavily 技能
+## Relationship to the previous design
 
-注册为 bundled skill，引导 Agent 正确使用 Tavily：
-
-```
-1. 从 depth="basic" 开始（大多数查询够用）
-2. 仅复杂/细微主题使用 depth="advanced"
-3. topic="news" 仅用于当前事件
-4. 过滤已知可信源的域名
-5. 在回答中始终使用 markdown 超链接引用来源
-```
-
-## 与 Claude Code Tavily Skills 的关系
-
-Claude Code 的 Tavily skills（tavily-search, tavily-extract 等）使用 Python 脚本 + `tavily-python` 库。SDK 版本用 TypeScript 原生实现，零外部依赖。
+- Standalone `TavilySearch` / `ExaSearch` tools and their managed plugins were removed; search is unified behind `WebSearch`.
+- The bundled `tavily` skill was replaced by `web-search`, which guides the agent to use `WebSearch` / `WebFetch` and cite sources.
+- The SDK can adjust the fallback order with `createHadamardWebTools({ fallbacks })` or the `webSearchFallbacks` option; the default order is Tavily → Exa → DuckDuckGo.

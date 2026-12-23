@@ -3,10 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 
-import { GoalService } from '../../src/goal/goalService.js';
-import { GoalWorkCoordinator } from '../../src/goal/goalWorkCoordinator.js';
-import { ProjectGoalStore } from '../../src/goal/projectGoalStore.js';
-import { AgentPool } from '../../src/team/agentPool.js';
+import { GoalService } from '../../src/hadamard/goal/goalService.js';
+import { GoalWorkCoordinator } from '../../src/hadamard/goal/goalWorkCoordinator.js';
+import { ProjectGoalStore } from '../../src/hadamard/goal/projectGoalStore.js';
+import { AgentPool } from '../../src/hadamard/team/agentPool.js';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'hadamard-goal-benchmark-'));
 try {

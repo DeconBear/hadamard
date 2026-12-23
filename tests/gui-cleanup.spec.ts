@@ -6,10 +6,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
 import { getHadamardProjectSessionDirectory, SessionStore } from '../src/index.js';
-import { AgentExecutionStore } from '../src/storage/agentExecutionStore.js';
-import { BackgroundTaskStore } from '../src/storage/backgroundTaskStore.js';
+import { AgentExecutionStore } from '../src/hadamard/storage/agentExecutionStore.js';
+import { BackgroundTaskStore } from '../src/hadamard/storage/backgroundTaskStore.js';
 
 const tempDirs: string[] = [];
 

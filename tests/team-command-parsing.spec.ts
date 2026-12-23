@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTeamAskCommand, parseTeamAskArguments } from '../src/ui/commandSurface.js';
+import { formatTeamAskCommand, parseTeamAskArguments } from '../src/hadamard/ui/commandSurface.js';
 
 describe('team ask command parsing', () => {
   it('round-trips team names containing spaces', () => {

@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { codewhaleExternalCliSessionCodec } from '../src/parity/codewhaleExternalCliSessionCodec.js';
-import type { ExternalCliSessionCodec } from '../src/parity/externalCliSessionCodec.js';
-import { createLegacyExternalCliSessionCodec } from '../src/parity/legacyExternalCliSessionCodec.js';
-import { reasonixExternalCliSessionCodec } from '../src/parity/reasonixExternalCliSessionCodec.js';
+import { codewhaleExternalCliSessionCodec } from '../src/hadamard/parity/codewhaleExternalCliSessionCodec.js';
+import type { ExternalCliSessionCodec } from '../src/hadamard/parity/externalCliSessionCodec.js';
+import { createLegacyExternalCliSessionCodec } from '../src/hadamard/parity/legacyExternalCliSessionCodec.js';
+import { reasonixExternalCliSessionCodec } from '../src/hadamard/parity/reasonixExternalCliSessionCodec.js';
 
 const tempDirs: string[] = [];
 

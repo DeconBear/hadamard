@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   calibrateRequestTokenMultiplier,
   estimateRequestTokenBreakdown,
-} from '../src/runtime/requestTokenEstimate.js';
-import { getReportedInputTokens } from '../src/runtime/modelRequestPolicy.js';
+} from '../src/hadamard/runtime/requestTokenEstimate.js';
+import { getReportedInputTokens } from '../src/hadamard/runtime/modelRequestPolicy.js';
 
 describe('request token estimates', () => {
   it('breaks a request into system, tools, and messages', () => {

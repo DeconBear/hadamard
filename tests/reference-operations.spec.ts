@@ -16,15 +16,15 @@ import {
   repointConfigModel,
   rewriteRouterFileRefs,
   rewriteTeamFileRefs,
-} from '../src/manager/referenceOperations.js';
-import { resolveHadamardHome } from '../src/config/hadamardHome.js';
-import { findAgentProfile, readAgentProfiles } from '../src/config/agentProfiles.js';
+} from '../src/hadamard/manager/referenceOperations.js';
+import { resolveHadamardHome } from '../src/hadamard/config/hadamardHome.js';
+import { findAgentProfile, readAgentProfiles } from '../src/hadamard/config/agentProfiles.js';
 import {
   DEFAULT_MANAGER_CONFIG,
   writeManagerConfig,
-} from '../src/manager/projectManager.js';
-import { upsertScheduledAutomationTask } from '../src/scheduling/taskPersistence.js';
-import { readGuiPreferences } from '../src/gui/hadamardGui.js';
+} from '../src/hadamard/manager/projectManager.js';
+import { upsertScheduledAutomationTask } from '../src/hadamard/scheduling/taskPersistence.js';
+import { readGuiPreferences } from '../src/hadamard/gui/hadamardGui.js';
 import type { RouterProfile, TeamDefinition } from '../src/types.js';
 
 const tempDirs: string[] = [];

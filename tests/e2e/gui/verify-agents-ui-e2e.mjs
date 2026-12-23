@@ -208,7 +208,7 @@ try {
       executablePath: electronExecutable(),
       args: [
         `--user-data-dir=${path.join(TMP, `electron-user-data-${attempt}`)}`,
-        path.join(ROOT, 'dist', 'src', 'gui', 'electronMain.js'),
+        path.join(ROOT, 'dist', 'src', 'hadamard', 'gui', 'electronMain.js'),
         WORK,
         '--config', CONFIG,
         '--port', String(guiPort),

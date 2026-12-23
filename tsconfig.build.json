@@ -1,13 +1,1 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "rootDir": ".",
-    "outDir": "./dist",
-    "declaration": true,
-    "declarationMap": true,
-    "noUnusedLocals": true,
-    "noEmit": false
-  },
-  "include": ["src/**/*.ts"],
-  "exclude": ["src/hcanvas/client"]
-}
+{"extends":"./tsconfig.json","compilerOptions":{"rootDir":".","outDir":"./dist","declaration":true,"declarationMap":true,"noUnusedLocals":true,"noEmit":false},"include":["src/**/*.ts"],"exclude":["src/hcanvas","src/orchadama","src/hcanvas/client","src/orchadama/client"]}

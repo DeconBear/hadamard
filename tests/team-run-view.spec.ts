@@ -7,7 +7,7 @@ import {
   createTeamRunViewState,
   formatTeamRunTreeLines,
   teamRunViewFromSnapshot,
-} from '../src/team/teamRunView.js';
+} from '../src/hadamard/team/teamRunView.js';
 import type { TeamEvent } from '../src/types.js';
 
 describe('teamRunView', () => {

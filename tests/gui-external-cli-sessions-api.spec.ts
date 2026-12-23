@@ -9,8 +9,8 @@ const historyGate = vi.hoisted(() => ({
   calls: [] as Array<{ runtimes?: string[] }>,
 }));
 
-vi.mock('../src/parity/externalCliSessions.js', async importOriginal => {
-  const actual = await importOriginal<typeof import('../src/parity/externalCliSessions.js')>();
+vi.mock('../src/hadamard/parity/externalCliSessions.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/hadamard/parity/externalCliSessions.js')>();
   const crushSessions = () => {
     const runtime = 'crush' as const;
     const nativeSessionId = '33333333-3333-4333-8333-333333333333';
@@ -75,8 +75,8 @@ vi.mock('../src/parity/externalCliSessions.js', async importOriginal => {
   };
 });
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { writeBridgeConfigs } from '../src/parity/bridgeConfigs.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { writeBridgeConfigs } from '../src/hadamard/parity/bridgeConfigs.js';
 
 const tempDirs: string[] = [];
 

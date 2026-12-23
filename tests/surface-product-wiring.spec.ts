@@ -3,34 +3,34 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
 const PRODUCT_SURFACES = [
-  ['src/tui/hadamardTui.ts', 'tui'],
-  ['src/gui/hadamardGui.ts', 'gui'],
-  ['src/parity/hadamardCleanBridgeCompatSdk.ts', 'bridge'],
+  ['src/hadamard/tui/hadamardTui.ts', 'tui'],
+  ['src/hadamard/gui/hadamardGui.ts', 'gui'],
+  ['src/hadamard/parity/hadamardCleanBridgeCompatSdk.ts', 'bridge'],
 ] as const;
 
 async function readSurfaceSource(file: string): Promise<string> {
-  const files = file === 'src/tui/hadamardTui.ts'
+  const files = file === 'src/hadamard/tui/hadamardTui.ts'
     ? [
         file,
-        'src/tui/hadamardTuiController.ts',
-        'src/tui/tuiRuntimeLifecycle.ts',
-        'src/tui/tuiFramePresenter.ts',
-        'src/tui/tuiInputController.ts',
-        'src/tui/tuiMemoryCommandHandler.ts',
-        'src/tui/tuiConfigurationCommandHandler.ts',
-        'src/tui/tuiBasicCommandHandler.ts',
-        'src/tui/tuiPlanCommandHandler.ts',
-        'src/tui/tuiSessionCommandHandler.ts',
-        'src/tui/tuiWorkflowCommandHandler.ts',
-        'src/tui/tuiWorktreeCommandHandler.ts',
-        'src/tui/tuiBridgeCommandHandler.ts',
-        'src/tui/tuiTeamCommandHandler.ts',
-        'src/tui/tuiIssueCommandHandler.ts',
-        'src/tui/tuiAssistantCommandHandler.ts',
-        'src/tui/tuiManagerCommandHandler.ts',
-        'src/tui/tuiWorkspaceCommandHandler.ts',
-        'src/tui/tuiContextCommandHandler.ts',
-        'src/tui/tuiCatalogCommandHandler.ts',
+        'src/hadamard/tui/hadamardTuiController.ts',
+        'src/hadamard/tui/tuiRuntimeLifecycle.ts',
+        'src/hadamard/tui/tuiFramePresenter.ts',
+        'src/hadamard/tui/tuiInputController.ts',
+        'src/hadamard/tui/tuiMemoryCommandHandler.ts',
+        'src/hadamard/tui/tuiConfigurationCommandHandler.ts',
+        'src/hadamard/tui/tuiBasicCommandHandler.ts',
+        'src/hadamard/tui/tuiPlanCommandHandler.ts',
+        'src/hadamard/tui/tuiSessionCommandHandler.ts',
+        'src/hadamard/tui/tuiWorkflowCommandHandler.ts',
+        'src/hadamard/tui/tuiWorktreeCommandHandler.ts',
+        'src/hadamard/tui/tuiBridgeCommandHandler.ts',
+        'src/hadamard/tui/tuiTeamCommandHandler.ts',
+        'src/hadamard/tui/tuiIssueCommandHandler.ts',
+        'src/hadamard/tui/tuiAssistantCommandHandler.ts',
+        'src/hadamard/tui/tuiManagerCommandHandler.ts',
+        'src/hadamard/tui/tuiWorkspaceCommandHandler.ts',
+        'src/hadamard/tui/tuiContextCommandHandler.ts',
+        'src/hadamard/tui/tuiCatalogCommandHandler.ts',
       ]
     : [file];
   return (await Promise.all(files.map(source =>
@@ -48,7 +48,7 @@ describe('product RunEvent wiring boundary', () => {
 
   it('keeps the native bridge as an AgentRuntime adapter, not a createAgentSdk facade', async () => {
     const source = await readFile(
-      new URL('../src/surfaces/runtimeBridgeAdapter.ts', import.meta.url),
+      new URL('../src/hadamard/surfaces/runtimeBridgeAdapter.ts', import.meta.url),
       'utf8',
     );
 
@@ -60,7 +60,7 @@ describe('product RunEvent wiring boundary', () => {
 
   it('routes GUI issue dispatch through durable spawn/checkpoint coordination', async () => {
     const source = await readFile(
-      new URL('../src/gui/hadamardGui.ts', import.meta.url),
+      new URL('../src/hadamard/gui/hadamardGui.ts', import.meta.url),
       'utf8',
     );
 
@@ -71,45 +71,42 @@ describe('product RunEvent wiring boundary', () => {
   });
 
   it.each([
-    'src/tui/hadamardTui.ts',
-    'src/gui/hadamardGui.ts',
-  ])('%s delegates managed plugin settings to the shared SDK runtime', async (file) => {
+    'src/hadamard/tui/hadamardTui.ts',
+    'src/hadamard/gui/hadamardGui.ts',
+  ])('%s passes settings to the shared SDK runtime without plugin loading', async (file) => {
     const source = await readSurfaceSource(file);
-    expect(source).toContain('managedPlugins: managedPluginSettings');
+    expect(source).toContain('settingsRaw');
     expect(source).not.toContain('createManagedPluginRuntime');
+    expect(source).not.toContain('PluginPackageManager');
   });
 
   it('does not inject managed-plugin tools or Skills outside the SDK', async () => {
-    const tui = await readSurfaceSource('src/tui/hadamardTui.ts');
-    const gui = await readSurfaceSource('src/gui/hadamardGui.ts');
+    const tui = await readSurfaceSource('src/hadamard/tui/hadamardTui.ts');
+    const gui = await readSurfaceSource('src/hadamard/gui/hadamardGui.ts');
     expect(tui).not.toContain('skills: managedPluginRuntime?.skills ?? []');
     expect(gui).not.toContain('skills: managedPluginSkills');
   });
 
   it('commits completion-selected TUI commands to input history', async () => {
-    const tui = await readSurfaceSource('src/tui/hadamardTui.ts');
+    const tui = await readSurfaceSource('src/hadamard/tui/hadamardTui.ts');
     expect(tui).toContain('editor.setText(selectedCommand);');
     expect(tui).toContain('editor.submit();');
   });
 
-  it.each([
-    'src/tui/hadamardTui.ts',
-  ])('%s retries managed plugin cleanup and exits nonzero on failure', async (file) => {
-    const source = await readSurfaceSource(file);
-    expect(source).toContain('closeManagedPluginsForExit');
-    expect(source).toContain('MANAGED_PLUGIN_FINAL_CLOSE_ATTEMPTS = 2');
-    expect(source).toContain('billing may continue');
+  it('TUI closes the SDK on shutdown without managed plugin cleanup', async () => {
+    const source = await readSurfaceSource('src/hadamard/tui/hadamardTui.ts');
+    expect(source).toContain('await sdk.close()');
+    expect(source).not.toContain('closeManagedPluginsForExit');
     expect(source).toContain('exitCode = 1');
-    expect(source).toContain('closeManagedPluginsForExit(() => sdk.close())');
   });
 
   it('reports GUI and Electron cleanup failures instead of always exiting successfully', async () => {
     const gui = await readFile(
-      new URL('../src/gui/hadamardGui.ts', import.meta.url),
+      new URL('../src/hadamard/gui/hadamardGui.ts', import.meta.url),
       'utf8',
     );
     const electron = await readFile(
-      new URL('../src/gui/electronMain.ts', import.meta.url),
+      new URL('../src/hadamard/gui/electronMain.ts', import.meta.url),
       'utf8',
     );
 
@@ -124,7 +121,7 @@ describe('product RunEvent wiring boundary', () => {
 
   it('shows the Electron window after the GUI URL loads even if ready-to-show does not fire', async () => {
     const electron = await readFile(
-      new URL('../src/gui/electronMain.ts', import.meta.url),
+      new URL('../src/hadamard/gui/electronMain.ts', import.meta.url),
       'utf8',
     );
     const loadIndex = electron.indexOf('await window.loadURL(guiServer.url);');

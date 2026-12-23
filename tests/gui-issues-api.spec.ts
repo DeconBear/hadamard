@@ -4,9 +4,9 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { createProjectReader } from '../src/project/projectReader.js';
-import { transitionProjectIssue } from '../src/issues/issueStore.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { createProjectReader } from '../src/hadamard/project/projectReader.js';
+import { transitionProjectIssue } from '../src/hadamard/issues/issueStore.js';
 
 const tempDirs: string[] = [];
 

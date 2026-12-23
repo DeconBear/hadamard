@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { createAgentSdk, loadHadamardSkillDefinitions, tool } from '../src/index.js';
 import type { HadamardSkillDefinition, ModelApi, ModelRequest } from '../src/index.js';
-import type { Message } from '../src/provider/types.js';
+import type { Message } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 

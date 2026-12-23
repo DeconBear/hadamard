@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { writeBridgeConfigs } from '../src/parity/bridgeConfigs.js';
-import { KeywayMigrationService } from '../src/keyway/keywayMigrationService.js';
+import { writeBridgeConfigs } from '../src/hadamard/parity/bridgeConfigs.js';
+import { KeywayMigrationService } from '../src/hadamard/keyway/keywayMigrationService.js';
 import type {
   KeywayExecutionTargetPort,
   KeywayGatewayRoutePort,
@@ -14,7 +14,7 @@ import type {
   KeywaySecretStorePort,
   KeywayStorePort,
 } from '../src/keyway/keywayPorts.js';
-import type { BudgetPolicy } from '../src/usage/contracts.js';
+import type { BudgetPolicy } from '../src/hadamard/usage/contracts.js';
 
 const roots: string[] = [];
 

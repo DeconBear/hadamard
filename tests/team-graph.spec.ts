@@ -1,7 +1,7 @@
 /**
  * Team graph orchestration tests — TeamDefinition version 2.
  *
- * Covers the three pure layers of src/team/teamGraph.ts:
+ * Covers the three pure layers of src/hadamard/team/teamGraph.ts:
  *  - validateTeamGraph: DAG/entry/ref/cap rules
  *  - migrateTeamDefinitionToV2: legacy modes → graph nodes/edges (reviewEdges dropped)
  *  - orchestrateGraph: wait-all joins, fail-soft propagation, edge events,
@@ -20,7 +20,7 @@ import {
   edgeConditionPasses,
   createNotifyTeammateTool,
   type GraphNodeRunContext,
-} from '../src/team/teamGraph.js';
+} from '../src/hadamard/team/teamGraph.js';
 import type { TeamDefinition, TeamEvent, TeamGraphNode } from '../src/types.js';
 
 function graphDef(partial: Partial<TeamDefinition>): TeamDefinition {
@@ -623,7 +623,7 @@ describe('editor artifact → engine (end to end)', () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
     const os = await import('node:os');
-    const { saveTeamDefinition, loadTeamDefinition } = await import('../src/team/teamDefinitions.js');
+    const { saveTeamDefinition, loadTeamDefinition } = await import('../src/hadamard/team/teamDefinitions.js');
 
     const tmpDir = path.join(os.tmpdir(), `hadamard-graph-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     fs.mkdirSync(path.join(tmpDir, '.hadamard', 'teams'), { recursive: true });
@@ -679,13 +679,13 @@ describe('editor artifact → engine (end to end)', () => {
 
 describe('edge direction', () => {
   it('formatTeamGraphEdgeLabel uses arrow vs bidirectional glyph', async () => {
-    const { formatTeamGraphEdgeLabel } = await import('../src/team/teamGraph.js');
+    const { formatTeamGraphEdgeLabel } = await import('../src/hadamard/team/teamGraph.js');
     expect(formatTeamGraphEdgeLabel({ from: 'a', to: 'b' })).toBe('a → b');
     expect(formatTeamGraphEdgeLabel({ from: 'a', to: 'b', direction: 'undirected' })).toBe('a ↔ b');
   });
 
   it('expandTeamGraphEdges duplicates undirected edges but not loop back-edges', async () => {
-    const { expandTeamGraphEdges } = await import('../src/team/teamGraph.js');
+    const { expandTeamGraphEdges } = await import('../src/hadamard/team/teamGraph.js');
     const expanded = expandTeamGraphEdges([
       { from: 'a', to: 'b', direction: 'undirected', trigger: 'on_tool_call' },
       { from: 'lead', to: 'peer', loop: true, condition: 'CONTINUE' },

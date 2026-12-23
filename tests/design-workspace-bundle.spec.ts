@@ -7,7 +7,7 @@ import {
   createDefaultDesignTemplateRegistry,
   DesignWorkspaceBundleService,
   DesignWorkspaceService,
-} from '../src/design/index.js';
+} from '../src/hadamard/design/index.js';
 
 const temporaryDirectories: string[] = [];
 

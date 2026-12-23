@@ -382,9 +382,9 @@ function launchDesktop(args: ParsedArgs): void {
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
   const electronMain = [
     path.join(moduleDir, 'electronMain.js'),
-    path.resolve(moduleDir, '..', '..', '..', 'dist', 'src', 'hcanvas', 'electronMain.js'),
+    path.resolve(moduleDir, '..', '..', '..', 'dist', 'hcanvas-node', 'hcanvas', 'electronMain.js'),
   ].find(candidate => existsSync(candidate));
-  if (!electronMain) throw new Error('Desktop entry is not built. Run: npm run build');
+  if (!electronMain) throw new Error('Desktop entry is not built. Run: npm run build:hcanvas');
   const require = createRequire(import.meta.url);
   let electronPath: string | undefined;
   try {

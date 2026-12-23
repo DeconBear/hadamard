@@ -5,9 +5,9 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createCanvasDoc, createCanvasProposal, readCanvasDoc } from '../src/canvas/store.js';
-import { GuiHttpRouter } from '../src/gui/guiHttpRouter.js';
-import { registerGuiCanvasHttpController } from '../src/gui/guiCanvasHttpController.js';
+import { createCanvasDoc, createCanvasProposal, readCanvasDoc } from '../src/hadamard/canvas/store.js';
+import { GuiHttpRouter } from '../src/hadamard/gui/guiHttpRouter.js';
+import { registerGuiCanvasHttpController } from '../src/hadamard/gui/guiCanvasHttpController.js';
 
 let root: string;
 let workDir: string;

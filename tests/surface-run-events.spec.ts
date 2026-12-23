@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { RunEventSequencer, type RunEvent } from '../src/events/runEvents.js';
+import { RunEventSequencer, type RunEvent } from '../src/hadamard/events/runEvents.js';
 import {
   LegacyAgentEventRunEventAdapter,
   RunEventLegacyCompatAdapter,
@@ -10,7 +10,7 @@ import {
   SurfaceEventSequenceError,
   SurfaceEventTraceError,
   type SurfaceSemanticEvent,
-} from '../src/surfaces/index.js';
+} from '../src/hadamard/surfaces/index.js';
 import type { AgentEvent, AgentRunResult } from '../src/types.js';
 
 const ROOT_TRACE = {

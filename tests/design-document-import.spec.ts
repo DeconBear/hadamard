@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { DesignImportExportService } from '../src/design/designImportExportService.js';
-import { DesignRenderService } from '../src/design/designRenderService.js';
+import { DesignImportExportService } from '../src/hadamard/design/designImportExportService.js';
+import { DesignRenderService } from '../src/hadamard/design/designRenderService.js';
 
 describe('safe Design rendering and import', () => {
   it('escapes raw HTML and never emits executable or remote content', () => {

@@ -10,13 +10,13 @@ import {
   writeAssistantConfig,
   listAssistantProjectBriefs,
   isAssistantScope,
-} from '../src/manager/assistantGlobalTools.js';
-import { rememberWorkspace } from '../src/gui/workspaceRegistry.js';
-import { writeWorkspaceNote } from '../src/gui/workspaceNote.js';
-import { writeProjectMeta } from '../src/gui/projectMeta.js';
-import { addBridgeConfig } from '../src/parity/bridgeConfigs.js';
+} from '../src/hadamard/manager/assistantGlobalTools.js';
+import { rememberWorkspace } from '../src/hadamard/gui/workspaceRegistry.js';
+import { writeWorkspaceNote } from '../src/hadamard/gui/workspaceNote.js';
+import { writeProjectMeta } from '../src/hadamard/gui/projectMeta.js';
+import { addBridgeConfig } from '../src/hadamard/parity/bridgeConfigs.js';
 import type { AgentToolDefinition } from '../src/types.js';
-import { TeamProposalStore } from '../src/team/teamProposalService.js';
+import { TeamProposalStore } from '../src/hadamard/team/teamProposalService.js';
 
 let workDir: string;
 let homeDir: string;

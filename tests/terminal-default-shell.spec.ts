@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isWindowsTerminalShellPreference,
   resolveDefaultShell,
-} from '../src/gui/terminalManager.js';
+} from '../src/hadamard/gui/terminalManager.js';
 
 describe('terminal default shell', () => {
   it('defaults Windows terminals to PowerShell', () => {

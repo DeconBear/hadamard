@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { FileCheckpointService } from '../src/checkpoint/fileCheckpointService.js';
+import { FileCheckpointService } from '../src/hadamard/checkpoint/fileCheckpointService.js';
 
 const tempDirs: string[] = [];
 

@@ -6,7 +6,7 @@ import {
   agentModeToChecks,
   readSessionAgentMode,
   sessionAgentModePatch,
-} from '../src/runtime/agentModeService.js';
+} from '../src/hadamard/runtime/agentModeService.js';
 
 describe('AgentModeService', () => {
   it('maps the TUI ReAct and CodeAct checkboxes onto the three reusable modes', () => {

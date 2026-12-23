@@ -26,13 +26,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
+      - run: npm run typecheck:hcanvas
       - name: Check repository layout
         run: npm run check:repo-layout
       - run: npm run architecture:check
       - name: Run Hcanvas unit tests
-        run: npx vitest run tests/hcanvas-*.spec.ts --reporter=dot
-      - run: npm run build
+        run: npm run test:hcanvas
+      - run: npm run build:hcanvas
       - name: Verify clean npm package tarball
         run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:package
 
@@ -57,7 +57,7 @@ jobs:
       - name: Ensure the Electron desktop binary is installed
         run: node node_modules/electron/install.js
       - name: Build Hcanvas
-        run: npm run build
+        run: npm run build:hcanvas
       - name: Run Hcanvas browser E2E
         run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:e2e
       - name: Run Notebook interaction E2E
@@ -158,6 +158,6 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Build Hcanvas
-        run: npm run build
+        run: npm run build:hcanvas
       - name: Run Maxwell E2E
         run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:maxwell:e2e

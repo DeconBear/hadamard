@@ -3,7 +3,7 @@
  *
  * All agents receive the SAME instructions so the harness is the only variable
  * under test. Web-search phrasing is tool-agnostic: each harness uses whatever
- * web tool it has (Hadamard → TavilySearch, official Claude Code → WebSearch).
+ * web tool it has (Hadamard → WebSearch, official Claude Code → WebSearch).
  */
 import type { BenchmarkTask } from './types.js';
 

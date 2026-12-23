@@ -12,7 +12,7 @@ import {
   encodeZip,
   resolveDesignTheme,
   validateDesignThemeTokens,
-} from '../src/design/index.js';
+} from '../src/hadamard/design/index.js';
 
 function sha256(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');

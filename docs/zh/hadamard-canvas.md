@@ -86,7 +86,7 @@ hcanvas desktop --workspace ~/.hcanvas
 从本仓库运行：
 
 ```bash
-npm run build
+npm run build:hcanvas
 node bin/hcanvas-desktop.js --workspace plan/hcanvas-demo
 ```
 
@@ -880,7 +880,7 @@ kernel 贡献描述语言与实现 Hcanvas kernel 协议（HKP）的 sidecar 命
 manifest、iframe viewer、sidecar 服务的类型声明与复制模板位于 `src/hcanvas/sdk/`。安装前可先校验：
 
 ```bash
-npm run build
+npm run build:hcanvas
 npm run hcanvas:extension:validate -- path/to/extension/manifest.json
 ```
 

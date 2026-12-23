@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { stripAnsi } from '../src/tui/ansi.js';
+import { stripAnsi } from '../src/hadamard/tui/ansi.js';
 import {
   runTuiContextCommand,
   type TuiContextCommandPort,
-} from '../src/tui/tuiContextCommandHandler.js';
+} from '../src/hadamard/tui/tuiContextCommandHandler.js';
 
 function createPort(): TuiContextCommandPort & { output: string[][] } {
   const output: string[][] = [];

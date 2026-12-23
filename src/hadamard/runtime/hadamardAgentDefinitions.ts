@@ -1,0 +1,257 @@
+import { readFile, readdir } from 'node:fs/promises';
+import path from 'node:path';
+
+import type {
+  HadamardAgentDefinition,
+  HadamardPermissionMode,
+  HadamardRunEffort,
+} from '../../types.js';
+import { parseAgentMode } from './agentExecutionPolicy.js';
+import { parseMarkdownFrontmatter } from './markdownFrontmatter.js';
+
+export { parseMarkdownFrontmatter };
+
+interface AgentDefinitionDirectory {
+  path: string;
+  source: NonNullable<HadamardAgentDefinition['source']>;
+}
+
+export async function loadHadamardAgentDefinitions(options: {
+  homeDir: string;
+  workDir: string;
+  agentDirectories?: string[];
+  loadDefaultAgentDirectories?: boolean;
+}): Promise<HadamardAgentDefinition[]> {
+  const directories: AgentDefinitionDirectory[] = [];
+  if (options.loadDefaultAgentDirectories !== false) {
+    directories.push(
+      { path: path.join(options.homeDir, 'agents'), source: 'user' },
+      { path: path.join(options.workDir, '.hadamard', 'agents'), source: 'project' },
+    );
+  }
+  for (const directory of options.agentDirectories ?? []) {
+    directories.push({ path: path.resolve(directory), source: 'custom' });
+  }
+
+  const merged = new Map<string, HadamardAgentDefinition>();
+  for (const directory of directories) {
+    for (const definition of await loadAgentDirectory(directory)) {
+      merged.set(definition.name, definition);
+    }
+  }
+  return [...merged.values()];
+}
+
+async function loadAgentDirectory(
+  directory: AgentDefinitionDirectory,
+): Promise<HadamardAgentDefinition[]> {
+  let entries;
+  try {
+    entries = await readdir(directory.path, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const definitions: HadamardAgentDefinition[] = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.md')) {
+      continue;
+    }
+    const filePath = path.join(directory.path, entry.name);
+    const parsed = parseMarkdownFrontmatter(await readFile(filePath, 'utf8'));
+    const definition = createAgentDefinition({
+      filePath,
+      fallbackName: path.basename(entry.name, path.extname(entry.name)),
+      source: directory.source,
+      frontmatter: parsed.frontmatter,
+      body: parsed.body,
+    });
+    if (definition) {
+      definitions.push(definition);
+    } else {
+      const fallbackReason =
+        !parsed.frontmatter.name?.trim() && !path.basename(entry.name, path.extname(entry.name)).trim()
+          ? 'missing name'
+          : !parsed.body.trim()
+            ? 'empty body'
+            : 'missing description';
+      console.warn(
+        `[hadamard] Skipping agent definition "${path.basename(entry.name)}" in ${directory.path}: ${fallbackReason}. ` +
+        'Agent definition files need a name (frontmatter or filename), a description, and a non-empty body.',
+      );
+    }
+  }
+  return definitions;
+}
+
+function createAgentDefinition(input: {
+  filePath: string;
+  fallbackName: string;
+  source: NonNullable<HadamardAgentDefinition['source']>;
+  frontmatter: Record<string, string>;
+  body: string;
+}): HadamardAgentDefinition | undefined {
+  const name = input.frontmatter.name?.trim() || input.fallbackName.trim();
+  const description =
+    input.frontmatter.description?.trim() || extractDescription(input.body);
+  if (!name || !description || !input.body.trim()) {
+    return undefined;
+  }
+
+  const effort = parseEnum(input.frontmatter.effort, ['low', 'medium', 'high', 'max', 'auto']);
+  const permissionMode = parseEnum(input.frontmatter.permissionMode, [
+    'default',
+    'acceptEdits',
+    'bypassPermissions',
+    'approveForMe',
+    'plan',
+    'auto',
+  ]);
+  const memory = parseEnum(input.frontmatter.memory, ['user', 'project', 'local']);
+  const isolation = parseEnum(input.frontmatter.isolation, ['worktree']);
+  // Unified store (S1a): maxIterations is the agent-editor name, maxTurns the
+  // legacy .md name — both map to maxToolIterations, maxIterations wins.
+  const maxTurns = parsePositiveInteger(
+    input.frontmatter.maxTurns ?? input.frontmatter['max-turns'],
+  );
+  const maxIterations = parsePositiveInteger(input.frontmatter.maxIterations);
+  const promptMode = parseEnum(input.frontmatter.promptMode, ['extend', 'replace']);
+  const workspaceAccess = parseEnum(input.frontmatter.workspaceAccess, ['workspace', 'full']);
+  const agentMode = input.frontmatter.agentMode === undefined
+    ? undefined
+    : parseAgentMode(input.frontmatter.agentMode, 'Agent definition agentMode');
+
+  return {
+    name,
+    description,
+    systemPrompt: input.body.trim(),
+    model: cleanString(input.frontmatter.model),
+    agentMode,
+    bridgeConfig: cleanString(input.frontmatter.bridgeConfig),
+    // External-CLI delegation runtime (09 Aug 2026); blank/'hadamard' = SDK path.
+    runtime: (value => (value && value !== 'hadamard' ? value : undefined))(
+      cleanString(input.frontmatter.runtime),
+    ),
+    // §6-4: .md definitions default to replace (existing behavior); migrated
+    // profiles / GUI-created agents carry an explicit `promptMode: extend`.
+    promptMode: promptMode ?? 'replace',
+    effort: effort as HadamardRunEffort | undefined,
+    permissionMode: permissionMode as HadamardPermissionMode | undefined,
+    temperature: parseNumberInRange(input.frontmatter.temperature, 0, 2),
+    topP: parseNumberInRange(input.frontmatter.topP, 0, 1),
+    maxTokens: parsePositiveInteger(input.frontmatter.maxTokens),
+    timeoutMs: parsePositiveInteger(input.frontmatter.timeoutMs),
+    workspaceAccess: workspaceAccess as HadamardAgentDefinition['workspaceAccess'],
+    // §6-1: default true — absent means delegatable; only an explicit false hides it.
+    subagent: parseBoolean(input.frontmatter.subagent),
+    maxTurns,
+    maxToolIterations: maxIterations ?? maxTurns,
+    allowedTools: parseList(input.frontmatter.tools ?? input.frontmatter.allowedTools),
+    disallowedTools: parseList(
+      input.frontmatter.disallowedTools ?? input.frontmatter['disallowed-tools'],
+    ),
+    allowedAgents: parseList(
+      input.frontmatter.allowedAgents ?? input.frontmatter['allowed-agents'],
+    ),
+    skills: parseList(input.frontmatter.skills),
+    requiredMcpServers: parseList(
+      input.frontmatter.requiredMcpServers ?? input.frontmatter['required-mcp-servers'],
+    ),
+    initialPrompt: cleanString(
+      input.frontmatter.initialPrompt ?? input.frontmatter['initial-prompt'],
+    ),
+    memory: memory as HadamardAgentDefinition['memory'],
+    background: parseBoolean(input.frontmatter.background),
+    isolation: isolation as HadamardAgentDefinition['isolation'],
+    cwd: cleanString(input.frontmatter.cwd),
+    allowNestedAgents: parseBoolean(
+      input.frontmatter.allowNestedAgents ?? input.frontmatter['allow-nested-agents'],
+    ),
+    projectInstructions: parseEnum(input.frontmatter.projectInstructions, ['inherit', 'omit']) as
+      | HadamardAgentDefinition['projectInstructions']
+      | undefined,
+    source: input.source,
+    sourcePath: input.filePath,
+    metadata: {
+      source: input.source,
+      sourcePath: input.filePath,
+    },
+  };
+}
+
+function parseList(value: string | undefined): string[] | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const normalized = value.trim().replace(/^\[/u, '').replace(/\]$/u, '');
+  const values = normalized
+    .split(/[\n,]/u)
+    .map(item => item.trim().replace(/^['"]|['"]$/gu, ''))
+    .filter(Boolean);
+  return values.length > 0 ? values : undefined;
+}
+
+function parseBoolean(value: string | undefined): boolean | undefined {
+  if (value == null || value.trim() === '') {
+    return undefined;
+  }
+  return /^(1|true|yes|on)$/iu.test(value.trim());
+}
+
+function parsePositiveInteger(value: string | undefined): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const parsed = Number.parseInt(value, 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function parseNumberInRange(value: string | undefined, min: number, max: number): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : undefined;
+}
+
+/**
+ * Synchronously parse one agent-definition .md file's content into a
+ * definition. Used by the profile compatibility view (S1a), which reads the
+ * unified store through sync fs APIs.
+ */
+export function parseAgentDefinitionMarkdown(input: {
+  filePath: string;
+  fallbackName: string;
+  source: NonNullable<HadamardAgentDefinition['source']>;
+  content: string;
+}): HadamardAgentDefinition | undefined {
+  const parsed = parseMarkdownFrontmatter(input.content);
+  return createAgentDefinition({
+    filePath: input.filePath,
+    fallbackName: input.fallbackName,
+    source: input.source,
+    frontmatter: parsed.frontmatter,
+    body: parsed.body,
+  });
+}
+
+function parseEnum<T extends string>(
+  value: string | undefined,
+  allowed: readonly T[],
+): T | undefined {
+  const normalized = value?.trim() as T | undefined;
+  return normalized && allowed.includes(normalized) ? normalized : undefined;
+}
+
+function cleanString(value: string | undefined): string | undefined {
+  const normalized = value?.trim().replace(/^['"]|['"]$/gu, '');
+  return normalized || undefined;
+}
+
+function extractDescription(body: string): string | undefined {
+  return body
+    .split(/\r?\n/u)
+    .map(line => line.trim())
+    .find(line => Boolean(line) && !line.startsWith('#'))
+    ?.slice(0, 240);
+}

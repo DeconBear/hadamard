@@ -13,7 +13,7 @@ import {
   cloneTeamDefinition,
   BUILT_IN_TEAM_DEFINITIONS,
   instantiateTeamDefinition,
-} from '../src/team/teamDefinitions.js';
+} from '../src/hadamard/team/teamDefinitions.js';
 import type { TeamDefinition } from '../src/types.js';
 
 describe('Team definitions from disk', () => {

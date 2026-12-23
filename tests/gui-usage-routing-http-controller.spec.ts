@@ -2,12 +2,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { GuiHttpRouter } from '../src/gui/guiHttpRouter.js';
+import { GuiHttpRouter } from '../src/hadamard/gui/guiHttpRouter.js';
 import {
   registerGuiUsageRoutingHttpController,
   type GuiUsageRoutingPort,
   type GuiUsageRoutingSelectionPort,
-} from '../src/gui/guiUsageRoutingHttpController.js';
+} from '../src/hadamard/gui/guiUsageRoutingHttpController.js';
 
 function request(method: string, body?: unknown): IncomingMessage {
   return {

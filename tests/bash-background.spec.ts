@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createBashTool } from '../src/tools/bash/BashTool.js';
+import { createBashTool } from '../src/hadamard/tools/bash/BashTool.js';
 import type { HadamardBackgroundTaskRecord, ToolExecutionContext } from '../src/types.js';
 
 describe('Bash background tasks', () => {

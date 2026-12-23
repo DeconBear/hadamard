@@ -2,13 +2,13 @@ export {
   clearLoadedJsonConfig,
   getLoadedJsonConfig,
   loadJsonConfigFile,
-} from './config/loadJsonConfigFile.js';
+} from './hadamard/config/loadJsonConfigFile.js';
 export {
   resolveHadamardSettingsStore,
   persistHadamardSettingsStore,
   getDefaultHadamardSettingsPath,
-} from './config/hadamardSettingsStore.js';
-export { mapHadamardEnvToAnthropicEnv } from './config/anthropicEnvMapping.js';
+} from './hadamard/config/hadamardSettingsStore.js';
+export { mapHadamardEnvToAnthropicEnv } from './hadamard/config/anthropicEnvMapping.js';
 export {
   defaultHadamardHome,
   defaultLegacyActoviqHome,
@@ -20,7 +20,7 @@ export {
   resolveHadamardHome,
   summarizeHadamardHome,
   writeHadamardHomePointer,
-} from './config/hadamardHome.js';
+} from './hadamard/config/hadamardHome.js';
 export {
   deleteAgentProfile,
   findAgentProfile,
@@ -37,58 +37,58 @@ export {
   upsertAgentProfile,
   validateAgentProfile,
   writeAgentProfiles,
-} from './config/agentProfiles.js';
+} from './hadamard/config/agentProfiles.js';
 export type {
   AgentProfile,
   AgentProfileValidationResult,
   PersistedAgentProfiles,
   ResolvedAgentProfileRun,
   SelectableAgent,
-} from './config/agentProfiles.js';
+} from './hadamard/config/agentProfiles.js';
 export {
   resolveEffectiveAgentRunOptions,
-} from './runtime/effectiveAgentRunOptions.js';
-export * from './runtime/agentExecutionPolicy.js';
-export * from './runtime/agentModeService.js';
-export { ModelRequestBudgetExceededError } from './runtime/modelRequestBudget.js';
-export type { ModelRequestBudget } from './runtime/modelRequestBudget.js';
-export * from './design/index.js';
+} from './hadamard/runtime/effectiveAgentRunOptions.js';
+export * from './hadamard/runtime/agentExecutionPolicy.js';
+export * from './hadamard/runtime/agentModeService.js';
+export { ModelRequestBudgetExceededError } from './hadamard/runtime/modelRequestBudget.js';
+export type { ModelRequestBudget } from './hadamard/runtime/modelRequestBudget.js';
+export * from './hadamard/design/index.js';
 export {
   createSignedDeviceLinkRequest,
-} from './device-link/authorization.js';
+} from './hadamard/device-link/authorization.js';
 export {
   DeviceLinkArtifactTransferService,
-} from './device-link/artifactTransferService.js';
+} from './hadamard/device-link/artifactTransferService.js';
 export type {
   DeviceLinkArtifactManifest,
   DeviceLinkArtifactStatus,
   DeviceLinkArtifactTransferOptions,
   DeviceLinkArtifactTransferState,
-} from './device-link/artifactTransferService.js';
+} from './hadamard/device-link/artifactTransferService.js';
 export {
   DeviceLinkService,
-} from './device-link/deviceLinkService.js';
+} from './hadamard/device-link/deviceLinkService.js';
 export type {
   DeviceLinkServiceOptions,
   DeviceLinkSnapshot,
   StartDeviceLinkOptions,
-} from './device-link/deviceLinkService.js';
+} from './hadamard/device-link/deviceLinkService.js';
 export {
   DeviceIdentityStore,
   normalizeFingerprint,
   withoutSecrets,
-} from './device-link/identity.js';
+} from './hadamard/device-link/identity.js';
 export {
   createPairingCompletion,
   pairingUri,
   verifyPairingOffer,
-} from './device-link/pairing.js';
+} from './hadamard/device-link/pairing.js';
 export {
   DEFAULT_DEVICE_LINK_LIMITS,
   DEVICE_LINK_SCOPES,
   DEVICE_LINK_SERVICE_TYPE,
-} from './device-link/types.js';
-export * from './device-link/transports/index.js';
+} from './hadamard/device-link/types.js';
+export * from './hadamard/device-link/transports/index.js';
 export type {
   DeviceIdentity,
   DeviceIdentityCredentials,
@@ -104,13 +104,13 @@ export type {
   PairingOffer,
   PairingResult,
   SignedDeviceLinkRequest,
-} from './device-link/types.js';
-export * from './codeact/index.js';
+} from './hadamard/device-link/types.js';
+export * from './hadamard/codeact/index.js';
 export type {
   AgentRunConfigurationSource,
   EffectiveAgentRunOptions,
   ResolveEffectiveAgentRunOptionsInput,
-} from './runtime/effectiveAgentRunOptions.js';
+} from './hadamard/runtime/effectiveAgentRunOptions.js';
 export {
   agentProfileStoreMigrated,
   deleteAgentProfileMarkdown,
@@ -124,23 +124,23 @@ export {
   serializeAgentDefinitionMarkdown,
   writeAgentDefinitionMarkdown,
   writeAgentProfileMarkdown,
-} from './config/agentDefinitionMigration.js';
-export type { AgentDefinitionExtraFields } from './config/agentDefinitionMigration.js';
-export * from './issues/issueStore.js';
-export * from './issues/issueExecution.js';
+} from './hadamard/config/agentDefinitionMigration.js';
+export type { AgentDefinitionExtraFields } from './hadamard/config/agentDefinitionMigration.js';
+export * from './hadamard/issues/issueStore.js';
+export * from './hadamard/issues/issueExecution.js';
 export {
   HadamardBuddyApi,
   createHadamardBuddyApi,
   getHadamardBuddyIntroText,
   rollHadamardBuddy,
   rollHadamardBuddyWithSeed,
-} from './buddy/hadamardBuddy.js';
+} from './hadamard/buddy/hadamardBuddy.js';
 export {
   HadamardMemoryApi,
   createHadamardMemoryApi,
   getHadamardCompactBoundarySummary,
   getHadamardDefaultSettingsPath,
-} from './memory/hadamardMemory.js';
+} from './hadamard/memory/hadamardMemory.js';
 export {
   HADAMARD_SESSION_MEMORY_STATE_KEY,
   createDefaultHadamardSessionMemoryRuntimeState,
@@ -149,7 +149,7 @@ export {
   parseHadamardSessionMemoryRuntimeState,
   redactMemorySecrets,
   serializeHadamardSessionMemoryRuntimeState,
-} from './memory/hadamardSessionMemoryState.js';
+} from './hadamard/memory/hadamardSessionMemoryState.js';
 export {
   HADAMARD_PROJECT_INSTRUCTION_STATE_KEY,
   buildProjectInstructionContextKey,
@@ -159,23 +159,23 @@ export {
   prepareProjectInstructionContext,
   serializeProjectInstructionState,
   stripLegacyHadamardProjectContextSection,
-} from './memory/projectInstructionContext.js';
+} from './hadamard/memory/projectInstructionContext.js';
 export type {
   AgentProjectInstructionOptions,
   PreparedProjectInstructionContext,
   ProjectInstructionPolicy,
   ProjectInstructionStateV1,
-} from './memory/projectInstructionContext.js';
-export { buildSystemPrompt } from './prompts/systemPrompt.js';
-export { loadDefaultHadamardSettings } from './config/loadDefaultHadamardSettings.js';
-export { loadHadamardSettings } from './config/loadHadamardSettings.js';
-export { resolveRuntimeConfig } from './config/resolveRuntimeConfig.js';
+} from './hadamard/memory/projectInstructionContext.js';
+export { buildSystemPrompt } from './hadamard/prompts/systemPrompt.js';
+export { loadDefaultHadamardSettings } from './hadamard/config/loadDefaultHadamardSettings.js';
+export { loadHadamardSettings } from './hadamard/config/loadHadamardSettings.js';
+export { resolveRuntimeConfig } from './hadamard/config/resolveRuntimeConfig.js';
 export {
   DEFAULT_AGENT_RUNTIME_CANDIDATES,
   discoverAgentRuntimes,
   detectRuntimeLocalConfig,
   updateRuntimeLocalConfig,
-} from './runtime/agentRuntimeDiscovery.js';
+} from './hadamard/runtime/agentRuntimeDiscovery.js';
 export type {
   AgentRuntimeCandidate,
   AgentRuntimeStatus,
@@ -185,106 +185,37 @@ export type {
   RuntimeLocalConfigPaths,
   RuntimeLocalConfigUpdate,
   RuntimeLocalConfigUpdateResult,
-} from './runtime/agentRuntimeDiscovery.js';
+} from './hadamard/runtime/agentRuntimeDiscovery.js';
 export {
   encodeHadamardProjectPath,
   getHadamardProjectSessionDirectory,
   migrateLegacyHadamardProjectSessions,
-} from './config/projectSessionDirectory.js';
-export {
-  HADAMARD_COMPUTER_USE_WORKFLOW_ACTIONS,
-  createHadamardComputerUseMcpServer,
-  createHadamardComputerUseToolkit,
-  createHadamardComputerUseTools,
-  createDefaultHadamardComputerUseExecutor,
-} from './computer/hadamardComputerUse.js';
-export {
-  createE2bComputerUseToolkit,
-} from './computer/e2bComputerUse.js';
-export type {
-  CreateE2bComputerUseOptions,
-  E2bComputerUseToolkit,
-  E2bDesktopCreateOptions,
-  E2bDesktopSandboxLike,
-} from './computer/e2bComputerUse.js';
+} from './hadamard/config/projectSessionDirectory.js';
 export {
   HadamardBrowserSession,
-} from './browser/hadamardBrowserSession.js';
+} from './hadamard/browser/hadamardBrowserSession.js';
 export type {
   HadamardBrowserElementRef,
   HadamardBrowserSnapshot,
   HadamardBrowserSessionOptions,
   HadamardBrowserTabInfo,
-} from './browser/hadamardBrowserSession.js';
+} from './hadamard/browser/hadamardBrowserSession.js';
 export {
   createHadamardBrowserTools,
   createHadamardBrowserUseMcpServer,
   createHadamardBrowserUseToolkit,
   sessionOptionsFromBrowserUse,
-} from './browser/hadamardBrowserTools.js';
+} from './hadamard/browser/hadamardBrowserTools.js';
 export type {
   HadamardBrowserSessionLike,
   HadamardBrowserUseToolkit,
-} from './browser/hadamardBrowserTools.js';
+} from './hadamard/browser/hadamardBrowserTools.js';
 export {
   readHadamardBrowserSettings,
   writeHadamardBrowserSettings,
-} from './browser/browserSettings.js';
-export type { HadamardBrowserSettings } from './browser/browserSettings.js';
-export {
-  MANAGED_PLUGIN_DEFINITIONS,
-  MANAGED_PLUGIN_IDS,
-  patchManagedPluginSettings,
-  readManagedPluginCatalog,
-  readStoredManagedPluginConfig,
-} from './plugins/managedPluginCatalog.js';
-export type {
-  ManagedPluginCatalog,
-  ManagedPluginCatalogEntry,
-  ManagedPluginHealth,
-  ManagedPluginId,
-  ManagedPluginState,
-} from './plugins/managedPluginCatalog.js';
-export {
-  createManagedPluginRuntime,
-} from './plugins/managedPluginRuntime.js';
-export type {
-  ManagedPluginRuntime,
-  ManagedPluginRuntimeOptions,
-} from './plugins/managedPluginRuntime.js';
-export { probeManagedPlugin } from './plugins/managedPluginHealth.js';
-export {
-  createManagedOcrTool,
-  runManagedOcr,
-} from './plugins/ocrPlugin.js';
-export type {
-  ManagedOcrConfig,
-  ManagedOcrInput,
-  ManagedOcrResult,
-} from './plugins/ocrPlugin.js';
-export { createImageGenTool } from './plugins/imageGenPlugin.js';
-export { createVideoGenTool } from './plugins/videoGenPlugin.js';
-export { createMeshGenTool } from './plugins/meshGenPlugin.js';
-export {
-  MEDIA_GEN_PROVIDER_LINKS,
-  MEDIA_GEN_PLUGIN_IDS,
-} from './plugins/mediaGenProfiles.js';
-export {
-  IMAGE_GEN_PROMPT_GUIDANCE,
-  VIDEO_GEN_PROMPT_GUIDANCE,
-  MESH_GEN_PROMPT_GUIDANCE,
-} from './plugins/mediaGenPromptGuidance.js';
-export { createGitHubPlugin } from './plugins/githubPlugin.js';
-export { createKimiWebBridgePlugin } from './plugins/kimiWebBridgePlugin.js';
-export * from './plugins/packageManifest.js';
-export * from './plugins/pluginBundleLoader.js';
-export * from './plugins/pluginPackageStore.js';
-export * from './plugins/pluginResolver.js';
-export * from './plugins/pluginLoader.js';
-export * from './plugins/pluginRegistryClient.js';
-export * from './plugins/pluginTrustStore.js';
-export * from './plugins/pluginManager.js';
-export { HadamardContributionHost, defineContributionServiceKey, topoSortContributions } from './contrib/contributionHost.js';
+} from './hadamard/browser/browserSettings.js';
+export type { HadamardBrowserSettings } from './hadamard/browser/browserSettings.js';
+export { HadamardContributionHost, defineContributionServiceKey, topoSortContributions } from './hadamard/contrib/contributionHost.js';
 export type {
   ContributionApplyContext,
   ContributionDisposer,
@@ -298,53 +229,53 @@ export type {
   ContributionServiceRegistry,
   ContributionWaterfallListener,
   HadamardRuntimeContribution,
-} from './contrib/contributionHost.js';
-export { InMemoryContributionToolRegistry, contributionRetryPolicyKey, contributionToolRegistryKey } from './contrib/contributionServices.js';
-export type { ContributionToolRegistry } from './contrib/contributionServices.js';
-export type { ExecuteConversationOptions } from './runtime/conversationPorts.js';
-export { codeDispatchFormatterKey, createCodeDispatchTranscriptContribution, defaultCodeDispatchTranscriptFormatter } from './runtime/codeDispatchTranscript.js';
-export type { CodeDispatchTranscriptFormatter, CodeDispatchTranscriptPayload } from './runtime/codeDispatchTranscript.js';
-export { createBuiltInConversationExtensions, createBuiltInConversationExtensionsContribution, conversationExtensionsFactoryKey } from './runtime/conversationExtensions.js';
-export { ToolPolicyPipeline, createBuiltInToolPolicyPipeline, createBuiltInToolPolicyContribution, toolPolicyFactoryKey, toolPolicyListenerRegistryKey, InMemoryToolPolicyListenerRegistry } from './runtime/toolPolicyPipeline.js';
-export type { ToolPolicyCall, ToolPostPolicyDecision, ToolPostPolicyListener, ToolPrePolicyListener, ToolPrePolicyState, ToolPolicyListenerRegistry } from './runtime/toolPolicyPipeline.js';
-export { BUILT_IN_EXTENSIONS, BuiltInExtensionToggles, createBuiltInExtensionsApi, getBuiltInExtensionDefinition, patchBuiltInExtensionSettings, resolveBuiltInExtensionStates } from './extensions/builtInExtensions.js';
-export type { BuiltInExtensionDefinition, BuiltInExtensionKind, BuiltInExtensionState, BuiltInExtensionsApi } from './extensions/builtInExtensions.js';
-export { createSecurityPolicyContribution, createSecurityPreListener, findDangerousCommandViolation, findProtectedPathViolation, DEFAULT_PROTECTED_PATHS } from './extensions/securityPolicy.js';
-export type { SecurityExtensionConfig } from './extensions/securityPolicy.js';
-export { createFilterOutputPolicyContribution, createFilterOutputPostListener, redactSensitiveText, truncateText as truncateFilterOutputText } from './extensions/filterOutputPolicy.js';
-export type { FilterOutputExtensionConfig } from './extensions/filterOutputPolicy.js';
-export { SessionCostTracker, readLedgerSummary } from './extensions/sessionCostTracker.js';
-export type { CostLedgerSummary, CostLedgerTotals, SessionCostModelUsage, SessionCostRecordMeta, SessionCostSnapshot, SessionCostUsage } from './extensions/sessionCostTracker.js';
-export { formatTokenCount, formatUsageBar, usageBarColorLevel, usageBarPercent } from './extensions/usageBar.js';
-export type { FormatUsageBarInput, UsageBarColorLevel } from './extensions/usageBar.js';
-export * from './usage/index.js';
+} from './hadamard/contrib/contributionHost.js';
+export { InMemoryContributionToolRegistry, contributionRetryPolicyKey, contributionToolRegistryKey } from './hadamard/contrib/contributionServices.js';
+export type { ContributionToolRegistry } from './hadamard/contrib/contributionServices.js';
+export type { ExecuteConversationOptions } from './hadamard/runtime/conversationPorts.js';
+export { codeDispatchFormatterKey, createCodeDispatchTranscriptContribution, defaultCodeDispatchTranscriptFormatter } from './hadamard/runtime/codeDispatchTranscript.js';
+export type { CodeDispatchTranscriptFormatter, CodeDispatchTranscriptPayload } from './hadamard/runtime/codeDispatchTranscript.js';
+export { createBuiltInConversationExtensions, createBuiltInConversationExtensionsContribution, conversationExtensionsFactoryKey } from './hadamard/runtime/conversationExtensions.js';
+export { ToolPolicyPipeline, createBuiltInToolPolicyPipeline, createBuiltInToolPolicyContribution, toolPolicyFactoryKey, toolPolicyListenerRegistryKey, InMemoryToolPolicyListenerRegistry } from './hadamard/runtime/toolPolicyPipeline.js';
+export type { ToolPolicyCall, ToolPostPolicyDecision, ToolPostPolicyListener, ToolPrePolicyListener, ToolPrePolicyState, ToolPolicyListenerRegistry } from './hadamard/runtime/toolPolicyPipeline.js';
+export { BUILT_IN_EXTENSIONS, BuiltInExtensionToggles, createBuiltInExtensionsApi, getBuiltInExtensionDefinition, patchBuiltInExtensionSettings, resolveBuiltInExtensionStates } from './hadamard/extensions/builtInExtensions.js';
+export type { BuiltInExtensionDefinition, BuiltInExtensionKind, BuiltInExtensionState, BuiltInExtensionsApi } from './hadamard/extensions/builtInExtensions.js';
+export { createSecurityPolicyContribution, createSecurityPreListener, findDangerousCommandViolation, findProtectedPathViolation, DEFAULT_PROTECTED_PATHS } from './hadamard/extensions/securityPolicy.js';
+export type { SecurityExtensionConfig } from './hadamard/extensions/securityPolicy.js';
+export { createFilterOutputPolicyContribution, createFilterOutputPostListener, redactSensitiveText, truncateText as truncateFilterOutputText } from './hadamard/extensions/filterOutputPolicy.js';
+export type { FilterOutputExtensionConfig } from './hadamard/extensions/filterOutputPolicy.js';
+export { SessionCostTracker, readLedgerSummary } from './hadamard/extensions/sessionCostTracker.js';
+export type { CostLedgerSummary, CostLedgerTotals, SessionCostModelUsage, SessionCostRecordMeta, SessionCostSnapshot, SessionCostUsage } from './hadamard/extensions/sessionCostTracker.js';
+export { formatTokenCount, formatUsageBar, usageBarColorLevel, usageBarPercent } from './hadamard/extensions/usageBar.js';
+export type { FormatUsageBarInput, UsageBarColorLevel } from './hadamard/extensions/usageBar.js';
+export * from './hadamard/usage/index.js';
 export { ElectronSecretStore } from './keyway/electronSecretStore.js';
 export type { ElectronSafeStoragePort, ElectronSecretStoreOptions } from './keyway/electronSecretStore.js';
-export { createEmbeddedKeyway, createHeadlessKeywaySecretStore, loadKeywaySdkModules } from './keyway/embeddedKeyway.js';
-export type { EmbeddedKeyway, EmbeddedKeywayOptions, HeadlessKeywaySecretStoreOptions } from './keyway/embeddedKeyway.js';
-export { KeywayModelApi } from './keyway/keywayModelApi.js';
-export type { KeywayModelApiOptions } from './keyway/keywayModelApi.js';
+export { createEmbeddedKeyway, createHeadlessKeywaySecretStore, loadKeywaySdkModules } from './hadamard/keyway/embeddedKeyway.js';
+export type { EmbeddedKeyway, EmbeddedKeywayOptions, HeadlessKeywaySecretStoreOptions } from './hadamard/keyway/embeddedKeyway.js';
+export { KeywayModelApi } from './hadamard/keyway/keywayModelApi.js';
+export type { KeywayModelApiOptions } from './hadamard/keyway/keywayModelApi.js';
 export { resolveRoutingTargetSelection } from './keyway/routingComposition.js';
 export type { HadamardRoutingTarget, RoutingSelectionInput } from './keyway/routingComposition.js';
-export { UsageRoutingAdminService, usageFilterFromSearch } from './keyway/usageRoutingAdminService.js';
-export type { UsageRoutingAdminServiceOptions, UsageRoutingCatalog, UsageRoutingOverview, UsageTrendPoint } from './keyway/usageRoutingAdminService.js';
+export { UsageRoutingAdminService, usageFilterFromSearch } from './hadamard/keyway/usageRoutingAdminService.js';
+export type { UsageRoutingAdminServiceOptions, UsageRoutingCatalog, UsageRoutingOverview, UsageTrendPoint } from './hadamard/keyway/usageRoutingAdminService.js';
 export { KeywayLoopbackGatewayController, loadKeywayGatewayModule } from './keyway/keywayLoopbackGateway.js';
 export type { KeywayLoopbackGatewayControllerOptions, KeywayLoopbackStartResult, KeywayLoopbackStatus } from './keyway/keywayLoopbackGateway.js';
-export { KeywayMigrationService } from './keyway/keywayMigrationService.js';
-export type { BridgeMigrationPreview, BridgeMigrationPreviewItem, KeywayMigrationServiceOptions, PortableMigrationPreview } from './keyway/keywayMigrationService.js';
-export { HadamardKeywayProviderExecutor, bridgeUsage, keywayDataToMessageStreamEvent, keywayOutputToMessage, probeKeywayNativeTargetAuth, providerUsage } from './keyway/keywayProviderExecutor.js';
-export type { HadamardKeywayProviderExecutorOptions, ManagedModelApiFactory, NativeCliClientFactory, NativeCliClientPort, NativeCliRunStreamPort } from './keyway/keywayProviderExecutor.js';
+export { KeywayMigrationService } from './hadamard/keyway/keywayMigrationService.js';
+export type { BridgeMigrationPreview, BridgeMigrationPreviewItem, KeywayMigrationServiceOptions, PortableMigrationPreview } from './hadamard/keyway/keywayMigrationService.js';
+export { HadamardKeywayProviderExecutor, bridgeUsage, keywayDataToMessageStreamEvent, keywayOutputToMessage, probeKeywayNativeTargetAuth, providerUsage } from './hadamard/keyway/keywayProviderExecutor.js';
+export type { HadamardKeywayProviderExecutorOptions, ManagedModelApiFactory, NativeCliClientFactory, NativeCliClientPort, NativeCliRunStreamPort } from './hadamard/keyway/keywayProviderExecutor.js';
 export type { KeywayCorePort, KeywayExecutionHandlePort, KeywayExecutionRequestPort, KeywayExecutionResultPort, KeywayExecutionTargetPort, KeywayJson, KeywayManagedTargetPort, KeywayNativeTargetPort, KeywayProviderExecutorPort, KeywayProviderHandlePort, KeywayProviderRequestPort, KeywayProviderResultPort, KeywaySdkModulesPort, KeywaySecretStorePort, KeywayStorePort, KeywayStreamEventPort } from './keyway/keywayPorts.js';
-export { buildTerminalNotifySequence, formatTaskSettledNotification, resolveTaskNotificationOptions } from './extensions/taskNotifications.js';
-export type { TaskNotificationOptions, TaskSettledNotification } from './extensions/taskNotifications.js';
-export { ProgrammaticToolRuntime } from './codeact/programmaticToolRuntime.js';
-export { createRunCodeTool, serializePtcResult, RUN_CODE_TOOL_NAME } from './codeact/runCodeTool.js';
-export { resolveToolPresentation } from './codeact/toolPresentation.js';
-export type { ToolPresentationPlan } from './codeact/toolPresentation.js';
-export type { ToolPresentationMode } from './codeact/presentationTypes.js';
-export type { ConversationExtensionPoints } from './runtime/conversationExtensions.js';
-export { activateRuntimeContribution, isRuntimeContributionManifest } from './contrib/contributionLoader.js';
-export type { ActivateRuntimeContributionOptions, RuntimeContributionManifest } from './contrib/contributionLoader.js';
+export { buildTerminalNotifySequence, formatTaskSettledNotification, resolveTaskNotificationOptions } from './hadamard/extensions/taskNotifications.js';
+export type { TaskNotificationOptions, TaskSettledNotification } from './hadamard/extensions/taskNotifications.js';
+export { ProgrammaticToolRuntime } from './hadamard/codeact/programmaticToolRuntime.js';
+export { createRunCodeTool, serializePtcResult, RUN_CODE_TOOL_NAME } from './hadamard/codeact/runCodeTool.js';
+export { resolveToolPresentation } from './hadamard/codeact/toolPresentation.js';
+export type { ToolPresentationPlan } from './hadamard/codeact/toolPresentation.js';
+export type { ToolPresentationMode } from './hadamard/codeact/presentationTypes.js';
+export type { ConversationExtensionPoints } from './hadamard/runtime/conversationExtensions.js';
+export { activateRuntimeContribution, isRuntimeContributionManifest } from './hadamard/contrib/contributionLoader.js';
+export type { ActivateRuntimeContributionOptions, RuntimeContributionManifest } from './hadamard/contrib/contributionLoader.js';
 export {
   HadamardSdkError,
   HadamardProviderApiError,
@@ -357,7 +288,7 @@ export {
   SessionNotFoundError,
   ToolExecutionError,
 } from './errors.js';
-export { McpConnectionManager } from './mcp/connectionManager.js';
+export { McpConnectionManager } from './hadamard/mcp/connectionManager.js';
 export {
   mergeHadamardHooks,
   normalizeHadamardHookMessages,
@@ -365,55 +296,53 @@ export {
   resolveHadamardPostRunHooks,
   resolveHadamardSessionStartHooks,
   resolveHadamardStopHooks,
-} from './hooks/hadamardHooks.js';
-export { createHadamardFileTools } from './tools/hadamardFileTools.js';
-export type { HadamardFileToolsOptions } from './tools/hadamardFileTools.js';
-export { createHadamardWebTools } from './tools/hadamardWebTools.js';
-export { createHadamardCoreTools } from './tools/hadamardCoreTools.js';
-export type { HadamardCoreToolsOptions } from './tools/hadamardCoreTools.js';
-export * from './goal/index.js';
-export * from './checkpoint/index.js';
-export * from './sandbox/index.js';
-export * from './remote/index.js';
-export * from './context/ruleTypes.js';
-export * from './context/ruleStore.js';
-export * from './context/ruleResolver.js';
-export * from './context/ruleCommandService.js';
-export * from './memory/memoryCommandService.js';
-export * from './config/projectSettings.js';
-export * from './policy/index.js';
-export * from './app-server/index.js';
-export * from './acp/index.js';
-export * from './codeIntel/index.js';
-export * from './worktree/taskWorktreeCoordinator.js';
-export * from './review/index.js';
-export * from './hooks/hookTypes.js';
-export * from './hooks/hookRunner.js';
-export * from './hooks/hookConfig.js';
-export * from './hooks/handlers/commandHook.js';
-export * from './hooks/handlers/promptHook.js';
-export * from './hooks/handlers/httpHook.js';
-export { createBashTool, BASH_TOOL_NAME } from './tools/bash/BashTool.js';
-export { createTavilySearchTool, TAVILY_SEARCH_TOOL_NAME, resolveTavilyApiKey, runTavilySearch } from './tools/tavilySearch.js';
-export { createExaSearchTool, EXA_SEARCH_TOOL_NAME, resolveExaApiKey, runExaSearch } from './tools/exaSearch.js';
-export type { BashInput } from './tools/bash/BashTool.js';
-export { createTodoWriteTool, TODO_WRITE_TOOL_NAME } from './tools/todo/TodoWriteTool.js';
-export { createAskUserQuestionTool, ASK_USER_QUESTION_TOOL_NAME } from './tools/askUserQuestion/AskUserQuestionTool.js';
-export { createHadamardTaskTools } from './tools/hadamardTaskTools.js';
-export { createTaskCreateTool, TASK_CREATE_TOOL_NAME, TASK_UPDATE_TOOL_NAME } from './tools/hadamardTaskTools.js';
-export { createNotebookEditTool, NOTEBOOK_EDIT_TOOL_NAME } from './tools/hadamardNotebookEdit.js';
-export { createPowerShellTool, POWERSHELL_TOOL_NAME } from './tools/hadamardShellTools.js';
-export { createHadamardMiscTools, createConfigTool, createToolSearchTool, createSkillTool, CONFIG_TOOL_NAME, TOOL_SEARCH_TOOL_NAME, SKILL_TOOL_NAME } from './tools/hadamardMiscTools.js';
+} from './hadamard/hooks/hadamardHooks.js';
+export { createHadamardFileTools } from './hadamard/tools/hadamardFileTools.js';
+export type { HadamardFileToolsOptions } from './hadamard/tools/hadamardFileTools.js';
+export { createHadamardWebTools } from './hadamard/tools/hadamardWebTools.js';
+export { createHadamardCoreTools } from './hadamard/tools/hadamardCoreTools.js';
+export type { HadamardCoreToolsOptions } from './hadamard/tools/hadamardCoreTools.js';
+export * from './hadamard/goal/index.js';
+export * from './hadamard/checkpoint/index.js';
+export * from './hadamard/sandbox/index.js';
+export * from './hadamard/remote/index.js';
+export * from './hadamard/context/ruleTypes.js';
+export * from './hadamard/context/ruleStore.js';
+export * from './hadamard/context/ruleResolver.js';
+export * from './hadamard/context/ruleCommandService.js';
+export * from './hadamard/memory/memoryCommandService.js';
+export * from './hadamard/config/projectSettings.js';
+export * from './hadamard/policy/index.js';
+export * from './hadamard/app-server/index.js';
+export * from './hadamard/acp/index.js';
+export * from './hadamard/codeIntel/index.js';
+export * from './hadamard/worktree/taskWorktreeCoordinator.js';
+export * from './hadamard/review/index.js';
+export * from './hadamard/hooks/hookTypes.js';
+export * from './hadamard/hooks/hookRunner.js';
+export * from './hadamard/hooks/hookConfig.js';
+export * from './hadamard/hooks/handlers/commandHook.js';
+export * from './hadamard/hooks/handlers/promptHook.js';
+export * from './hadamard/hooks/handlers/httpHook.js';
+export { createBashTool, BASH_TOOL_NAME } from './hadamard/tools/bash/BashTool.js';
+export type { BashInput } from './hadamard/tools/bash/BashTool.js';
+export { createTodoWriteTool, TODO_WRITE_TOOL_NAME } from './hadamard/tools/todo/TodoWriteTool.js';
+export { createAskUserQuestionTool, ASK_USER_QUESTION_TOOL_NAME } from './hadamard/tools/askUserQuestion/AskUserQuestionTool.js';
+export { createHadamardTaskTools } from './hadamard/tools/hadamardTaskTools.js';
+export { createTaskCreateTool, TASK_CREATE_TOOL_NAME, TASK_UPDATE_TOOL_NAME } from './hadamard/tools/hadamardTaskTools.js';
+export { createNotebookEditTool, NOTEBOOK_EDIT_TOOL_NAME } from './hadamard/tools/hadamardNotebookEdit.js';
+export { createPowerShellTool, POWERSHELL_TOOL_NAME } from './hadamard/tools/hadamardShellTools.js';
+export { createHadamardMiscTools, createConfigTool, createToolSearchTool, createSkillTool, CONFIG_TOOL_NAME, TOOL_SEARCH_TOOL_NAME, SKILL_TOOL_NAME } from './hadamard/tools/hadamardMiscTools.js';
 export {
   HADAMARD_RECENT_FILES_KEY,
   HADAMARD_RECENT_SKILLS_KEY,
   trackRecentFile,
   trackRecentSkill,
-} from './runtime/hadamardCompact.js';
-export { SessionManager } from './runtime/sessionManager.js';
-export { parallel, race } from './runtime/parallel.js';
-export { WorkflowApi, WorkflowBuilder } from './workflow/workflowBuilder.js';
-export { WorkflowEngine } from './workflow/workflowEngine.js';
+} from './hadamard/runtime/hadamardCompact.js';
+export { SessionManager } from './hadamard/runtime/sessionManager.js';
+export { parallel, race } from './hadamard/runtime/parallel.js';
+export { WorkflowApi, WorkflowBuilder } from './hadamard/workflow/workflowBuilder.js';
+export { WorkflowEngine } from './hadamard/workflow/workflowEngine.js';
 export type {
   WorkflowDefinition,
   WorkflowStepDefinition,
@@ -421,8 +350,8 @@ export type {
   WorkflowStepResult,
   WorkflowRunResult,
   WorkflowRunOptions,
-} from './workflow/types.js';
-export { createAgentSdk, HadamardAgentClient, AgentSessionsApi } from './runtime/agentClient.js';
+} from './hadamard/workflow/types.js';
+export { createAgentSdk, HadamardAgentClient, AgentSessionsApi } from './hadamard/runtime/agentClient.js';
 export {
   STANDARD_CONTEXT_WINDOWS,
   clampContextWindowTokens,
@@ -432,27 +361,27 @@ export {
   parseContextWindowTokens,
   readSessionContextWindow,
   resolveModelContextEntry,
-} from './config/modelContextWindow.js';
-export * from './runtime/agentExecution.js';
-export * from './runtime/hadamardAgentExecutions.js';
+} from './hadamard/config/modelContextWindow.js';
+export * from './hadamard/runtime/agentExecution.js';
+export * from './hadamard/runtime/hadamardAgentExecutions.js';
 export {
   HadamardAgentHandle,
   HadamardAgentsApi,
   createHadamardTaskTool,
   summarizeHadamardAgentDefinition,
-} from './runtime/hadamardAgents.js';
-export { loadHadamardAgentDefinitions } from './runtime/hadamardAgentDefinitions.js';
-export { getDefaultHadamardAgents } from './runtime/defaultHadamardAgents.js';
+} from './hadamard/runtime/hadamardAgents.js';
+export { loadHadamardAgentDefinitions } from './hadamard/runtime/hadamardAgentDefinitions.js';
+export { getDefaultHadamardAgents } from './hadamard/runtime/defaultHadamardAgents.js';
 export {
   isExternalAgentRuntime,
   runExternalAgentOnce,
-} from './runtime/externalAgentRunner.js';
+} from './hadamard/runtime/externalAgentRunner.js';
 export {
   getHadamardAgentTemplate,
   getHadamardAgentTemplates,
   hadamardAgentTemplateToDefinition,
-} from './runtime/agentTemplates.js';
-export type { HadamardAgentTemplate } from './runtime/agentTemplates.js';
+} from './hadamard/runtime/agentTemplates.js';
+export type { HadamardAgentTemplate } from './hadamard/runtime/agentTemplates.js';
 export {
   HadamardContextApi,
   HadamardSlashCommandHandle,
@@ -464,7 +393,7 @@ export {
   formatHadamardMemoryState,
   formatHadamardSkills,
   formatHadamardTools,
-} from './runtime/hadamardSlashCommands.js';
+} from './hadamard/runtime/hadamardSlashCommands.js';
 export {
   HadamardSkillHandle,
   HadamardSkillsApi,
@@ -474,28 +403,28 @@ export {
   resolveHadamardSkillPrompt,
   skill,
   summarizeHadamardSkillDefinition,
-} from './runtime/hadamardSkills.js';
+} from './hadamard/runtime/hadamardSkills.js';
 
 export {
   decideHadamardToolPermission,
-} from './runtime/hadamardPermissions.js';
+} from './hadamard/runtime/hadamardPermissions.js';
 export {
   HADAMARD_SESSION_PERMISSION_STATE_KEY,
   getPersistedHadamardSessionPermissionState,
   serializeHadamardSessionPermissionState,
-} from './runtime/hadamardSessionPermissions.js';
+} from './hadamard/runtime/hadamardSessionPermissions.js';
 export {
   HadamardToolsApi,
   buildHadamardCleanToolCatalog,
   resolveHadamardCleanToolMetadata,
   summarizeHadamardResolvedTool,
-} from './runtime/hadamardToolCatalog.js';
-export { getHadamardApiContextManagement } from './runtime/hadamardApiMicrocompact.js';
+} from './hadamard/runtime/hadamardToolCatalog.js';
+export { getHadamardApiContextManagement } from './hadamard/runtime/hadamardApiMicrocompact.js';
 export {
   HadamardBackgroundTaskHandle,
   HadamardBackgroundTaskManager,
   HadamardBackgroundTasksApi,
-} from './runtime/hadamardBackgroundTasks.js';
+} from './hadamard/runtime/hadamardBackgroundTasks.js';
 export {
   deleteScheduledAutomationTask,
   getScheduledAutomationTask,
@@ -510,87 +439,87 @@ export {
   setScheduledAutomationEnabled,
   TaskScheduler,
   upsertScheduledAutomationTask,
-} from './scheduling/index.js';
-export { AgentSession } from './runtime/agentSession.js';
+} from './hadamard/scheduling/index.js';
+export { AgentSession } from './hadamard/runtime/agentSession.js';
+export { AgentRunStream } from './hadamard/runtime/agentRunStream.js';
 export {
-  AgentRunStream,
   AsyncQueueOverflowError,
   DEFAULT_AGENT_RUN_STREAM_BUFFER_CAPACITY,
-} from './runtime/asyncQueue.js';
+} from './runtime-v2/asyncQueue.js';
 export type {
   AgentRunStreamController,
   AgentRunStreamOptions,
-  AsyncQueueOverflowStrategy,
-} from './runtime/asyncQueue.js';
-export { HadamardModelApi, createHadamardModelApi } from './runtime/hadamardModelApi.js';
-export { OpenaiModelApi, createOpenaiModelApi } from './provider/openai-model-api.js';
+} from './hadamard/runtime/agentRunStream.js';
+export type { AsyncQueueOverflowStrategy } from './runtime-v2/asyncQueue.js';
+export { HadamardModelApi, createHadamardModelApi } from './hadamard/runtime/hadamardModelApi.js';
+export { OpenaiModelApi, createOpenaiModelApi } from './hadamard/provider/openai-model-api.js';
 export {
   HADAMARD_MODEL_TIERS,
   isHadamardModelTier,
   resolveHadamardModelReference,
   selectDefaultHadamardModel,
-} from './config/modelTiers.js';
+} from './hadamard/config/modelTiers.js';
 export {
   HadamardSwarmApi,
   HadamardSwarmTeam,
   HadamardSwarmTeammateHandle,
-} from './swarm/hadamardSwarm.js';
-export { tool } from './runtime/tools.js';
-export { MailboxStore } from './storage/mailboxStore.js';
-export { AgentExecutionStore } from './storage/agentExecutionStore.js';
-export { SessionStore } from './storage/sessionStore.js';
-export * from './storage/sessionGraph.js';
-export * from './storage/sessionForkService.js';
-export * from './storage/sessionBranchSummary.js';
-export { TeammateStore } from './storage/teammateStore.js';
+} from './hadamard/swarm/hadamardSwarm.js';
+export { tool } from './hadamard/runtime/tools.js';
+export { MailboxStore } from './hadamard/storage/mailboxStore.js';
+export { AgentExecutionStore } from './hadamard/storage/agentExecutionStore.js';
+export { SessionStore } from './hadamard/storage/sessionStore.js';
+export * from './hadamard/storage/sessionGraph.js';
+export * from './hadamard/storage/sessionForkService.js';
+export * from './hadamard/storage/sessionBranchSummary.js';
+export { TeammateStore } from './hadamard/storage/teammateStore.js';
 export {
   HadamardWorkspace,
   createGitWorktreeWorkspace,
   createTempWorkspace,
   createWorkspace,
-} from './workspace/hadamardWorkspace.js';
+} from './hadamard/workspace/hadamardWorkspace.js';
 
 // ── v0.5.0: Dynamic Workflows ─────────────────────────────────────────
 export {
   WorkflowScriptRuntime,
-} from './workflow/workflowScriptRuntime.js';
+} from './hadamard/workflow/workflowScriptRuntime.js';
 export {
   loadWorkflow,
   saveWorkflow,
   listWorkflows,
   deleteWorkflow,
   isWorkflowsDisabled,
-} from './workflow/workflowPersistence.js';
-export type { SavedWorkflow } from './workflow/workflowPersistence.js';
+} from './hadamard/workflow/workflowPersistence.js';
+export type { SavedWorkflow } from './hadamard/workflow/workflowPersistence.js';
 
 // ── v0.5.0: Worktrees ─────────────────────────────────────────────────
 export {
   WorktreeService,
   generateWorktreeName,
-} from './worktree/worktreeService.js';
+} from './hadamard/worktree/worktreeService.js';
 export {
   parseWorktreeInclude,
   matchesPattern as matchesWorktreeIncludePattern,
-} from './worktree/worktreeInclude.js';
+} from './hadamard/worktree/worktreeInclude.js';
 export {
   ENTER_WORKTREE_TOOL_NAME,
   createEnterWorktreeTool,
-} from './tools/enterWorktree.js';
+} from './hadamard/tools/enterWorktree.js';
 export {
   EXIT_WORKTREE_TOOL_NAME,
   createExitWorktreeTool,
-} from './tools/exitWorktree.js';
+} from './hadamard/tools/exitWorktree.js';
 export {
   executeWorktreeCreateHook,
   executeWorktreeRemoveHook,
   resolveWorktreeHooks,
   hasWorktreeHooks,
-} from './worktree/worktreeHooks.js';
+} from './hadamard/worktree/worktreeHooks.js';
 export type {
   WorktreeCreateHookInput,
   WorktreeRemoveHookInput,
   WorktreeHookResult,
-} from './worktree/worktreeHooks.js';
+} from './hadamard/worktree/worktreeHooks.js';
 
 // ── v0.5.0: Model Team ────────────────────────────────────────────────
 export {
@@ -600,15 +529,15 @@ export {
   createTeamTool,
   formatExpertPanelReports,
   resolveGraphDisplayAnswer,
-} from './team/modelTeam.js';
+} from './hadamard/team/modelTeam.js';
 export {
   AgentPool,
-} from './team/agentPool.js';
+} from './hadamard/team/agentPool.js';
 export {
   getModelPricing,
   estimateCost,
   clearPricingCache,
-} from './team/pricing.js';
+} from './hadamard/team/pricing.js';
 export {
   loadTeamDefinition,
   saveTeamDefinition,
@@ -620,8 +549,8 @@ export {
   getBuiltInTeamDefinition,
   listTeamAgentLabels,
   countTeamAgents,
-} from './team/teamDefinitions.js';
-export type { LoadedTeamDefinition } from './team/teamDefinitions.js';
+} from './hadamard/team/teamDefinitions.js';
+export type { LoadedTeamDefinition } from './hadamard/team/teamDefinitions.js';
 export {
   validateTeamGraph,
   assertValidTeamGraph,
@@ -645,7 +574,7 @@ export {
   isUndirectedTeamGraphEdge,
   formatTeamGraphEdgeLabel,
   expandTeamGraphEdges,
-} from './team/teamGraph.js';
+} from './hadamard/team/teamGraph.js';
 export {
   defaultEdgeBezierOffsets,
   resolveEdgeBezierPoints,
@@ -656,71 +585,71 @@ export {
   defaultEdgeTension,
   sanitizeEdgeBezierUi,
   getTeamGraphBezierClientScript,
-} from './team/teamGraphLayout.js';
-export { orchestrateGraphV3 } from './team/teamGraphV3.js';
+} from './hadamard/team/teamGraphLayout.js';
+export { orchestrateGraphV3 } from './hadamard/team/teamGraphV3.js';
 export {
   TEAM_GRAPH_MEMBER_FRAMING,
   buildMemberAssignmentPrompt,
   buildMemberSystemPrompt,
   resolveGraphNodeSystemPrompt,
-} from './team/teamPrompts.js';
+} from './hadamard/team/teamPrompts.js';
 export type {
   OrchestrateGraphOptions,
   OrchestrateGraphResult,
   GraphNodeRunResult,
   GraphNodeRunContext,
   GraphNotifyResult,
-} from './team/teamGraph.js';
+} from './hadamard/team/teamGraph.js';
 export {
   applyTeamRunEvent,
   createTeamRunViewState,
   formatTeamRunTreeLines,
   teamRunViewFromSnapshot,
-} from './team/teamRunView.js';
+} from './hadamard/team/teamRunView.js';
 export type {
   TeamRunViewState,
   TeamRunMemberView,
   TeamRunEdgeView,
   TeamRunMemberStatus,
   FormatTeamRunTreeOptions,
-} from './team/teamRunView.js';
+} from './hadamard/team/teamRunView.js';
 export {
   readTeamPreferences,
   writeTeamPreferences,
   DEFAULT_TEAM_PREFERENCES,
-} from './team/teamPreferences.js';
-export type { TeamPreferences } from './team/teamPreferences.js';
+} from './hadamard/team/teamPreferences.js';
+export type { TeamPreferences } from './hadamard/team/teamPreferences.js';
 export {
   TeamProposalConflictError,
   TeamProposalStore,
   diffTeamDefinitions,
   mergeTeamProposalLayout,
   teamDefinitionFingerprint,
-} from './team/teamProposalService.js';
+} from './hadamard/team/teamProposalService.js';
 export type {
   ApplyTeamProposalResult,
   StageTeamProposalInput,
   TeamGraphProposal,
   TeamProposalDiff,
   TeamProposalStatus,
-} from './team/teamProposalService.js';
+} from './hadamard/team/teamProposalService.js';
 export {
   buildAssistantTeamSystemPrompt,
   createAssistantTeamTools,
-} from './team/assistantTeamTools.js';
+} from './hadamard/team/assistantTeamTools.js';
 export type {
   AssistantTeamToolHost,
   AssistantTeamToolScope,
-} from './team/assistantTeamTools.js';
+} from './hadamard/team/assistantTeamTools.js';
 export {
   SessionCatalog,
   sessionCatalogLocatorKey,
-} from './storage/sessionCatalog.js';
+} from './hadamard/storage/sessionCatalog.js';
 export {
   discoverProjectSessions,
   invalidateProjectSessionDiscovery,
-} from './storage/sessionDiscovery.js';
-export type { DiscoveredProjectSession } from './storage/sessionDiscovery.js';
+} from './hadamard/storage/sessionDiscovery.js';
+export type { DiscoveredProjectSession } from './hadamard/storage/sessionDiscovery.js';
 export type {
   SessionCatalogAction,
   SessionCatalogActionInput,
@@ -732,7 +661,7 @@ export type {
   SessionCatalogQuery,
   SessionCatalogRuntimeStatus,
   SessionCatalogType,
-} from './storage/sessionCatalog.js';
+} from './hadamard/storage/sessionCatalog.js';
 
 // ── Project Manager (per-project governance agent) ───────────────────
 export {
@@ -760,7 +689,7 @@ export {
   MANAGER_READ_SCOPES,
   DEFAULT_MANAGER_CONFIG,
   EMPTY_PROJECT_PLAN,
-} from './manager/projectManager.js';
+} from './hadamard/manager/projectManager.js';
 export type {
   ManagerConfig,
   IssueDecomposeContext,
@@ -769,7 +698,7 @@ export type {
   ProjectPlan,
   ProjectPlanMilestone,
   CreateManagerToolsOptions,
-} from './manager/projectManager.js';
+} from './hadamard/manager/projectManager.js';
 export {
   createAssistantGlobalTools,
   buildAssistantGlobalSystemPrompt,
@@ -779,25 +708,25 @@ export {
   listAssistantProjectBriefs,
   isAssistantScope,
   DEFAULT_ASSISTANT_CONFIG,
-} from './manager/assistantGlobalTools.js';
+} from './hadamard/manager/assistantGlobalTools.js';
 export {
   productCapabilities,
   getProductCapability,
   searchProductCapabilities,
-} from './help/productCapabilities.js';
-export type { ProductCapability } from './help/productCapabilities.js';
+} from './hadamard/help/productCapabilities.js';
+export type { ProductCapability } from './hadamard/help/productCapabilities.js';
 export type {
   AssistantScope,
   AssistantGlobalConfig,
   AssistantGlobalHost,
   AssistantEditorContext,
   AssistantProjectBrief,
-} from './manager/assistantGlobalTools.js';
+} from './hadamard/manager/assistantGlobalTools.js';
 export {
   AssistantProposalStore,
   deleteFallbackOptionsForKind,
   workflowScriptProblems,
-} from './manager/assistantProposals.js';
+} from './hadamard/manager/assistantProposals.js';
 export type {
   ApplyAssistantProposalContext,
   ApplyAssistantProposalResult,
@@ -809,7 +738,7 @@ export type {
   DeleteFallbackOption,
   StageDeleteProposalInput,
   StageWorkflowUpsertInput,
-} from './manager/assistantProposals.js';
+} from './hadamard/manager/assistantProposals.js';
 
 // ── Model Router (a /model routing layer) ─────────────────────────────
 export {
@@ -820,9 +749,9 @@ export {
   saveRouterProfile,
   listRouterProfiles,
   deleteRouterProfile,
-} from './router/modelRouter.js';
-export type { LoadedRouterProfile, RoutedModel } from './router/modelRouter.js';
-export { resolveRoutedRun } from './router/routedRunResolver.js';
+} from './hadamard/router/modelRouter.js';
+export type { LoadedRouterProfile, RoutedModel } from './hadamard/router/modelRouter.js';
+export { resolveRoutedRun } from './hadamard/router/routedRunResolver.js';
 
 // ── Bridge SDK ────────────────────────────────────────────────────────
 export {
@@ -838,7 +767,7 @@ export {
   HadamardBridgeSdkClient,
   HadamardBridgeToolsApi,
   createHadamardBridgeSdk,
-} from './parity/hadamardBridgeSdk.js';
+} from './hadamard/parity/hadamardBridgeSdk.js';
 export {
   HadamardCleanBridgeAgentHandle,
   HadamardCleanBridgeAgentsApi,
@@ -855,28 +784,27 @@ export {
   createHadamardCleanBridgeSdk,
   getHadamardCleanBridgeParityMatrix,
   normalizeCleanBridgeError,
-} from './parity/hadamardCleanBridgeCompatSdk.js';
+} from './hadamard/parity/hadamardCleanBridgeCompatSdk.js';
 export {
   analyzeHadamardBridgeEvents,
   extractHadamardBridgeTaskInvocations,
   extractHadamardBridgeToolRequests,
   extractHadamardBridgeToolResults,
   getHadamardBridgeTextDelta,
-} from './parity/hadamardBridgeEvents.js';
+} from './hadamard/parity/hadamardBridgeEvents.js';
 export {
   getHadamardBridgeCompactBoundaries,
   getHadamardBridgeLatestCompactBoundary,
   getHadamardBridgeSessionInfo,
   getHadamardBridgeSessionMessages,
   listHadamardBridgeSessions,
-} from './parity/hadamardTranscripts.js';
-export {
-  detectBridgeProviders,
-} from './parity/bridgeProviders.js';
+} from './hadamard/parity/hadamardTranscripts.js';
+export { detectBridgeProviders } from './hadamard/parity/bridgeProviders.js';
+export { detectBridgeProvidersCached } from './hadamard/parity/bridgeProviderDiscovery.js';
 export {
   ExternalCliRuntimeManager,
   createExternalCliRuntimeManager,
-} from './parity/externalCliRuntimeManager.js';
+} from './hadamard/parity/externalCliRuntimeManager.js';
 export type {
   ExternalCliClientFactory,
   ExternalCliClientLike,
@@ -889,11 +817,11 @@ export type {
   ExternalCliRunUpdate,
   ExternalCliRuntimeManagerOptions,
   ExternalCliSessionLike,
-} from './parity/externalCliRuntimeManager.js';
+} from './hadamard/parity/externalCliRuntimeManager.js';
 export {
   listExternalCliSessions,
   readExternalCliSession,
-} from './parity/externalCliSessions.js';
+} from './hadamard/parity/externalCliSessions.js';
 export type {
   ExternalCliRuntime,
   ExternalCliSession,
@@ -902,15 +830,15 @@ export type {
   ExternalCliSessionSummary,
   ExternalCliSessionRole,
   ExternalCliToolMetadata,
-} from './parity/externalCliSessions.js';
-export { probeExternalCliAuth } from './parity/externalCliAuth.js';
+} from './hadamard/parity/externalCliSessions.js';
+export { probeExternalCliAuth } from './hadamard/parity/externalCliAuth.js';
 export type {
   ExternalCliAuthProbeOptions,
   ExternalCliAuthProbeResult,
   ExternalCliAuthRuntime,
   ExternalCliAuthState,
   ExternalCliAuthStatus,
-} from './parity/externalCliAuth.js';
+} from './hadamard/parity/externalCliAuth.js';
 
 export type * from './types.js';
 

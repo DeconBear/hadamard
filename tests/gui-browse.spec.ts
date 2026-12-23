@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
 
-import { browseDirectory } from '../src/gui/hadamardGui.js';
+import { browseDirectory } from '../src/hadamard/gui/hadamardGui.js';
 
 describe('GUI workspace browse API', () => {
   it('lists the home directory when given a valid path', async () => {

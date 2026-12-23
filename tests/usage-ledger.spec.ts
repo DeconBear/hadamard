@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { UsageEventV2 } from '../src/usage/contracts.js';
-import { UsageLedger } from '../src/usage/usageLedger.js';
+import type { UsageEventV2 } from '../src/hadamard/usage/contracts.js';
+import { UsageLedger } from '../src/hadamard/usage/usageLedger.js';
 
 const tempDirs: string[] = [];
 

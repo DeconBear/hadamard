@@ -1,0 +1,33 @@
+{
+  "name": "orchadama",
+  "version": "0.1.0",
+  "description": "Independent visual and declarative-code orchestration editor",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/orchadama/node/node.js",
+  "types": "./dist/orchadama/node/node.d.ts",
+  "bin": {
+    "orchadama": "./bin/orchadama.js"
+  },
+  "files": [
+    "bin",
+    "dist/orchadama",
+    "orchadama.version.json",
+    "README.md",
+    "CHANGELOG.md",
+    "DSL.md"
+  ],
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "codemirror": "^6.0.2"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

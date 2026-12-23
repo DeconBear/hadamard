@@ -239,11 +239,12 @@ async function testKeyboardShortcuts() {
 
 // ─── Test: Plugins & Skills API ────────────────────────────────────────────────
 async function testPluginsSkills() {
-  const plugins = await page.evaluate(async () => {
-    const r = await fetch('/api/customize/plugins', { headers: { 'x-hadamard-token': window.__HADAMARD_TOKEN__ } });
-    return { ok: r.ok };
+  const state = await page.evaluate(async () => {
+    const r = await fetch('/api/state', { headers: { 'x-hadamard-token': window.__HADAMARD_TOKEN__ } });
+    const body = await r.json().catch(() => ({}));
+    return { ok: r.ok, hasWebSearch: Boolean(body?.settings?.webSearch) };
   });
-  report('GET /api/customize/plugins returns 200', plugins.ok);
+  report('GET /api/state exposes web search settings', state.ok && state.hasWebSearch);
 
   const skills = await page.evaluate(async () => {
     const r = await fetch('/api/customize/skills', { headers: { 'x-hadamard-token': window.__HADAMARD_TOKEN__ } });

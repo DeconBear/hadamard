@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src/orchadama",
+    "outDir": "./dist/orchadama/node",
+    "declaration": true,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": false,
+    "noUnusedLocals": true
+  },
+  "include": [
+    "src/orchadama/core/**/*.ts",
+    "src/orchadama/index.ts",
+    "src/orchadama/cli.ts",
+    "src/orchadama/dataRoot.ts",
+    "src/orchadama/node.ts",
+    "src/orchadama/server.ts",
+    "src/orchadama/store.ts",
+    "src/orchadama/version.ts"
+  ]
+}

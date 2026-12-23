@@ -91,11 +91,11 @@ jobs:
 
       - name: Typecheck
         if: steps.npm_version.outputs.exists != 'true'
-        run: npm run typecheck
+        run: npm run typecheck:hadamard
 
       - name: Test
         if: steps.npm_version.outputs.exists != 'true'
-        run: npm test
+        run: npm run test:hadamard
 
       - name: Build
         if: steps.npm_version.outputs.exists != 'true'

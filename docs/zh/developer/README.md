@@ -32,7 +32,7 @@
 | 19 | [Benchmark 测试框架](19-benchmark-harness.md) | Benchmark 运行器、用例、评分 | `bench/*` |
 | 20 | [耦合与尖锐边缘](20-coupling-and-sharp-edges.md) | 跨模块关注点、已知问题 | (跨模块) |
 | 21 | [Model Team 多模型协作](21-model-team.md) | Panel/Router/Discussion/Executor-Reviewer | `src/team/*` |
-| 22 | [Tavily Search 与网络搜索](22-tavily-and-search.md) | AI 优化搜索、Tavily 集成 | `src/tools/tavilySearch.ts` |
+| 22 | [网络搜索与抓取](22-tavily-and-search.md) | Provider 原生优先，Tavily/Exa 可选后备 | `src/hadamard/search/*`、`src/hadamard/tools/hadamardWebTools.ts` |
 
 ## 仓库速览
 

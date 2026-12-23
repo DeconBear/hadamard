@@ -10,11 +10,11 @@ import type { ModelApi, ModelRequest } from '../src/index.js';
 import {
   buildAbortedBeforeDispatchResult,
   executeToolUsesWithContract,
-} from '../src/runtime/conversationToolBatch.js';
-import { executeConversation } from '../src/runtime/conversationEngine.js';
-import { McpConnectionManager } from '../src/mcp/connectionManager.js';
-import { resolveRuntimeConfig } from '../src/config/resolveRuntimeConfig.js';
-import type { Message, MessageParam, ToolUseBlock } from '../src/provider/types.js';
+} from '../src/hadamard/runtime/conversationToolBatch.js';
+import { executeConversation } from '../src/hadamard/runtime/conversationEngine.js';
+import { McpConnectionManager } from '../src/hadamard/mcp/connectionManager.js';
+import { resolveRuntimeConfig } from '../src/hadamard/config/resolveRuntimeConfig.js';
+import type { Message, MessageParam, ToolUseBlock } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 let messageId = 0;

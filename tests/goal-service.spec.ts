@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { GoalService } from '../src/goal/goalService.js';
+import { GoalService } from '../src/hadamard/goal/goalService.js';
 import {
   GOAL_METADATA_KEY,
   normalizeGoal,
   type GoalSessionPort,
-} from '../src/goal/goalStore.js';
-import type { Goal } from '../src/goal/types.js';
+} from '../src/hadamard/goal/goalStore.js';
+import type { Goal } from '../src/hadamard/goal/types.js';
 
 /** Deterministic in-memory GoalSessionPort for tests. */
 class MemoryGoalPort implements GoalSessionPort {

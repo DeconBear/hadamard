@@ -3,12 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getHadamardProjectSessionDirectory } from '../src/config/projectSessionDirectory.js';
+import { getHadamardProjectSessionDirectory } from '../src/hadamard/config/projectSessionDirectory.js';
 import {
   SessionCatalog,
   type SessionCatalogLocator,
-} from '../src/storage/sessionCatalog.js';
-import { SessionStore } from '../src/storage/sessionStore.js';
+} from '../src/hadamard/storage/sessionCatalog.js';
+import { SessionStore } from '../src/hadamard/storage/sessionStore.js';
 
 let homeDir: string;
 let projectA: string;

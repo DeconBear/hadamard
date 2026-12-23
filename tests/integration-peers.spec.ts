@@ -51,6 +51,17 @@ describe('integration peer manifests', () => {
     expect(await readPeerManifest('hcanvas')).toBeNull();
   });
 
+  it('round-trips optional capabilities while preserving unknown feature names', async () => {
+    await writePeerManifest({
+      app: 'hcanvas', appVersion: '0.1.32', url: 'http://127.0.0.1:4320/',
+      token: 'd'.repeat(32), workspace: 'C:\\work\\capabilities',
+      capabilities: ['hcanvas.snapshots.v1', 'future.unknown.v9', 'hcanvas.snapshots.v1'],
+    });
+    const stored = await readPeerManifest('hcanvas');
+    expect(stored?.capabilities).toEqual(['hcanvas.snapshots.v1', 'future.unknown.v9']);
+    await removePeerManifest('hcanvas');
+  });
+
   it('probes health and rejects a missing process', async () => {
     const server = createServer((request, response) => {
       if (request.url === '/api/integration/v1/health') {

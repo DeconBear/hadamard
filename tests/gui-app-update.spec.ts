@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import type { AppUpdateController, AppUpdateSnapshot } from '../src/update/appUpdateService.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import type { AppUpdateController, AppUpdateSnapshot } from '../src/hadamard/update/appUpdateService.js';
 
 const tempDirs: string[] = [];
 

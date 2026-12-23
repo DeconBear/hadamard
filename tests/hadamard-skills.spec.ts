@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createAgentSdk, type ModelApi, type ModelRequest, type ModelStreamHandle } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 let messageCounter = 0;
@@ -309,6 +309,53 @@ describe('clean SDK skills', () => {
         ]),
       );
       expect(modelApi.createCalls[0]?.system).toContain('Review code carefully and focus on risks.');
+    } finally {
+      await sdk.close();
+    }
+  });
+
+  it('parses YAML block scalars and quoted frontmatter values for disk skills', async () => {
+    const tempDir = await createTempDir('hadamard-skills-frontmatter-');
+    const homeDir = path.join(tempDir, 'home');
+    const workDir = path.join(tempDir, 'workspace');
+    const sessionDirectory = path.join(tempDir, 'sessions');
+    await mkdir(path.join(workDir, '.hadamard', 'skills', 'release-notes'), { recursive: true });
+    await writeFile(
+      path.join(workDir, '.hadamard', 'skills', 'release-notes', 'SKILL.md'),
+      [
+        '---',
+        'description: >',
+        '  Summarize the release notes',
+        '  for the current repository.',
+        'version: "1.2.3"',
+        'when_to_use: |',
+        '  Use when release notes',
+        '  need verification.',
+        '---',
+        '',
+        'Summarize the release notes.',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const modelApi = new MockModelApi({
+      create: () => makeMessage([{ type: 'text', text: 'ok' }]),
+    });
+    const sdk = await createAgentSdk({
+      model: 'test-model',
+      homeDir,
+      workDir,
+      sessionDirectory,
+      modelApi,
+      disableDefaultSkills: true,
+    });
+
+    try {
+      expect(sdk.skills.getMetadata('release-notes')).toMatchObject({
+        description: 'Summarize the release notes for the current repository.',
+        version: '1.2.3',
+        whenToUse: 'Use when release notes\nneed verification.',
+      });
     } finally {
       await sdk.close();
     }

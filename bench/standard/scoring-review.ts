@@ -6,9 +6,9 @@
  * positives). Precision is the reviewer's core contract: confirm only genuine,
  * verifiable issues — flagging a "trap" or inventing a bug costs precision.
  */
-import { resolveRuntimeConfig } from '../../src/config/resolveRuntimeConfig.js';
-import { createHadamardModelApi } from '../../src/runtime/hadamardModelApi.js';
-import { robustJsonParse } from '../../src/provider/json-parse.js';
+import { resolveRuntimeConfig } from '../../src/hadamard/config/resolveRuntimeConfig.js';
+import { createHadamardModelApi } from '../../src/hadamard/runtime/hadamardModelApi.js';
+import { robustJsonParse } from '../../src/hadamard/provider/json-parse.js';
 import type { ReviewManifest, ReviewScore } from './review-types.js';
 
 export async function scoreReview(report: string, manifest: ReviewManifest): Promise<ReviewScore> {

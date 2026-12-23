@@ -12,7 +12,7 @@ await mkdir(outDir, { recursive: true });
 
 await build({
   absWorkingDir: root,
-  entryPoints: [path.join(root, 'src', 'gui', 'canvasEditor', 'excalidrawEntry.tsx')],
+  entryPoints: [path.join(root, 'src', 'hadamard', 'gui', 'canvasEditor', 'excalidrawEntry.tsx')],
   outfile: path.join(outDir, 'excalidraw.js'),
   bundle: true,
   minify: true,

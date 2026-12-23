@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { resolveSandboxPolicy } from '../src/sandbox/policyResolver.js';
-import { SandboxExecutor } from '../src/sandbox/sandboxExecutor.js';
+import { resolveSandboxPolicy } from '../src/hadamard/sandbox/policyResolver.js';
+import { SandboxExecutor } from '../src/hadamard/sandbox/sandboxExecutor.js';
 
 const tempDirs: string[] = [];
 

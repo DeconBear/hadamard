@@ -5,7 +5,7 @@ import {
   findModelConfiguration,
   isModelCredentialConfigured,
   resolveHadamardConfigurationModel,
-} from '../src/config/modelConfigurationCatalog.js';
+} from '../src/hadamard/config/modelConfigurationCatalog.js';
 
 describe('model configuration catalog', () => {
   it('places the SDK default before GUI-compatible named configurations', () => {

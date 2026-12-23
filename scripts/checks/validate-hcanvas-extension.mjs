@@ -10,13 +10,13 @@ if (!process.argv[2]) {
   process.exit(2);
 }
 
-const modulePath = path.resolve(process.cwd(), 'dist', 'src', 'hcanvas', 'extensions', 'manifest.js');
+const modulePath = path.resolve(process.cwd(), 'dist', 'hcanvas-node', 'hcanvas', 'extensions', 'manifest.js');
 let checkExtensionManifest;
 try {
   ({ checkExtensionManifest } = await import(pathToFileURL(modulePath).href));
 } catch {
-  console.error('Hcanvas build output not found at dist/src/hcanvas/extensions/manifest.js');
-  console.error('Run "npm run build" first, then retry.');
+  console.error('Hcanvas build output not found at dist/hcanvas-node/hcanvas/extensions/manifest.js');
+  console.error('Run "npm run build:hcanvas" first, then retry.');
   process.exit(2);
 }
 

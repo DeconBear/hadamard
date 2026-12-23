@@ -50,12 +50,12 @@ import {
   listExternalCliSessions,
   readExternalCliSession,
   resolveCodewhaleNativeSessionId,
-} from '../src/parity/externalCliSessions.js';
+} from '../src/hadamard/parity/externalCliSessions.js';
 import {
   createCrushSessionReference,
   parseCrushSessionReferenceDetails,
   type CrushHistoryCommandRunner,
-} from '../src/parity/crushSessionHistory.js';
+} from '../src/hadamard/parity/crushSessionHistory.js';
 
 const tempDirs: string[] = [];
 

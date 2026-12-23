@@ -16,7 +16,7 @@ import {
   createFilterOutputPostListener,
   redactSensitiveText,
   truncateText,
-} from '../src/extensions/filterOutputPolicy.js';
+} from '../src/hadamard/extensions/filterOutputPolicy.js';
 
 const tempDirs: string[] = [];
 

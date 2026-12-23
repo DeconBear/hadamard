@@ -4,7 +4,7 @@ import {
   advertisementAnswers,
   discoveredDevicesFromRecords,
   type DeviceIdentity,
-} from '../src/device-link/index.js';
+} from '../src/hadamard/device-link/index.js';
 
 describe('Device Link DNS-SD discovery', () => {
   it('advertises and parses interoperable PTR, SRV, TXT, and address records', () => {

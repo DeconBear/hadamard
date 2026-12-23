@@ -12,15 +12,15 @@ import {
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageParam, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageParam, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 import {
   compactHadamardConversationIfNeeded,
   compactHadamardSession,
   formatHadamardCompactSummary,
   resolveHadamardCompactBudget,
-} from '../src/runtime/hadamardCompact.js';
-import { createDefaultHadamardSessionMemoryRuntimeState } from '../src/memory/hadamardSessionMemoryState.js';
-import { createTodoWriteTool } from '../src/tools/todo/TodoWriteTool.js';
+} from '../src/hadamard/runtime/hadamardCompact.js';
+import { createDefaultHadamardSessionMemoryRuntimeState } from '../src/hadamard/memory/hadamardSessionMemoryState.js';
+import { createTodoWriteTool } from '../src/hadamard/tools/todo/TodoWriteTool.js';
 import type { HadamardCompactConfig, StoredSession } from '../src/types.js';
 
 const tempDirs: string[] = [];

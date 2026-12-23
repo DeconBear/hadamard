@@ -17,7 +17,7 @@ import {
   buildProfile,
   inspectProfile,
   runProfile,
-} from '../src/profiles/index.js';
+} from '../src/hadamard/profiles/index.js';
 import {
   AgentRuntime,
   MiddlewareRegistry,

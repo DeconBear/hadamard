@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createAssistantAutomationTools } from '../src/manager/assistantAutomationTools.js';
-import { createAssistantMcpTools } from '../src/manager/assistantMcpTools.js';
-import { createAssistantProductHelpTools } from '../src/manager/assistantProductHelpTools.js';
-import { createAssistantProjectTools } from '../src/manager/assistantProjectTools.js';
+import { createAssistantAutomationTools } from '../src/hadamard/manager/assistantAutomationTools.js';
+import { createAssistantMcpTools } from '../src/hadamard/manager/assistantMcpTools.js';
+import { createAssistantProductHelpTools } from '../src/hadamard/manager/assistantProductHelpTools.js';
+import { createAssistantProjectTools } from '../src/hadamard/manager/assistantProjectTools.js';
 import type { AgentToolDefinition } from '../src/types.js';
 
 let homeDir: string;

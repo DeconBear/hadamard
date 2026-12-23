@@ -13,23 +13,23 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   loadHadamardAgentDefinitions,
-} from '../src/runtime/hadamardAgentDefinitions.js';
+} from '../src/hadamard/runtime/hadamardAgentDefinitions.js';
 import {
   agentDefinitionsDir,
   migrateAgentProfilesToMarkdown,
   readProfilesFromAgentDefinitions,
-} from '../src/config/agentDefinitionMigration.js';
+} from '../src/hadamard/config/agentDefinitionMigration.js';
 import {
   deleteAgentProfile,
   findAgentProfile,
   listAgentProfiles,
   upsertAgentProfile,
-} from '../src/config/agentProfiles.js';
-import { BrokenReferenceError } from '../src/manager/resolveTargetRef.js';
-import { runExternalAgentOnce } from '../src/runtime/externalAgentRunner.js';
-import { createHadamardCoreTools } from '../src/tools/hadamardCoreTools.js';
-import { SandboxExecutor } from '../src/sandbox/sandboxExecutor.js';
-import { resolveSandboxPolicy } from '../src/sandbox/policyResolver.js';
+} from '../src/hadamard/config/agentProfiles.js';
+import { BrokenReferenceError } from '../src/hadamard/manager/resolveTargetRef.js';
+import { runExternalAgentOnce } from '../src/hadamard/runtime/externalAgentRunner.js';
+import { createHadamardCoreTools } from '../src/hadamard/tools/hadamardCoreTools.js';
+import { SandboxExecutor } from '../src/hadamard/sandbox/sandboxExecutor.js';
+import { resolveSandboxPolicy } from '../src/hadamard/sandbox/policyResolver.js';
 import type { ExternalAgentRunRequest, ExternalAgentRunResult } from '../src/types.js';
 import {
   createAgentSdk,
@@ -37,7 +37,7 @@ import {
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 
 let home: string;
 let workDir: string;
@@ -587,7 +587,7 @@ describe('definition bridgeConfig model resolution (§6-6)', () => {
 describe('reference-index helpers over the unified store (S3)', () => {
   it('readAllAgentReferenceProfiles covers bridgeConfig-only definitions and both scopes', async () => {
     const { readAllAgentReferenceProfiles, listAgentDefinitionNames } = await import(
-      '../src/config/agentDefinitionMigration.js'
+      '../src/hadamard/config/agentDefinitionMigration.js'
     );
     fs.mkdirSync(agentsDir(), { recursive: true });
     fs.mkdirSync(path.join(workDir, '.hadamard', 'agents'), { recursive: true });
@@ -785,14 +785,25 @@ describe('external runtime delegation routing', () => {
     })).rejects.toThrow(/no-such-runtime-xyz.*ghost-agent|ghost-agent.*no-such-runtime-xyz/);
   });
 
-  it('background delegation to an external runtime is rejected explicitly', async () => {
+  it('background delegation to an external runtime completes through the external runner', async () => {
     const modelApi = new MockModelApi();
-    const sdk = await externalSdk(modelApi, async () => ({ text: 'x' }), [
+    const captured: ExternalAgentRunRequest[] = [];
+    const sdk = await externalSdk(modelApi, async (request) => {
+      captured.push(request);
+      return { text: 'background external reply' };
+    }, [
       { name: 'ext-cli', description: 'External agent', systemPrompt: 'x', runtime: 'claude' },
     ]);
     try {
-      await expect(sdk.agents.launchBackground('ext-cli', 'task', { parentRunId: 'r1' }))
-        .rejects.toThrow(/background delegation is not supported/i);
+      const launched = await sdk.agents.launchBackground('ext-cli', 'background task', { parentRunId: 'r1' });
+      const completed = await sdk.tasks.wait(launched.id, { timeoutMs: 5_000 });
+      expect(completed.status).toBe('completed');
+      expect(completed.text).toContain('background external reply');
+      expect(captured[0]).toMatchObject({
+        runtime: 'claude',
+        agentName: 'ext-cli',
+        prompt: 'background task',
+      });
     } finally {
       await sdk.close();
     }

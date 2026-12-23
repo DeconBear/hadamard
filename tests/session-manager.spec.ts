@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SessionStore } from '../src/index.js';
-import { SessionManager } from '../src/runtime/sessionManager.js';
+import { SessionManager } from '../src/hadamard/runtime/sessionManager.js';
 
 const tempDirs: string[] = [];
 

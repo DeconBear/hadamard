@@ -1,17 +1,22 @@
-import { cp, mkdir, readdir, rm, writeFile, readFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, rm, writeFile, readFile, access } from 'node:fs/promises';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
+import { buildHcanvasPackageJson } from '../lib/hcanvas-package.mjs';
 
 const root = process.cwd();
 const staging = path.join(root, 'packages', 'hadamard-canvas');
 
+async function exists(target) {
+  return access(target).then(() => true, () => false);
+}
+
 async function main() {
-  // Ensure fresh build
+  // Ensure an independent Hcanvas build (no root/Hadamard build step).
   console.log('Building Hcanvas...');
-  execSync('npm run build', { cwd: root, stdio: 'inherit' });
+  execSync('npm run build:hcanvas', { cwd: root, stdio: 'inherit' });
 
   // Clean generated staging outputs, but keep the tracked package source files
-  // (package.json / npm-README.md) so the script can be run repeatedly.
+  // (package.json / npm-README.md / CHANGELOG.md) so the script can be run repeatedly.
   console.log('Staging package...');
   for (const name of ['.agents', 'bin', 'dist', 'assets', 'README.md']) {
     await rm(path.join(staging, name), { recursive: true, force: true });
@@ -21,7 +26,7 @@ async function main() {
   }
   await mkdir(path.join(staging, 'bin'), { recursive: true });
 
-  // Copy bin scripts
+  // Copy Hcanvas launchers.
   await cp(path.join(root, 'bin', 'hcanvas.js'), path.join(staging, 'bin', 'hcanvas.js'));
   await cp(path.join(root, 'bin', 'hcanvas-desktop.js'), path.join(staging, 'bin', 'hcanvas-desktop.js'));
 
@@ -32,14 +37,14 @@ async function main() {
     { recursive: true },
   );
 
-  // Copy compiled server code
-  await cp(path.join(root, 'dist', 'src', 'hcanvas'), path.join(staging, 'dist', 'src', 'hcanvas'), { recursive: true });
-  await cp(path.join(root, 'dist', 'src', 'canvas'), path.join(staging, 'dist', 'src', 'canvas'), { recursive: true });
-  for (const shared of ['core', 'events', 'integrations', 'providers-v2', 'runtime', 'runtime-v2', 'storage-v2', 'keyway/vendor', 'keyway/keywayPorts.js']) {
-    await cp(path.join(root, 'dist', 'src', shared), path.join(staging, 'dist', 'src', shared), { recursive: true });
+  // Copy only the independent Hcanvas node closure (Hcanvas + neutral shared modules).
+  const builtNode = path.join(root, 'dist', 'hcanvas-node');
+  for (const forbidden of ['hadamard', 'orchadama']) {
+    if (await exists(path.join(builtNode, forbidden))) {
+      throw new Error('Hcanvas build closure unexpectedly contains product directory: ' + forbidden);
+    }
   }
-
-  // Copy static UI
+  await cp(builtNode, path.join(staging, 'dist', 'hcanvas-node'), { recursive: true });
   await cp(path.join(root, 'dist', 'hcanvas'), path.join(staging, 'dist', 'hcanvas'), { recursive: true });
 
   // Ship the single version source beside the compiled server and package root.
@@ -56,47 +61,9 @@ async function main() {
   if (readme) {
     await writeFile(path.join(staging, 'README.md'), readme, 'utf8');
   }
-  const changelog = await readFile(path.join(root, 'packages', 'hadamard-canvas', 'CHANGELOG.md'), 'utf8').catch(() => '');
-  if (changelog) {
-    await writeFile(path.join(staging, 'CHANGELOG.md'), changelog, 'utf8');
-  }
-
   // Generate package.json
   const hcanvasVersion = JSON.parse(await readFile(path.join(root, 'hcanvas.version.json'), 'utf8')).version;
-  const pkg = {
-    name: 'hadamard-canvas',
-    version: hcanvasVersion,
-    description: 'AI-native visual canvas and document workspace with CLI for agents',
-    keywords: ['canvas', 'document', 'markdown', 'presentation', 'whiteboard', 'ai', 'agent', 'hadamard'],
-    license: 'MIT',
-    repository: { type: 'git', url: 'git+https://github.com/DeconBear/hadamard.git' },
-    bugs: { url: 'https://github.com/DeconBear/hadamard/issues' },
-    homepage: 'https://github.com/DeconBear/hadamard#readme',
-    type: 'module',
-    main: './dist/src/hcanvas/server.js',
-    types: './dist/src/hcanvas/server.d.ts',
-    bin: {
-      hcanvas: './bin/hcanvas.js',
-      'hcanvas-desktop': './bin/hcanvas-desktop.js',
-      'hadamard-canvas': './bin/hcanvas.js',
-    },
-    files: ['.agents/skills/hcanvas', 'bin', 'dist', 'assets', 'README.md', 'CHANGELOG.md', 'hcanvas.version.json'],
-    dependencies: {
-      docx: '^9.15.1',
-      katex: '^0.16.47',
-      marked: '^18.1.2',
-      'node-html-parser': '^9.0.6',
-      pptxgenjs: '^4.0.1',
-      'puppeteer-core': '^25.16.0',
-      undici: '^7.30.2',
-      zod: '^4.1.12',
-    },
-    optionalDependencies: {
-      electron: '^42.4.1',
-    },
-    engines: { node: '>=22.13.0' },
-    publishConfig: { access: 'public' },
-  };
+  const pkg = buildHcanvasPackageJson(hcanvasVersion);
   await writeFile(path.join(staging, 'package.json'), JSON.stringify(pkg, null, 2) + '\n', 'utf8');
 
   // Build the actual tarball consumed by npm publish or a manual upload.

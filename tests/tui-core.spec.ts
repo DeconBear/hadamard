@@ -1,33 +1,33 @@
 import { describe, expect, it } from 'vitest';
 
-import { stringWidth, stripAnsi, truncateToWidth, wrapToWidth, A } from '../src/tui/ansi.js';
-import { InputEditor } from '../src/tui/editor.js';
-import { TuiScreen, type ScreenOutput } from '../src/tui/screen.js';
-import { ReasoningDisplayState } from '../src/tui/reasoningDisplay.js';
-import { ToolActivityDisplayState } from '../src/tui/toolActivityDisplay.js';
+import { stringWidth, stripAnsi, truncateToWidth, wrapToWidth, A } from '../src/hadamard/tui/ansi.js';
+import { InputEditor } from '../src/hadamard/tui/editor.js';
+import { TuiScreen, type ScreenOutput } from '../src/hadamard/tui/screen.js';
+import { ReasoningDisplayState } from '../src/hadamard/tui/reasoningDisplay.js';
+import { ToolActivityDisplayState } from '../src/hadamard/tui/toolActivityDisplay.js';
 import {
   StreamFlusher,
   formatToolCall,
   formatToolResult,
   summarizeToolInput,
-} from '../src/tui/transcript.js';
-import { filterSlashCommands, activeAtToken, isTuiChatSession } from '../src/tui/hadamardTui.js';
+} from '../src/hadamard/tui/transcript.js';
+import { filterSlashCommands, activeAtToken, isTuiChatSession } from '../src/hadamard/tui/hadamardTui.js';
 import {
   formatWelcomePage,
   formatWelcomeWordmark,
   printWelcomeSplash,
-} from '../src/tui/tuiWelcomeBanner.js';
+} from '../src/hadamard/tui/tuiWelcomeBanner.js';
 import {
   filterTuiSelectionItems,
   moveTuiSelection,
-} from '../src/tui/selection.js';
+} from '../src/hadamard/tui/selection.js';
 import {
   buildTuiPermissionDialog,
   buildTuiPromptBar,
   buildTuiSelectionDialog,
   buildTuiTextInputDialog,
   tuiPromptCursorPosition,
-} from '../src/tui/tuiFramePresenter.js';
+} from '../src/hadamard/tui/tuiFramePresenter.js';
 
 describe('ansi helpers', () => {
   it('measures display width with CJK and ANSI codes', () => {

@@ -1,3 +1,2 @@
-export * from './runEvents.js';
-export * from './processors.js';
-export * from './openTelemetry.js';
+// Public compatibility facade; implementation remains in the Hadamard product.
+export * from '../hadamard/events/index.js';

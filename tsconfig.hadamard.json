@@ -1,0 +1,26 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "examples/**/*.ts",
+    "tests/**/*.ts",
+    "bench/**/*.ts",
+    "scripts/**/*.ts",
+    "vitest.config.ts",
+    "vitest.sdk-v2.config.ts",
+    "vitest.hadamard.config.ts"
+  ],
+  "exclude": [
+    "src/hcanvas",
+    "src/orchadama",
+    "tests/hcanvas-*.spec.ts",
+    "tests/canvas-connectors.spec.ts",
+    "tests/canvas-layout.spec.ts",
+    "tests/canvas-theme.spec.ts",
+    "tests/orchadama-*.spec.ts",
+    "tests/interop-hcanvas-*.spec.ts"
+  ]
+}

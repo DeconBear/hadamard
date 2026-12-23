@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { persistHadamardSettingsStore } from '../src/config/hadamardSettingsStore.js';
+import { persistHadamardSettingsStore } from '../src/hadamard/config/hadamardSettingsStore.js';
 
 const tempDirs: string[] = [];
 

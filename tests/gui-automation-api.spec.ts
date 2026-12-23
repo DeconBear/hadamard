@@ -4,9 +4,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { saveTeamDefinition } from '../src/team/teamDefinitions.js';
-import { saveWorkflow } from '../src/workflow/workflowPersistence.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { saveTeamDefinition } from '../src/hadamard/team/teamDefinitions.js';
+import { saveWorkflow } from '../src/hadamard/workflow/workflowPersistence.js';
+import { upsertScheduledAutomationTask } from '../src/hadamard/scheduling/taskPersistence.js';
 
 const tempDirs: string[] = [];
 
@@ -15,7 +16,7 @@ afterEach(async () => {
 });
 
 describe('GUI Automation workflow API', () => {
-  it('accepts Agent workflows, rejects other Agent definitions, and preserves legacy scripts', async () => {
+  it('accepts new Hadamard prompts, rejects new legacy targets, and updates existing legacy tasks', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'hadamard-gui-automation-'));
     tempDirs.push(root);
     const workDir = path.join(root, 'work');
@@ -40,6 +41,9 @@ describe('GUI Automation workflow API', () => {
       },
     }, { projectDir: workDir });
     await saveWorkflow('legacy-review', 'return "legacy";', { projectDir: workDir });
+    const legacyTask = await upsertScheduledAutomationTask(workDir, {
+      name: 'Legacy review', kind: 'workflow', trigger: 'schedule', cron: '0 9 * * *', workflowName: 'legacy-review',
+    });
 
     const server = await startHadamardGuiServer({
       workDir,
@@ -54,26 +58,27 @@ describe('GUI Automation workflow API', () => {
           'content-type': 'application/json',
           'x-hadamard-token': server.token,
         },
-        body: JSON.stringify({ kind: 'workflow', cron: '0 9 * * *', ...body }),
+        body: JSON.stringify({ kind: 'prompt', cron: '0 9 * * *', ...body }),
       });
       return { status: response.status, body: await response.json() as Record<string, any> };
     };
 
     try {
-      const created = await create({ workflowName: 'daily-review', workflowSource: 'agent' });
+      const created = await create({ name: 'Daily prompt', prompt: 'Review the current workspace' });
       expect(created.status).toBe(200);
-      expect(created.body.task).toMatchObject({
-        workflowName: 'daily-review',
-        workflowSource: 'agent',
-      });
+      expect(created.body.task).toMatchObject({ kind: 'prompt', name: 'Daily prompt', prompt: 'Review the current workspace' });
 
-      const rejected = await create({ workflowName: 'panel-analysis', workflowSource: 'agent' });
+      const rejected = await create({ kind: 'workflow', workflowName: 'daily-review', workflowSource: 'agent' });
       expect(rejected.status).toBe(400);
-      expect(rejected.body.error).toContain('not an Agent workflow');
+      expect(rejected.body.code).toBe('AUTOMATION_TARGET_UNAVAILABLE');
+      const manager = await create({ kind: 'manager' });
+      expect(manager.status).toBe(400);
 
-      const legacy = await create({ workflowName: 'legacy-review' });
+      const legacy = await create({
+        id: legacyTask.id, kind: 'workflow', workflowName: 'legacy-review', name: 'Updated legacy', cron: '0 10 * * *',
+      });
       expect(legacy.status).toBe(200);
-      expect(legacy.body.task.workflowSource).toBeUndefined();
+      expect(legacy.body.task).toMatchObject({ id: legacyTask.id, name: 'Updated legacy', workflowName: 'legacy-review', cron: '0 10 * * *' });
     } finally {
       await server.close();
     }

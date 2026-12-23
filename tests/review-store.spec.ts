@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ReviewStore } from '../src/review/reviewStore.js';
+import { ReviewStore } from '../src/hadamard/review/reviewStore.js';
 
 const tempDirs: string[] = [];
 

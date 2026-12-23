@@ -19,6 +19,7 @@ export interface IntegrationPeerManifest {
   pid: number;
   instanceId: string;
   startedAt: string;
+  capabilities?: string[];
 }
 
 export function integrationRoot(): string {
@@ -50,6 +51,13 @@ function normalizeUrl(value: string): string {
   return trimmed.endsWith('/') ? trimmed : trimmed + '/';
 }
 
+function normalizeCapabilities(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const capabilities = [...new Set(value.filter((item): item is string => typeof item === 'string')
+    .map(item => item.trim()).filter(Boolean).map(item => item.slice(0, 128)))].slice(0, 64);
+  return capabilities.length ? capabilities : undefined;
+}
+
 function validatePeer(value: unknown): IntegrationPeerManifest | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const peer = value as Partial<IntegrationPeerManifest>;
@@ -74,6 +82,7 @@ function validatePeer(value: unknown): IntegrationPeerManifest | null {
     pid: peer.pid,
     instanceId: typeof peer.instanceId === 'string' && peer.instanceId ? peer.instanceId : String(peer.pid),
     startedAt: peer.startedAt,
+    ...(normalizeCapabilities(peer.capabilities) ? { capabilities: normalizeCapabilities(peer.capabilities) } : {}),
   };
 }
 
@@ -86,6 +95,7 @@ export async function writePeerManifest(input: {
   pid?: number;
   instanceId?: string;
   tokenHeader?: string;
+  capabilities?: readonly string[];
 }): Promise<IntegrationPeerManifest> {
   const manifest: IntegrationPeerManifest = {
     schemaVersion: INTEGRATION_SCHEMA_VERSION,
@@ -99,6 +109,7 @@ export async function writePeerManifest(input: {
     pid: input.pid ?? process.pid,
     instanceId: input.instanceId || randomUUID(),
     startedAt: new Date().toISOString(),
+    ...(normalizeCapabilities(input.capabilities) ? { capabilities: normalizeCapabilities(input.capabilities) } : {}),
   };
   if (integrationDisabled()) return manifest;
   await mkdir(peerDirectory(), { recursive: true });

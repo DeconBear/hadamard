@@ -10,8 +10,8 @@ import {
   reduceAgentExecutionEvent,
   type AgentExecutionEvent,
   type AgentExecutionSnapshot,
-} from '../src/runtime/agentExecution.js';
-import { AgentExecutionStore } from '../src/storage/agentExecutionStore.js';
+} from '../src/hadamard/runtime/agentExecution.js';
+import { AgentExecutionStore } from '../src/hadamard/storage/agentExecutionStore.js';
 
 const tempDirs: string[] = [];
 

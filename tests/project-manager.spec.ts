@@ -20,11 +20,11 @@ import {
   managerDesignPath,
   resolveManagerReadRoots,
   DEFAULT_MANAGER_CONFIG,
-} from '../src/manager/projectManager.js';
+} from '../src/hadamard/manager/projectManager.js';
 import {
   listScheduledAutomationTasks,
   upsertScheduledAutomationTask,
-} from '../src/scheduling/taskPersistence.js';
+} from '../src/hadamard/scheduling/taskPersistence.js';
 import type { AgentToolDefinition } from '../src/types.js';
 
 let workDir: string;

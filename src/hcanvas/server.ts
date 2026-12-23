@@ -38,7 +38,7 @@ import { HCANVAS_VERSION } from './version.js';
 import { scanHcanvasSkills } from './skillsCatalog.js';
 import { handleHcSkillFilesRoute } from './skillFiles.js';
 import { buildSkillsGuideDocument, buildSkillsGuidePayload, skillsGuideCoverage, skillsGuideSummary } from './skillsGuide.js';
-import { createHcanvasIntegrationRoutes } from './integrationRoutes.js';
+import { createHcanvasIntegrationRoutes, HCANVAS_INTEGRATION_CAPABILITIES } from './integrationRoutes.js';
 import { removePeerManifest, writePeerManifest } from '../integrations/peers.js';
 import { HcAgentRequestBroker, HcAgentRequestError } from './agent/requestBroker.js';
 import { handleHcanvasBridgeRoutes } from './agent/bridgeRoutes.js';
@@ -1251,7 +1251,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   await mkdir(store.exportsDir, { recursive: true });
   await writeFile(path.join(store.root, 'daemon.json'), JSON.stringify({ url, token, accessUrls, workspace: store.root, pid: process.pid, startedAt: new Date().toISOString() }, null, 2), 'utf8');
   let integrationPeerId: string | undefined;
-  await writePeerManifest({ app: 'hcanvas', appVersion: HCANVAS_VERSION, url, token, workspace: options.workspace }).then(peer => {
+  await writePeerManifest({ app: 'hcanvas', appVersion: HCANVAS_VERSION, url, token, workspace: options.workspace, capabilities: HCANVAS_INTEGRATION_CAPABILITIES }).then(peer => {
     integrationPeerId = peer.instanceId;
   }).catch(error => {
     console.warn('hcanvas integration peer manifest:', error instanceof Error ? error.message : String(error));

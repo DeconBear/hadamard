@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { detectDangerousBashCommand } from '../src/tools/bash/BashTool.js';
+import { detectDangerousBashCommand } from '../src/hadamard/tools/bash/BashTool.js';
 
 describe('detectDangerousBashCommand', () => {
   it('blocks taskkill by image name for node/bun/deno', () => {

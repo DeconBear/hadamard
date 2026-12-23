@@ -10,7 +10,7 @@ import {
   interactiveCommandRunPolicy,
   interactiveCommandUsage,
   selectInteractiveCommand,
-} from '../src/ui/commandSurface.js';
+} from '../src/hadamard/ui/commandSurface.js';
 
 describe('filterInteractiveCommands', () => {
   it('keeps TUI-only Session controls out of the GUI command registry', () => {

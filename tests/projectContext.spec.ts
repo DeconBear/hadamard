@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { loadProjectContext } from '../src/memory/projectContext.js';
+import { loadProjectContext } from '../src/hadamard/memory/projectContext.js';
 
 const tempDirs: string[] = [];
 

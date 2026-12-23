@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isReadOnlyBashCommand } from '../src/runtime/bashClassification.js';
+import { isReadOnlyBashCommand } from '../src/hadamard/runtime/bashClassification.js';
 
 describe('isReadOnlyBashCommand', () => {
   it('auto-allows simple read-only commands', () => {

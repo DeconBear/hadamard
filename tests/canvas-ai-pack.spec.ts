@@ -6,13 +6,13 @@ import {
   type CanvasDoc,
   type CanvasEdge,
   type CanvasNode,
-} from '../src/canvas/types.js';
+} from '../src/hadamard/canvas/types.js';
 import {
   AI_MODEL_PACK,
   analyzeAiModel,
   createAiModelTemplate,
   type Shape,
-} from '../src/canvas/packs/aiModel.js';
+} from '../src/hadamard/canvas/packs/aiModel.js';
 
 const NOW = '2026-11-01T00:00:00.000Z';
 

@@ -7,19 +7,19 @@ import { z } from 'zod';
 
 import { tool } from '../src/index.js';
 import type { AgentToolDefinition, ModelApi, ModelRequest } from '../src/index.js';
-import type { Message, MessageParam, ToolUseBlock } from '../src/provider/types.js';
+import type { Message, MessageParam, ToolUseBlock } from '../src/hadamard/provider/types.js';
 import { HadamardProviderApiError } from '../src/errors.js';
-import { executeConversation } from '../src/runtime/conversationEngine.js';
-import { McpConnectionManager } from '../src/mcp/connectionManager.js';
-import { resolveRuntimeConfig } from '../src/config/resolveRuntimeConfig.js';
-import type { TrajectoryEvent } from '../src/runtime/trajectoryEvents.js';
+import { executeConversation } from '../src/hadamard/runtime/conversationEngine.js';
+import { McpConnectionManager } from '../src/hadamard/mcp/connectionManager.js';
+import { resolveRuntimeConfig } from '../src/hadamard/config/resolveRuntimeConfig.js';
+import type { TrajectoryEvent } from '../src/hadamard/runtime/trajectoryEvents.js';
 import {
   fingerprintRequestHeader,
   headerFingerprintMatches,
   parseTrajectoryEnvelopes,
   projectModelSurfaceFromTrajectory,
   projectModelSurfaceThrough,
-} from '../src/runtime/surfaceProjection.js';
+} from '../src/hadamard/runtime/surfaceProjection.js';
 
 const tempDirs: string[] = [];
 let messageId = 0;

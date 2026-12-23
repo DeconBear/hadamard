@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { McpConnectionManager } from '../src/mcp/connectionManager.js';
+import { McpConnectionManager } from '../src/hadamard/mcp/connectionManager.js';
 import type {
   AgentToolDefinition,
   StdioMcpServerDefinition,

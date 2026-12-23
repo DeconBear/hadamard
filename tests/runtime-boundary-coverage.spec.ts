@@ -4,7 +4,7 @@ import {
   createRootTraceContext,
   type EventProcessor,
   type EventSink,
-} from '../src/events/index.js';
+} from '../src/hadamard/events/index.js';
 import {
   emptyUsage,
   type AgentSpec,

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { stripAnsi } from '../src/tui/ansi.js';
+import { stripAnsi } from '../src/hadamard/tui/ansi.js';
 import {
   runTuiPlanCommand,
   type TuiPlanCommandPort,
-} from '../src/tui/tuiPlanCommandHandler.js';
+} from '../src/hadamard/tui/tuiPlanCommandHandler.js';
 
 function createPort(overrides: Partial<TuiPlanCommandPort> = {}): TuiPlanCommandPort & { output: string[][] } {
   const output: string[][] = [];

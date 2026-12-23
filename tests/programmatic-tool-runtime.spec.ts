@@ -5,16 +5,16 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { ProgrammaticToolRuntime } from '../src/codeact/programmaticToolRuntime.js';
-import { createRunCodeTool, RUN_CODE_TOOL_NAME } from '../src/codeact/runCodeTool.js';
-import { resolveToolPresentation } from '../src/codeact/toolPresentation.js';
-import { renderCodeActHostSdk } from '../src/codeact/codeActSdk.js';
-import { tool } from '../src/runtime/tools.js';
-import { executeConversation } from '../src/runtime/conversationEngine.js';
-import { McpConnectionManager } from '../src/mcp/connectionManager.js';
-import { resolveRuntimeConfig } from '../src/config/resolveRuntimeConfig.js';
+import { ProgrammaticToolRuntime } from '../src/hadamard/codeact/programmaticToolRuntime.js';
+import { createRunCodeTool, RUN_CODE_TOOL_NAME } from '../src/hadamard/codeact/runCodeTool.js';
+import { resolveToolPresentation } from '../src/hadamard/codeact/toolPresentation.js';
+import { renderCodeActHostSdk } from '../src/hadamard/codeact/codeActSdk.js';
+import { tool } from '../src/hadamard/runtime/tools.js';
+import { executeConversation } from '../src/hadamard/runtime/conversationEngine.js';
+import { McpConnectionManager } from '../src/hadamard/mcp/connectionManager.js';
+import { resolveRuntimeConfig } from '../src/hadamard/config/resolveRuntimeConfig.js';
 import type { AgentEvent, AgentToolDefinition, ModelApi, ModelRequest, ToolExecutionContext } from '../src/index.js';
-import type { Message, ToolUseBlock } from '../src/provider/types.js';
+import type { Message, ToolUseBlock } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 let messageId = 0;

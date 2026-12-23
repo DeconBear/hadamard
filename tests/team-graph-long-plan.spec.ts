@@ -4,9 +4,9 @@ import {
   sideAnchor,
   migrateLegacyEdgeSides,
   computeGroupBounds,
-} from '../src/team/teamGraphLayout.js';
-import { migrateTeamDefinitionToV3, validateTeamGraphV3, sanitizeV3GraphTopology } from '../src/team/teamGraphV3.js';
-import { finalizeTeamProposeDraft } from '../src/team/teamPropose.js';
+} from '../src/hadamard/team/teamGraphLayout.js';
+import { migrateTeamDefinitionToV3, validateTeamGraphV3, sanitizeV3GraphTopology } from '../src/hadamard/team/teamGraphV3.js';
+import { finalizeTeamProposeDraft } from '../src/hadamard/team/teamPropose.js';
 import type { TeamDefinition, TeamGraphEdge } from '../src/types.js';
 
 describe('pickShortestSides', () => {

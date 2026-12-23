@@ -13,7 +13,7 @@ The Hadamard SDK can combine several tool sources in one run:
 
 1. custom local tools created with `tool(...)`
 2. file tools from `createHadamardFileTools(...)`
-3. computer-use tools from `createHadamardComputerUseToolkit(...)`
+3. built-in web search/fetch tools from `createHadamardWebTools(...)` and the default `browser_use` browser capability
 4. the clean `Task` delegation tool when named agents are registered
 5. MCP tools from local, `stdio`, or `streamable_http` servers
 
@@ -27,7 +27,6 @@ const catalog = await sdk.tools.getCatalog();
 
 console.log(tools);
 console.log(catalog.byCategory.file);
-console.log(catalog.byCategory.computer);
 ```
 
 Each tool record includes:
@@ -165,9 +164,9 @@ const sdk = await createAgentSdk({
 
 ```ts
 const sdk = await createAgentSdk({
-  permissions: [{ toolName: 'computer_*', behavior: 'ask' }],
+  permissions: [{ toolName: 'Bash', behavior: 'ask' }],
   approver: ({ publicName }) =>
-    publicName.startsWith('computer_')
+    publicName === 'Bash'
       ? { behavior: 'allow', reason: 'Approved for this run.' }
       : { behavior: 'deny', reason: 'Not approved.' },
 });
@@ -243,7 +242,6 @@ The older `hooks.PreToolUse`, `hooks.PostToolUse`, and `hooks.SessionStart` shel
 Repository examples:
 
 - [examples/hadamard-file-tools.ts](../../examples/hadamard-file-tools.ts)
-- [examples/hadamard-computer-use.ts](../../examples/hadamard-computer-use.ts)
 - [examples/hadamard-skills.ts](../../examples/hadamard-skills.ts)
 - [examples/hadamard-agent-helpers.ts](../../examples/hadamard-agent-helpers.ts)
 

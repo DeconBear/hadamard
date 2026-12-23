@@ -22,8 +22,8 @@
   },
   "homepage": "https://github.com/DeconBear/hadamard#readme",
   "type": "module",
-  "main": "./dist/src/hcanvas/server.js",
-  "types": "./dist/src/hcanvas/server.d.ts",
+  "main": "./dist/hcanvas-node/hcanvas/server.js",
+  "types": "./dist/hcanvas-node/hcanvas/server.d.ts",
   "bin": {
     "hcanvas": "./bin/hcanvas.js",
     "hcanvas-desktop": "./bin/hcanvas-desktop.js",
@@ -40,6 +40,7 @@
   ],
   "dependencies": {
     "docx": "^9.15.1",
+    "electron-updater": "^6.8.9",
     "katex": "^0.16.47",
     "marked": "^18.1.2",
     "node-html-parser": "^9.0.6",
@@ -49,7 +50,8 @@
     "zod": "^4.1.12"
   },
   "optionalDependencies": {
-    "electron": "^42.4.1"
+    "electron": "^42.4.1",
+    "node-pty": "^1.1.0"
   },
   "engines": {
     "node": ">=22.13.0"

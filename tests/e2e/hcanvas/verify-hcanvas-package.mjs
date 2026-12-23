@@ -55,8 +55,14 @@ async function main() {
     const versionFile = path.join(packageRoot, 'hcanvas.version.json');
     const packagedVersion = JSON.parse(await readFile(versionFile, 'utf8')).version;
     if (packagedVersion !== version) throw new Error('packaged hcanvas.version.json mismatch: ' + packagedVersion + ' !== ' + version);
-    for (const required of ['bin/hcanvas.js', 'dist/src/hcanvas/server.js', 'dist/src/integrations/peers.js', 'dist/hcanvas/index.html', 'dist/src/keyway/keywayPorts.js', 'dist/src/keyway/vendor/node/secretStores.js', '.agents/skills/hcanvas/SKILL.md']) {
+    for (const required of ['bin/hcanvas.js', 'dist/hcanvas-node/hcanvas/server.js', 'dist/hcanvas-node/integrations/peers.js', 'dist/hcanvas/index.html', 'dist/hcanvas-node/keyway/keywayPorts.js', 'dist/hcanvas-node/keyway/vendor/node/secretStores.js', '.agents/skills/hcanvas/SKILL.md']) {
       await readFile(path.join(packageRoot, required));
+    }
+    const normalizedPackaged = packagedEntries.map(entry => String(entry).replace(/\\/g, '/'));
+    for (const forbiddenPath of ['dist/src/', 'dist/hcanvas-node/hadamard/', 'dist/hcanvas-node/orchadama/', 'bin/hadamard']) {
+      if (normalizedPackaged.some(entry => entry === forbiddenPath.replace(/\/$/, '') || entry.startsWith(forbiddenPath))) {
+        throw new Error('packaged tarball unexpectedly embeds another product: ' + forbiddenPath);
+      }
     }
     const installedSkill = path.join(temp, 'installed-skill');
     run(process.execPath, [path.join(packageRoot, 'bin', 'hcanvas.js'), 'skill', 'install', '--dest', installedSkill], { cwd: packageRoot, env: { ...process.env, HCANVAS_HOME: path.join(temp, 'skill-home') } });

@@ -15,7 +15,7 @@ import {
   type UntrustedWorkflowExecutionRequest,
   type WorkflowExecutionRequest,
   type WorkflowExecutionResult,
-} from '../src/workflow-v2/index.js';
+} from '../src/hadamard/workflow-v2/index.js';
 
 const realpathNative = promisify(realpathCallback.native);
 

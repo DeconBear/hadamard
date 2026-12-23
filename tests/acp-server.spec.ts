@@ -2,15 +2,15 @@ import { Readable, Writable } from 'node:stream';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { AcpServer, AcpStdioTransport, CleanAcpEngine } from '../src/acp/index.js';
+import { AcpServer, AcpStdioTransport, CleanAcpEngine } from '../src/hadamard/acp/index.js';
 import {
   ACP_ERROR_INVALID_PARAMS,
   ACP_ERROR_METHOD_NOT_FOUND,
   ACP_ERROR_PARSE,
-} from '../src/acp/acpProtocol.js';
-import type { HadamardAgentClient } from '../src/runtime/agentClient.js';
-import type { AgentSession } from '../src/runtime/agentSession.js';
-import type { AgentRunStream } from '../src/runtime/asyncQueue.js';
+} from '../src/hadamard/acp/acpProtocol.js';
+import type { HadamardAgentClient } from '../src/hadamard/runtime/agentClient.js';
+import type { AgentSession } from '../src/hadamard/runtime/agentSession.js';
+import type { AgentRunStream } from '../src/hadamard/runtime/agentRunStream.js';
 import type { AgentEvent, AgentRunResult } from '../src/types.js';
 
 const CHANNEL = { notify: vi.fn(), request: vi.fn(async () => ({})) };

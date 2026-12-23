@@ -4,7 +4,7 @@ import {
   buildCodewhaleArgs,
   CODEWHALE_READ_ONLY_TOOLS,
   createCodewhaleNormalizer,
-} from '../src/parity/codewhaleRuntimeAdapter.js';
+} from '../src/hadamard/parity/codewhaleRuntimeAdapter.js';
 
 describe('buildCodewhaleArgs', () => {
   it('uses exact resume, supported run options, a read-only allowlist, and a prompt boundary', () => {

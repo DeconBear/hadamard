@@ -6,7 +6,7 @@ import type { SessionSummary } from '../src/types.js';
 import {
   buildTuiResumeCandidates,
   resolveTuiResumeReference,
-} from '../src/tui/tuiSessionResume.js';
+} from '../src/hadamard/tui/tuiSessionResume.js';
 
 function summary(id: string, title: string, workDir: string): SessionSummary {
   return {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LspProcess } from '../src/codeIntel/lspProcess.js';
+import { LspProcess } from '../src/hadamard/codeIntel/lspProcess.js';
 
 const fakeServerSource = `
 let buffer = Buffer.alloc(0);

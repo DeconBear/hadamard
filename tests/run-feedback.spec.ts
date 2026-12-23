@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatRunFeedback, formatRunFeedbackCounts } from '../src/ui/runFeedback.js';
+import { formatRunFeedback, formatRunFeedbackCounts } from '../src/hadamard/ui/runFeedback.js';
 
 describe('shared run feedback', () => {
   it('formats model phases, elapsed time, tools, and queued inputs', () => {

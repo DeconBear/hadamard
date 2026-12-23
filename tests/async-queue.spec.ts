@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentEvent, AgentRunResult } from '../src/types.js';
+import { AgentRunStream } from '../src/hadamard/runtime/agentRunStream.js';
 import {
-  AgentRunStream,
   AsyncQueue,
   AsyncQueueOverflowError,
-} from '../src/runtime/asyncQueue.js';
+} from '../src/runtime-v2/asyncQueue.js';
 
 function createRunResult(text = 'done'): AgentRunResult {
   return {

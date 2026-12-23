@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ProjectGoalApi } from '../src/goal/projectGoalApi.js';
-import { GOAL_METADATA_KEY } from '../src/goal/goalStore.js';
+import { ProjectGoalApi } from '../src/hadamard/goal/projectGoalApi.js';
+import { GOAL_METADATA_KEY } from '../src/hadamard/goal/goalStore.js';
 
 const roots: string[] = [];
 

@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   createHadamardGuiStyles,
-} from '../src/gui/hadamardGuiAssets.js';
-import { GuiHttpRouter } from '../src/gui/guiHttpRouter.js';
-import { registerGuiShellHttpController } from '../src/gui/guiShellHttpController.js';
+} from '../src/hadamard/gui/hadamardGuiAssets.js';
+import { GuiHttpRouter } from '../src/hadamard/gui/guiHttpRouter.js';
+import { registerGuiShellHttpController } from '../src/hadamard/gui/guiShellHttpController.js';
 
 function request(method: string): IncomingMessage {
   return { method } as IncomingMessage;

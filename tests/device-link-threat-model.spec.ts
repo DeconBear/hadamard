@@ -17,7 +17,7 @@ import {
   sha256,
   type DeviceIdentityCredentials,
   type DeviceLinkScope,
-} from '../src/device-link/index.js';
+} from '../src/hadamard/device-link/index.js';
 
 const roots: string[] = [];
 

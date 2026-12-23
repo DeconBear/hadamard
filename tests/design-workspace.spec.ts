@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DesignWorkspaceService } from '../src/design/designWorkspaceService.js';
+import { DesignWorkspaceService } from '../src/hadamard/design/designWorkspaceService.js';
 
 const temporaryDirectories: string[] = [];
 

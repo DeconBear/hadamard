@@ -1,4 +1,2 @@
-export * from '../storage-v2/index.js';
-export * from './sqliteCheckpointAdapter.js';
-export * from './sqliteSessionAdapter.js';
-export * from './sqliteDurableChildStore.js';
+// Public compatibility facade; implementation remains in the Hadamard product.
+export * from '../hadamard/node/index.js';

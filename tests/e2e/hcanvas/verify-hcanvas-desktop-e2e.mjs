@@ -40,7 +40,7 @@ async function assembleApp() {
   }
   await cp(path.join(root, 'hcanvas.version.json'), path.join(appDir, 'hcanvas.version.json'));
   const version = JSON.parse(await readFile(path.join(root, 'hcanvas.version.json'), 'utf8')).version;
-  await writeFile(path.join(appDir, 'package.json'), JSON.stringify({ name: 'hadamard-canvas-desktop-smoke', version, type: 'module', main: 'dist/src/hcanvas/electronMain.js' }, null, 2));
+  await writeFile(path.join(appDir, 'package.json'), JSON.stringify({ name: 'hadamard-canvas-desktop-smoke', version, type: 'module', main: 'dist/hcanvas-node/hcanvas/electronMain.js' }, null, 2));
   await mkdir(path.join(appDir, 'node_modules'), { recursive: true });
   const modules = await readdir(path.join(root, 'node_modules'), { withFileTypes: true });
   for (const entry of modules) {

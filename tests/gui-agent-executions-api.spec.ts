@@ -4,14 +4,14 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { getHadamardProjectSessionDirectory } from '../src/config/projectSessionDirectory.js';
-import { AgentExecutionStore } from '../src/storage/agentExecutionStore.js';
-import { SessionStore } from '../src/storage/sessionStore.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { getHadamardProjectSessionDirectory } from '../src/hadamard/config/projectSessionDirectory.js';
+import { AgentExecutionStore } from '../src/hadamard/storage/agentExecutionStore.js';
+import { SessionStore } from '../src/hadamard/storage/sessionStore.js';
 import type {
   AgentExecutionProjectView,
   AgentExecutionRootView,
-} from '../src/ui/agentExecutionView.js';
+} from '../src/hadamard/ui/agentExecutionView.js';
 
 const tempDirs: string[] = [];
 

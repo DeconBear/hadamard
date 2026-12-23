@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { shouldShowDefaultModelOnboarding } from '../src/gui/hadamardGui.js';
+import { shouldShowDefaultModelOnboarding } from '../src/hadamard/gui/hadamardGui.js';
 
 describe('default model onboarding gate', () => {
   it('opens only when settings model configuration and provider configs are both empty', () => {

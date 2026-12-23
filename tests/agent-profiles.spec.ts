@@ -17,8 +17,8 @@ import {
   resolveAgentProfileRun,
   resolveSelectableAgentRun,
   upsertAgentProfile,
-} from '../src/config/agentProfiles.js';
-import { addBridgeConfig } from '../src/parity/bridgeConfigs.js';
+} from '../src/hadamard/config/agentProfiles.js';
+import { addBridgeConfig } from '../src/hadamard/parity/bridgeConfigs.js';
 
 const tempDirs: string[] = [];
 

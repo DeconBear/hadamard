@@ -11,8 +11,8 @@ import {
   type ModelApi,
   type ModelRequest,
 } from '../src/index.js';
-import { writeProjectSettings } from '../src/config/projectSettings.js';
-import type { Message } from '../src/provider/types.js';
+import { writeProjectSettings } from '../src/hadamard/config/projectSettings.js';
+import type { Message } from '../src/hadamard/provider/types.js';
 
 const directories: string[] = [];
 

@@ -90,8 +90,8 @@ SDK 支持三种 DRACO 评测模式：
 
 | 模式 | 说明 |
 |---|---|
-| Single (Hadamard) | 单 Agent + TavilySearch |
-| Team (Hadamard) | Agent + TavilySearch + expert-panel tool |
+| Single (Hadamard) | 单 Agent + WebSearch |
+| Team (Hadamard) | Agent + WebSearch + expert-panel tool |
 | Official (Claude Code) | Claude Code CLI 基准 |
 
 ### DeepSeek 重评系统

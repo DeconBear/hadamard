@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   SessionCostTracker,
   readLedgerSummary,
-} from '../src/extensions/sessionCostTracker.js';
-import { UsageQueryService } from '../src/usage/usageQueryService.js';
+} from '../src/hadamard/extensions/sessionCostTracker.js';
+import { UsageQueryService } from '../src/hadamard/usage/usageQueryService.js';
 
 const tempDirs: string[] = [];
 

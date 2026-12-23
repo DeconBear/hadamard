@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { escapeHtml, renderMarkdown } from '../src/gui/guiMarkdown.js';
+import { escapeHtml, renderMarkdown } from '../src/hadamard/gui/guiMarkdown.js';
 
 describe('GUI markdown renderer', () => {
   it('escapes HTML to prevent injection', () => {

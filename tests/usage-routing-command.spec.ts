@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { runUsageRoutingCommand, type UsageRoutingCommandAdminPort } from '../src/ui/usageRoutingCommand.js';
+import { runUsageRoutingCommand, type UsageRoutingCommandAdminPort } from '../src/hadamard/ui/usageRoutingCommand.js';
 
 function admin(): UsageRoutingCommandAdminPort {
   return {

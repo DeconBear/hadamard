@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parallel, race } from '../src/runtime/parallel.js';
+import { parallel, race } from '../src/hadamard/runtime/parallel.js';
 
 describe('parallel', () => {
   it('runs all tasks and returns results in order', async () => {

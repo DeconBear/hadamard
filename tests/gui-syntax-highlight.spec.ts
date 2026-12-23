@@ -4,7 +4,7 @@ import {
   detectEditorLanguage,
   highlightCode,
   isMarkdownLanguage,
-} from '../src/gui/guiSyntaxHighlight.js';
+} from '../src/hadamard/gui/guiSyntaxHighlight.js';
 
 describe('guiSyntaxHighlight', () => {
   it('detects languages from common extensions', () => {

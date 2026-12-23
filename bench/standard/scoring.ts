@@ -2,9 +2,9 @@
  * Fixed Scoring System — DeepSeek-v4-pro Judge
  * 5 dimensions, each 0-10. No DRACO PASS/FAIL, no truncation.
  */
-import { resolveRuntimeConfig } from '../../src/config/resolveRuntimeConfig.js';
-import { createHadamardModelApi } from '../../src/runtime/hadamardModelApi.js';
-import { robustJsonParse } from '../../src/provider/json-parse.js';
+import { resolveRuntimeConfig } from '../../src/hadamard/config/resolveRuntimeConfig.js';
+import { createHadamardModelApi } from '../../src/hadamard/runtime/hadamardModelApi.js';
+import { robustJsonParse } from '../../src/hadamard/provider/json-parse.js';
 import type { StandardScore } from './types.js';
 
 const JUDGE_RUBRIC = `Score this answer on 5 dimensions (1-10 scale). Output ONLY a JSON object.

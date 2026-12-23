@@ -4,11 +4,11 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { stripAnsi } from '../src/tui/ansi.js';
+import { stripAnsi } from '../src/hadamard/tui/ansi.js';
 import {
   runTuiWorkflowCommand,
   type TuiWorkflowCommandPort,
-} from '../src/tui/tuiWorkflowCommandHandler.js';
+} from '../src/hadamard/tui/tuiWorkflowCommandHandler.js';
 
 const roots: string[] = [];
 

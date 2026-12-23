@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   registerGuiReferenceHttpController,
   type GuiReferenceHttpControllerPort,
-} from '../src/gui/guiReferenceHttpController.js';
-import { GuiHttpRouter } from '../src/gui/guiHttpRouter.js';
+} from '../src/hadamard/gui/guiReferenceHttpController.js';
+import { GuiHttpRouter } from '../src/hadamard/gui/guiHttpRouter.js';
 
 function request(method: string, body?: unknown): IncomingMessage {
   return {

@@ -1,7 +1,6 @@
 import path from 'node:path';
 
 import {
-  createHadamardComputerUseToolkit,
   createHadamardFileTools,
   createAgentSdk,
   loadJsonConfigFile,
@@ -28,37 +27,9 @@ async function loadSettings() {
 
 await loadSettings();
 
-const toolkit = createHadamardComputerUseToolkit({
-  executor: {
-    async openUrl(url) {
-      console.log('[computer] openUrl', url);
-    },
-    async focusWindow(title) {
-      console.log('[computer] focusWindow', title);
-    },
-    async typeText(text) {
-      console.log('[computer] typeText', text);
-    },
-    async keyPress(keys) {
-      console.log('[computer] keyPress', keys.join('+'));
-    },
-    async readClipboard() {
-      return 'example clipboard';
-    },
-    async writeClipboard(text) {
-      console.log('[computer] writeClipboard', text);
-    },
-    async takeScreenshot(outputPath) {
-      console.log('[computer] takeScreenshot', outputPath);
-      return outputPath;
-    },
-  },
-});
-
 const sdk = await createAgentSdk({
   workDir: process.cwd(),
   tools: createHadamardFileTools({ cwd: process.cwd() }),
-  mcpServers: [toolkit.mcpServer],
   agents: [
     {
       name: 'reviewer',

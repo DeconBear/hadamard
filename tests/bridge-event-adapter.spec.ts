@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bridgeEventToAgentEvents,
   createBridgeEventAdapterState,
-} from '../src/parity/bridgeEventAdapter.js';
+} from '../src/hadamard/parity/bridgeEventAdapter.js';
 
 describe('bridgeEventToAgentEvents', () => {
   it('emits stream deltas with the owning run metadata', () => {

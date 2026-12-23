@@ -14,8 +14,8 @@ import {
   type ModelRequest,
   type ModelStreamHandle,
 } from '../../src/index.js';
-import { writeProjectSettings } from '../../src/config/projectSettings.js';
-import type { Message, MessageStreamEvent } from '../../src/provider/types.js';
+import { writeProjectSettings } from '../../src/hadamard/config/projectSettings.js';
+import type { Message, MessageStreamEvent } from '../../src/hadamard/provider/types.js';
 
 interface BenchmarkCase {
   id: string;

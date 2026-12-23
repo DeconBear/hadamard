@@ -16,11 +16,11 @@ import {
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 import {
   getHadamardAgentTemplate,
   hadamardAgentTemplateToDefinition,
-} from '../src/runtime/agentTemplates.js';
+} from '../src/hadamard/runtime/agentTemplates.js';
 
 const execFile = promisify(execFileCallback);
 const tempDirs: string[] = [];

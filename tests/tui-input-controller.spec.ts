@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { InputEditor } from '../src/tui/editor.js';
+import { InputEditor } from '../src/hadamard/tui/editor.js';
 import {
   TuiInputController,
   type TuiInputControllerOptions,
-} from '../src/tui/tuiInputController.js';
+} from '../src/hadamard/tui/tuiInputController.js';
 import type {
   PermissionDialogState,
   SelectionDialogState,
   TextInputDialogState,
-} from '../src/tui/tuiTypes.js';
+} from '../src/hadamard/tui/tuiTypes.js';
 
 function createHarness(overrides: {
   running?: boolean;

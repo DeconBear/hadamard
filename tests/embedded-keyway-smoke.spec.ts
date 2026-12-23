@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createEmbeddedKeyway } from '../src/keyway/embeddedKeyway.js';
+import { createEmbeddedKeyway } from '../src/hadamard/keyway/embeddedKeyway.js';
 import type { KeywayExecutionTargetPort } from '../src/keyway/keywayPorts.js';
 import type { ModelApi } from '../src/types.js';
-import { UsageQueryService } from '../src/usage/usageQueryService.js';
+import { UsageQueryService } from '../src/hadamard/usage/usageQueryService.js';
 
 const tempDirs: string[] = [];
 

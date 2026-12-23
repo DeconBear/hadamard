@@ -5,7 +5,7 @@ import {
   pickerValueToTargetRef,
   targetRefToPickerValue,
   teamDefinitionReaches,
-} from '../src/gui/agentTargetPicker.js';
+} from '../src/hadamard/gui/agentTargetPicker.js';
 import type { TeamDefinition } from '../src/types.js';
 
 function workflow(name: string, target?: string): TeamDefinition {

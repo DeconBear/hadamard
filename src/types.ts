@@ -9,13 +9,13 @@ import type {
   ToolChoice,
   ToolResultBlockParam,
   Usage,
-} from './provider/types.js';
+} from './hadamard/provider/types.js';
 import type { z } from 'zod';
-import type { HadamardEffort, HadamardRunEffort } from './contracts/runtimeOptions.js';
-import type { AgentMode, AgentNodeMode } from './runtime/agentExecutionPolicy.js';
-import type { ToolPresentationMode } from './codeact/presentationTypes.js';
-import type { ProjectInstructionMode } from './config/projectSettingsTypes.js';
-export type { HadamardEffort, HadamardRunEffort } from './contracts/runtimeOptions.js';
+import type { HadamardEffort, HadamardRunEffort } from './hadamard/contracts/runtimeOptions.js';
+import type { AgentMode, AgentNodeMode } from './hadamard/runtime/agentExecutionPolicy.js';
+import type { ToolPresentationMode } from './hadamard/codeact/presentationTypes.js';
+import type { ProjectInstructionMode } from './hadamard/config/projectSettingsTypes.js';
+export type { HadamardEffort, HadamardRunEffort } from './hadamard/contracts/runtimeOptions.js';
 export interface LoadedJsonConfigData {
   path: string;
   exists: boolean;
@@ -70,11 +70,11 @@ export interface ToolExecutionContext {
   deferAdditionalContext?: (context: { type: 'text'; text: string }) => void;
   /** OS isolation boundary, separate from the permission approval decision. */
   sandboxExecutor?: {
-    readonly policy: import('./sandbox/types.js').SandboxPolicy;
-    readonly capability: import('./sandbox/types.js').SandboxCapabilityReport;
+    readonly policy: import('./hadamard/sandbox/types.js').SandboxPolicy;
+    readonly capability: import('./hadamard/sandbox/types.js').SandboxCapabilityReport;
     execute(
-      request: import('./sandbox/types.js').SandboxExecutionRequest,
-    ): Promise<import('./sandbox/types.js').SandboxExecutionResult>;
+      request: import('./hadamard/sandbox/types.js').SandboxExecutionRequest,
+    ): Promise<import('./hadamard/sandbox/types.js').SandboxExecutionResult>;
     assertPathAllowed(filePath: string, access: 'read' | 'write'): Promise<string>;
   };
 }
@@ -379,9 +379,39 @@ export interface ModelStreamHandle extends AsyncIterable<MessageStreamEvent> {
   finalMessage(): Promise<Message>;
 }
 
+export interface ModelWebSearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+export interface ModelWebSearchResponse {
+  results: ModelWebSearchResult[];
+  isError?: boolean;
+  error?: string;
+  providerLabel?: string;
+}
+
+export interface ModelWebFetchResponse {
+  url?: string;
+  content: string;
+  contentLength?: number;
+  isError?: boolean;
+  error?: string;
+}
+
+/** Optional provider-native web search/fetch capability resolved from the active model API. */
+export interface ModelWebCapability {
+  providerLabel: string;
+  search(query: string, limit: number, signal?: AbortSignal): Promise<ModelWebSearchResponse>;
+  fetch?(url: string, prompt?: string, signal?: AbortSignal): Promise<ModelWebFetchResponse>;
+}
+
 export interface ModelApi {
   createMessage(request: ModelRequest): Promise<Message>;
   streamMessage(request: ModelRequest): ModelStreamHandle;
+  /** Provider-native web search/fetch hooks when the active provider exposes them. */
+  web?: ModelWebCapability;
 }
 
 export interface ResolvedToolExecutionResult {
@@ -448,7 +478,7 @@ export interface ResolvedRuntimeConfig {
   timeoutMs: number;
   maxRetries: number;
   /** Provider request-retry policy resolved per route (dsh retry-policy shape). */
-  retryPolicy?: import('./provider/retryPolicy.js').ResolvedProviderRetryPolicy;
+  retryPolicy?: import('./hadamard/provider/retryPolicy.js').ResolvedProviderRetryPolicy;
   workDir: string;
   sessionDirectory: string;
   clientName: string;
@@ -467,17 +497,17 @@ export interface ResolvedRuntimeConfig {
   userId?: string;
   metadata: Record<string, unknown>;
   compact: HadamardCompactConfig;
-  projectMemory: import('./config/projectSettingsTypes.js').ProjectMemorySettings;
+  projectMemory: import('./hadamard/config/projectSettingsTypes.js').ProjectMemorySettings;
   provider: 'anthropic' | 'openai';
   effort?: HadamardEffort;
-  sandbox: import('./sandbox/types.js').SandboxPolicy;
-  sandboxCapabilities: import('./sandbox/types.js').SandboxCapabilityReport;
-  languageServers: import('./codeIntel/types.js').LanguageServerDefinition[];
+  sandbox: import('./hadamard/sandbox/types.js').SandboxPolicy;
+  sandboxCapabilities: import('./hadamard/sandbox/types.js').SandboxCapabilityReport;
+  languageServers: import('./hadamard/codeIntel/types.js').LanguageServerDefinition[];
   autoDetectLanguageServers: boolean;
-  typedHooks: import('./hooks/hookTypes.js').TypedHookDefinition[];
+  typedHooks: import('./hadamard/hooks/hookTypes.js').TypedHookDefinition[];
   autoWorktree: boolean;
   /** Effective host/user/project/session policy applied to this runtime. */
-  effectivePolicy: import('./policy/types.js').ResolvedPolicy;
+  effectivePolicy: import('./hadamard/policy/types.js').ResolvedPolicy;
 }
 
 export interface HadamardSessionStartHookContext {
@@ -844,7 +874,7 @@ export interface HadamardRunSlashCommandResult {
     | HadamardCleanToolMetadata[]
     | HadamardSkillDefinitionSummary[]
     | HadamardAgentDefinitionSummary[]
-    | import('./memory/memoryCommandTypes.js').HadamardMemoryCommandResult;
+    | import('./hadamard/memory/memoryCommandTypes.js').HadamardMemoryCommandResult;
 }
 
 export interface HadamardInvokedSkillRecord {
@@ -874,6 +904,14 @@ export interface ExternalAgentRunRequest {
   /** Definition-pinned permission mode; the runner maps it to bridge semantics. */
   permissionMode?: string;
   homeDir?: string;
+  /** Saved bridge config applied to the external CLI child (auth/model/env). */
+  bridgeConfigName?: string;
+  authSource?: 'native' | 'apiKey';
+  apiKey?: string;
+  baseURL?: string;
+  credentialProvider?: string;
+  trustProjectResources?: boolean;
+  effort?: HadamardEffort;
 }
 
 export interface ExternalAgentRunResult {
@@ -929,6 +967,8 @@ export interface CreateAgentSdkOptions {
   externalAgentRunner?: (
     request: ExternalAgentRunRequest,
   ) => Promise<ExternalAgentRunResult>;
+  /** Override installed-runtime detection for bridge:<runtime> subagents (tests / hosts). */
+  bridgeRuntimeProbe?: () => Promise<Array<{ runtime: string; available: boolean }>>;
   maxSubagentDepth?: number;
   maxSubagentFanout?: number;
   skills?: HadamardSkillDefinition[];
@@ -941,11 +981,10 @@ export interface CreateAgentSdkOptions {
   permissions?: HadamardPermissionRule[];
   classifier?: HadamardToolClassifier;
   approver?: HadamardToolApprover;
-  computerUse?: boolean | CreateHadamardComputerUseOptions;
   /** Opt-in Playwright browser automation tools (browser-use style snapshot/index actions). */
   browserUse?: boolean | CreateHadamardBrowserUseOptions;
-  /** Load managed plugin capabilities from Hadamard settings, or from the supplied settings object. */
-  managedPlugins?: boolean | Record<string, unknown>;
+  /** Raw Hadamard settings payload used for extension toggles and built-in capability settings. */
+  settingsRaw?: Record<string, unknown>;
   /**
    * Built-in extension overrides (see BUILT_IN_EXTENSIONS). Boolean toggles
    * the enabled state; an object also supplies config, e.g.
@@ -957,8 +996,8 @@ export interface CreateAgentSdkOptions {
   effort?: HadamardEffort;
   modelApi?: ModelApi;
   sessionManager?: SessionManagerConfig;
-  sandbox?: import('./sandbox/policyResolver.js').SandboxPolicyInput;
-  languageServers?: import('./codeIntel/types.js').LanguageServerDefinition[];
+  sandbox?: import('./hadamard/sandbox/policyResolver.js').SandboxPolicyInput;
+  languageServers?: import('./hadamard/codeIntel/types.js').LanguageServerDefinition[];
   /**
    * Merge well-known language server presets (TypeScript, Python, Go, Rust)
    * whose commands are found on PATH under the explicit `languageServers`.
@@ -966,11 +1005,11 @@ export interface CreateAgentSdkOptions {
    */
   autoDetectLanguageServers?: boolean;
   /** Typed lifecycle hooks shared by SDK, GUI, TUI, and CLI runtimes. */
-  typedHooks?: import('./hooks/hookTypes.js').TypedHookDefinition[];
+  typedHooks?: import('./hadamard/hooks/hookTypes.js').TypedHookDefinition[];
   /** Create a durable Session-owned git worktree for new main Sessions. */
   autoWorktree?: boolean;
   /** Additional session-scoped managed policy documents. */
-  policyDocuments?: import('./policy/types.js').PolicyDocument[];
+  policyDocuments?: import('./hadamard/policy/types.js').PolicyDocument[];
 }
 
 export interface HadamardCompactConfig {
@@ -1633,21 +1672,29 @@ export interface HadamardTeammateTranscript {
   teammateInbox: HadamardMailboxMessage[];
 }
 
-export interface HadamardComputerUseExecutor {
-  openUrl(url: string, signal?: AbortSignal): Promise<void> | void;
-  focusWindow?(title: string, signal?: AbortSignal): Promise<void> | void;
-  typeText(text: string, signal?: AbortSignal): Promise<void> | void;
-  keyPress(keys: string[], signal?: AbortSignal): Promise<void> | void;
-  readClipboard(signal?: AbortSignal): Promise<string> | string;
-  writeClipboard(text: string, signal?: AbortSignal): Promise<void> | void;
-  takeScreenshot(outputPath: string, signal?: AbortSignal): Promise<string> | string;
+export interface WebSearchProviderConfig {
+  enabled: boolean;
+  apiKey?: string;
+  timeoutMs?: number;
 }
 
-export interface CreateHadamardComputerUseOptions {
-  prefix?: string;
-  executor?: HadamardComputerUseExecutor;
-  asMcpServer?: boolean;
-  serverName?: string;
+export interface HadamardWebSearchSettings {
+  tavily: WebSearchProviderConfig;
+  exa: WebSearchProviderConfig;
+}
+
+export interface WebSearchProviderPublicState {
+  enabled: boolean;
+  apiKeyConfigured: boolean;
+  credentialSource: 'settings' | 'environment' | 'configFile' | 'none';
+  timeoutMs: number;
+}
+
+export interface WebSearchPublicSettings {
+  tavily: WebSearchProviderPublicState;
+  exa: WebSearchProviderPublicState;
+  priority: string[];
+  nativeProvider?: string;
 }
 
 export interface CreateHadamardBrowserUseOptions {
@@ -1691,8 +1738,8 @@ export interface WaitForHadamardBackgroundTaskOptions {
   signal?: AbortSignal;
 }
 
-export type AgentEvent = import('./events/codeActEvents.js').CodeActAgentEvent
-  | import('./events/codeActEvents.js').ToolCodeDispatchEvent
+export type AgentEvent = import('./hadamard/events/codeActEvents.js').CodeActAgentEvent
+  | import('./hadamard/events/codeActEvents.js').ToolCodeDispatchEvent
   | {
       type: 'run.started';
       runId: string;
@@ -1828,16 +1875,16 @@ export type AgentEvent = import('./events/codeActEvents.js').CodeActAgentEvent
       type: 'sandbox.applied' | 'sandbox.degraded' | 'sandbox.violation';
       runId: string;
       sessionId?: string;
-      capability: import('./sandbox/types.js').SandboxCapabilityReport;
-      violation?: import('./sandbox/types.js').SandboxViolation;
+      capability: import('./hadamard/sandbox/types.js').SandboxCapabilityReport;
+      violation?: import('./hadamard/sandbox/types.js').SandboxViolation;
       timestamp: string;
     }
   | {
       type: 'hook.lifecycle';
       runId: string;
       sessionId?: string;
-      lifecycleEvent: import('./hooks/hookTypes.js').HadamardLifecycleEvent;
-      outputs: import('./hooks/hookTypes.js').TypedHookOutput[];
+      lifecycleEvent: import('./hadamard/hooks/hookTypes.js').HadamardLifecycleEvent;
+      outputs: import('./hadamard/hooks/hookTypes.js').TypedHookOutput[];
       timestamp: string;
     }
   | {
@@ -1892,8 +1939,8 @@ export type AgentEvent = import('./events/codeActEvents.js').CodeActAgentEvent
       type: 'agent.execution';
       runId: string;
       rootExecutionId: string;
-      event: import('./runtime/agentExecution.js').AgentExecutionEvent;
-      snapshot: import('./runtime/agentExecution.js').AgentExecutionSnapshot;
+      event: import('./hadamard/runtime/agentExecution.js').AgentExecutionEvent;
+      snapshot: import('./hadamard/runtime/agentExecution.js').AgentExecutionSnapshot;
       timestamp: string;
     }
   | {
@@ -2487,7 +2534,7 @@ export type HadamardBridgeToolsOption = 'default' | 'none' | string[];
  * `-p` stream-json protocol; `pi` and `codex` reuse the same spawn + JSONL
  * pipeline with their own wire protocols.
  */
-export type RuntimeProviderId = 'claude' | 'pi' | 'codex' | 'codewhale' | 'reasonix' | 'crush' | 'cursor' | 'dsh' | 'mcode';
+export type RuntimeProviderId = 'claude' | 'pi' | 'codex' | 'codewhale' | 'reasonix' | 'crush' | 'cursor' | 'dsh' | 'mcode' | 'opencode';
 
 /** Authentication source for an externally launched agent CLI. */
 export type HadamardBridgeAuthSource = 'native' | 'apiKey';

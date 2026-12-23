@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseReasonixSessionJsonl,
   resolveReasonixSessionRoots,
-} from '../src/parity/reasonixSessionParser.js';
+} from '../src/hadamard/parity/reasonixSessionParser.js';
 
 describe('parseReasonixSessionJsonl', () => {
   it('parses current provider-message checkpoints with ACP metadata', () => {

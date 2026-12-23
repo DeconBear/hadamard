@@ -2,11 +2,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { GuiHttpRouter } from '../src/gui/guiHttpRouter.js';
+import { GuiHttpRouter } from '../src/hadamard/gui/guiHttpRouter.js';
 import {
   registerGuiTeamHttpController,
   type GuiTeamHttpControllerPort,
-} from '../src/gui/guiTeamHttpController.js';
+} from '../src/hadamard/gui/guiTeamHttpController.js';
 
 function request(method: string, body?: unknown): IncomingMessage {
   return {

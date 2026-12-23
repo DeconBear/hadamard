@@ -4,13 +4,14 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { readWorkspaceRegistry } from '../src/gui/workspaceRegistry.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { readWorkspaceRegistry } from '../src/hadamard/gui/workspaceRegistry.js';
 
 const tempDirs: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map(dir => rm(dir, { recursive: true, force: true })));
+  // Windows can transiently retain temp-dir handles after server shutdown; retry the rm.
+  await Promise.all(tempDirs.splice(0).map(dir => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })));
 });
 
 async function tempRoot(prefix: string): Promise<string> {
@@ -35,7 +36,7 @@ async function api<T>(
 }
 
 describe('GUI projects bootstrap', () => {
-  it('keeps Projects empty when launched without an explicit workDir', async () => {
+  it('uses the default home workspace without registering other Projects', async () => {
     const root = await tempRoot('hadamard-gui-empty-projects-');
     const homeDir = path.join(root, 'home');
     await mkdir(homeDir, { recursive: true });
@@ -51,11 +52,14 @@ describe('GUI projects bootstrap', () => {
 
     const previousCwd = process.cwd();
     const installLikeCwd = path.join(root, 'HadamardInstall');
+    const defaultHome = path.join(root, 'user-home');
     await mkdir(installLikeCwd, { recursive: true });
+    await mkdir(defaultHome, { recursive: true });
     process.chdir(installLikeCwd);
     try {
       const server = await startHadamardGuiServer({
         homeDir,
+        defaultWorkDir: defaultHome,
         configPath,
         host: '127.0.0.1',
         port: 45000 + Math.floor(Math.random() * 10000),
@@ -63,9 +67,12 @@ describe('GUI projects bootstrap', () => {
       try {
         const state = await api<{
           projects: Array<{ path: string }>;
+          workspace: { name: string; cwd: string; sessions: unknown[] };
         }>(server, 'api/state');
         expect(state.status).toBe(200);
         expect(state.body.projects).toEqual([]);
+        expect(path.normalize(state.body.workspace.cwd)).toBe(path.normalize(defaultHome));
+        expect(state.body.workspace.sessions).toEqual([]);
         expect(await readWorkspaceRegistry(homeDir)).toEqual([]);
       } finally {
         await server.close();

@@ -16,7 +16,7 @@ describe('resolveContextRules', () => {
       rule({ id: 'path', scope: 'path', pattern: 'src/**/*.ts', content: 'TypeScript rule' }),
       rule({ id: 'project', scope: 'project', content: 'Project rule' }),
       rule({ id: 'user', scope: 'user', content: 'User rule' }),
-    ], ['src/runtime/client.ts']);
+    ], ['src/hadamard/runtime/client.ts']);
     expect(resolved.rules.map(item => item.id)).toEqual(['user', 'project', 'path']);
     expect(resolveContextRules([
       rule({ id: 'path', scope: 'path', pattern: 'docs/**', content: 'Docs rule' }),

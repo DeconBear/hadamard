@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { GoalContinuationService } from '../src/goal/goalContinuation.js';
-import { ProjectGoalApi } from '../src/goal/projectGoalApi.js';
-import { GoalService } from '../src/goal/goalService.js';
-import { ProjectGoalStore } from '../src/goal/projectGoalStore.js';
+import { GoalContinuationService } from '../src/hadamard/goal/goalContinuation.js';
+import { ProjectGoalApi } from '../src/hadamard/goal/projectGoalApi.js';
+import { GoalService } from '../src/hadamard/goal/goalService.js';
+import { ProjectGoalStore } from '../src/hadamard/goal/projectGoalStore.js';
 import type { AgentRunResult } from '../src/types.js';
 
 const roots: string[] = [];

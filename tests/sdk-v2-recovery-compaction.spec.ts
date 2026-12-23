@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { emptyUsage, type AgentSpec, type InputItem, type OutputItem } from '../src/core/index.js';
-import { createRootTraceContext } from '../src/events/index.js';
+import { createRootTraceContext } from '../src/hadamard/events/index.js';
 import { resumePendingTool } from '../src/runtime-v2/pendingToolRecovery.js';
 import type { SerializedRunState } from '../src/runtime-v2/state.js';
-import { createHarnessContextCompactor } from '../src/harness/compaction.js';
+import { createHarnessContextCompactor } from '../src/hadamard/harness/compaction.js';
 import { AgentRuntime } from '../src/runtime-v2/agentRuntime.js';
 import { ModelRegistry, createModelRef } from '../src/providers-v2/index.js';
 import { ScriptedProvider, textResponse } from './harness-test-support.js';

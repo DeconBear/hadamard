@@ -196,7 +196,7 @@ npx hadamard-tui [工作目录] [选项]
 - `@` 文件补全：输入 `@` 弹出基于 git 的工作区文件选择器；`↑↓` 选择、`Tab`/`Enter` 插入路径。
 - `/team`、`/workflows`、`/worktree` 会打开选择面板——将已保存的 Model Team（或「无团队」）激活为可调用工具、运行已保存的动态工作流，或进入/退出/列出 git worktree；直接的 `list`/`ask`/`run`/`enter` 形式同样可用。
 - `/model` 用于选择模型；`/model config` 可配置提供商、隐藏显示的 API key、base URL 和模型分级；`/effort` 用于选择推理强度。
-- `/skills`、`/agents`、`/mcp` 和 `/plugins` 用于浏览 Hadamard SDK 能力目录；`/help` 搜索命令用法。
+- `/skills`、`/agents`、`/mcp` 和 `/tools` 用于浏览 Hadamard SDK 能力目录；`/help` 搜索命令用法。
 - 运行中追加指令：Agent 工作时继续输入并按 Enter，消息会排队注入下一次模型请求。
 - `/permissions` 可在只读、工作区访问、完全访问、计划模式预设之间切换；使用 `--permission-mode default` 时，变更型工具会弹出 批准 / 始终允许 / 拒绝 确认，且「始终允许」规则会随会话保存。只读 Bash 命令（`ls`、`git status`…）会自动放行。
 - `/plan` 进入计划模式（研究后提议：Agent 调用 EnterPlanMode/ExitPlanMode，写出计划文件，你审批）；`/init` 生成 `AGENTS.md`；`/context`、`/cost`/`/usage`、`/doctor` 分别查看上下文窗口、花费与配置。

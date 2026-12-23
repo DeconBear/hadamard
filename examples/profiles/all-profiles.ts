@@ -8,7 +8,7 @@ import {
   type ModelResponse,
   type ResolvedModel,
 } from '../../src/providers-v2/index.js';
-import { AGENT_PROFILE_KINDS, buildProfile, runProfile } from '../../src/profiles/index.js';
+import { AGENT_PROFILE_KINDS, buildProfile, runProfile } from '../../src/hadamard/profiles/index.js';
 import {
   AgentRuntime,
   MiddlewareRegistry,

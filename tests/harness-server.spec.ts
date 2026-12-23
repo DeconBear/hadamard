@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHarnessServer, type HarnessServerHandle } from '../src/harness/server.js';
+import { startHarnessServer, type HarnessServerHandle } from '../src/hadamard/harness/server.js';
 import { ScriptedProvider, textResponse } from './harness-test-support.js';
 
 const servers: HarnessServerHandle[] = [];

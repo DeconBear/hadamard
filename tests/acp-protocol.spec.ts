@@ -13,8 +13,8 @@ import {
   parseNewSessionParams,
   parsePromptParams,
   parseRequestPermissionResult,
-} from '../src/acp/index.js';
-import { parseAcpCliArgs } from '../src/acp/acpCli.js';
+} from '../src/hadamard/acp/index.js';
+import { parseAcpCliArgs } from '../src/hadamard/acp/acpCli.js';
 import type { AgentRunResult } from '../src/types.js';
 
 describe('parseAcpMessage', () => {

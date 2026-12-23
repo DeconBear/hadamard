@@ -15,7 +15,7 @@ import {
   resolveModuleOverridesFromEnv,
   resolveSurfaceModuleOverrides,
   setHadamardModuleEnabled,
-} from '../src/modules/builtInModules.js';
+} from '../src/hadamard/modules/builtInModules.js';
 
 let root: string;
 let homeDir: string;

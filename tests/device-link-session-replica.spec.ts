@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   DeviceLinkSessionReplicaService,
-} from '../src/device-link/index.js';
+} from '../src/hadamard/device-link/index.js';
 import {
   SqliteStorageV2,
   type DurableStorageV2,

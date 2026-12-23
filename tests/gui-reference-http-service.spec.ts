@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createGuiReferenceHttpService } from '../src/gui/guiReferenceHttpService.js';
+import { createGuiReferenceHttpService } from '../src/hadamard/gui/guiReferenceHttpService.js';
 
 describe('GUI reference HTTP service', () => {
   it('queries usages and broken references from one snapshot contract', async () => {

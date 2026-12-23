@@ -10,8 +10,8 @@ import {
   detectRuntimeLocalConfig,
   discoverAgentRuntimes,
   updateRuntimeLocalConfig,
-} from '../src/runtime/agentRuntimeDiscovery.js';
-import { addBridgeConfig } from '../src/parity/bridgeConfigs.js';
+} from '../src/hadamard/runtime/agentRuntimeDiscovery.js';
+import { addBridgeConfig } from '../src/hadamard/parity/bridgeConfigs.js';
 
 const tempHomes: string[] = [];
 
@@ -26,6 +26,10 @@ async function makeHome(): Promise<string> {
 }
 
 describe('DEFAULT_AGENT_RUNTIME_CANDIDATES', () => {
+  it('does not expose the Hadamard SDK as a local runtime', () => {
+    expect(DEFAULT_AGENT_RUNTIME_CANDIDATES.some(candidate => candidate.runtime === 'hadamard')).toBe(false);
+  });
+
   it('probes cursor-agent (never the bare `agent` symlink) for the Cursor runtime', () => {
     const cursor = DEFAULT_AGENT_RUNTIME_CANDIDATES.find(candidate => candidate.runtime === 'cursor');
     expect(cursor).toBeDefined();

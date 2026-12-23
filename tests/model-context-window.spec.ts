@@ -7,8 +7,9 @@ import {
   formatContextWindowTokens,
   modelContextWindowOptions,
   parseContextWindowTokens,
+  resolveDefaultModelContextWindow,
   resolveModelContextEntry,
-} from '../src/config/modelContextWindow.js';
+} from '../src/hadamard/config/modelContextWindow.js';
 
 describe('model context-window selection', () => {
   it('parses compact token values and formats picker labels', () => {
@@ -65,5 +66,25 @@ describe('model context-window selection', () => {
     expect(resolveModelContextEntry('model-x', [config], config)).toMatchObject({
       contextWindowTokens: 384_000,
     });
+  });
+
+  it('defaults to 1M, or the highest declared limit when 1M is unsupported', () => {
+    expect(resolveDefaultModelContextWindow(undefined)).toBe(1_000_000);
+    expect(resolveDefaultModelContextWindow({ name: 'plain' })).toBe(1_000_000);
+    expect(resolveDefaultModelContextWindow({ name: 'one-m', context1M: true })).toBe(1_000_000);
+    expect(resolveDefaultModelContextWindow({
+      name: 'million-plus',
+      contextWindowTokens: 1_048_576,
+      maxContextWindowTokens: 2_000_000,
+    })).toBe(1_000_000);
+    expect(resolveDefaultModelContextWindow({
+      name: 'small',
+      contextWindowTokens: 128_000,
+      maxContextWindowTokens: 256_000,
+    })).toBe(256_000);
+    expect(resolveDefaultModelContextWindow({
+      name: 'declared-only',
+      contextWindowTokens: 384_000,
+    })).toBe(384_000);
   });
 });

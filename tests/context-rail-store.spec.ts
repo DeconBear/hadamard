@@ -10,7 +10,7 @@ import {
   readContextRailStore,
   sortContextRailItems,
   writeContextRailStore,
-} from '../src/gui/contextRailStore.js';
+} from '../src/hadamard/gui/contextRailStore.js';
 
 describe('contextRailStore', () => {
   it('normalizes and persists rail items per workspace', async () => {

@@ -5,10 +5,10 @@ import {
   resolveBuiltInExtensionStates,
   type BuiltInExtensionsApi,
   type BuiltInExtensionState,
-} from '../src/extensions/builtInExtensions.js';
-import { runExtensionsCommandView } from '../src/ui/extensionsCommandView.js';
-import { runLspCommandView } from '../src/ui/lspCommandView.js';
-import type { LanguageServerStatus } from '../src/codeIntel/codeIntelligenceService.js';
+} from '../src/hadamard/extensions/builtInExtensions.js';
+import { runExtensionsCommandView } from '../src/hadamard/ui/extensionsCommandView.js';
+import { runLspCommandView } from '../src/hadamard/ui/lspCommandView.js';
+import type { LanguageServerStatus } from '../src/hadamard/codeIntel/codeIntelligenceService.js';
 
 function createExtensionsApi(
   settingsRaw?: Record<string, unknown>,

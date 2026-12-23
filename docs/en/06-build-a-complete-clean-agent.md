@@ -12,7 +12,7 @@ By the end, you will have a terminal-based agent that:
 4. calls local tools
 5. uses clean skills
 6. can be pointed at a specific workspace
-7. can later grow into MCP, memory, swarm, and computer-use workflows
+7. can later grow into MCP, memory, swarm, and built-in browser workflows
 
 ## 1. Install dependencies
 

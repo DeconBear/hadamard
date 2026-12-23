@@ -4,21 +4,16 @@ import { z } from 'zod';
 import {
   HadamardContributionHost,
   defineContributionServiceKey,
-} from '../src/contrib/contributionHost.js';
-import type { HadamardRuntimeContribution } from '../src/contrib/contributionHost.js';
+} from '../src/hadamard/contrib/contributionHost.js';
+import type { HadamardRuntimeContribution } from '../src/hadamard/contrib/contributionHost.js';
 import {
   InMemoryContributionToolRegistry,
   contributionRetryPolicyKey,
   contributionToolRegistryKey,
-} from '../src/contrib/contributionServices.js';
-import {
-  createExaSearchContribution,
-  createRequestRetryPolicyContribution,
-  createTavilySearchContribution,
-} from '../src/plugins/managedContributions.js';
-import { patchManagedPluginSettings } from '../src/plugins/managedPluginCatalog.js';
-import { resolveProviderRetryPolicy } from '../src/provider/retryPolicy.js';
-import { tool } from '../src/runtime/tools.js';
+} from '../src/hadamard/contrib/contributionServices.js';
+import { createRequestRetryPolicyContribution } from '../src/hadamard/runtime/retryPolicyContribution.js';
+import { resolveProviderRetryPolicy } from '../src/hadamard/provider/retryPolicy.js';
+import { tool } from '../src/hadamard/runtime/tools.js';
 
 const probeKey = defineContributionServiceKey<{ label: string }>('test.probe');
 const shadowKey = defineContributionServiceKey<{ label: string }>('test.shadow');
@@ -174,28 +169,6 @@ describe('HadamardContributionHost', () => {
 });
 
 describe('pilot contributions', () => {
-  it('mounts Tavily and Exa search tools through the contribution host', async () => {
-    const raw: Record<string, unknown> = {};
-    patchManagedPluginSettings(raw, 'tavily', { enabled: true, apiKey: 'tvly-secret' });
-    patchManagedPluginSettings(raw, 'exa', { enabled: true, apiKey: 'exa-secret' });
-    const host = new HadamardContributionHost();
-    const registry = new InMemoryContributionToolRegistry();
-    host.registerService(contributionToolRegistryKey, registry);
-    const handles = await host.loadMany([
-      createRequestRetryPolicyContribution(undefined),
-      createTavilySearchContribution(raw),
-      createExaSearchContribution(raw),
-    ]);
-    expect(registry.list().map((entry) => entry.name).sort()).toEqual(['ExaSearch', 'TavilySearch']);
-    expect(host.getService(contributionRetryPolicyKey)).toBeUndefined();
-    // Disposing the pilot contributions fully revokes the contributed tools.
-    await handles[2]!.dispose();
-    expect(registry.list().map((entry) => entry.name)).toEqual(['TavilySearch']);
-    await handles[1]!.dispose();
-    expect(registry.list()).toEqual([]);
-    await handles[0]!.dispose();
-  });
-
   it('contributes the resolved retry policy as a cross-cutting strategy', async () => {
     const host = new HadamardContributionHost();
     const registry = new InMemoryContributionToolRegistry();
@@ -207,16 +180,6 @@ describe('pilot contributions', () => {
     expect(host.getService(contributionRetryPolicyKey)).toBeUndefined();
   });
 
-  it('skips search tools that are disabled or lack credentials', async () => {
-    const host = new HadamardContributionHost();
-    const registry = new InMemoryContributionToolRegistry();
-    host.registerService(contributionToolRegistryKey, registry);
-    await host.loadMany([
-      createTavilySearchContribution({}),
-      createExaSearchContribution({}),
-    ]);
-    expect(registry.list()).toEqual([]);
-  });
 });
 
 describe('contribution tool definitions', () => {

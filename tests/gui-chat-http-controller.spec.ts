@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   registerGuiChatHttpController,
   type GuiChatHttpControllerPort,
-} from '../src/gui/guiChatHttpController.js';
-import { GuiHttpRouter } from '../src/gui/guiHttpRouter.js';
-import { rejectMismatchedGuiSession } from '../src/gui/guiSessionHttpGuard.js';
+} from '../src/hadamard/gui/guiChatHttpController.js';
+import { GuiHttpRouter } from '../src/hadamard/gui/guiHttpRouter.js';
+import { rejectMismatchedGuiSession } from '../src/hadamard/gui/guiSessionHttpGuard.js';
 
 function request(method: string, body?: unknown): IncomingMessage {
   return {

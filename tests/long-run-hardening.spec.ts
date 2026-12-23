@@ -14,8 +14,8 @@ import {
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
-import { createTodoWriteTool } from '../src/tools/todo/TodoWriteTool.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
+import { createTodoWriteTool } from '../src/hadamard/tools/todo/TodoWriteTool.js';
 
 const tempDirs: string[] = [];
 let messageCounter = 0;

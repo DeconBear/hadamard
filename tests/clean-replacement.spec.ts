@@ -6,9 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
-  HADAMARD_COMPUTER_USE_WORKFLOW_ACTIONS,
   createHadamardBridgeSdk,
-  createHadamardComputerUseToolkit,
   createHadamardFileTools,
   createAgentSdk,
   localMcpServer,
@@ -18,7 +16,7 @@ import {
   type ModelRequest,
   type ModelStreamHandle,
 } from '../src/index.js';
-import type { Message, MessageStreamEvent } from '../src/provider/types.js';
+import type { Message, MessageStreamEvent } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 let messageCounter = 0;
@@ -107,21 +105,6 @@ describe('Hadamard SDK replacement parity', () => {
   it('exposes clean tool discovery, context helpers, and slash-style replacements', async () => {
     const sessionDirectory = await createTempDir('hadamard-clean-tools-');
     const workDir = await createTempDir('hadamard-clean-tools-workdir-');
-    const toolkit = createHadamardComputerUseToolkit({
-      executor: {
-        async openUrl() {},
-        async focusWindow() {},
-        async typeText() {},
-        async keyPress() {},
-        async readClipboard() {
-          return 'clipboard';
-        },
-        async writeClipboard() {},
-        async takeScreenshot(outputPath) {
-          return outputPath;
-        },
-      },
-    });
     const modelApi = new MockModelApi({
       create: (request) => {
         const internalTask =
@@ -138,9 +121,8 @@ describe('Hadamard SDK replacement parity', () => {
       sessionDirectory,
       workDir,
       modelApi,
-      tools: [...createHadamardFileTools({ cwd: workDir }), ...toolkit.tools],
+      tools: [...createHadamardFileTools({ cwd: workDir })],
       mcpServers: [
-        toolkit.mcpServer,
         localMcpServer({
           kind: 'local',
           name: 'catalog',
@@ -201,14 +183,11 @@ describe('Hadamard SDK replacement parity', () => {
         expect.arrayContaining([
           expect.objectContaining({ name: 'Read', category: 'file' }),
           expect.objectContaining({ name: 'Agent', aliases: ['Task'], category: 'task' }),
-          expect.objectContaining({ name: 'computer_open_url', category: 'computer' }),
-          expect.objectContaining({ name: 'computer_focus_window', category: 'computer' }),
-          expect.objectContaining({ name: 'computer_wait', category: 'computer' }),
           expect.objectContaining({ provider: 'mcp', category: 'mcp' }),
         ]),
       );
       expect(toolCatalog.byCategory.file.length).toBeGreaterThan(0);
-      expect(toolCatalog.byCategory.computer.length).toBeGreaterThan(0);
+      expect(toolMetadata.some(tool => String(tool.name).startsWith('computer_'))).toBe(false);
       expect(toolCatalog.byCategory.task.length).toBe(1);
       await expect(sdk.getToolMetadata('Task')).resolves.toMatchObject({
         name: 'Agent',
@@ -431,30 +410,5 @@ describe('Hadamard SDK replacement parity', () => {
       await bridge.close();
       await sdk.close();
     }
-  });
-
-  it('expands the public computer-use toolkit with reusable workflow actions', async () => {
-    const toolkit = createHadamardComputerUseToolkit({
-      executor: {
-        async openUrl() {},
-        async focusWindow() {},
-        async typeText() {},
-        async keyPress() {},
-        async readClipboard() {
-          return 'clipboard';
-        },
-        async writeClipboard() {},
-        async takeScreenshot(outputPath) {
-          return outputPath;
-        },
-      },
-    });
-
-    expect(toolkit.tools.map(toolDefinition => toolDefinition.name)).toEqual(
-      expect.arrayContaining(['computer_focus_window', 'computer_wait', 'computer_run_workflow']),
-    );
-    expect([...HADAMARD_COMPUTER_USE_WORKFLOW_ACTIONS]).toEqual(
-      expect.arrayContaining(['focus_window', 'wait']),
-    );
   });
 });

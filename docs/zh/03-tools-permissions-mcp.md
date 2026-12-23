@@ -18,7 +18,7 @@ Hadamard SDK 当前可以组合这些工具来源：
 
 1. 你自己用 `tool(...)` 定义的本地工具
 2. `createHadamardFileTools(...)` 生成的文件工具
-3. `createHadamardComputerUseToolkit(...)` 生成的 computer-use 工具
+3. `createHadamardWebTools(...)` 提供的 WebSearch / WebFetch 工具，以及默认内置的 `browser_use` 浏览器能力
 4. 注册 named agents 后自动出现的 `Task` 委派工具
 5. 通过 MCP 挂进来的外部工具
 
@@ -30,7 +30,9 @@ Hadamard SDK 当前可以组合这些工具来源：
 4. `Glob`
 5. `Grep`
 6. `Task`
-7. `computer_*` 一组桌面/浏览器替代工具
+7. `WebSearch` / `WebFetch`
+8. `browser_use`（Playwright，默认内置）
+9. `Agent` / `Task` 中的 `bridge:<name>` 外部 CLI 子代理
 
 ## 3. 如何查看当前有哪些工具
 
@@ -40,7 +42,6 @@ const catalog = await sdk.tools.getCatalog();
 
 console.log(tools);
 console.log(catalog.byCategory.file);
-console.log(catalog.byCategory.computer);
 ```
 
 每个工具元数据会告诉你：
@@ -272,11 +273,7 @@ Goal 随 Session 保存。runtime 每轮只注入短目标上下文，并记录 
   "scope": "project",
   "settings": {
     "model": "medium",
-    "sandbox": { "network": { "mode": "deny" } },
-    "plugins": {
-      "allowedPublishers": ["example.org"],
-      "allowedCapabilities": ["tools", "skills"]
-    }
+    "sandbox": { "network": { "mode": "deny" } }
   },
   "rules": [
     { "id": "no-shell", "effect": "deny", "tool": "Bash" }
@@ -286,23 +283,13 @@ Goal 随 Session 保存。runtime 每轮只注入短目标上下文，并记录 
 }
 ```
 
-托管 deny 会在 `bypassPermissions` 之前生效。插件在安装、启用或信任前也会检查 registry、publisher 和 capability allowlist。Settings 会显示有效策略来源和锁定字段；决策审计写入独立的脱敏 append-only 日志。
+托管 deny 会在 `bypassPermissions` 之前生效。Settings 会显示有效策略来源和锁定字段；决策审计写入独立的脱敏 append-only 日志。
 
-## 11. Typed Hooks 与插件包
+## 11. Typed Hooks 与内置能力
 
 Typed Hooks 覆盖 Session、Turn、Model、Tool、Permission、Compact、Stop、Worktree 等生命周期事件，handler 可以是 command、prompt 或 HTTP。Hook 配置先做 schema 校验，再按稳定顺序执行；旧式三类 shell hook 仍通过兼容 adapter 工作。
 
-插件命令在 GUI/TUI/CLI 使用同一语义：
-
-```text
-/plugin search <query>
-/plugin install <local-package-directory>
-/plugin pin <plugin-id> <version>
-/plugin enable <plugin-id>
-/plugin trust <plugin-id>
-```
-
-包 manifest 使用稳定 ID、SemVer、package-local entry、integrity、publisher、signature、capabilities 和 permissions。安装版本不可变，更新会安装新版本；符号链接、特殊文件、路径穿越和 integrity 不匹配会被拒绝。
+内置托管插件系统与自定义插件包系统已移除：Customize 只保留 Skills、Tools 和 MCP。浏览器自动化（Playwright `browser_use`）作为默认内置能力提供，桌面控制通过 MCP 服务器接入，网络搜索与抓取优先使用模型 Provider 原生能力，并可在 Customize > Tools 中配置可选的 Tavily / Exa 后备。桥接配置中的外部 CLI agent（`execution: "cli"`）以及已探测安装的外部 runtime 会作为 `bridge:<name>` 子代理暴露给 `Agent` / `Task` 工具。
 
 ## 12. 模块化 Runtime 的 ToolRegistry 与 ToolPolicy
 

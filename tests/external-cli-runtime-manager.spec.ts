@@ -5,7 +5,7 @@ import {
   type ExternalCliClientLike,
   type ExternalCliRunStreamLike,
   type ExternalCliSessionLike,
-} from '../src/parity/externalCliRuntimeManager.js';
+} from '../src/hadamard/parity/externalCliRuntimeManager.js';
 import type {
   HadamardBridgeJsonEvent,
   HadamardBridgeRunOptions,

@@ -12,7 +12,7 @@ import {
   type SshProcessPort,
   type WebRtcSignalFrame,
   type WebRtcSignalingPort,
-} from '../src/device-link/index.js';
+} from '../src/hadamard/device-link/index.js';
 
 const listeners: Server[] = [];
 

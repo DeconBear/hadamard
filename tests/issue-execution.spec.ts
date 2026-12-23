@@ -7,13 +7,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   executeProjectIssue,
   type ExecuteProjectIssueOptions,
-} from '../src/issues/issueExecution.js';
+} from '../src/hadamard/issues/issueExecution.js';
 import {
   createProjectIssue,
   listProjectIssues,
-} from '../src/issues/issueStore.js';
-import type { AgentSession } from '../src/runtime/agentSession.js';
-import type { HadamardAgentClient } from '../src/runtime/agentClient.js';
+} from '../src/hadamard/issues/issueStore.js';
+import type { AgentSession } from '../src/hadamard/runtime/agentSession.js';
+import type { HadamardAgentClient } from '../src/hadamard/runtime/agentClient.js';
 import type {
   AgentRunOptions,
   AgentRunResult,

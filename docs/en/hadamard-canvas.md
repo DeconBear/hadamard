@@ -31,7 +31,7 @@ npx hadamard-canvas desktop --workspace ~/.hcanvas
 In this repository, build and run from source:
 
 ```bash
-npm run build          # compiles the service/CLI and bundles the UI
+npm run build:hcanvas  # compiles the independent Hcanvas service/CLI and bundles the UI
 node bin/hcanvas-desktop.js --workspace plan/hcanvas-demo
 ```
 
@@ -961,7 +961,7 @@ Copy an example folder into `<workspace>/extensions/`, trust it if it declares p
 Type declarations and copy-paste templates for manifests, iframe viewers and sidecar services live in `src/hcanvas/sdk/`. Validate a manifest before installing:
 
 ```bash
-npm run build
+npm run build:hcanvas
 npm run hcanvas:extension:validate -- path/to/extension/manifest.json
 ```
 

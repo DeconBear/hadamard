@@ -8,8 +8,8 @@ import {
   TeamProposalConflictError,
   TeamProposalStore,
   mergeTeamProposalLayout,
-} from '../src/team/teamProposalService.js';
-import { loadTeamDefinition, saveTeamDefinition } from '../src/team/teamDefinitions.js';
+} from '../src/hadamard/team/teamProposalService.js';
+import { loadTeamDefinition, saveTeamDefinition } from '../src/hadamard/team/teamDefinitions.js';
 
 let projectDir: string;
 let homeDir: string;

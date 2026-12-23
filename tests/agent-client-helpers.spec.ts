@@ -6,7 +6,7 @@ import {
   formatTaskNotification,
   resolveTaskId,
   serializeBackgroundTaskOutput,
-} from '../src/runtime/agentClientBackgroundHelpers.js';
+} from '../src/hadamard/runtime/agentClientBackgroundHelpers.js';
 import {
   applyResolvedToolDescriptions,
   buildCompactSkillToolPrompt,
@@ -15,9 +15,9 @@ import {
   joinPromptParts,
   mergeUniqueByName,
   sanitizeWorkspaceName,
-} from '../src/runtime/agentClientRunHelpers.js';
-import { createHadamardFileTools } from '../src/tools/hadamardFileTools.js';
-import { createGoalTools, GOAL_TOOLS_PROMPT } from '../src/goal/goalTools.js';
+} from '../src/hadamard/runtime/agentClientRunHelpers.js';
+import { createHadamardFileTools } from '../src/hadamard/tools/hadamardFileTools.js';
+import { createGoalTools, GOAL_TOOLS_PROMPT } from '../src/hadamard/goal/goalTools.js';
 import type { HadamardBackgroundTaskRecord } from '../src/types.js';
 
 describe('agent client helper collaborators', () => {

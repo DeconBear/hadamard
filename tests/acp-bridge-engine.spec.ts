@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/parity/hadamardBridgeSdk.js', async importOriginal => {
-  const original = await importOriginal<typeof import('../src/parity/hadamardBridgeSdk.js')>();
+vi.mock('../src/hadamard/parity/hadamardBridgeSdk.js', async importOriginal => {
+  const original = await importOriginal<typeof import('../src/hadamard/parity/hadamardBridgeSdk.js')>();
   return {
     ...original,
     createHadamardBridgeSdk: vi.fn(async () => {
@@ -15,8 +15,8 @@ import {
   BridgeAcpEngine,
   mapBridgeJsonEventToAcpUpdates,
   mapBridgeRunResultToStopReason,
-} from '../src/acp/index.js';
-import type { HadamardBridgeSdkClient, HadamardBridgeSession } from '../src/parity/hadamardBridgeSdk.js';
+} from '../src/hadamard/acp/index.js';
+import type { HadamardBridgeSdkClient, HadamardBridgeSession } from '../src/hadamard/parity/hadamardBridgeSdk.js';
 import type { HadamardBridgeJsonEvent, HadamardBridgeRunResult } from '../src/types.js';
 const CHANNEL = { notify: vi.fn(), request: vi.fn(async () => ({})) };
 

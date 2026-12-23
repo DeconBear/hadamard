@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createAgentSdk, tool, type ModelApi } from '../src/index.js';
-import type { Message } from '../src/provider/types.js';
+import type { Message } from '../src/hadamard/provider/types.js';
 
 const dirs: string[] = [];
 

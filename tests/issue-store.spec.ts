@@ -16,7 +16,7 @@ import {
   updateProjectIssue,
   writeIssueStore,
   type ProjectIssue,
-} from '../src/issues/issueStore.js';
+} from '../src/hadamard/issues/issueStore.js';
 
 const tempDirs: string[] = [];
 

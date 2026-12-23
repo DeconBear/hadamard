@@ -4,9 +4,9 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { BudgetPolicy, UsageEventV2 } from '../src/usage/contracts.js';
-import { UsageLedger } from '../src/usage/usageLedger.js';
-import { usageDatabasePath } from '../src/usage/usageQueryService.js';
+import type { BudgetPolicy, UsageEventV2 } from '../src/hadamard/usage/contracts.js';
+import { UsageLedger } from '../src/hadamard/usage/usageLedger.js';
+import { usageDatabasePath } from '../src/hadamard/usage/usageQueryService.js';
 import type {
   KeywayCredentialHealthPort,
   KeywayExecutionTargetPort,
@@ -16,7 +16,7 @@ import type {
   KeywaySecretStorePort,
   KeywayStorePort,
 } from '../src/keyway/keywayPorts.js';
-import { UsageRoutingAdminService } from '../src/keyway/usageRoutingAdminService.js';
+import { UsageRoutingAdminService } from '../src/hadamard/keyway/usageRoutingAdminService.js';
 
 const roots: string[] = [];
 const timestamp = '2026-08-25T00:00:00.000Z';

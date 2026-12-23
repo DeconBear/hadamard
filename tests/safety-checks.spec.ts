@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { decideHadamardToolPermission } from '../src/runtime/hadamardPermissions.js';
-import { checkSafety, detectCatastrophicShellCommand } from '../src/runtime/safetyChecks.js';
+import { decideHadamardToolPermission } from '../src/hadamard/runtime/hadamardPermissions.js';
+import { checkSafety, detectCatastrophicShellCommand } from '../src/hadamard/runtime/safetyChecks.js';
 
 function check(filePath: string) {
   return checkSafety({

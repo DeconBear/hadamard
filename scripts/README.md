@@ -5,7 +5,7 @@ do not invoke these files directly unless a document explicitly says so.
 
 | Directory | Responsibility | Examples |
 |---|---|---|
-| `build/` | Compile, package, icon and generated asset preparation | `npm run build`, `npm run build:hcanvas` |
+| `build/` | Compile, package, icon and generated asset preparation | `npm run build`, `npm run build:hcanvas`, `npm run build:orchadama` |
 | `checks/` | Layout, architecture, API and package-contract checks | `npm run check:repo-layout`, `npm run api:check` |
 | `dev/` | Local development, smoke runs and experimental PTY harness | `npm run smoke`, `scripts/dev/pty-spike` |
 | `lib/` | Shared script helpers | shared config helpers |
@@ -13,7 +13,7 @@ do not invoke these files directly unless a document explicitly says so.
 | `release/` | Release metadata validation and upstream runtime sync | `scripts/release/validate-gui-update-metadata.mjs` |
 
 Browser and desktop E2E suites live under `tests/e2e/` grouped by product
-(`hcanvas`, `gui`, `tui`, `harness`, `interop`). Shared E2E helpers live in
+(`hcanvas`, `orchadama`, `gui`, `tui`, `harness`, `interop`). Shared E2E helpers live in
 `tests/e2e/shared/`.
 
 Rules:

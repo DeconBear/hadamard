@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createCodeIntelligenceTools } from '../src/codeIntel/codeIntelligenceTools.js';
+import { createCodeIntelligenceTools } from '../src/hadamard/codeIntel/codeIntelligenceTools.js';
 
 describe('code intelligence tools', () => {
   it('exposes five read-only semantic queries', async () => {

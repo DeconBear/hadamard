@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { docFromScene, sceneFromDoc } from '../src/canvas/excalidrawScene.js';
-import { createAiModelTemplate } from '../src/canvas/packs/aiModel.js';
-import { applyCanvasOps, summarizeCanvasOps } from '../src/canvas/ops.js';
-import { fromJsonCanvas, fromMermaid, toJsonCanvas, toMarkdownOutline, toMermaid } from '../src/canvas/serialize.js';
+import { docFromScene, sceneFromDoc } from '../src/hadamard/canvas/excalidrawScene.js';
+import { createAiModelTemplate } from '../src/hadamard/canvas/packs/aiModel.js';
+import { applyCanvasOps, summarizeCanvasOps } from '../src/hadamard/canvas/ops.js';
+import { fromJsonCanvas, fromMermaid, toJsonCanvas, toMarkdownOutline, toMermaid } from '../src/hadamard/canvas/serialize.js';
 import {
   CanvasNotFoundError,
   CanvasRevisionConflictError,
@@ -22,8 +22,8 @@ import {
   resolveCanvasProposal,
   saveCanvasDoc,
   saveCanvasScene,
-} from '../src/canvas/store.js';
-import { CanvasValidationError, createEmptyCanvasDoc, parseCanvasDoc, type CanvasDoc } from '../src/canvas/types.js';
+} from '../src/hadamard/canvas/store.js';
+import { CanvasValidationError, createEmptyCanvasDoc, parseCanvasDoc, type CanvasDoc } from '../src/hadamard/canvas/types.js';
 
 let root: string;
 let workDir: string;

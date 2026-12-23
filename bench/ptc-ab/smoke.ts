@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { ModelApi, ModelRequest } from '../../src/index.js';
-import type { Message } from '../../src/provider/types.js';
+import type { Message } from '../../src/hadamard/provider/types.js';
 import { runPtcAbTrial, findCaseById } from './runner.js';
 import { PTC_AB_CASES } from './cases.js';
 import type { PtcAbArmConfig } from './types.js';

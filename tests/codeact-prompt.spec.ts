@@ -7,7 +7,7 @@ import {
   resolveAgentExecutionPolicy,
   tool,
 } from '../src/index.js';
-import { CODE_CELL_TOOL_NAME } from '../src/codeact/index.js';
+import { CODE_CELL_TOOL_NAME } from '../src/hadamard/codeact/index.js';
 
 const ordinary = tool(
   { name: 'Read', description: 'read', inputSchema: z.strictObject({}), isReadOnly: () => true },

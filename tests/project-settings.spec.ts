@@ -9,7 +9,7 @@ import {
   projectSettingsPath,
   readProjectSettings,
   writeProjectSettings,
-} from '../src/config/projectSettings.js';
+} from '../src/hadamard/config/projectSettings.js';
 
 describe('projectSettings', () => {
   let homeDir = '';

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { activateRuntimeContribution, isRuntimeContributionManifest } from '../src/contrib/contributionLoader.js';
+import { activateRuntimeContribution, isRuntimeContributionManifest } from '../src/hadamard/contrib/contributionLoader.js';
 
 const tempDirs: string[] = [];
 

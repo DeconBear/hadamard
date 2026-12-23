@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
-const main = fileURLToPath(new URL('../dist/src/gui/electronMain.js', import.meta.url));
+const main = fileURLToPath(new URL('../dist/src/hadamard/gui/electronMain.js', import.meta.url));
 const prepareLauncher = fileURLToPath(new URL('../scripts/build/prepare-gui-launcher.mjs', import.meta.url));
 const iconIco = fileURLToPath(new URL('../assets/hadamard-icon.ico', import.meta.url));
 

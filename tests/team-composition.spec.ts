@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   collectNestedTeamRefs,
   validateTeamComposition,
-} from '../src/team/teamComposition.js';
+} from '../src/hadamard/team/teamComposition.js';
 import type { TeamDefinition } from '../src/types.js';
 
 function workflow(name: string, target?: string): TeamDefinition {

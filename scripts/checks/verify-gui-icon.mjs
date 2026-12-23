@@ -14,7 +14,7 @@ function resolveIconPathFromMainDir(mainDir, cwd) {
   return icos.find((c) => existsSync(c));
 }
 
-const mainDir = path.dirname(fileURLToPath(new URL('../../dist/src/gui/electronMain.js', import.meta.url)));
+const mainDir = path.dirname(fileURLToPath(new URL('../../dist/src/hadamard/gui/electronMain.js', import.meta.url)));
 
 app.whenReady().then(() => {
   const iconPath = resolveIconPathFromMainDir(mainDir, process.cwd());

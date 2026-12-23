@@ -11,10 +11,10 @@ const rootDir = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
 
 if (args.includes('--web') || args.includes('--server') || args.includes('--help') || args.includes('-h')) {
-  const { main } = await import('../dist/src/harness/main.js');
+  const { main } = await import('../dist/src/hadamard/harness/main.js');
   await main(args);
 } else {
-  const mainPath = fileURLToPath(new URL('../dist/src/harness/desktop/electronMain.js', import.meta.url));
+  const mainPath = fileURLToPath(new URL('../dist/src/hadamard/harness/desktop/electronMain.js', import.meta.url));
   const staticDir = fileURLToPath(new URL('../dist/harness', import.meta.url));
   if (!existsSync(mainPath)) {
     console.error('Hadamard Harness is not built yet. Run: npm run build');

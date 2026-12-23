@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { GoalService } from '../src/goal/goalService.js';
-import { GoalWorkCoordinator } from '../src/goal/goalWorkCoordinator.js';
-import { ProjectGoalStore } from '../src/goal/projectGoalStore.js';
-import { AgentPool } from '../src/team/agentPool.js';
+import { GoalService } from '../src/hadamard/goal/goalService.js';
+import { GoalWorkCoordinator } from '../src/hadamard/goal/goalWorkCoordinator.js';
+import { ProjectGoalStore } from '../src/hadamard/goal/projectGoalStore.js';
+import { AgentPool } from '../src/hadamard/team/agentPool.js';
 
 const roots: string[] = [];
 

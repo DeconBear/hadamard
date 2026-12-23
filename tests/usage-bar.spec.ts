@@ -5,7 +5,7 @@ import {
   formatUsageBar,
   usageBarColorLevel,
   usageBarPercent,
-} from '../src/extensions/usageBar.js';
+} from '../src/hadamard/extensions/usageBar.js';
 
 describe('formatTokenCount', () => {
   it('formats small counts as-is and large counts in k', () => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { CodeActSubdispatchScheduler } from '../src/codeact/subdispatchScheduler.js';
-import type { CodeActHostRpcRequest, CodeActHostRpcResponse } from '../src/codeact/types.js';
-import type { ToolCodeDispatchEvent } from '../src/events/codeActEvents.js';
+import { CodeActSubdispatchScheduler } from '../src/hadamard/codeact/subdispatchScheduler.js';
+import type { CodeActHostRpcRequest, CodeActHostRpcResponse } from '../src/hadamard/codeact/types.js';
+import type { ToolCodeDispatchEvent } from '../src/hadamard/events/codeActEvents.js';
 
 function request(id: string, name: string): CodeActHostRpcRequest {
   return {

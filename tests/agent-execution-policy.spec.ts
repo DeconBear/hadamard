@@ -8,7 +8,7 @@ import {
   migrateLegacyWorkflowAgentMode,
   parseAgentMode,
   resolveAgentExecutionPolicy,
-} from '../src/runtime/agentExecutionPolicy.js';
+} from '../src/hadamard/runtime/agentExecutionPolicy.js';
 
 const fixture = (name: string) => new URL(`./fixtures/compat/${name}`, import.meta.url);
 

@@ -1,7 +1,2 @@
-export * from './types.js';
-export * from './redaction.js';
-export * from './legacyEventAdapter.js';
-export * from './runEventProjector.js';
-export * from './runEventLegacyCompat.js';
-export * from './legacySurfacePipeline.js';
-export * from './runtimeBridgeAdapter.js';
+// Public compatibility facade; implementation remains in the Hadamard product.
+export * from '../hadamard/surfaces/index.js';

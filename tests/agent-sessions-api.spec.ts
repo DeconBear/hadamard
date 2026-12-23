@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AgentSessionsApi } from '../src/runtime/agentSessionsApi.js';
-import type { AgentSession } from '../src/runtime/agentSession.js';
-import type { SessionManager } from '../src/runtime/sessionManager.js';
-import type { SessionStore } from '../src/storage/sessionStore.js';
+import { AgentSessionsApi } from '../src/hadamard/runtime/agentSessionsApi.js';
+import type { AgentSession } from '../src/hadamard/runtime/agentSession.js';
+import type { SessionManager } from '../src/hadamard/runtime/sessionManager.js';
+import type { SessionStore } from '../src/hadamard/storage/sessionStore.js';
 import type { SessionSummary } from '../src/types.js';
 
 function summary(id: string, kind: SessionSummary['kind'], status: SessionSummary['status']): SessionSummary {

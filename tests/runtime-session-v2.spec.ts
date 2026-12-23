@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentSpec, InputItem } from '../src/core/index.js';
-import { SqliteRuntimeSessionAdapter, SqliteStorageV2 } from '../src/node/index.js';
+import { SqliteRuntimeSessionAdapter, SqliteStorageV2 } from '../src/hadamard/node/index.js';
 import {
   MINIMAL_MODEL_CAPABILITIES,
   ModelRegistry,

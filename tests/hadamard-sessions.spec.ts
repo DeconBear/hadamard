@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { getProjectDir } from '../src/parity/portableSessions.js';
+import { getProjectDir } from '../src/hadamard/parity/portableSessions.js';
 import {
   getHadamardBridgeSessionInfo,
   getHadamardBridgeSessionMessages,

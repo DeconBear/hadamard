@@ -10,8 +10,8 @@ import {
   readWorkspaceFile,
   splitGitStatus,
   writeWorkspaceFile,
-} from '../src/gui/projectWorkbench.js';
-import { createHadamardGuiClientScript } from '../src/gui/hadamardGuiAssets.js';
+} from '../src/hadamard/gui/projectWorkbench.js';
+import { createHadamardGuiClientScript } from '../src/hadamard/gui/hadamardGuiAssets.js';
 
 describe('projectWorkbench helpers', () => {
   it('splits porcelain status into staged and unstaged', () => {
@@ -113,8 +113,8 @@ describe('projectWorkbench helpers', () => {
   });
 
   it('ships hidden-dotfile listing and image preview wiring in the GUI', async () => {
-    const src = await readFile(new URL('../src/gui/hadamardGui.ts', import.meta.url), 'utf8');
-    const assets = await readFile(new URL('../src/gui/hadamardGuiAssets.ts', import.meta.url), 'utf8');
+    const src = await readFile(new URL('../src/hadamard/gui/hadamardGui.ts', import.meta.url), 'utf8');
+    const assets = await readFile(new URL('../src/hadamard/gui/hadamardGuiAssets.ts', import.meta.url), 'utf8');
     expect(src).not.toMatch(
       /if \(entry\.name\.startsWith\('\.'\) && entry\.name !== '\.hadamard'\) continue;/,
     );
@@ -161,8 +161,8 @@ describe('projectWorkbench helpers', () => {
   });
 
   it('gui source wires the four project tabs and shared workbench tools', async () => {
-    const src = await readFile(new URL('../src/gui/hadamardGui.ts', import.meta.url), 'utf8');
-    const assets = await readFile(new URL('../src/gui/hadamardGuiAssets.ts', import.meta.url), 'utf8');
+    const src = await readFile(new URL('../src/hadamard/gui/hadamardGui.ts', import.meta.url), 'utf8');
+    const assets = await readFile(new URL('../src/hadamard/gui/hadamardGuiAssets.ts', import.meta.url), 'utf8');
     expect(assets).toContain("['document', 'Document']");
     expect(assets).toContain("['issues', 'Issues']");
     expect(assets).toContain("['agents', 'Agent monitor']");
@@ -200,7 +200,7 @@ describe('projectWorkbench helpers', () => {
   });
 
   it('ships a wider auxiliary file pane with Markdown and sandboxed HTML previews', async () => {
-    const assets = await readFile(new URL('../src/gui/hadamardGuiAssets.ts', import.meta.url), 'utf8');
+    const assets = await readFile(new URL('../src/hadamard/gui/hadamardGuiAssets.ts', import.meta.url), 'utf8');
     const client = createHadamardGuiClientScript();
     const editor = client.slice(
       client.indexOf('function workspaceHtmlPreviewDocument'),

@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { clearLoadedJsonConfig, getLoadedJsonConfig } from '../src/config/loadJsonConfigFile.js';
-import { saveTuiCredentialSettings } from '../src/tui/tuiOnboarding.js';
+import { clearLoadedJsonConfig, getLoadedJsonConfig } from '../src/hadamard/config/loadJsonConfigFile.js';
+import { saveTuiCredentialSettings } from '../src/hadamard/tui/tuiOnboarding.js';
 
 const roots: string[] = [];
 

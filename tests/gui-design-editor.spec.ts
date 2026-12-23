@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createHadamardGuiClientScript, createHadamardGuiStyles } from '../src/gui/hadamardGuiAssets.js';
+import { createHadamardGuiClientScript, createHadamardGuiStyles } from '../src/hadamard/gui/hadamardGuiAssets.js';
 
 describe('GUI Design Markdown editor', () => {
   it('offers paragraph and every Markdown heading level', () => {

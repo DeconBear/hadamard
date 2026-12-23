@@ -15,9 +15,9 @@ import {
   computeTeamGraphAutoLayout,
   pickAutoEdgeRoute,
   spreadGraphPortIndex,
-} from '../src/team/teamGraphLayout.js';
-import { toPersistedTeamDefinition } from '../src/team/teamGraph.js';
-import { getBuiltInTeamDefinition } from '../src/team/teamDefinitions.js';
+} from '../src/hadamard/team/teamGraphLayout.js';
+import { toPersistedTeamDefinition } from '../src/hadamard/team/teamGraph.js';
+import { getBuiltInTeamDefinition } from '../src/hadamard/team/teamDefinitions.js';
 import type { TeamDefinition, TeamGraphEdge } from '../src/types.js';
 
 describe('teamGraphLayout', () => {

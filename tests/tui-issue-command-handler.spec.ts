@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ProjectIssue } from '../src/issues/issueStore.js';
-import { stripAnsi } from '../src/tui/ansi.js';
+import type { ProjectIssue } from '../src/hadamard/issues/issueStore.js';
+import { stripAnsi } from '../src/hadamard/tui/ansi.js';
 import {
   runTuiIssueCommand,
   type TuiIssueCommandPort,
-} from '../src/tui/tuiIssueCommandHandler.js';
+} from '../src/hadamard/tui/tuiIssueCommandHandler.js';
 
 function issue(patch: Partial<ProjectIssue> = {}): ProjectIssue {
   return {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { HookRunner } from '../src/hooks/hookRunner.js';
-import { createPromptHookHandler } from '../src/hooks/handlers/promptHook.js';
+import { HookRunner } from '../src/hadamard/hooks/hookRunner.js';
+import { createPromptHookHandler } from '../src/hadamard/hooks/handlers/promptHook.js';
 
 describe('typed hook lifecycle order', () => {
   it('preserves declared order for one lifecycle event', async () => {

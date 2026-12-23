@@ -1,6 +1,6 @@
 # SDK, CLI/TUI, and GUI surface policy
 
-Last verified: 2026-08-02.
+Last verified: 2026-12-23.
 
 This document defines which differences between the Hadamard SDK, terminal UI, and desktop GUI are intentional. It is a current product contract, not a promise that every SDK symbol must receive a button.
 
@@ -14,7 +14,7 @@ These behaviors must have the same meaning wherever they are exposed:
 
 - model execution, streaming, Sessions, context accounting, usage, and interruption;
 - tools, permission decisions, Plan mode, checkpoints, diffs, memory, and goals;
-- lifecycle hooks, MCP, skills, plugins, agents, teams, Bridge runtimes, issues, Manager, and Assistant;
+- lifecycle hooks, MCP, skills, agents, teams, Bridge runtimes, issues, Manager, and Assistant;
 - command names, second-level commands, usage text, and completion behavior in TUI and GUI;
 - normalized events, parent/child run identity, redaction, and terminal states.
 

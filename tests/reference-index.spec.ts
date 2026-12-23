@@ -16,24 +16,24 @@ import {
   findBrokenRefs,
   findUsages,
   type ReferenceEdge,
-} from '../src/manager/referenceIndex.js';
+} from '../src/hadamard/manager/referenceIndex.js';
 import {
   BrokenReferenceError,
   resolveTargetRef,
-} from '../src/manager/resolveTargetRef.js';
+} from '../src/hadamard/manager/resolveTargetRef.js';
 import {
   loadRouterProfile,
   saveRouterProfile,
-} from '../src/router/modelRouter.js';
+} from '../src/hadamard/router/modelRouter.js';
 import {
   loadTeamDefinition,
   migrateTeamDefinitionTargetRefs,
   saveTeamDefinition,
-} from '../src/team/teamDefinitions.js';
+} from '../src/hadamard/team/teamDefinitions.js';
 import {
   insertParallelAsNestedTeam,
   scaffoldMinimalGraphTeam,
-} from '../src/team/teamGraphScaffold.js';
+} from '../src/hadamard/team/teamGraphScaffold.js';
 import type { RouterProfile, TeamDefinition } from '../src/types.js';
 
 const tempDirs: string[] = [];

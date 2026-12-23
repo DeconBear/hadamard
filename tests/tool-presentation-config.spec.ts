@@ -4,12 +4,12 @@ import {
   normalizeProjectSettings,
   writeProjectSettings,
   readProjectSettings,
-} from '../src/config/projectSettings.js';
+} from '../src/hadamard/config/projectSettings.js';
 import {
   readSessionToolPresentation,
   sessionToolPresentationPatch,
   SESSION_TOOL_PRESENTATION_KEY,
-} from '../src/codeact/presentationTypes.js';
+} from '../src/hadamard/codeact/presentationTypes.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

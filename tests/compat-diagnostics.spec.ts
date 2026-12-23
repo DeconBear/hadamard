@@ -5,7 +5,7 @@ import {
   getCompatDiagnostics,
   recordCompatUsage,
   resetCompatDiagnostics,
-} from '../src/compat/diagnostics.js';
+} from '../src/hadamard/compat/diagnostics.js';
 
 afterEach(() => resetCompatDiagnostics());
 

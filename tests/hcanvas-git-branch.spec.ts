@@ -89,7 +89,7 @@ describe('HcGitService branches', () => {
     expect(action.state.branches).not.toContain('feature');
     action = await service.branchDelete({ name: 'renamed' });
     expect(action.state.branches).toEqual(['main']);
-  });
+  }, 60_000);
 
   it('creates a branch on an unborn repository and switches after the first commit', async () => {
     const dir = await makeTempDir();

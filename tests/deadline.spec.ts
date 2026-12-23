@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { withDeadline } from '../src/runtime/deadline.js';
+import { withDeadline } from '../src/hadamard/runtime/deadline.js';
 
 describe('withDeadline', () => {
   it('allows an unlimited operation while preserving parent cancellation', async () => {

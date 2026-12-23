@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { MailboxStore, SessionStore, TeammateStore } from '../src/index.js';
-import { BackgroundTaskStore } from '../src/storage/backgroundTaskStore.js';
+import { BackgroundTaskStore } from '../src/hadamard/storage/backgroundTaskStore.js';
 
 const tempDirs: string[] = [];
 

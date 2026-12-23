@@ -9,12 +9,12 @@
 
 | 路径 | 职责 |
 |---|---|
-| `src/` | TypeScript 源码。`hcanvas/` 是 Hcanvas 产品，`gui/` 是 Electron GUI，`tui/` 是终端 UI，`harness/` 是独立 Harness，`runtime/`/`runtime-v2/` 是 SDK 运行时，另有 `tools/`、`workflow/`、`parity/`、`keyway/`、`memory/`、`providers-v2/` 等模块。 |
-| `tests/` | Vitest 单元/集成测试（`*.spec.ts`）与 fixtures。产品 E2E 在 `tests/e2e/{hcanvas,gui,tui,harness,interop}/`，共享 helper 在 `tests/e2e/shared/`。 |
+| `src/` | TypeScript 源码。`hadamard/` 是 Hadamard 产品（主 loop、ACP、GUI/TUI、provider 与 workflow），`hcanvas/` 是独立 Hcanvas 产品，`orchadama/` 是独立编排编辑器；`core/`（含通用事件 runtime、usage 契约与 provider wire 类型）、`runtime-v2/`、`providers-v2/`、`storage-v2/`、`keyway/`（仅 ports/vendor）、`integrations/`（peer 协议与 Hcanvas 契约）与 `canvas/`（中立 Excalidraw scene 与共享 Agent Chat theme）只放共享契约、协议与原语。 |
+| `tests/` | Vitest 单元/集成测试（`*.spec.ts`）与 fixtures。产品 E2E 在 `tests/e2e/{hcanvas,orchadama,gui,tui,harness,interop}/`，共享 helper 在 `tests/e2e/shared/`。 |
 | `scripts/` | 非产品辅助脚本：`build/`、`checks/`、`dev/`、`lib/`、`media/`、`release/`。`scripts/` 根目录不放可执行脚本，详见 `scripts/README.md`。 |
 | `docs/` | 公开文档：`en/` 与 `zh/` 教程、`developer/` 英文架构参考、`zh/developer/` 中文架构参考、`adr/`、`blog/`、`assets/`、`.vitepress/`。 |
 | `packaging/nsis/` | Windows 安装器 include（由 `build/nsis` 改名而来）。构建输出不放在这里。 |
-| `packages/hadamard-canvas/` | Hcanvas npm 包的受版本控制元数据（`package.json`、README、CHANGELOG）。此目录内其余构建产物是生成物，已被忽略。 |
+| `packages/hadamard-canvas/`、`packages/orchadama/` | Hcanvas 与 orchadama npm 包的受版本控制元数据（`package.json`、README、CHANGELOG；orchadama 还在 `DSL.md` 保存 v1 DSL 规格）。目录内其余构建产物是生成物，已被忽略。 |
 | `extensions/vscode/`、`plugins/dsh-project/`、`android/` | 各自带 manifest 与 lockfile 的独立扩展/应用项目。 |
 | `etc/` | 仓库守卫与契约：`repo-layout.json`、`public-api.json`、`solid-boundaries.json`。 |
 | `bench/`、`examples/`、`assets/`、`vendor/`、`bin/` | Benchmark、可运行示例、共享资源、vendored 运行时输入和 CLI 入口。 |
@@ -24,8 +24,10 @@
 
 | 改动 | 位置 |
 |---|---|
-| Runtime、SDK、GUI/TUI/Harness 功能 | `src/<area>/` 与对应 `tests/<area>*.spec.ts` |
-| Hcanvas 浏览器流程 | `tests/e2e/hcanvas/`，使用对应 `npm run test:hcanvas:*` |
+| Hadamard runtime、SDK、ACP、GUI/TUI/Harness 功能 | `src/hadamard/<area>/` 与对应 `tests/<area>*.spec.ts` |
+| Hcanvas 功能或浏览器流程 | `src/hcanvas/`；浏览器 E2E 在 `tests/e2e/hcanvas/` |
+| orchadama 画布、DSL、模拟器或浏览器流程 | `src/orchadama/`；浏览器 E2E 在 `tests/e2e/orchadama/` |
+| 共享协议、provider 中立原语或跨产品接入 | `core/`、`runtime-v2/`、`providers-v2/`、`storage-v2/`、`keyway/`、`integrations/` 或 `canvas/`，仅限真正共享的契约；Hadamard 的 Hcanvas 工具在 `src/hadamard/integrations/`，旧设计画布在 `src/hadamard/canvas/`，依赖 Hadamard runtime 的 Keyway 适配器在 `src/hadamard/keyway/` |
 | 其他 browser/desktop E2E | `tests/e2e/<product>/`，保持相对仓库根的三级目录深度 |
 | 构建、图标、打包 helper | `scripts/build/` |
 | 仓库/架构/API 检查 | `scripts/checks/` 与 `etc/` 基线 |
@@ -43,9 +45,12 @@
 | 命令 | 用途 |
 |---|---|
 | `npm run check:repo-layout` | 校验顶层布局、脚本位置与 npm script 的文件路径。 |
-| `npm run typecheck` | 不产出文件的 TypeScript 检查。 |
+| `npm run typecheck` | 全仓 TypeScript 检查（不产出文件）。 |
+| `npm run typecheck:hadamard` / `npm run typecheck:hcanvas` | 分产品 TypeScript 检查；Hcanvas 只检查自身与中立共享闭包。 |
 | `npm test` | 完整 Vitest 单元/集成测试。 |
-| `npm run build` | 清理并构建 SDK、GUI canvas、Hcanvas 与 Harness。 |
+| `npm run test:hadamard` / `npm run test:hcanvas` | 分产品单元/集成测试；跨产品互操作测试文件为 `tests/interop-hcanvas-*.spec.ts`。 |
+| `npm run build` | 清理并只构建 Hadamard SDK、GUI canvas 与 Harness。 |
+| `npm run build:hcanvas` | 独立编译 Hcanvas 到 `dist/hcanvas-node` 并打包 UI 到 `dist/hcanvas`。 |
 | `npm run architecture:check` | 源码循环依赖与 SOLID 边界检查。 |
 | `npm run test:hcanvas:e2e` | 完整 Hcanvas 浏览器 E2E（131 条断言）。 |
 | `npm run test:hcanvas:desktop:e2e` | Windows 桌面 shell、Notebook 与 PDF E2E。 |

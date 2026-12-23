@@ -5,7 +5,7 @@ import {
   preflightMember,
   resolveApiKey,
   runMemberAgent,
-} from '../src/team/teamRuntime.js';
+} from '../src/hadamard/team/teamRuntime.js';
 import type { TeamEvent } from '../src/types.js';
 
 describe('teamRuntime — member identity', () => {

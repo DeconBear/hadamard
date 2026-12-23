@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ThreadDiffService } from '../src/review/threadDiffService.js';
+import { ThreadDiffService } from '../src/hadamard/review/threadDiffService.js';
 
 const execFile = promisify(execFileCallback);
 const tempDirs: string[] = [];

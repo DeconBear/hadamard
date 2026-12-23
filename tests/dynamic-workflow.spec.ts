@@ -2,7 +2,7 @@
  * Dynamic Workflow feature tests — v0.5.0
  */
 import { describe, it, expect } from 'vitest';
-import { WorkflowScriptRuntime } from '../src/workflow/workflowScriptRuntime.js';
+import { WorkflowScriptRuntime } from '../src/hadamard/workflow/workflowScriptRuntime.js';
 import type { WorkflowMeta, WorkflowAgentOptions } from '../src/types.js';
 
 // ── Helpers ──────────────────────────────────────────────────────

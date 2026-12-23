@@ -6,9 +6,9 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { startHadamardGuiServer } from '../src/gui/hadamardGui.js';
-import { saveRouterProfile } from '../src/router/modelRouter.js';
-import { saveWorkflow } from '../src/workflow/workflowPersistence.js';
+import { startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
+import { saveRouterProfile } from '../src/hadamard/router/modelRouter.js';
+import { saveWorkflow } from '../src/hadamard/workflow/workflowPersistence.js';
 
 const tempDirs: string[] = [];
 
@@ -173,12 +173,8 @@ describe('GUI runtime mutation gate', () => {
         { path: '/api/team/preferences', init: jsonRequest({ autoInvoke: true }) },
         { path: '/api/settings', init: jsonRequest({ preferences: {} }) },
         {
-          path: '/api/customize/plugins',
-          init: jsonRequest({ action: 'install', id: 'ocr' }),
-        },
-        {
-          path: '/api/customize/plugins/test',
-          init: jsonRequest({ id: 'playwright' }),
+          path: '/api/customize/search',
+          init: jsonRequest({ provider: 'tavily', enabled: true }),
         },
         { path: '/api/app-update/upgrade', init: jsonRequest({}) },
         { path: '/api/project/open', init: jsonRequest({ path: workDir }) },

@@ -3,10 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { createEmbeddedKeyway } from '../../src/keyway/embeddedKeyway.js';
-import { probeKeywayNativeTargetAuth } from '../../src/keyway/keywayProviderExecutor.js';
+import { createEmbeddedKeyway } from '../../src/hadamard/keyway/embeddedKeyway.js';
+import { probeKeywayNativeTargetAuth } from '../../src/hadamard/keyway/keywayProviderExecutor.js';
 import type { KeywayJson, KeywaySecretStorePort } from '../../src/keyway/keywayPorts.js';
-import { NATIVE_CLI_DEFAULT_MODEL } from '../../src/nativeCli/keywayNativeCliAdapter.js';
+import { NATIVE_CLI_DEFAULT_MODEL } from '../../src/hadamard/nativeCli/keywayNativeCliAdapter.js';
 
 const runtime = nativeRuntime(process.env.KEYWAY_NATIVE_RUNTIME?.trim() || 'claude');
 const model = process.env.KEYWAY_NATIVE_MODEL?.trim()

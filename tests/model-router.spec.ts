@@ -9,7 +9,7 @@ import {
   classifyRoute,
   listRouterProfiles,
   loadRouterProfile,
-} from '../src/router/modelRouter.js';
+} from '../src/hadamard/router/modelRouter.js';
 import type { RouterProfile, RouterRoute } from '../src/types.js';
 
 const routes: RouterRoute[] = [
@@ -173,7 +173,7 @@ describe('saveRouterProfile / deleteRouterProfile', () => {
   }
 
   it('writes a project profile and can delete it', async () => {
-    const { saveRouterProfile, deleteRouterProfile } = await import('../src/router/modelRouter.js');
+    const { saveRouterProfile, deleteRouterProfile } = await import('../src/hadamard/router/modelRouter.js');
     const project = tempDir('hadamard-router-proj-');
     const home = tempDir('hadamard-router-home-');
     const filePath = await saveRouterProfile(

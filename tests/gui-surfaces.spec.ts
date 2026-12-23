@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { parseHadamardGuiArgs, startHadamardGuiServer } from '../src/gui/hadamardGui.js';
+import { parseHadamardGuiArgs, startHadamardGuiServer } from '../src/hadamard/gui/hadamardGui.js';
 
 const tempDirs: string[] = [];
 afterEach(async () => {

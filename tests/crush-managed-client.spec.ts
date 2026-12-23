@@ -11,7 +11,7 @@ import {
   type CrushHttpRequestOptions,
   type CrushHttpResponse,
   type CrushSpawnFn,
-} from '../src/parity/crushManagedClient.js';
+} from '../src/hadamard/parity/crushManagedClient.js';
 import type { HadamardBridgeJsonEvent } from '../src/types.js';
 
 class FakeChild extends EventEmitter {

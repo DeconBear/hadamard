@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isEmptyUserSessionSummary,
   isEmptyUserStoredSession,
-} from '../src/storage/sessionVisibility.js';
+} from '../src/hadamard/storage/sessionVisibility.js';
 
 describe('empty user Session visibility', () => {
   it('treats only zero-message zero-run user chats as empty', () => {

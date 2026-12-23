@@ -9,7 +9,7 @@ import {
   scheduledAutomationFilePath,
   setScheduledAutomationEnabled,
   upsertScheduledAutomationTask,
-} from '../src/scheduling/index.js';
+} from '../src/hadamard/scheduling/index.js';
 
 describe('scheduled automation persistence', () => {
   let workDir: string;

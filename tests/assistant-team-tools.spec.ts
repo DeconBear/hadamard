@@ -3,9 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { rememberWorkspace } from '../src/gui/workspaceRegistry.js';
-import { createAssistantTeamTools } from '../src/team/assistantTeamTools.js';
-import { TeamProposalStore } from '../src/team/teamProposalService.js';
+import { rememberWorkspace } from '../src/hadamard/gui/workspaceRegistry.js';
+import { createAssistantTeamTools } from '../src/hadamard/team/assistantTeamTools.js';
+import { TeamProposalStore } from '../src/hadamard/team/teamProposalService.js';
 import type { AgentToolDefinition, TeamDefinition } from '../src/types.js';
 
 let projectDir: string;

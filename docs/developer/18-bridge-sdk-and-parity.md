@@ -26,7 +26,20 @@ Location: `src/parity/*`
 | `parity/hadamardBridgeEvents.ts` | Bridge event parsing & extraction |
 | `parity/hadamardTranscripts.ts` | Session transcript reading |
 
-### Bridge SDK Flow
+### Model provider settings
+
+Settings → Models owns direct Hadamard providers, while Settings → Agents owns
+ACP/external CLI runtimes. Presets cover DeepSeek, Kimi Code, MiniMax, ZCode
+(GLM Coding Plan), and Kimi's open platform. `GET /api/model-providers` lists
+public preset/config state; `POST /api/model-providers/models` discovers models;
+`POST /api/model-providers/account` returns supported account snapshots and local
+usage without returning secrets. Only connections verified by a live model
+catalog appear on the Models home; unconfigured or fallback-only providers stay
+out of that list and are never presented as verified connections. DeepSeek and Kimi balance use their official
+APIs; coding-plan consoles and the local ledger are used where no supported
+public balance endpoint exists.
+
+## Bridge SDK Flow
 
 ```
 createHadamardBridgeSdk()
@@ -137,8 +150,9 @@ already switches on.
 | `crush` | `crush` | `crush run [--model] [--session] <prompt>` | plain text (PlainTextNormalizer) |
 | `dsh` | `dsh` | `dsh --profile acp` | ACP stdio updates and stop reasons |
 | `mcode` | `mcode` | `mcode acp` | ACP stdio updates and stop reasons |
+| `opencode` | `opencode` | `opencode acp` | ACP stdio updates and stop reasons |
 
-The generic ACP provider reuses one managed child per native session, negotiates advertised model/effort options, handles one-shot permission responses, and supports exact resume through `session/load` when the agent advertises that capability. DSH and MCode use their own native login/configuration by default.
+The generic ACP provider reuses one managed child per native session, negotiates advertised model/effort options, handles one-shot permission responses, and supports exact resume through `session/load` when the agent advertises that capability. DSH, MCode, and OpenCode use their own native login/configuration by default.
 
 ```typescript
 const piSdk = await createHadamardBridgeSdk({ directCli: true, directCliProvider: 'pi', workDir });
@@ -150,6 +164,11 @@ const codexSdk = await createHadamardBridgeSdk({ directCli: true, directCliProvi
 - **Introspection degrades for pi/codex:** their startup events carry no
   tools/skills/agents catalog, so `getRuntimeInfo`/`listSkills`/`getRuntimeCatalog`
   return limited data. Lifecycle methods (run/stream/session/fork) are fully aligned.
+
+GUI/TUI startup warms `detectBridgeProvidersCached()` in the background, so
+trusted installed ACP agents are registered without manual configuration. This
+probe never sends prompts or reads credential files; an explicit refresh rescans
+after installation/removal. Automatic registration does not imply native login.
 
 The TUI `/bridge` control board and the CLI `/bridge` wizard both drive
 `detectBridgeProviders()` + `resolveProvider()`. The board shows each provider's

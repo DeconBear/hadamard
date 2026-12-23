@@ -8,7 +8,7 @@ import {
   createHadamardGuiClientScript,
   createHadamardGuiHtml,
   createHadamardGuiStyles,
-} from '../src/gui/hadamardGui.js';
+} from '../src/hadamard/gui/hadamardGui.js';
 
 describe('GUI Project Agent execution view', () => {
   it('emits syntactically valid browser JavaScript', () => {
@@ -69,7 +69,7 @@ describe('GUI Project Agent execution view', () => {
     expect(css).toContain('.detail-conversations-toggle:focus-visible');
     expect(css).toContain('@media (max-width: 860px)');
     for (const [id, label] of [
-      ['navProject', 'Project'],
+      ['navProject', 'Workspaces'],
       ['navTeam', 'Agents'],
       ['navAutomation', 'Automation'],
       ['navPlugins', 'Customize'],
@@ -159,7 +159,7 @@ describe('GUI Project Agent execution view', () => {
     );
   });
 
-  it('provides configured routers and cascading config/agent model controls', () => {
+  it('provides direct provider models with cascading config controls', () => {
     const html = createHadamardGuiHtml();
     const js = createHadamardGuiClientScript();
     const css = createHadamardGuiStyles();
@@ -170,7 +170,7 @@ describe('GUI Project Agent execution view', () => {
     expect(html).not.toContain('id="composerMetaEnv"');
     expect(html).not.toContain('id="teamEnvSelect"');
     expect(html).toContain('aria-haspopup="listbox"');
-    expect(html).toContain('placeholder="Search models, routers, providers"');
+    expect(html).toContain('placeholder="Search configured models"');
     expect(html).toContain('data-shortcut-action="cycleModel"');
     expect(js).toContain('function formatShortcutLabel');
     expect(js).toContain("isMacPlatform() ? '⌘' : 'Ctrl'");
@@ -179,11 +179,13 @@ describe('GUI Project Agent execution view', () => {
     expect(js).toContain("executionLabel = 'Direct API · '");
     expect(js).toContain("executionLabel = 'Router · '");
     expect(js).toContain("el('composerMetaRuntime').addEventListener('click'");
-    expect(js).toContain("appendPickerSection(items, 'Configurations'");
+    expect(js).toContain("appendPickerSection(items, 'Configured models'");
     expect(js).toContain('appendPickerAgentSection(items, targets.agents');
     expect(js).not.toContain("appendPickerSection(items, 'Agents'");
-    expect(js).toContain('showRouterProfilesInComposer === false');
-    expect(js).toContain("api('/api/router/activate'");
+    expect(js).toContain('routers: [],');
+    expect(js).toContain('agents: [],');
+    expect(js).toContain('snap.configuredModels');
+    expect(js).toContain("api('/api/session/model'");
     expect(js).not.toContain("label.textContent = 'Auto'");
     expect(js).not.toContain("Use this conversation’s default model");
     expect(js).toContain("modelHeading.textContent = 'Model'");
@@ -209,8 +211,8 @@ describe('GUI Project Agent execution view', () => {
     expect(css).toContain('left: calc(100% + 6px)');
     expect(css).toContain('min-height: 30px');
     expect(css).toContain('font-size: 11px');
-    expect(js).toContain('const menuWidth = Math.min(248');
-    expect(js).toContain('const submenuWidth = menuWidth');
+    expect(js).toContain('const menuWidth = Math.min(300');
+    expect(js).toContain('const submenuWidth = Math.min(280');
   });
 
   it('provides a functional add-context catalog from the composer plus button', () => {
@@ -225,7 +227,7 @@ describe('GUI Project Agent execution view', () => {
     expect(html).toContain('webkitdirectory');
     expect(js).toContain("title: 'Files'");
     expect(js).toContain("title: 'Folder'");
-    expect(js).toContain("title: 'Plugins'");
+    expect(js).not.toContain("title: 'Plugins'");
     expect(js).toContain("title: 'Skills'");
     expect(js).toContain("title: 'Reference conversation'");
     expect(js).toContain("title: 'Search task history'");
@@ -249,37 +251,34 @@ describe('GUI Project Agent execution view', () => {
     expect(js).toContain('return loadState()');
   });
 
-  it('provides a Customize workspace for plugin management', () => {
+  it('provides a capability center with skills, tools, MCP and web search settings', () => {
     const html = createHadamardGuiHtml();
     const js = createHadamardGuiClientScript();
     const css = createHadamardGuiStyles();
-    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'gui', 'hadamardGui.ts'), 'utf8');
+    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'hadamard', 'gui', 'hadamardGui.ts'), 'utf8');
 
-    expect(html).toContain('<h1>Customize</h1>');
-    expect(html).toContain('id="pluginsViewPluginsBtn"');
-    expect(html).not.toContain('id="pluginsViewSkillsBtn"');
-    expect(html).not.toContain('id="pluginsViewToolsBtn"');
-    expect(html).not.toContain('id="pluginsViewMcpBtn"');
-    expect(js).toContain("let url = '/api/customize/plugins'");
-    expect(js).toContain('renderManagedPluginCatalog');
-    expect(js).toContain('plugin-detail-panel');
-    expect(js).toContain("if (options.type !== 'textarea')");
-    expect(js).toContain("document.createElement('form')");
-    expect(source).toContain('managedPlugins: managedPluginSettings');
-    expect(source).toContain('await sdk.close()');
-    expect(source).toContain('if (runtimeCloseError) throw runtimeCloseError');
-    expect(js).toContain('Qwen / DashScope');
-    expect(js).toContain('E2B isolated desktop');
-    expect(js).toContain('Run gh auth login in a terminal to configure credentials');
-    expect(js).toContain('Persistent profile directory');
+    expect(html).toContain('<h1>Capabilities</h1>');
+    expect(html).not.toContain('id="pluginsViewPluginsBtn"');
+    expect(html).toContain('id="pluginsViewSkillsBtn"');
+    expect(html).toContain('id="pluginsViewToolsBtn"');
+    expect(html).toContain('id="pluginsViewMcpBtn"');
+    expect(js).toContain("api('/api/customize/search'");
+    expect(js).toContain('function renderWebSearchCard');
+    expect(js).toContain('function saveWebSearchProvider');
+    expect(js).toContain('function renderCapabilityCollection');
+    expect(js).not.toContain("'/api/customize/plugins'");
+    expect(source).toContain('settingsRaw,');
+    expect(source).toContain('browserUse: browserUseSettings');
+    expect(source).toContain('webSearch: publicWebSearchSettings');
+    expect(css).toContain('.web-search-card');
+    expect(css).toContain('.capability-layout');
+    expect(css).toContain('.device-mode-tabs');
     expect(css).toContain('.region-body { flex: 1; min-height: 0; overflow: auto');
-    expect(css).toContain('.plugin-market-grid');
-    expect(css).toContain('.plugin-detail');
   });
 
   it('reconnects foreground runs with sequenced replay and lightweight polling', () => {
     const js = createHadamardGuiClientScript();
-    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'gui', 'hadamardGui.ts'), 'utf8');
+    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'hadamard', 'gui', 'hadamardGui.ts'), 'utf8');
 
     expect(js).toContain("api('/api/runs')");
     expect(js).toContain("api('/api/rail-live')");
@@ -336,12 +335,12 @@ describe('GUI Project Agent execution view', () => {
   it('serializes new-conversation creation like resume before enabling sends', () => {
     const js = createHadamardGuiClientScript();
     const create = js.slice(
-      js.indexOf('async function performCreateSession(requestSequence, projectPath)'),
-      js.indexOf('function createNewSession(projectPath)'),
+      js.indexOf('async function performCreateSession(requestSequence, projectPath, mode)'),
+      js.indexOf('function createNewSession(projectPath, mode)'),
     );
     const entry = js.slice(
-      js.indexOf('function createNewSession(projectPath)'),
-      js.indexOf('function setDetailConversationDrawer', js.indexOf('function createNewSession(projectPath)')),
+      js.indexOf('function createNewSession(projectPath, mode)'),
+      js.indexOf('function setDetailConversationDrawer', js.indexOf('function createNewSession(projectPath, mode)')),
     );
     const send = js.slice(
       js.indexOf('async function sendText(text)'),
@@ -349,10 +348,12 @@ describe('GUI Project Agent execution view', () => {
     );
 
     expect(entry).not.toContain('if (state.running)');
+    expect(entry).toContain('if (mode === undefined)');
+    expect(entry).toContain('openNewConversationDialog(projectPath)');
     expect(entry).toContain('if (state.sessionResumePending)');
-    expect(entry).toContain('.then(() => performCreateSession(requestSequence, projectPath))');
+    expect(entry).toContain('.then(() => performCreateSession(requestSequence, projectPath, mode))');
     expect(create).toContain("api('/api/session/new'");
-    expect(create).toContain('body: JSON.stringify(projectPath ? { projectPath } : {})');
+    expect(create).toContain("mode: mode || 'react'");
     expect(create).toContain('delete state.transcriptCache[nextSessionId]');
     expect(create.indexOf('const snapshot = await res.json()')).toBeLessThan(
       create.indexOf('await activateResumedSession(snapshot, requestSequence)'),
@@ -421,24 +422,27 @@ describe('GUI Project Agent execution view', () => {
     expect(dialog).toContain("function (v) { draft.condition = v; },\n        false");
   });
 
-  it('offers Agent-page workflows when creating an Automation task', () => {
+  it('limits new Automation tasks to Hadamard prompts while preserving legacy targets', () => {
     const js = createHadamardGuiClientScript();
     const dialog = js.slice(
       js.indexOf('function openAutomationDialog(task)'),
-      js.indexOf('async function loadSkillCatalog(action)'),
+      js.indexOf('async function loadManagedPluginCatalog(action)'),
     );
 
     expect(dialog).toContain("teamListForRegion()\n        .filter(function (team) { return team.squadType === 'workflow'; })");
     expect(dialog).not.toContain('state.snapshot.workflows');
     expect(dialog).toContain('const state0 = task\n    ? { ...task }');
+    expect(dialog).toContain(": { kind: 'prompt', trigger: 'schedule'");
+    expect(dialog).toContain("editing ? [state0.kind] : ['prompt']");
+    expect(dialog).toContain("kindControl.querySelector('select').disabled = true");
     expect(dialog).toContain('return teFieldLive(label, value, onChange, textarea, false)');
-    expect(dialog).toContain("workflowSource: 'agent'");
-    expect(dialog).toContain('This existing task uses the legacy script runtime');
-    expect(dialog).toContain('Create and select an Agent Workflow first.');
+    expect(dialog).toContain("const legacyName = state0.workflowName || '';");
+    expect(dialog).toContain('Legacy workflow target preserved');
+    expect(dialog).toContain('new tasks must use a Hadamard prompt');
   });
 
   it('waits for server-side resume mutations before returning reconciliation state', () => {
-    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'gui', 'hadamardGui.ts'), 'utf8');
+    const source = readFileSync(join(import.meta.dirname, '..', 'src', 'hadamard', 'gui', 'hadamardGui.ts'), 'utf8');
     const activeRoute = source.slice(
       source.indexOf("url.pathname === '/api/session/active'"),
       source.indexOf("url.pathname === '/api/agent-executions'"),

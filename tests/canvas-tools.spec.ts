@@ -4,8 +4,8 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createCanvasContextPart, createHadamardCanvasTools } from '../src/canvas/tools.js';
-import { applyCanvasOpsToDoc, createCanvasDoc, listCanvasDocs, readCanvasDoc } from '../src/canvas/store.js';
+import { createCanvasContextPart, createHadamardCanvasTools } from '../src/hadamard/canvas/tools.js';
+import { applyCanvasOpsToDoc, createCanvasDoc, listCanvasDocs, readCanvasDoc } from '../src/hadamard/canvas/store.js';
 
 let root: string;
 let workDir: string;

@@ -7,12 +7,12 @@ import { z } from 'zod';
 
 import { tool } from '../src/index.js';
 import type { ModelApi, ModelRequest } from '../src/index.js';
-import { executeConversation } from '../src/runtime/conversationEngine.js';
-import { McpConnectionManager } from '../src/mcp/connectionManager.js';
-import { resolveRuntimeConfig } from '../src/config/resolveRuntimeConfig.js';
-import { buildUnpairedToolUseRepair } from '../src/runtime/conversationToolBatch.js';
-import type { TrajectoryEvent } from '../src/runtime/trajectoryEvents.js';
-import type { Message, MessageParam } from '../src/provider/types.js';
+import { executeConversation } from '../src/hadamard/runtime/conversationEngine.js';
+import { McpConnectionManager } from '../src/hadamard/mcp/connectionManager.js';
+import { resolveRuntimeConfig } from '../src/hadamard/config/resolveRuntimeConfig.js';
+import { buildUnpairedToolUseRepair } from '../src/hadamard/runtime/conversationToolBatch.js';
+import type { TrajectoryEvent } from '../src/hadamard/runtime/trajectoryEvents.js';
+import type { Message, MessageParam } from '../src/hadamard/provider/types.js';
 
 const tempDirs: string[] = [];
 let messageId = 0;

@@ -1,4 +1,4 @@
-import type { ToolPresentationMode } from '../../src/codeact/presentationTypes.js';
+import type { ToolPresentationMode } from '../../src/hadamard/codeact/presentationTypes.js';
 
 /** P4 A/B: compare Native, PTC, and persistent CodeAct presentations on identical local tasks. */
 

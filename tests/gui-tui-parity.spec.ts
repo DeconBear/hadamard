@@ -4,58 +4,58 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { TUI_SLASH_COMMANDS, filterSlashCommands } from '../src/tui/hadamardTui.js';
+import { TUI_SLASH_COMMANDS, filterSlashCommands } from '../src/hadamard/tui/hadamardTui.js';
 import {
   HADAMARD_INTERACTIVE_COMMANDS,
   HADAMARD_GUI_INTERACTIVE_COMMANDS,
   SUBCOMMANDS,
   filterInteractiveCommands,
   interactiveCommandUsage,
-} from '../src/ui/commandSurface.js';
+} from '../src/hadamard/ui/commandSurface.js';
 import {
   createHadamardGuiClientScript,
   createHadamardGuiHtml,
   createHadamardGuiStyles,
-} from '../src/gui/hadamardGui.js';
+} from '../src/hadamard/gui/hadamardGui.js';
 
 function readGuiSources(root: string): string {
   return [
-    readFileSync(join(root, 'src', 'gui', 'hadamardGui.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'gui', 'hadamardGuiAssets.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'gui', 'guiHttpRouter.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'gui', 'guiShellHttpController.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'gui', 'guiChatHttpController.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'gui', 'guiSettingsHttpController.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'gui', 'guiTeamHttpController.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'gui', 'guiAgentHttpController.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'gui', 'hadamardGui.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'gui', 'hadamardGuiAssets.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'gui', 'guiHttpRouter.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'gui', 'guiShellHttpController.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'gui', 'guiChatHttpController.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'gui', 'guiSettingsHttpController.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'gui', 'guiTeamHttpController.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'gui', 'guiAgentHttpController.ts'), 'utf8'),
   ].join('\n');
 }
 
 function readTuiSources(root: string): string {
   return [
-    readFileSync(join(root, 'src', 'tui', 'hadamardTui.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'hadamardTuiController.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiTextPresenter.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiSystemPrompt.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiRuntimeLifecycle.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiFramePresenter.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiInputController.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiMemoryCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiConfigurationCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiBasicCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiPlanCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiSessionCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiWorkflowCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiWorktreeCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiBridgeCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiTeamCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiIssueCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiAssistantCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiManagerCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiWorkspaceCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiContextCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiCatalogCommandHandler.ts'), 'utf8'),
-    readFileSync(join(root, 'src', 'tui', 'tuiDeviceLinkCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'hadamardTui.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'hadamardTuiController.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiTextPresenter.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiSystemPrompt.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiRuntimeLifecycle.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiFramePresenter.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiInputController.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiMemoryCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiConfigurationCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiBasicCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiPlanCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiSessionCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiWorkflowCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiWorktreeCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiBridgeCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiTeamCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiIssueCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiAssistantCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiManagerCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiWorkspaceCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiContextCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiCatalogCommandHandler.ts'), 'utf8'),
+    readFileSync(join(root, 'src', 'hadamard', 'tui', 'tuiDeviceLinkCommandHandler.ts'), 'utf8'),
   ].join('\n');
 }
 
@@ -208,7 +208,10 @@ describe('TUI and GUI parity', () => {
     expect(html).toContain('id="onboardingMultimodal"');
     expect(html).toContain('data-settings-tab="general"');
     expect(html).toContain('data-settings-tab="models"');
-    expect(html).toContain('data-settings-tab="capabilities"');
+    expect(html).not.toContain('data-settings-tab="capabilities"');
+    expect(html).not.toContain('data-settings-panel="capabilities"');
+    expect(html).toContain('data-settings-tab="devices"');
+    expect(html).toContain('data-settings-panel="devices"');
     expect(html).not.toContain('data-settings-tab="automation"');
     expect(html).toContain('data-settings-tab="sessions"');
     expect(html).not.toContain('data-settings-tab="memory"');
@@ -264,19 +267,22 @@ describe('TUI and GUI parity', () => {
     expect(html).not.toContain('id="settingsRuntimeModel"');
     expect(html).not.toContain('id="settingsRuntimeEffort"');
     expect(html).not.toContain('id="settingsRouterSelect"');
-    expect(html).toContain('id="settingsToolsList"');
-    expect(html).toContain('id="settingsSkillsList"');
-    expect(html).toContain('id="settingsAgentsList"');
+    expect(html).not.toContain('id="settingsToolsList"');
+    expect(html).not.toContain('id="settingsSkillsList"');
+    expect(html).not.toContain('id="settingsAgentsList"');
+    expect(html).not.toContain('id="settingsDefaultPermission"');
+    expect(html).not.toContain('id="settingsPermissionPreset"');
+    expect(html).not.toContain('id="settingsSandboxTitle"');
+    expect(html).not.toContain('id="settingsPolicyTitle"');
     expect(html).not.toContain('id="settingsWorkflowsList"');
     expect(js).not.toContain("createAutomationSection('Workflows'");
     expect(js).not.toContain('renderAutomationWorkflowCard');
     expect(html).toContain('Scheduled and webhook-driven tasks');
     expect(html).not.toContain('Workflow scripts and scheduled runs');
-    expect(html).toContain('id="settingsTeamsList"');
+    expect(html).not.toContain('id="settingsTeamsList"');
     expect(html).toContain('<span>Agents</span>');
     expect(html).toContain('aria-label="Agents"');
     expect(html).toContain('<h1>Agents</h1>');
-    expect(html).toContain('<h2>Agents</h2>');
     expect(html).toContain('id="navTeam"');
     expect(html).not.toContain('data-settings-tab="profile"');
     expect(html).not.toContain('data-settings-panel="profile"');
@@ -285,11 +291,12 @@ describe('TUI and GUI parity', () => {
     expect(html).not.toContain('data-settings-tab="browser"');
     expect(html).not.toContain('data-settings-tab="computer"');
     expect(html).toContain('data-settings-tab="worktree"');
-    expect(html).toContain('Browser (Playwright) and Computer Use are configured under Customize');
     expect(html).toContain('id="navAutomation"');
     expect(html).toContain('id="regionAutomation"');
-    expect(gui).toContain('managedPlugins: managedPluginSettings');
-    expect(tui).toContain('managedPlugins: managedPluginSettings');
+    expect(gui).toContain('settingsRaw,');
+    expect(tui).toContain('settingsRaw,');
+    expect(gui).toContain('browserUse: browserUseSettings');
+    expect(tui).toContain('browserUse: browserUseSettings');
     expect(gui).not.toContain('createManagedPluginRuntime');
     expect(tui).not.toContain('createManagedPluginRuntime');
     expect(gui).toContain("event.type === 'team.proposal'");
@@ -306,8 +313,10 @@ describe('TUI and GUI parity', () => {
       'restore',
       'delete',
     ]);
-    expect(gui).toContain('readManagedPluginCatalog');
-    expect(tui).toContain('readManagedPluginCatalog');
+    expect(gui).not.toContain('readManagedPluginCatalog');
+    expect(tui).not.toContain('readManagedPluginCatalog');
+    expect(gui).toContain('publicWebSearchSettings');
+    expect(tui).toContain('readWebSearchSettings');
     expect(html).not.toContain('wip-hidden');
     expect(html).not.toContain('settings-wip-note');
     expect(css).toContain('.te-check input { width: auto; }');
@@ -389,7 +398,7 @@ describe('TUI and GUI parity', () => {
     expect(js).toContain('Single mode supports at most one ordinary tool.');
     expect(js).toContain('setToolChecklistDisabled');
     expect(js).toContain("api('/api/session-agent-mode'");
-    expect(readFileSync(new URL('../src/gui/hadamardGui.ts', import.meta.url), 'utf8')).toContain("Agent profiles support only 'react', 'codeact', or 'hybrid'");
+    expect(readFileSync(new URL('../src/hadamard/gui/hadamardGui.ts', import.meta.url), 'utf8')).toContain("Agent profiles support only 'react', 'codeact', or 'hybrid'");
     expect(html).toContain('id="settingsShortcutsList"');
     expect(html).not.toContain('Remapping is not supported yet.');
     expect(html).toContain('id="settingsHooksList"');
@@ -402,7 +411,9 @@ describe('TUI and GUI parity', () => {
     expect(html).toContain('id="settingsShowAgentProfilesInComposer"');
     expect(html).toContain('id="settingsShowRouterProfilesInComposer"');
     expect(html).not.toContain('<h2>Default model</h2>');
-    expect(html).toContain('<h2>Configs</h2>');
+    expect(html).toContain('<h2>ACP configs</h2>');
+    expect(html).toContain('data-settings-panel="agents"');
+    expect(html).toContain('id="modelProviderPresets"');
     expect(html).not.toContain('id="settingsMinModel"');
     expect(html).not.toContain('id="settingsMediumModel"');
     expect(html).not.toContain('id="settingsMaxModel"');
@@ -420,9 +431,13 @@ describe('TUI and GUI parity', () => {
     expect(html).toContain('id="bridgeModeStatus"');
     expect(js).toContain('{ bridge: { enabled } }');
     expect(js).toContain("else if (name === 'bridge')");
-    expect(js).toContain('2000000');
-    expect(js).toContain('above declared');
-    expect(js).toContain('may be rejected by the provider. Continue?');
+    // Simplified GUI never exposes manual context-window selection; the
+    // automatic 1M/highest-supported default lives in the controller/runtime.
+    expect(js).not.toContain('pickerContextOptions');
+    expect(js).not.toContain('above declared');
+    expect(js).not.toContain('may be rejected by the provider. Continue?');
+    expect(readFileSync(new URL('../src/hadamard/gui/hadamardGui.ts', import.meta.url), 'utf8'))
+      .toContain('const contextWindowTokens = activeContextWindow()');
     expect(js).toContain('/api/hooks');
     expect(js).toContain('refreshHooksSettings');
     expect(js).toContain('openTypedHookEditor');
@@ -436,8 +451,8 @@ describe('TUI and GUI parity', () => {
     expect(js).toContain("title: 'Screenshot'");
     expect(js).toContain("title: 'Full screen'");
     expect(js).toContain('Drag to select a region');
-    expect(readFileSync(new URL('../src/gui/hadamardGui.ts', import.meta.url), 'utf8')).toContain('withHiddenGuiWindows');
-    expect(readFileSync(new URL('../src/gui/hadamardGui.ts', import.meta.url), 'utf8')).toContain('captureDesktopRegionScreenshot');
+    expect(readFileSync(new URL('../src/hadamard/gui/hadamardGui.ts', import.meta.url), 'utf8')).toContain('withHiddenGuiWindows');
+    expect(readFileSync(new URL('../src/hadamard/gui/hadamardGui.ts', import.meta.url), 'utf8')).toContain('captureDesktopRegionScreenshot');
     expect(js).toContain('showBranchInComposer');
     expect(js).toContain('showProviderConfigsInComposer');
     expect(js).toContain('showAgentProfilesInComposer');
@@ -624,10 +639,10 @@ describe('TUI and GUI parity', () => {
     expect(html).toContain('id="managerFab"');
     expect(gui).toContain("manager-fab-icon\">${guiIcon('chat')}");
     expect(gui).toContain('id="managerScopeGlobal"');
-    expect(html).toContain('id="settingsTeamAutoInvoke"');
-    expect(html).toContain('id="settingsTeamDefaultAttached"');
+    expect(html).not.toContain('id="settingsTeamAutoInvoke"');
+    expect(html).not.toContain('id="settingsTeamDefaultAttached"');
     expect(html).not.toContain('id="settingsTeamPrefsSave"');
-    expect(js).toContain('saveTeamPreferencesFromSettings');
+    expect(js).not.toContain('saveTeamPreferencesFromSettings');
     expect(css).toContain('.manager-widget');
     expect(css).toContain('.manager-fab');
     expect(css).toContain('.manager-transcript');
@@ -635,7 +650,6 @@ describe('TUI and GUI parity', () => {
     expect(js).toContain('/api/manager/state');
     expect(js).toContain('/api/manager/update');
     expect(js).toContain('/api/manager/chat');
-    expect(js).toContain('/api/team/preferences');
     expect(js).toContain('refreshManagerState');
     expect(js).toContain('setManagerUiMode');
     expect(js).toContain('managerBoundWorkDir');
@@ -693,7 +707,8 @@ describe('TUI and GUI parity', () => {
     expect(gui).toContain("case 'extensions'");
     expect(gui).toContain("case 'lsp'");
     const html = createHadamardGuiHtml();
-    expect(html).toContain('data-settings-tab="extensions"');
+    expect(html).not.toContain('data-settings-tab="extensions"');
+    expect(html).toContain('data-settings-panel="general"');
     expect(html).toContain('id="settingsExtensionsList"');
     expect(html).toContain('id="settingsAutoDetectLanguageServers"');
     expect(createHadamardGuiClientScript()).toContain("renderExtensionSettings(state.snapshot?.settings || {})");
@@ -728,9 +743,12 @@ describe('TUI and GUI parity', () => {
       'reasonix',
       'dsh',
       'mcode',
+      'opencode',
       'crush',
       'cursor',
     ];
+    expect(gui).toContain('void detectBridgeProvidersCached()');
+    expect(tui).toContain('void detectBridgeProvidersCached()');
     expect(SUBCOMMANDS.bridge).toEqual([
       'run',
       'background',
@@ -1009,11 +1027,17 @@ describe('TUI and GUI parity', () => {
     expect(packageJson.files).toContain('scripts/build/prepare-gui-launcher.mjs');
 
     const iconGenerator = readFileSync(join(root, 'scripts', 'build', 'generate-gui-icon.mjs'), 'utf8');
-    expect(iconGenerator).toContain('const TILE_START = [0x52, 0x52, 0x5b];');
-    expect(iconGenerator).toContain('const TILE_END = [0x71, 0x71, 0x7a];');
-    expect(iconGenerator).toContain('const LOGO_STROKE_WIDTH = 1.8;');
+    const brandMark = JSON.parse(readFileSync(join(root, 'src', 'hadamard', 'gui', 'hadamardBrandMark.json'), 'utf8')) as {
+      strokeWidth: number;
+      spark: number[][];
+      icon: { tileStart: number[]; tileEnd: number[] };
+    };
+    expect(brandMark.icon.tileStart).toEqual([82, 82, 91]);
+    expect(brandMark.icon.tileEnd).toEqual([113, 113, 122]);
+    expect(brandMark.strokeWidth).toBe(1.8);
+    expect(brandMark.spark).toContainEqual([18.3, 4.2]);
+    expect(iconGenerator).toContain('hadamardBrandMark.json');
     expect(iconGenerator).toContain('circleStrokeCoverage(');
-    expect(iconGenerator).toContain('[18.3, 4.2]');
     expect(iconGenerator).not.toContain('diagonal blue → green');
 
     const launcher = readFileSync(join(root, 'bin', 'hadamard-gui.js'), 'utf8');
@@ -1031,18 +1055,20 @@ describe('TUI and GUI parity', () => {
     expect(prepareLauncher).toContain(".digest('hex').slice(0, 12)");
     expect(prepareLauncher).toContain('const launcherName = `Hadamard-${iconFingerprint}.exe`');
 
-    const electronMain = readFileSync(join(root, 'src', 'gui', 'electronMain.ts'), 'utf8');
-    expect(electronMain).toContain(
-      "process.env.HADAMARD_GUI_DEVELOPMENT === '1'",
-    );
+    const electronMain = readFileSync(join(root, 'src', 'hadamard', 'gui', 'electronMain.ts'), 'utf8');
+    expect(electronMain).toContain('function resolveWindowsAppUserModelId()');
     expect(electronMain).toContain('process.env.HADAMARD_GUI_APP_USER_MODEL_ID?.trim()');
-    expect(electronMain).toContain("? 'com.hadamard.desktop.dev'");
-    expect(electronMain).toContain(": 'com.hadamard.desktop'");
+    expect(electronMain).toContain("if (process.env.HADAMARD_GUI_DEVELOPMENT === '1') return 'com.hadamard.desktop.dev';");
+    expect(electronMain).toContain('if (!app.isPackaged)');
+    expect(electronMain).toContain("return \`com.hadamard.desktop.dev.\${fingerprint}\`;");
+    expect(electronMain).toContain("return 'com.hadamard.desktop';");
+    expect(electronMain).toContain('const windowsAppUserModelId = resolveWindowsAppUserModelId()');
     expect(electronMain).toContain('app.setAppUserModelId(windowsAppUserModelId)');
     expect(electronMain.indexOf('app.setAppUserModelId')).toBeLessThan(electronMain.indexOf('app.whenReady()'));
     expect(electronMain).toContain('window.setAppDetails({');
     expect(electronMain).toContain('appId: windowsAppUserModelId');
-    expect(electronMain).toContain('appIconPath: process.execPath, appIconIndex: 0');
+    expect(electronMain).toContain('appIconPath: hasIcon && iconPath ? iconPath : process.execPath');
+    expect(electronMain).toContain('appIconIndex: 0');
     expect(electronMain).toContain('skipTaskbar: true');
     expect(electronMain).toContain('relaunchCommand: getWindowsRelaunchCommand()');
     expect(electronMain).toContain("relaunchDisplayName: 'Hadamard'");
@@ -1053,7 +1079,7 @@ describe('TUI and GUI parity', () => {
     const root = join(import.meta.dirname, '..');
     const tui = readTuiSources(root);
     const gui = readGuiSources(root);
-    const systemPrompt = readFileSync(join(root, 'src', 'prompts', 'systemPrompt.ts'), 'utf8');
+    const systemPrompt = readFileSync(join(root, 'src', 'hadamard', 'prompts', 'systemPrompt.ts'), 'utf8');
     expect(tui).not.toContain('# Project context (AGENTS.md)');
     expect(gui).not.toContain('# Project context (AGENTS.md)');
     expect(systemPrompt).not.toContain('# Project context (AGENTS.md)');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { decideHadamardToolPermission } from '../src/runtime/hadamardPermissions.js';
-import { createAskUserQuestionTool } from '../src/tools/askUserQuestion/AskUserQuestionTool.js';
+import { decideHadamardToolPermission } from '../src/hadamard/runtime/hadamardPermissions.js';
+import { createAskUserQuestionTool } from '../src/hadamard/tools/askUserQuestion/AskUserQuestionTool.js';
 
 describe('AskUserQuestion interactive approval', () => {
   it('declares requiresUserInteraction so bypass mode still asks', () => {

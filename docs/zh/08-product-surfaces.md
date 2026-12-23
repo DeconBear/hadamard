@@ -1,6 +1,6 @@
 # SDK、CLI/TUI 与 GUI 的三层能力边界
 
-最近核验：2026-08-02。
+最近核验：2026-12-23。
 
 本文定义 Hadamard SDK、终端界面和桌面 GUI 之间哪些差异是有意设计。它描述当前产品契约，并不要求每一个 SDK 参数都必须对应一个按钮。
 
@@ -12,7 +12,7 @@
 
 - 模型执行、流式事件、Session、上下文统计、用量和中断；
 - 工具、权限判断、Plan、Checkpoint、Diff、Memory 和 Goal；
-- 生命周期 Hooks、MCP、Skills、Plugins、Agents、Teams、Bridge、Issues、Manager 和 Assistant；
+- 生命周期 Hooks、MCP、Skills、Agents、Teams、Bridge、Issues、Manager 和 Assistant；
 - TUI 与 GUI 的顶级命令、二级命令、用法文本和补全行为；
 - 统一事件、父子 Run 标识、脱敏和终止状态。
 

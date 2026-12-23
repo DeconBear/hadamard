@@ -7,7 +7,7 @@ import {
   buildMemberAssignmentPrompt,
   buildMemberSystemPrompt,
   resolveGraphNodeSystemPrompt,
-} from '../src/team/teamPrompts.js';
+} from '../src/hadamard/team/teamPrompts.js';
 
 describe('teamPrompts', () => {
   it('buildMemberSystemPrompt composes framing, assignment, and specialist prompt', () => {
@@ -42,8 +42,8 @@ describe('teamPrompts', () => {
 
 describe('built-in preset systemPrompt parity', () => {
   it('graph agent nodes carry legacy template specialist prompts', async () => {
-    const { BUILT_IN_TEAM_DEFINITIONS } = await import('../src/team/teamDefinitions.js');
-    const { graphNodeKind, graphNodeRef } = await import('../src/team/teamGraph.js');
+    const { BUILT_IN_TEAM_DEFINITIONS } = await import('../src/hadamard/team/teamDefinitions.js');
+    const { graphNodeKind, graphNodeRef } = await import('../src/hadamard/team/teamGraph.js');
 
     const legacyPrompts: Record<string, Record<string, string>> = {
       'panel-analysis': {

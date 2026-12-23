@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createHarnessContextCompactor } from '../src/harness/compaction.js';
-import { HarnessStorage, HarnessStorageCorruptionError } from '../src/harness/storage.js';
+import { createHarnessContextCompactor } from '../src/hadamard/harness/compaction.js';
+import { HarnessStorage, HarnessStorageCorruptionError } from '../src/hadamard/harness/storage.js';
 import { AgentRuntime } from '../src/runtime-v2/agentRuntime.js';
 import { ModelRegistry, createModelRef } from '../src/providers-v2/index.js';
 import { nodeSqliteDriverFactory } from '../src/storage-v2/sqliteDriver.js';

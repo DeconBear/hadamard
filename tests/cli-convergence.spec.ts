@@ -6,51 +6,51 @@ import {
   HADAMARD_INTERACTIVE_COMMANDS,
   HADAMARD_GUI_INTERACTIVE_COMMANDS,
   SUBCOMMANDS,
-} from '../src/ui/commandSurface.js';
+} from '../src/hadamard/ui/commandSurface.js';
 
 const root = new URL('../', import.meta.url);
 
 async function readTuiSources(): Promise<string> {
   return (await Promise.all([
-    readFile(new URL('src/tui/hadamardTui.ts', root), 'utf8'),
-    readFile(new URL('src/tui/hadamardTuiController.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiTextPresenter.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiSystemPrompt.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiRuntimeLifecycle.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiFramePresenter.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiInputController.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiMemoryCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiConfigurationCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiBasicCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiPlanCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiSessionCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiWorkflowCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiWorktreeCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiBridgeCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiTeamCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiIssueCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiAssistantCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiManagerCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiWorkspaceCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiContextCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiCatalogCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiDeviceLinkCommandHandler.ts', root), 'utf8'),
-    readFile(new URL('src/tui/tuiUsageRoutingRuntime.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/hadamardTui.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/hadamardTuiController.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiTextPresenter.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiSystemPrompt.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiRuntimeLifecycle.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiFramePresenter.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiInputController.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiMemoryCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiConfigurationCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiBasicCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiPlanCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiSessionCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiWorkflowCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiWorktreeCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiBridgeCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiTeamCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiIssueCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiAssistantCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiManagerCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiWorkspaceCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiContextCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiCatalogCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiDeviceLinkCommandHandler.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/tui/tuiUsageRoutingRuntime.ts', root), 'utf8'),
   ])).join('\n');
 }
 
 async function readGuiSources(): Promise<string> {
   return (await Promise.all([
-    readFile(new URL('src/gui/hadamardGui.ts', root), 'utf8'),
-    readFile(new URL('src/gui/hadamardGuiAssets.ts', root), 'utf8'),
-    readFile(new URL('src/gui/guiHttpRouter.ts', root), 'utf8'),
-    readFile(new URL('src/gui/guiShellHttpController.ts', root), 'utf8'),
-    readFile(new URL('src/gui/guiChatHttpController.ts', root), 'utf8'),
-    readFile(new URL('src/gui/guiSettingsHttpController.ts', root), 'utf8'),
-    readFile(new URL('src/gui/guiTeamHttpController.ts', root), 'utf8'),
-    readFile(new URL('src/gui/guiAgentHttpController.ts', root), 'utf8'),
-    readFile(new URL('src/gui/guiDeviceLinkHttpController.ts', root), 'utf8'),
-    readFile(new URL('src/gui/guiUsageRoutingRuntime.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/hadamardGui.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/hadamardGuiAssets.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/guiHttpRouter.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/guiShellHttpController.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/guiChatHttpController.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/guiSettingsHttpController.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/guiTeamHttpController.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/guiAgentHttpController.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/guiDeviceLinkHttpController.ts', root), 'utf8'),
+    readFile(new URL('src/hadamard/gui/guiUsageRoutingRuntime.ts', root), 'utf8'),
   ])).join('\n');
 }
 
@@ -87,8 +87,8 @@ describe('interactive CLI convergence', () => {
     expect(pkg.bin.actoviq).toBe('./bin/hadamard-tui.js');
     expect(pkg.bin).not.toHaveProperty('hadamard-react');
     expect(pkg.bin).not.toHaveProperty('hadamard-interactive-agent');
-    await expect(access(new URL('src/cli/hadamard-react.ts', root))).rejects.toThrow();
-    await expect(access(new URL('src/cli/bridge-interactive-agent.ts', root))).rejects.toThrow();
+    await expect(access(new URL('src/hadamard/cli/hadamard-react.ts', root))).rejects.toThrow();
+    await expect(access(new URL('src/hadamard/cli/bridge-interactive-agent.ts', root))).rejects.toThrow();
     await expect(access(new URL('bin/hadamard-react.js', root))).rejects.toThrow();
     await expect(access(new URL('bin/hadamard-interactive-agent.js', root))).rejects.toThrow();
   });
@@ -137,13 +137,16 @@ describe('interactive CLI convergence', () => {
         );
         continue;
       }
-      if (command === 'plugin' || command === 'rules') {
-        expect(tuiCase, `TUI /${command} delegates its argument`).toContain(
-          command === 'plugin'
-            ? "port.pluginCommand(args || 'list')"
-            : "port.rulesCommand(args || 'list')",
-        );
-        expect(guiCase, `GUI /${command} delegates its argument`).toContain(".execute(args || 'list')");
+      if (command === 'plugin') {
+        expect(tuiCase, 'TUI /plugin reports the removal notice').toContain('pluginCommand');
+        expect(guiCase, 'GUI /plugin reports the removal notice').toContain('Custom plugin packages were removed');
+        expect(tui, 'TUI /plugin notice does not load plugin runtime').not.toContain('createManagedPluginRuntime');
+        expect(gui, 'GUI /plugin notice does not load plugin runtime').not.toContain('createManagedPluginRuntime');
+        continue;
+      }
+      if (command === 'rules') {
+        expect(tuiCase, 'TUI /rules delegates its argument').toContain("port.rulesCommand(args || 'list')");
+        expect(guiCase, 'GUI /rules delegates its argument').toContain(".execute(args || 'list')");
         continue;
       }
       if (command === 'memory') {
@@ -174,6 +177,10 @@ describe('interactive CLI convergence', () => {
         if (browserRoute) {
           expect(gui, `GUI /${command} ${subcommand} is routed by the browser command dispatcher`)
             .toContain(browserRoute);
+        } else if (command === 'model' && subcommand === 'context') {
+          // The simplified GUI intentionally exposes no manual context-window override;
+          // TUI keeps `/model context` compatibility.
+          expect(guiCase).not.toContain("'context'");
         } else if (command !== 'permissions') {
           expect(guiCase, `GUI /${command} ${subcommand}`).toMatch(token);
         }

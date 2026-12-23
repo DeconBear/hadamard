@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Message } from '../src/provider/types.js';
+import type { Message } from '../src/hadamard/provider/types.js';
 import type { ModelApi, ModelRequest } from '../src/types.js';
 import {
   createModelRequestBudget,
   ModelRequestBudgetExceededError,
   withModelRequestBudget,
-} from '../src/runtime/modelRequestBudget.js';
+} from '../src/hadamard/runtime/modelRequestBudget.js';
 
 function message(content: Message['content'] = [], usage: Message['usage'] = {
   input_tokens: 3,

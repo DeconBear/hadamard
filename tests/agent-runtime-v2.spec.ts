@@ -5,7 +5,7 @@ import {
   ChildRunner,
   RunTreeController,
   executeHandoff,
-} from '../src/orchestration/index.js';
+} from '../src/hadamard/orchestration/index.js';
 import {
   MINIMAL_MODEL_CAPABILITIES,
   ModelRegistry,

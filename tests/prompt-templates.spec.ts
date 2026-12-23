@@ -9,7 +9,7 @@ import {
   createPromptTemplate,
   deletePromptTemplate,
   listPromptTemplates,
-} from '../src/gui/promptTemplates.js';
+} from '../src/hadamard/gui/promptTemplates.js';
 
 describe('promptTemplates', () => {
   let homeDir = '';

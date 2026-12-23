@@ -1,6 +1,6 @@
 # ADR-014：Skill + MCP 插件包兼容边界
 
-- 状态：Accepted
+- 状态：Superseded（2026-12-23 起 Hadamard 托管插件与自定义插件包系统整体移除，Customize 只保留 Skills / Tools / MCP）
 - 日期：2026-08-11
 - 决策范围：Hadamard plugins、Qwen-MM-Plugins 兼容
 

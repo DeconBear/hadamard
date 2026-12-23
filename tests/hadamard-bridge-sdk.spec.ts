@@ -11,7 +11,7 @@ import {
   createHadamardBridgeSdk,
   loadJsonConfigFile,
 } from '../src/index.js';
-import { listExternalCliSessions } from '../src/parity/externalCliSessions.js';
+import { listExternalCliSessions } from '../src/hadamard/parity/externalCliSessions.js';
 
 const tempDirs: string[] = [];
 const fixtureCliPath = path.resolve(process.cwd(), 'tests', 'fixtures', 'fake-hadamard-runtime-cli.mjs');
