@@ -102,13 +102,13 @@ try {
   await page.waitForSelector('.file-surface:not(.hidden) iframe');
   await chooseAppearance('midnight');
   const dark = await editorColors();
-  assert('all existing editors switch to midnight background', dark.backgrounds.every(color => color === 'rgb(16, 20, 28)'), JSON.stringify(dark));
+  assert('all existing editors switch to midnight background', dark.backgrounds.every(color => color === 'rgb(24, 28, 37)'), JSON.stringify(dark));
   assert('midnight syntax highlighting is not the previous fixed palette', dark.tokenColor && dark.tokenColor !== initial.tokenColor, JSON.stringify({ before: initial.tokenColor, after: dark.tokenColor }));
   const frameTheme = await page.locator('.file-surface:not(.hidden) iframe').evaluate(frame => ({
     theme: frame.contentDocument?.documentElement.dataset.hcanvasTheme || '',
     codeBackground: getComputedStyle(frame.contentDocument.documentElement).getPropertyValue('--notebook-code-bg').trim(),
   }));
-  assert('same-origin rich Markdown iframe follows appearance', frameTheme.theme === 'midnight' && frameTheme.codeBackground === '#10141c', JSON.stringify(frameTheme));
+  assert('same-origin rich Markdown iframe follows appearance', frameTheme.theme === 'midnight' && frameTheme.codeBackground === '#181c25', JSON.stringify(frameTheme));
   const labelContrast = await page.evaluate(() => {
     const style = getComputedStyle(document.querySelector('.page-info strong'));
     const root = getComputedStyle(document.documentElement);
@@ -122,12 +122,12 @@ try {
     background: getComputedStyle(editor).backgroundColor,
     text: getComputedStyle(editor).color,
   }));
-  assert('Notebook editor uses midnight code surface', notebookDark.background === 'rgb(16, 20, 28)', JSON.stringify(notebookDark));
+  assert('Notebook editor uses midnight code surface', notebookDark.background === 'rgb(24, 28, 37)', JSON.stringify(notebookDark));
   await page.screenshot({ path: 'plan/acceptance/hcanvas/editor-theme-midnight.png' });
 
   await chooseAppearance('warm');
   const warmNotebook = await page.locator('.nb-code-input .cm-editor').evaluate(editor => getComputedStyle(editor).backgroundColor);
-  assert('open Notebook editor switches back to a light surface', warmNotebook === 'rgb(248, 247, 251)', warmNotebook);
+  assert('open Notebook editor switches back to a light surface', warmNotebook === 'rgb(247, 244, 236)', warmNotebook);
   await openFile('third.json');
   const warm = await editorColors();
   assert('new and existing editors both use the selected light theme', warm.backgrounds.every(color => color === initialBackground), JSON.stringify({ initialBackground, warm }));

@@ -2331,8 +2331,8 @@ body:has(.notebook-host) .workspace-tab.active { border-color:#e4dfd4; backgroun
   --notebook-text:#292431;
   --notebook-muted:#93899c;
   --notebook-border:#e4dfd4;
-  --notebook-code-bg:#f8f7fb;
-  --notebook-code-text:#2d3442;
+  --notebook-code-bg:#f7f4ec;
+  --notebook-code-text:#292431;
   --notebook-head-bg:transparent;
   --notebook-head-text:#8a8173;
   --accent-hover:#58449f;
@@ -2343,7 +2343,7 @@ body:has(.notebook-host) .workspace-tab.active { border-color:#e4dfd4; backgroun
   --accent:#4f63d7; --accent-2:#765fe7; --accent-soft:#eaeeff; --accent-hover:#4053bb;
   --canvas-bg:#f5f6f8; --canvas-dot:rgba(71,85,105,.12);
   --notebook-bg:#ffffff; --notebook-panel:#fff; --notebook-text:#202838; --notebook-muted:#788294;
-  --notebook-border:#dce1e8; --notebook-code-bg:#f5f7fb; --notebook-code-text:#202838; --notebook-head-text:#718096;
+  --notebook-border:#dce1e8; --notebook-code-bg:#f8f9fb; --notebook-code-text:#202838; --notebook-head-text:#718096;
 }
 :root[data-hcanvas-theme="sage"] {
   --bg:#e9eee8; --panel:#f4f7f1; --surface:#fcfdf9; --surface-2:#edf2e9;
@@ -2351,7 +2351,7 @@ body:has(.notebook-host) .workspace-tab.active { border-color:#e4dfd4; backgroun
   --accent:#487a64; --accent-2:#6d967e; --accent-soft:#e1efe6; --accent-hover:#386550; --green:#2f6d50;
   --canvas-bg:#f1f4ec; --canvas-dot:rgba(61,89,70,.12);
   --notebook-bg:#f1f4ec; --notebook-panel:#fcfdf9; --notebook-text:#24332b; --notebook-muted:#748379;
-  --notebook-border:#d5dfd3; --notebook-code-bg:#f2f6f0; --notebook-code-text:#24332b; --notebook-head-text:#718074;
+  --notebook-border:#d5dfd3; --notebook-code-bg:#f4f7f1; --notebook-code-text:#24332b; --notebook-head-text:#718074;
 }
 :root[data-hcanvas-theme="midnight"] {
   --bg:#11141b; --panel:#181c25; --surface:#202632; --surface-2:#262d3a;
@@ -2360,7 +2360,7 @@ body:has(.notebook-host) .workspace-tab.active { border-color:#e4dfd4; backgroun
   --shadow-lg:0 24px 70px rgba(0,0,0,.46),0 2px 8px rgba(0,0,0,.24); --shadow-md:0 8px 28px rgba(0,0,0,.32);
   --canvas-bg:#151922; --canvas-dot:rgba(184,196,220,.12);
   --notebook-bg:#151922; --notebook-panel:#202632; --notebook-text:#e5e9f1; --notebook-muted:#929caf;
-  --notebook-border:#333c4b; --notebook-code-bg:#10141c; --notebook-code-text:#e6e9f0;
+  --notebook-border:#333c4b; --notebook-code-bg:#181c25; --notebook-code-text:#e5e9f1;
   --notebook-head-bg:#202632; --notebook-head-text:#a4aec0;
 }
 
