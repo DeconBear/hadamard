@@ -2505,7 +2505,8 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .tool-group[open] > summary { background:var(--accent-soft); color:var(--accent); }
 .tool-group-menu { position:fixed; z-index:90; display:none; min-width:118px; padding:5px; border:1px solid var(--border); border-radius:10px; background:var(--panel); box-shadow:var(--shadow-md); }
 .tool-group[open] .tool-group-menu { display:grid; gap:2px; }
-.tool-group-menu .tool-btn { display:grid; grid-template-columns:30px minmax(0,1fr); align-items:center; width:100%; min-height:34px; text-align:left; }
+.tool-group-menu .tool-btn { display:grid; grid-template-columns:40px minmax(0,1fr); column-gap:6px; align-items:center; width:100%; min-height:34px; text-align:left; }
+.tool-group-menu .tool-glyph { font-size:12px; white-space:nowrap; }
 .tool-group-menu .tool-tiny { font-size:10px; text-align:left; }
 .agent-target-disclosure > summary { display:flex; align-items:center; gap:8px; min-width:0; cursor:pointer; color:var(--ink); font-size:11px; font-weight:600; list-style:none; }
 .agent-target-disclosure > summary::-webkit-details-marker { display:none; }
