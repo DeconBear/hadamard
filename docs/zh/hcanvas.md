@@ -74,6 +74,15 @@ hcanvas desktop --workspace ~/.hcanvas  # Electron 桌面窗口
 - **本地预览**：`hcanvas site serve <站点目录|单文件.html> [--port 4320] [--host 127.0.0.1] [--open]` 启动纯静态只读 HTTP 预览，不挂载编辑 API、资源写入或内核接口。
 - GUI 导出菜单的 **Static site (single HTML)** 等价于导出单文件站点。
 
+### 密码访问
+
+`site serve` 和 `site start` 都支持 `--auth`：启动时在终端隐藏输入并确认密码（至少 8 个字符）；非交互环境可设置 `HCANVAS_SITE_PASSWORD`。密码不会出现在命令行参数、URL、实例状态或日志中。后台重启受保护实例时需要重新提供密码。
+
+- 未登录时，页面与静态资源都受保护；登录页通过 `POST /login` 验证，成功后使用内存随机会话和 `HttpOnly; SameSite=Strict` Cookie，默认 12 小时有效；Viewer 提供 **Log out**。
+- 登录失败有按 IP 的限流；登录跳转仅允许站内路径；服务重启后旧会话失效。
+- 在 HTTPS 反向代理后使用时可加 `--secure-cookie`，让 Cookie 带 `Secure`。公网访问必须配置 HTTPS，不能只依赖密码。
+- 这是 HTTP 服务层的保护：**离线的单文件/目录包本身不加密**，拿到文件即可读取，因此需要保密时应只分享受保护的 HTTP 地址，而不是分享 HTML 包。
+
 ### 后台长期运行的静态站点
 
 `hcanvas site start <站点目录|单文件.html> [--port 4320] [--host 127.0.0.1] [--open]` 会启动**独立后台进程**，等待站点就绪后 CLI 立即返回；服务不依赖 CLI 终端或 Hcanvas daemon。原有 `site serve` 仍是前台模式。

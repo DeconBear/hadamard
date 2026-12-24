@@ -74,6 +74,15 @@ Without a desktop app, `hcanvas serve --workspace <dir> --port 4319` starts a he
 - **Local preview**: `hcanvas site serve <site-dir|file.html> [--port 4320] [--host 127.0.0.1] [--open]` serves the bundle over plain static HTTP without editor APIs, asset writes or kernel endpoints.
 - The GUI export menu item **Static site (single HTML)** exports the single-file variant.
 
+### Password-protected access
+
+Both `site serve` and `site start` accept `--auth`: enter and confirm a hidden password in the terminal (minimum 8 characters), or set `HCANVAS_SITE_PASSWORD` for noninteractive use. Plaintext passwords are never placed in command arguments, URLs, instance state, or logs. Restarting a protected background instance requires the password again.
+
+- Pages and static assets are protected until login. `POST /login` creates an in-memory random session with an `HttpOnly; SameSite=Strict` cookie (12 hours by default); the Viewer includes **Log out**.
+- Failed logins are rate-limited per IP, post-login redirects are local paths only, and old sessions become invalid after a service restart.
+- Behind an HTTPS reverse proxy, add `--secure-cookie` to mark the cookie `Secure`. Public access requires HTTPS; a password alone is not enough over plain HTTP.
+- Protection lives in the HTTP service: **offline single-file and directory bundles are not encrypted**. Anyone with those files can read them, so share the protected URL rather than the HTML bundle for confidential content.
+
 ### Long-running background static sites
 
 `hcanvas site start <site-dir|file.html> [--port 4320] [--host 127.0.0.1] [--open]` starts a **detached background process**, waits until it is ready, then returns immediately. The service does not depend on the CLI terminal or an Hcanvas daemon. The existing `site serve` command remains foreground-only.

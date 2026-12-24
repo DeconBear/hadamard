@@ -28,10 +28,11 @@ export interface HcSiteDaemonRecord {
   stoppedAt?: string;
   lastError?: string;
   exitCode?: number | null;
-  signal?: string;
   outLog: string;
   errLog: string;
   singleFile: boolean;
+  auth: boolean;
+  secureCookie: boolean;
 }
 
 export interface HcSiteDaemonStatusRecord extends HcSiteDaemonRecord {
@@ -50,6 +51,10 @@ export interface HcSiteDaemonStartOptions {
   target: string;
   host?: string;
   port?: number;
+  auth?: boolean;
+  /** Passed only through the child environment; never written to state, argv or logs. */
+  password?: string;
+  secureCookie?: boolean;
   /** Internal: reuse an instance id and its logs during restart. */
   reuseId?: string;
   createdAt?: string;
@@ -148,7 +153,7 @@ async function probeSite(record: HcSiteDaemonRecord): Promise<{ healthy: boolean
   try {
     const response = await fetch(record.url, { method: 'HEAD', signal: controller.signal, redirect: 'manual' });
     const identity = response.headers.get('x-hcanvas-site-id');
-    if (response.ok && identity === record.id) return { healthy: true };
+    if (response.status < 500 && identity === record.id) return { healthy: true };
     return { healthy: false, error: 'Port ' + record.port + ' did not return the expected site instance identity.' };
   } catch (error) {
     return { healthy: false, error: error instanceof Error ? error.message : String(error) };
@@ -238,15 +243,21 @@ async function assertTarget(target: string): Promise<{ singleFile: boolean }> {
   return { singleFile: false };
 }
 
-async function assertPortAvailable(host: string, port: number): Promise<void> {
+async function assertPortAvailable(host: string, port: number, waitMs = 0): Promise<void> {
   if (port === 0) return;
-  await new Promise<void>((resolve, reject) => {
-    const probe = createNetServer();
-    probe.once('error', error => {
-      reject(new Error('Port ' + port + ' is already in use on ' + host + '. Choose another port or stop the existing service.'));
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    let available = false;
+    await new Promise<void>((resolve, reject) => {
+      const probe = createNetServer();
+      probe.once('error', () => { reject(new Error('Port ' + port + ' is already in use on ' + host + '. Choose another port or stop the existing service.')); });
+      probe.listen(port, host, () => { probe.close(() => { available = true; resolve(); }); });
+    }).catch(error => {
+      if (Date.now() >= deadline) throw error;
     });
-    probe.listen(port, host, () => { probe.close(() => resolve()); });
-  });
+    if (available) return;
+    await delay(80);
+  }
 }
 
 function workerInvocation(id: string): { command: string; args: string[] } {
@@ -277,6 +288,8 @@ function initialRecord(options: HcSiteDaemonStartOptions, id: string, target: st
     exitCode: null,
     ...logPaths(id),
     singleFile,
+    auth: options.auth === true,
+    secureCookie: options.secureCookie === true,
   };
 }
 
@@ -285,14 +298,18 @@ export async function startHcSiteDaemon(options: HcSiteDaemonStartOptions): Prom
   const host = options.host || '127.0.0.1';
   const port = options.port ?? 4320;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port: ' + String(port));
+  if (options.auth && (typeof options.password !== 'string' || options.password.length < 8)) throw new Error('Site password must contain at least 8 characters.');
   const targetInfo = await assertTarget(target);
   if (!options.reuseId) {
     const existing = (await refreshAll()).find(record => sameTarget(record.target, target) && record.host === host && record.port === port && record.alive && record.healthy);
-    if (existing) return { site: existing, alreadyRunning: true };
+    if (existing) {
+      if (options.auth && !existing.auth) throw new Error('This site is already running without password protection. Stop it before starting with --auth.');
+      return { site: existing, alreadyRunning: true };
+    }
     const conflict = (await refreshAll()).find(record => record.port === port && record.alive && record.healthy && !sameTarget(record.target, target));
     if (conflict) throw new Error('Port ' + port + ' is already used by managed site ' + conflict.id + ' (' + conflict.target + ').');
   }
-  await assertPortAvailable(host, port);
+  await assertPortAvailable(host, port, options.reuseId ? 5000 : 0);
   const id = options.reuseId || 'site_' + randomUUID().replace(/-/g, '').slice(0, 12);
   const previous = options.reuseId ? await readRecord(id).catch(() => null) : null;
   let record = initialRecord({ ...options, host, port }, id, target, targetInfo.singleFile);
@@ -302,12 +319,14 @@ export async function startHcSiteDaemon(options: HcSiteDaemonStartOptions): Prom
   const errFd = openSync(record.errLog, 'a');
   try {
     const invocation = workerInvocation(id);
+    const childEnv: NodeJS.ProcessEnv = { ...process.env, HCANVAS_SITE_WORKER: id };
+    if (options.auth) childEnv.HCANVAS_SITE_PASSWORD = options.password;
     const child = spawn(invocation.command, invocation.args, {
       detached: true,
       stdio: ['ignore', outFd, errFd],
       windowsHide: true,
       cwd: process.cwd(),
-      env: { ...process.env, HCANVAS_SITE_WORKER: id },
+      env: childEnv,
     });
     child.unref();
     record = await updateRecord(id, { pid: child.pid || 0 });
@@ -370,13 +389,17 @@ export async function stopHcSiteDaemon(selector: HcSiteDaemonSelector, options: 
   return { ...stopped, alive: isHcSiteProcessAlive(record.pid), healthy: false, uptimeSec: null };
 }
 
-export async function restartHcSiteDaemon(selector: HcSiteDaemonSelector, options: { force?: boolean; host?: string; port?: number } = {}): Promise<HcSiteDaemonStartResult> {
+export async function restartHcSiteDaemon(selector: HcSiteDaemonSelector, options: { force?: boolean; host?: string; port?: number; password?: string; secureCookie?: boolean } = {}): Promise<HcSiteDaemonStartResult> {
   const existing = await selectOne(selector);
+  if (existing.auth && !options.password) throw new Error('A password is required to restart this protected site.');
   if (existing.alive) await stopHcSiteDaemon({ id: existing.id }, { force: options.force });
   return startHcSiteDaemon({
     target: existing.target,
     host: options.host || existing.host,
     port: options.port ?? existing.port,
+    auth: existing.auth,
+    password: options.password,
+    secureCookie: options.secureCookie ?? existing.secureCookie,
     reuseId: existing.id,
     createdAt: existing.createdAt,
     restartedAt: nowIso(),
@@ -411,11 +434,11 @@ export async function runHcSiteDaemonWorker(id: string): Promise<void> {
   process.title = 'hcanvas-' + id;
   let server: Awaited<ReturnType<typeof startHcSiteServer>> | null = null;
   let settled = false;
-  const shutdown = async (signal?: string): Promise<void> => {
+  const shutdown = async (): Promise<void> => {
     if (settled) return;
     settled = true;
     if (server) await server.close().catch(() => undefined);
-    await updateRecord(id, { status: 'stopped', stoppedAt: nowIso(), ...(signal ? { signal } : {}), exitCode: 0, lastError: undefined }).catch(() => undefined);
+    await updateRecord(id, { status: 'stopped', stoppedAt: nowIso(), exitCode: 0, lastError: undefined }).catch(() => undefined);
   };
   const fail = async (error: unknown): Promise<void> => {
     if (settled) return;
@@ -428,10 +451,21 @@ export async function runHcSiteDaemonWorker(id: string): Promise<void> {
   };
   process.on('uncaughtException', error => { void fail(error); });
   process.on('unhandledRejection', error => { void fail(error); });
-  process.on('SIGINT', () => { void shutdown('SIGINT').then(() => { process.exitCode = 0; }); });
-  process.on('SIGTERM', () => { void shutdown('SIGTERM').then(() => { process.exitCode = 0; }); });
+  process.on('SIGINT', () => { void shutdown().then(() => { process.exitCode = 0; }); });
+  process.on('SIGTERM', () => { void shutdown().then(() => { process.exitCode = 0; }); });
   try {
-    server = await startHcSiteServer(initial.target, { host: initial.host, port: initial.port, instanceId: id });
+    const password = initial.auth ? process.env.HCANVAS_SITE_PASSWORD : undefined;
+    if (initial.auth && !password) throw new Error('Password is required to start this protected site.');
+    try {
+      server = await startHcSiteServer(initial.target, {
+        host: initial.host,
+        port: initial.port,
+        instanceId: id,
+        ...(initial.auth ? { auth: { password: password!, secureCookie: initial.secureCookie, instanceId: id } } : {}),
+      });
+    } finally {
+      if (initial.auth) delete process.env.HCANVAS_SITE_PASSWORD;
+    }
     await updateRecord(id, {
       status: 'running',
       pid: process.pid,

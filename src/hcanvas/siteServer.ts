@@ -1,8 +1,9 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
+import { createHcSiteAuth, type HcSiteAuthOptions } from './siteAuth.js';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -42,6 +43,7 @@ export interface HcSiteServer {
   path: string;
   root: string;
   singleFile: boolean;
+  authEnabled: boolean;
   close(): Promise<void>;
 }
 
@@ -50,6 +52,8 @@ export interface HcSiteServerOptions {
   host?: string;
   /** Managed background instance identity returned in a response header for safe PID reconciliation. */
   instanceId?: string;
+  /** Optional form-login authentication. The plaintext password is cleared from this object at startup. */
+  auth?: HcSiteAuthOptions;
 }
 
 function mimeFor(filePath: string): string {
@@ -81,6 +85,8 @@ export async function startHcSiteServer(target: string, options: HcSiteServerOpt
   }
   const host = options.host || '127.0.0.1';
   const portRequested = options.port ?? 0;
+  const auth = options.auth ? createHcSiteAuth({ ...options.auth, instanceId: options.auth.instanceId || options.instanceId }) : null;
+  if (options.auth) options.auth.password = '';
 
   const sendText = (res: ServerResponse, status: number, message: string, extraHeaders: Record<string, string> = {}): void => {
     const body = Buffer.from(message + '\n', 'utf8');
@@ -98,18 +104,17 @@ export async function startHcSiteServer(target: string, options: HcSiteServerOpt
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const method = req.method || 'GET';
+    let parsed: URL;
+    try { parsed = new URL(req.url || '/', 'http://127.0.0.1'); }
+    catch { sendText(res, 400, 'Bad Request'); return; }
+    if (auth && await auth.handle(req, res, parsed)) return;
     if (method !== 'GET' && method !== 'HEAD') {
       sendText(res, 405, 'Method Not Allowed', { allow: 'GET, HEAD' });
       return;
     }
     let pathname: string;
-    try {
-      const parsed = new URL(req.url || '/', 'http://127.0.0.1');
-      pathname = decodeURIComponent(parsed.pathname);
-    } catch {
-      sendText(res, 400, 'Bad Request');
-      return;
-    }
+    try { pathname = decodeURIComponent(parsed.pathname); }
+    catch { sendText(res, 400, 'Bad Request'); return; }
     if (pathname.includes('\0')) { sendText(res, 400, 'Bad Request'); return; }
     let filePath = resolveFile(pathname);
     if (!filePath) { sendText(res, 404, 'Not Found'); return; }
@@ -127,8 +132,19 @@ export async function startHcSiteServer(target: string, options: HcSiteServerOpt
       'referrer-policy': 'no-referrer',
       ...(options.instanceId ? { 'x-hcanvas-site-id': options.instanceId } : {}),
     };
+    let indexBody: Buffer | null = null;
+    const isIndexFile = filePath === (singleFile ? resolvedTarget : path.join(root, 'index.html'));
+    if (auth && isIndexFile) {
+      const raw = await readFile(filePath, 'utf8');
+      const marker = '<meta name="hc-site-auth" content="1">';
+      const injected = /<head(?:\s[^>]*)?>/iu.test(raw) ? raw.replace(/<head(?:\s[^>]*)?>/iu, match => match + marker) : marker + raw;
+      indexBody = Buffer.from(injected, 'utf8');
+      headers['content-length'] = String(indexBody.byteLength);
+      headers['cache-control'] = 'no-store';
+    }
     res.writeHead(200, headers);
     if (method === 'HEAD') { res.end(); return; }
+    if (indexBody) { res.end(indexBody); return; }
     await new Promise<void>(resolve => {
       const stream = createReadStream(filePath);
       stream.on('error', () => { if (!res.destroyed) res.destroy(); resolve(); });
@@ -155,7 +171,7 @@ export async function startHcSiteServer(target: string, options: HcSiteServerOpt
   const url = 'http://' + loopback + ':' + port + '/';
   const urls = [url, ...(host === '0.0.0.0' || host === '::' ? lanUrls(port) : [])];
   return {
-    url, urls, port, host, path: resolvedTarget, root, singleFile,
+    url, urls, port, host, path: resolvedTarget, root, singleFile, authEnabled: Boolean(auth),
     close: () => new Promise<void>(resolve => { server.close(() => resolve()); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }),
   };
 }
