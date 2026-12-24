@@ -35,19 +35,21 @@ try {
   await page.goto(base + '/?token=' + encodeURIComponent(server.token), { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
 
-  // Left rail insertion creates a fully initialized SVG block.
+  // Left SVG preset flyout inserts a fully initialized built-in component.
   await page.locator('#insertTools > summary').click();
   await page.locator('[data-block="svg"]').click();
-  await page.locator('#viewport').click({ position: { x: 580, y: 380 } });
+  await page.locator('.svg-preset-flyout').waitFor();
+  await page.screenshot({ path: path.join(outDir, 'components-preset-flyout.png') });
+  await page.locator('.svg-preset-flyout [data-svg-preset-source="builtin"][data-svg-preset-id="arrow"]').click();
   await page.waitForFunction(() => document.querySelectorAll('.block-wrap.type-svg').length >= 2);
-  const inserted = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc.pages.find(page => page.id === pageId).blocks.find(block => block.name === 'SVG graphic');
-  if (!inserted?.data?.svg?.includes('<svg')) throw new Error('Inserted SVG has no default SVG source');
+  const inserted = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc.pages.find(page => page.id === pageId).blocks.find(block => block.name === 'Arrow');
+  if (!inserted?.data?.svg?.includes('<svg')) throw new Error('Inserted SVG preset has no SVG source');
 
-  await page.locator('[data-sidebar-target="components"]').click();
+  await page.locator('#componentsTab').click();
   await page.locator('.components-filter').fill('Optical');
   if (await page.locator('.component-row:visible').count() !== 1) throw new Error('Component filter did not narrow to the optical group');
   await page.locator('.components-filter').fill('');
-  const newRow = page.locator('.component-row', { hasText: 'SVG graphic' });
+  const newRow = page.locator('.component-row[data-component-id="' + inserted.id + '"]');
   page.once('dialog', dialog => { void dialog.accept('My SVG'); });
   await newRow.locator('[data-component-action="rename"]').click();
   await page.waitForTimeout(500);
@@ -66,6 +68,8 @@ try {
   if (afterDelete.length !== 1 || afterDelete[0].id !== renamed.id) throw new Error('Component delete removed the wrong instance');
 
   const exportButton = page.locator('.component-row', { hasText: 'Optical arrow group' }).locator('[data-component-action="export"]');
+  await exportButton.click();
+  await page.waitForTimeout(1000);
   const downloadPromise = page.waitForEvent('download');
   await exportButton.click();
   const download = await downloadPromise;

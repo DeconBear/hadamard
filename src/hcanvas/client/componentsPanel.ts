@@ -63,7 +63,7 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     const blocks = (page.blocks || []).filter(block => block.type === 'svg' || block.shape === 'frame');
     const selectedIds = deps.getSelectedIds();
     mount.innerHTML = '<div class="components-toolbar"><strong>' + blocks.length + ' component' + (blocks.length === 1 ? '' : 's') + '</strong>' +
-      '<div class="components-toolbar-actions"><button type="button" class="btn tiny" id="importComponentPackPanelBtn">Import pack</button></div></div>' +
+      '<div class="components-toolbar-actions"><button type="button" class="btn tiny primary" id="addSvgComponentBtn">Add SVG</button><button type="button" class="btn tiny" id="importComponentPackPanelBtn">Import pack</button></div></div>' +
       '<input class="components-filter" type="search" placeholder="Filter components…" aria-label="Filter components" value="' + esc(query) + '">' +
       '<div class="components-list">' + (blocks.length ? blocks.map(block => rowHtml(block, page.blocks || [], selectedIds)).join('') : '<p class="empty-state">No SVG components on this page yet.</p>') + '</div>' +
       '<input id="componentPackPanelFileInput" type="file" accept=".hcanvas-pack,.json,application/json" hidden>';
@@ -89,6 +89,7 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
   });
   mount.addEventListener('click', event => {
     const target = event.target as HTMLElement;
+    if (target.closest('#addSvgComponentBtn')) { void deps.addSvg(); return; }
     if (target.closest('#importComponentPackPanelBtn')) {
       mount.querySelector<HTMLInputElement>('#componentPackPanelFileInput')?.click();
       return;
@@ -127,6 +128,5 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     mount.querySelectorAll<HTMLElement>('.component-row').forEach(row => row.classList.toggle('active', selected.has(row.dataset.componentId || '')));
   });
 
-  document.getElementById('addSvgComponentBtn')?.addEventListener('click', () => { void deps.addSvg(); });
   return { render };
 }

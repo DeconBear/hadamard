@@ -177,7 +177,7 @@ interface UiState {
   panX: number;
   panY: number;
   fittedPageId: string | null;
-  tab: 'inspector' | 'layers' | 'proposals' | 'annotations' | 'history';
+  tab: 'inspector' | 'layers' | 'components' | 'proposals' | 'annotations' | 'history';
   saveKind: 'idle' | 'saving' | 'saved' | 'error';
   context: Record<string, unknown> | null;
   presence: PresenceEntry[];
@@ -365,7 +365,9 @@ function setBlockSelection(ids: string[], primaryId?: string | null): void {
     node.classList.toggle('selected', unique.includes(node.dataset.blockId || ''));
   });
   refreshBlockSelectionDecorations();
-  if (state.tab === 'layers') renderLayersPanel(); else renderInspector();
+  if (state.tab === 'layers') renderLayersPanel();
+  else if (state.tab === 'components') componentsPanelController?.render();
+  else renderInspector();
   renderTop();
   void syncActive(); document.dispatchEvent(new Event('hcanvas:canvas-selection-changed'));
 }
@@ -1238,6 +1240,7 @@ function bindStaticActions(): void {
       const group = blockButton.closest<HTMLDetailsElement>('details.tool-group');
       if (group) group.open = false;
       if (blockType === 'shape') openShapePicker();
+      else if (blockType === 'svg') toggleSvgPresetFlyout();
       else requestInsert(blockType);
       return;
     }
@@ -1574,6 +1577,51 @@ async function importComponentPack(pack: unknown): Promise<void> {
   } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
 }
 
+let svgPresetFlyout: HTMLDivElement | null = null;
+function closeSvgPresetFlyout(): void {
+  svgPresetFlyout?.remove();
+  svgPresetFlyout = null;
+}
+function renderSvgPresetFlyout(): void {
+  const flyout = svgPresetFlyout;
+  if (!flyout) return;
+  flyout.innerHTML = '<div class="svg-preset-flyout-head"><strong>SVG presets</strong><button type="button" class="icon-btn" id="svgPresetFlyoutClose" aria-label="Close">×</button></div>' + svgPresetGalleryMarkup();
+  qs<HTMLButtonElement>('#svgPresetFlyoutClose')?.addEventListener('click', closeSvgPresetFlyout);
+  bindSvgPresetGallery(flyout, {
+    request: api,
+    toast,
+    confirm: message => confirmDialog(message),
+    onChanged: () => { renderSvgPresetFlyout(); renderInspector(); },
+    onExport: async (preset, scope) => {
+      const result = await api<{ pack: HcComponentPack; filename?: string }>('/api/component-pack/from-preset', { method: 'POST', body: JSON.stringify({ scope, id: preset.id }) });
+      downloadComponentPack(result.pack, result.filename);
+      toast('Component pack exported', 'success');
+    },
+    onInsert: preset => {
+      void addBlock('svg', { name: preset.name, w: preset.width, h: preset.height, data: { title: preset.name, background: 'transparent', svg: preset.svg } }).then(() => closeSvgPresetFlyout());
+    },
+  });
+}
+function toggleSvgPresetFlyout(): void {
+  if (svgPresetFlyout) { closeSvgPresetFlyout(); return; }
+  const flyout = document.createElement('div');
+  flyout.className = 'svg-preset-flyout';
+  svgPresetFlyout = flyout;
+  document.body.appendChild(flyout);
+  const rect = el('insertTools').getBoundingClientRect();
+  const width = Math.min(430, window.innerWidth - 24);
+  flyout.style.width = width + 'px';
+  flyout.style.left = Math.max(10, Math.min(rect.right + 8, window.innerWidth - width - 10)) + 'px';
+  flyout.style.top = Math.max(10, Math.min(rect.top, window.innerHeight - 140)) + 'px';
+  renderSvgPresetFlyout();
+  void ensureSvgPresetsLoaded(api).then(() => renderSvgPresetFlyout());
+}
+document.addEventListener('pointerdown', event => {
+  if (!svgPresetFlyout) return;
+  const target = event.target as HTMLElement;
+  if (!svgPresetFlyout.contains(target) && !target.closest('#insertTools')) closeSvgPresetFlyout();
+});
+
 async function setActiveBlockLayer(direction: 'front' | 'back'): Promise<void> {
   const page = activePage();
   const blocks = selectedBlocks();
@@ -1777,6 +1825,7 @@ function renderActivePanel(): void {
   else if (state.tab === 'annotations') renderAnnotations();
   else if (state.tab === 'history') historyPanel?.render();
   else if (state.tab === 'layers') renderLayersPanel();
+  else if (state.tab === 'components') componentsPanelController?.render();
   else renderInspector();
 }
 function renderAnnotations(): void { annotationsPanel?.render(); renderAnnotationBadge(); }
@@ -1817,6 +1866,7 @@ function renderTabs(): void {
   });
   el('inspectorPanel').classList.toggle('hidden', state.tab !== 'inspector');
   el('layersPanel').classList.toggle('hidden', state.tab !== 'layers');
+  el('componentsPanel').classList.toggle('hidden', state.tab !== 'components');
   el('proposalsPanel').classList.toggle('hidden', state.tab !== 'proposals');
   el('annotationsPanel').classList.toggle('hidden', state.tab !== 'annotations');
   el('historyPanel').classList.toggle('hidden', state.tab !== 'history');
