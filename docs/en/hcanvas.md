@@ -74,6 +74,18 @@ Without a desktop app, `hcanvas serve --workspace <dir> --port 4319` starts a he
 - **Local preview**: `hcanvas site serve <site-dir|file.html> [--port 4320] [--host 127.0.0.1] [--open]` serves the bundle over plain static HTTP without editor APIs, asset writes or kernel endpoints.
 - The GUI export menu item **Static site (single HTML)** exports the single-file variant.
 
+### Long-running background static sites
+
+`hcanvas site start <site-dir|file.html> [--port 4320] [--host 127.0.0.1] [--open]` starts a **detached background process**, waits until it is ready, then returns immediately. The service does not depend on the CLI terminal or an Hcanvas daemon. The existing `site serve` command remains foreground-only.
+
+- `hcanvas site status [id|--port <n>|--target <path>]`: lists instances with PID, URL, and running/stopped/exited/unreachable state; omit the selector to list all.
+- `hcanvas site restart <id|--port <n>|--target <path>>`: keeps the instance id and logs while starting a fresh process; accepts `--port`, `--host`, and `--open`.
+- `hcanvas site stop <id|--port <n>|--target <path>>`: verifies the instance identity before stopping it; use explicit `--force` only for an unresponsive or unverifiable worker.
+- `hcanvas site logs <id|--port <n>|--target <path>> [--lines 80]`: prints stdout/stderr tails and log paths.
+- Per-instance JSON state, PID, and logs live under `site-services/` in the user config directory (override with `HCANVAS_CONFIG_HOME`). Starting the same healthy target/port reuses the instance; port conflicts fail before startup.
+
+Background instances can run independently of the CLI indefinitely, but this version **does not change OS startup entries** and does not provide boot-time startup or automatic crash restart. For those system-level policies, supervise `site serve` with Task Scheduler, NSSM, or systemd.
+
 ## First 10 minutes
 
 <div class="hc-step"><div class="hc-step-num">1</div><div><strong>Choose a workspace</strong><p>Start with <code>~/.hcanvas</code>, or pass <code>--project &lt;dir&gt;</code> to keep a deck, report or research project self-contained.</p></div></div>

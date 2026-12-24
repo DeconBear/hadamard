@@ -74,6 +74,18 @@ hcanvas desktop --workspace ~/.hcanvas  # Electron 桌面窗口
 - **本地预览**：`hcanvas site serve <站点目录|单文件.html> [--port 4320] [--host 127.0.0.1] [--open]` 启动纯静态只读 HTTP 预览，不挂载编辑 API、资源写入或内核接口。
 - GUI 导出菜单的 **Static site (single HTML)** 等价于导出单文件站点。
 
+### 后台长期运行的静态站点
+
+`hcanvas site start <站点目录|单文件.html> [--port 4320] [--host 127.0.0.1] [--open]` 会启动**独立后台进程**，等待站点就绪后 CLI 立即返回；服务不依赖 CLI 终端或 Hcanvas daemon。原有 `site serve` 仍是前台模式。
+
+- `hcanvas site status [id|--port <n>|--target <path>]`：列出后台实例及 PID、URL、运行/停止/异常退出/不可达状态；不带参数列出全部实例。
+- `hcanvas site restart <id|--port <n>|--target <path>>`：保留实例 id 与日志并换一个新进程；可加 `--port`、`--host`、`--open`。
+- `hcanvas site stop <id|--port <n>|--target <path>>`：验证实例身份后停止；进程无响应或身份无法确认时可显式加 `--force`。
+- `hcanvas site logs <id|--port <n>|--target <path>> [--lines 80]`：查看 stdout/stderr 尾部及日志路径。
+- 每个实例的 JSON 状态、PID、日志保存在用户配置目录的 `site-services/`（可用 `HCANVAS_CONFIG_HOME` 改写）；同一目标与端口重复 start 会复用健康实例，端口冲突会在启动前报错。
+
+后台实例可以脱离 CLI 长期运行，但本版**不修改系统启动项**，也不提供开机自启或崩溃自动重启；需要这些系统级能力时可再由任务计划程序、NSSM 或 systemd 托管 `site serve`。
+
 ## 10 分钟上手
 
 <div class="hc-step"><div class="hc-step-num">1</div><div><strong>选择工作目录</strong><p>从 <code>~/.hcanvas</code> 开始，或用 <code>--project &lt;目录&gt;</code> 把演示、报告或研究项目独立管理。</p></div></div>

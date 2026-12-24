@@ -48,6 +48,8 @@ export interface HcSiteServer {
 export interface HcSiteServerOptions {
   port?: number;
   host?: string;
+  /** Managed background instance identity returned in a response header for safe PID reconciliation. */
+  instanceId?: string;
 }
 
 function mimeFor(filePath: string): string {
@@ -82,7 +84,7 @@ export async function startHcSiteServer(target: string, options: HcSiteServerOpt
 
   const sendText = (res: ServerResponse, status: number, message: string, extraHeaders: Record<string, string> = {}): void => {
     const body = Buffer.from(message + '\n', 'utf8');
-    res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'content-length': String(body.byteLength), 'x-content-type-options': 'nosniff', ...extraHeaders });
+    res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'content-length': String(body.byteLength), 'x-content-type-options': 'nosniff', ...(options.instanceId ? { 'x-hcanvas-site-id': options.instanceId } : {}), ...extraHeaders });
     res.end(body);
   };
 
@@ -123,6 +125,7 @@ export async function startHcSiteServer(target: string, options: HcSiteServerOpt
       'cache-control': 'no-cache',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
+      ...(options.instanceId ? { 'x-hcanvas-site-id': options.instanceId } : {}),
     };
     res.writeHead(200, headers);
     if (method === 'HEAD') { res.end(); return; }
