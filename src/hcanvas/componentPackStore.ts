@@ -1,5 +1,5 @@
 import { cloneBlocksForPlacement } from './blockClipboard.js';
-import { buildComponentPack, normalizeComponentPack, type HcComponentPack, type HcComponentPackComponent, type HcComponentPackParameter } from './componentPack.js';
+import { buildComponentPack, normalizeComponentPack, type HcComponentPack, type HcComponentPackComponent, type HcComponentPackFolder, type HcComponentPackParameter } from './componentPack.js';
 import type { HcSvgPreset } from './svgPresets.js';
 import { hcId, type HcBlock } from './types.js';
 
@@ -12,6 +12,8 @@ export interface HcComponentPackImportOptions {
 export interface HcComponentPackInstance {
   blocks: HcBlock[];
   rootBlockIds: string[];
+  componentRoots: Record<string, string>;
+  folders: HcComponentPackFolder[];
 }
 
 function valuesFor(parameters: HcComponentPackParameter[]): Record<string, string> {
@@ -64,12 +66,14 @@ export function instantiateComponentPack(input: unknown, options: HcComponentPac
   };
   const blocks: HcBlock[] = [];
   const rootBlockIds: string[] = [];
+  const componentRoots: Record<string, string> = {};
   pack.components.forEach((component, index) => {
     const instance = instantiateComponent(pack, component, normalizedOptions, index);
     blocks.push(...instance.blocks);
     rootBlockIds.push(instance.rootBlockId);
+    componentRoots[component.id] = instance.rootBlockId;
   });
-  return { blocks, rootBlockIds };
+  return { blocks, rootBlockIds, componentRoots, folders: pack.folders || [] };
 }
 
 /** Convert a legacy SVG preset into the same offline package without changing its stored record. */

@@ -15,6 +15,7 @@ export interface ComponentsPanelDeps {
   remove(id: string): void | Promise<void>;
   importPack(pack: unknown): void | Promise<void>;
   setComponentFolders(folders: HcComponentFolder[]): void | Promise<void>;
+  exportFolder(folderId: string): void | Promise<void>;
   prompt(title: string, defaultValue?: string, inputLabel?: string): Promise<string | null>;
   confirm(message: string): Promise<boolean>;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
@@ -69,6 +70,7 @@ function folderHtml(
       '<span class="component-folder-icon" aria-hidden="true">' + FOLDER_ICON + '</span>' +
       '<button type="button" class="component-folder-main" data-folder-action="toggle" data-folder-id="' + esc(folder.id) + '" title="' + esc(folder.name) + '"><strong>' + esc(folder.name) + '</strong><small>' + count + '</small></button>' +
       '<span class="component-folder-actions">' +
+        '<button type="button" class="component-mini" data-folder-action="export-folder" data-folder-id="' + esc(folder.id) + '" title="Export folder" aria-label="Export folder">⇩</button>' +
         '<button type="button" class="component-mini" data-folder-action="new-subfolder" data-folder-id="' + esc(folder.id) + '" title="New subfolder" aria-label="New subfolder">＋</button>' +
         '<button type="button" class="component-mini" data-folder-action="rename-folder" data-folder-id="' + esc(folder.id) + '" title="Rename folder" aria-label="Rename folder">✎</button>' +
         '<button type="button" class="component-mini danger" data-folder-action="delete-folder" data-folder-id="' + esc(folder.id) + '" title="Delete folder" aria-label="Delete folder">×</button>' +
@@ -285,6 +287,7 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
       if (!folder) return;
       switch (folderAction.dataset.folderAction) {
         case 'toggle': toggleFolder(folderId); break;
+        case 'export-folder': await deps.exportFolder(folderId); break;
         case 'new-subfolder': {
           const name = await deps.prompt('New subfolder name', 'New folder', 'Name');
           if (name && name.trim()) await createFolder(name.trim(), folderId);

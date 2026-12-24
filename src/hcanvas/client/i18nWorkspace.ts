@@ -218,6 +218,8 @@ export const WORKSPACE_ZH: Record<string, string> = {
   'New subfolder name': '新子文件夹名称',
   'Rename folder': '重命名文件夹',
   'Delete folder': '删除文件夹',
+  'Export folder': '导出文件夹',
+  'Component folder pack exported': '组件文件夹包已导出',
   'Move to folder': '移动到文件夹',
   'Uncategorized': '未分类',
   'Filter components…': '筛选组件…',

@@ -1,4 +1,5 @@
 import { expandSelectionWithFrameDescendants } from './blockClipboard.js';
+import { componentFolderDescendantIds, normalizeComponentFolders, orderedComponentFolders } from './componentFolders.js';
 import { inspectSvgFields, type SvgFieldKind } from './svgFields.js';
 import { sanitizeSvgMarkup } from './svgMarkup.js';
 import type { HcBlock } from './types.js';
@@ -46,6 +47,13 @@ export interface HcComponentPackComponent {
   preview?: { svg: string };
 }
 
+export interface HcComponentPackFolder {
+  id: string;
+  name: string;
+  parentId?: string | null;
+  componentIds: string[];
+}
+
 export interface HcComponentPack {
   schema: typeof HCANVAS_PACK_SCHEMA;
   id: string;
@@ -56,6 +64,7 @@ export interface HcComponentPack {
   license: string;
   tags: string[];
   components: HcComponentPackComponent[];
+  folders?: HcComponentPackFolder[];
 }
 
 export interface HcComponentPackExportMeta {
@@ -197,71 +206,129 @@ function packComponentFromBlock(root: HcBlock, children: HcBlock[], idHint?: str
   };
 }
 
+function atomicPackComponent(block: HcBlock): HcComponentPackComponent {
+  return {
+    id: slug(block.name || block.id),
+    kind: 'svg',
+    name: block.name || 'SVG component',
+    bounds: blockBounds(block),
+    block: { ...normalizedBlock(block, block.x, block.y), frameId: null },
+    parameters: collectParameters([block]),
+    preview: componentPreview([block], block.name || 'SVG component', blockBounds(block)),
+  };
+}
+
+function framePackComponent(pageBlocks: HcBlock[], frame: HcBlock): HcComponentPackComponent {
+  const expanded = expandSelectionWithFrameDescendants(pageBlocks, [frame]);
+  const root = { ...normalizedBlock(expanded[0]!, expanded[0]!.x, expanded[0]!.y), frameId: null };
+  const children = expanded.slice(1).map(block => normalizedBlock(block, expanded[0]!.x, expanded[0]!.y));
+  return packComponentFromBlock(root, children, root.name);
+}
+
+function uniquePackComponent(component: HcComponentPackComponent, used: Set<string>): HcComponentPackComponent {
+  const base = component.id;
+  let id = base;
+  let index = 2;
+  while (used.has(id)) { id = base + '-' + index; index += 1; }
+  used.add(id);
+  return id === component.id ? component : { ...component, id };
+}
+
+function packEnvelope(meta: HcComponentPackExportMeta, components: HcComponentPackComponent[], defaultName: string, folders?: HcComponentPackFolder[]): HcComponentPack {
+  return {
+    schema: HCANVAS_PACK_SCHEMA,
+    id: meta.id || 'local/' + slug(meta.name || defaultName),
+    version: meta.version || '1.0.0',
+    name: meta.name || defaultName,
+    description: meta.description || '',
+    author: meta.author || '',
+    license: meta.license || 'LicenseRef-Proprietary',
+    tags: meta.tags || [],
+    components,
+    ...(folders?.length ? { folders } : {}),
+  };
+}
+
 export function buildComponentPack(pageBlocks: HcBlock[], selectedBlockIds: string[], meta: HcComponentPackExportMeta = {}): HcComponentPack {
   const ids = selectedBlockIds.length ? selectedBlockIds : pageBlocks.filter(block => block.type === 'svg').map(block => block.id);
   const selected = pageBlocks.filter(block => ids.includes(block.id));
   if (!selected.length) throw new Error('Select at least one SVG block or frame container to export.');
   if (selected.some(block => block.type !== 'svg' && block.shape !== 'frame')) throw new Error('Only SVG blocks and frame containers are supported in the offline component pack.');
   const expanded = expandSelectionWithFrameDescendants(pageBlocks, selected);
-  let root: HcBlock;
-  let children: HcBlock[];
   if (expanded.length === 1 && expanded[0]!.type === 'svg') {
-    const block = expanded[0]!;
-    const component: HcComponentPackComponent = {
-      id: slug(block.name || block.id),
-      kind: 'svg',
-      name: block.name || 'SVG component',
-      bounds: blockBounds(block),
-      block: { ...normalizedBlock(block, block.x, block.y), frameId: null },
-      parameters: collectParameters([block]),
-      preview: componentPreview([block], block.name || 'SVG component', blockBounds(block)),
-    };
-    const pack: HcComponentPack = {
-      schema: HCANVAS_PACK_SCHEMA,
-      id: meta.id || 'local/' + slug(component.name),
-      version: meta.version || '1.0.0',
-      name: meta.name || component.name,
-      description: meta.description || '',
-      author: meta.author || '',
-      license: meta.license || 'LicenseRef-Proprietary',
-      tags: meta.tags || [],
-      components: [component],
-    };
-    return normalizeComponentPack(pack);
+    const component = atomicPackComponent(expanded[0]!);
+    return normalizeComponentPack(packEnvelope(meta, [component], component.name));
   }
   if (selected.length === 1 && selected[0]!.shape === 'frame') {
-    root = { ...normalizedBlock(expanded[0]!, expanded[0]!.x, expanded[0]!.y), frameId: null };
-    children = expanded.slice(1).map(block => normalizedBlock(block, expanded[0]!.x, expanded[0]!.y));
-  } else {
-    const minX = Math.min(...expanded.map(block => block.x)) - 16;
-    const minY = Math.min(...expanded.map(block => block.y)) - 16;
-    const maxX = Math.max(...expanded.map(block => block.x + block.w)) + 16;
-    const maxY = Math.max(...expanded.map(block => block.y + block.h)) + 16;
-    const sourceRoot: HcBlock = {
-      id: 'component_root', type: 'shape', shape: 'frame', name: meta.name || 'Component group',
-      x: minX, y: minY, w: maxX - minX, h: maxY - minY, z: 0,
-      style: { fill: 'transparent', frameChrome: 'hidden' },
-    };
-    root = normalizedBlock(sourceRoot, minX, minY);
-    const included = new Set(expanded.map(block => block.id));
-    children = expanded.map(block => {
-      const normalized = normalizedBlock(block, minX, minY);
-      return { ...normalized, frameId: block.frameId && included.has(block.frameId) ? block.frameId : 'component_root' };
-    });
+    const component = framePackComponent(pageBlocks, selected[0]!);
+    return normalizeComponentPack(packEnvelope(meta, [component], component.name));
   }
-  const component = packComponentFromBlock(root, children, root.name);
-  const pack: HcComponentPack = {
-    schema: HCANVAS_PACK_SCHEMA,
-    id: meta.id || 'local/' + slug(component.name),
-    version: meta.version || '1.0.0',
-    name: meta.name || component.name,
-    description: meta.description || '',
-    author: meta.author || '',
-    license: meta.license || 'LicenseRef-Proprietary',
-    tags: meta.tags || [],
-    components: [component],
+  const minX = Math.min(...expanded.map(block => block.x)) - 16;
+  const minY = Math.min(...expanded.map(block => block.y)) - 16;
+  const maxX = Math.max(...expanded.map(block => block.x + block.w)) + 16;
+  const maxY = Math.max(...expanded.map(block => block.y + block.h)) + 16;
+  const sourceRoot: HcBlock = {
+    id: 'component_root', type: 'shape', shape: 'frame', name: meta.name || 'Component group',
+    x: minX, y: minY, w: maxX - minX, h: maxY - minY, z: 0,
+    style: { fill: 'transparent', frameChrome: 'hidden' },
   };
-  return normalizeComponentPack(pack);
+  const root = normalizedBlock(sourceRoot, minX, minY);
+  const included = new Set(expanded.map(block => block.id));
+  const children = expanded.map(block => {
+    const normalized = normalizedBlock(block, minX, minY);
+    return { ...normalized, frameId: block.frameId && included.has(block.frameId) ? block.frameId : 'component_root' };
+  });
+  const component = packComponentFromBlock(root, children, root.name);
+  return normalizeComponentPack(packEnvelope(meta, [component], component.name));
+}
+
+export function buildComponentFolderPack(pageBlocks: HcBlock[], pageFolders: unknown, folderId: string, meta: HcComponentPackExportMeta = {}): HcComponentPack {
+  const componentBlocks = pageBlocks.filter(block => block.type === 'svg' || block.shape === 'frame');
+  const validIds = new Set(componentBlocks.map(block => block.id));
+  const folders = normalizeComponentFolders(pageFolders, validIds) || [];
+  const rootFolder = folders.find(folder => folder.id === folderId);
+  if (!rootFolder) throw new Error('Component folder not found.');
+  const subtree = componentFolderDescendantIds(folders, folderId);
+  const ordered = orderedComponentFolders(folders).filter(({ folder }) => subtree.has(folder.id));
+  const blockById = new Map(componentBlocks.map(block => [block.id, block]));
+  const seen = new Set<string>();
+  const candidates: HcBlock[] = [];
+  for (const { folder } of ordered) {
+    for (const blockId of folder.blockIds || []) {
+      if (seen.has(blockId)) continue;
+      const block = blockById.get(blockId);
+      if (!block) continue;
+      seen.add(blockId);
+      candidates.push(block);
+    }
+  }
+  const selectedFrames = new Set(candidates.filter(block => block.shape === 'frame').map(block => block.id));
+  const insideSelectedFrame = (block: HcBlock): boolean => {
+    const visited = new Set<string>([block.id]);
+    let parentId = block.frameId || null;
+    while (parentId && !visited.has(parentId)) {
+      if (selectedFrames.has(parentId)) return true;
+      visited.add(parentId);
+      parentId = blockById.get(parentId)?.frameId || null;
+    }
+    return false;
+  };
+  const roots = candidates.filter(block => !insideSelectedFrame(block));
+  if (!roots.length) throw new Error('Component folder has no SVG or frame components to export.');
+  const usedIds = new Set<string>();
+  const componentByBlock = new Map<string, string>();
+  const components = roots.map(root => {
+    const component = uniquePackComponent(root.type === 'svg' ? atomicPackComponent(root) : framePackComponent(pageBlocks, root), usedIds);
+    componentByBlock.set(root.id, component.id);
+    return component;
+  });
+  const packFolders: HcComponentPackFolder[] = ordered.map(({ folder }) => ({
+    id: folder.id,
+    name: folder.name,
+    parentId: folder.parentId && subtree.has(folder.parentId) ? folder.parentId : null,
+    componentIds: (folder.blockIds || []).map(blockId => componentByBlock.get(blockId)).filter((id): id is string => Boolean(id)),
+  }));
+  return normalizeComponentPack(packEnvelope({ ...meta, name: meta.name || rootFolder.name }, components, rootFolder.name, packFolders));
 }
 
 function validateParameter(input: unknown, componentBlocks: Set<string>, used: Set<string>): HcComponentPackParameter {
@@ -382,6 +449,50 @@ export function normalizeComponentPack(input: unknown): HcComponentPack {
   });
   const ids = new Set(components.map(component => component.id));
   if (ids.size !== components.length) throw new Error('Duplicate component IDs in the pack.');
+  let folders: HcComponentPackFolder[] | undefined;
+  if (value.folders !== undefined) {
+    if (!Array.isArray(value.folders)) throw new Error('Component pack folders must be an array.');
+    if (value.folders.length > 100) throw new Error('A component pack can contain at most 100 folders.');
+    const folderIds = new Set<string>();
+    const assigned = new Set<string>();
+    folders = value.folders.map((raw, index) => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid folder at index ' + index);
+      const item = raw as Record<string, unknown>;
+      const folderId = text(item.id, 80);
+      if (!folderId || !/^[A-Za-z0-9_-]{1,80}$/u.test(folderId)) throw new Error('Invalid folder id at index ' + index);
+      if (folderIds.has(folderId)) throw new Error('Duplicate component pack folder id: ' + folderId);
+      folderIds.add(folderId);
+      const folderName = text(item.name, 120);
+      if (!folderName) throw new Error('Component pack folder name is required for ' + folderId);
+      let parentId: string | null = null;
+      if (item.parentId !== undefined && item.parentId !== null) {
+        parentId = text(item.parentId, 80);
+        if (!parentId) throw new Error('Invalid component pack folder parent for ' + folderId);
+      }
+      if (!Array.isArray(item.componentIds)) throw new Error('Component pack folder ' + folderId + ' must list componentIds.');
+      const folderComponentIds = [...new Set(item.componentIds.map(componentIdValue => {
+        if (typeof componentIdValue !== 'string' || !ids.has(componentIdValue)) throw new Error('Component pack folder ' + folderId + ' references an unknown component.');
+        return componentIdValue;
+      }))];
+      for (const componentIdValue of folderComponentIds) {
+        if (assigned.has(componentIdValue)) throw new Error('Component ' + componentIdValue + ' belongs to more than one folder.');
+        assigned.add(componentIdValue);
+      }
+      return { id: folderId, name: folderName, parentId, componentIds: folderComponentIds };
+    });
+    for (const folder of folders) {
+      if (folder.parentId && !folderIds.has(folder.parentId)) throw new Error('Component pack folder ' + folder.id + ' references an unknown parent folder.');
+    }
+    for (const folder of folders) {
+      const chain = new Set<string>([folder.id]);
+      let parentId = folder.parentId || null;
+      while (parentId) {
+        if (chain.has(parentId)) throw new Error('Component pack folder hierarchy contains a cycle.');
+        chain.add(parentId);
+        parentId = folders.find(item => item.id === parentId)?.parentId || null;
+      }
+    }
+  }
   return {
     schema: HCANVAS_PACK_SCHEMA,
     id,
@@ -392,5 +503,6 @@ export function normalizeComponentPack(input: unknown): HcComponentPack {
     license,
     tags: tags(value.tags),
     components,
+    ...(folders?.length ? { folders } : {}),
   };
 }

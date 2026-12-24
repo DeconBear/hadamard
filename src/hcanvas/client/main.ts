@@ -975,6 +975,14 @@ function bindStaticActions(): void {
     },
     importPack: pack => importComponentPack(pack),
     setComponentFolders: async folders => { const page = activePage(); if (page) await applyOps([{ op: 'update_page', pageId: page.id, patch: { componentFolders: folders } } as HcOp], { refreshArtboard: false }); },
+    exportFolder: async folderId => {
+      const doc = state.doc; const page = activePage(); if (!doc || !page) return;
+      try {
+        const result = await api<{ pack: HcComponentPack; filename: string }>('/api/component-pack/export', { method: 'POST', body: JSON.stringify({ docId: doc.id, pageId: page.id, folderId }) });
+        downloadComponentPack(result.pack, result.filename);
+        toast('Component folder pack exported', 'success');
+      } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
+    },
     prompt: (title, defaultValue, inputLabel) => promptDialog(title, defaultValue, inputLabel),
     confirm: message => confirmDialog(message),
     toast,

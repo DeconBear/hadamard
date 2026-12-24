@@ -128,6 +128,16 @@ try {
   if (await myRow.isVisible()) throw new Error('Collapsed folder reopened while filtering');
   await rootToggle.click();
   if (!(await myRow.isVisible())) throw new Error('Folder expand did not reveal its components');
+  const folderExportButton = page.locator('.component-folder-row[data-folder-id] > .component-folder-actions [data-folder-action="export-folder"]').first();
+  const folderDownloadPromise = page.waitForEvent('download');
+  await folderExportButton.click();
+  const folderDownload = await folderDownloadPromise;
+  const folderPackPath = path.join(outDir, 'component-folder-pack.hcanvas-pack');
+  await folderDownload.saveAs(folderPackPath);
+  const folderPack = JSON.parse(await readFile(folderPackPath, 'utf8'));
+  if (folderPack.components?.length !== 1 || folderPack.components[0]?.name !== 'My SVG') throw new Error('Folder export did not include the folder component');
+  if (folderPack.folders?.length !== 2 || folderPack.folders[0]?.name !== 'Optical assets' || folderPack.folders[1]?.name !== 'Labels') throw new Error('Folder export did not preserve folder hierarchy');
+  if (!folderPack.folders[0]?.componentIds?.includes(folderPack.components[0].id)) throw new Error('Folder export did not link the component to its folder');
 
   const exportButton = page.locator('.component-row', { hasText: 'Optical arrow group' }).locator('[data-component-action="export"]');
   await exportButton.click();

@@ -6,7 +6,9 @@ import type { HcFileService } from './fileWorkspace.js';
 import { HcLibraryStore } from './libraryStore.js';
 import { hcanvasConfigDir } from './dataRoot.js';
 import { HcSvgPresetStore } from './svgPresetsStore.js';
-import { buildComponentPack, normalizeComponentPack } from './componentPack.js';
+import { buildComponentFolderPack, buildComponentPack, normalizeComponentPack } from './componentPack.js';
+import { normalizeComponentFolders } from './componentFolders.js';
+import { hcId, type HcOp } from './types.js';
 import { componentPackFromSvgPreset, instantiateComponentPack } from './componentPackStore.js';
 import { findBuiltinSvgPreset } from './svgPresets.js';
 import { HcValidationError, type HcStore } from './store.js';
@@ -108,9 +110,10 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
       const doc = await deps.store.readDoc(String(body.docId || ''));
       const page = doc.pages.find(item => item.id === body.pageId);
       if (!page) throw new HcValidationError('Page not found: ' + String(body.pageId || ''));
+      const folderId = typeof body.folderId === 'string' ? body.folderId.trim() : '';
       const blockIds = Array.isArray(body.blockIds) ? body.blockIds.filter((id): id is string => typeof id === 'string') : [];
       try {
-        const pack = buildComponentPack(page.blocks || [], blockIds, {
+        const meta = {
           id: typeof body.id === 'string' ? body.id : undefined,
           version: typeof body.version === 'string' ? body.version : undefined,
           name: typeof body.name === 'string' ? body.name : undefined,
@@ -118,7 +121,10 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
           author: typeof body.author === 'string' ? body.author : undefined,
           license: typeof body.license === 'string' ? body.license : undefined,
           tags: Array.isArray(body.tags) ? body.tags.filter((tag): tag is string => typeof tag === 'string') : [],
-        });
+        };
+        const pack = folderId
+          ? buildComponentFolderPack(page.blocks || [], page.componentFolders, folderId, meta)
+          : buildComponentPack(page.blocks || [], blockIds, meta);
         deps.json(res, 200, { ok: true, pack, filename: pack.id.replace(/^@/u, '').replace(/[^a-zA-Z0-9._-]+/gu, '-') + '.hcanvas-pack' });
       } catch (error) { throw new HcValidationError(error instanceof Error ? error.message : String(error)); }
       return true;
@@ -135,10 +141,32 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
           : { x: 24, y: 24 };
         const nextZ = Math.max(0, ...(page.blocks || []).map(block => block.z)) + 1;
         const instance = instantiateComponentPack(body.pack, { position, nextZ });
+        const ops: HcOp[] = instance.blocks.map(block => ({ op: 'add_block', pageId: page.id, block }));
+        if (instance.folders.length) {
+          const existing = normalizeComponentFolders(page.componentFolders, new Set((page.blocks || []).map(block => block.id))) || [];
+          const usedIds = new Set(existing.map(folder => folder.id));
+          const idMap = new Map<string, string>();
+          for (const folder of instance.folders) {
+            let id = hcId('folder');
+            while (usedIds.has(id)) id = hcId('folder');
+            usedIds.add(id);
+            idMap.set(folder.id, id);
+          }
+          const importedFolders = instance.folders.map(folder => {
+            const folderBlockIds = folder.componentIds.map(componentIdValue => instance.componentRoots[componentIdValue]).filter((id): id is string => Boolean(id));
+            return {
+              id: idMap.get(folder.id)!,
+              name: folder.name,
+              parentId: folder.parentId ? idMap.get(folder.parentId) || null : null,
+              ...(folderBlockIds.length ? { blockIds: folderBlockIds } : {}),
+            };
+          });
+          ops.push({ op: 'update_page', pageId: page.id, patch: { componentFolders: [...existing, ...importedFolders] } });
+        }
         const result = await deps.store.applyOps(doc.id, {
           baseRevision: Number(body.baseRevision),
           actor: 'component-pack',
-          ops: instance.blocks.map(block => ({ op: 'add_block', pageId: page.id, block })),
+          ops,
         });
         deps.json(res, 200, { ok: true, doc: result.doc, rootBlockIds: instance.rootBlockIds });
       } catch (error) { throw new HcValidationError(error instanceof Error ? error.message : String(error)); }
