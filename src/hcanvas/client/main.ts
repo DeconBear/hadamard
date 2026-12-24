@@ -2285,7 +2285,7 @@ async function followAgent(session: PresenceEntry): Promise<void> {
 }
 function renderAgentCursors(container: HTMLElement, page: HcPage): void {
   if (!state.doc) return;
-  const sessions = state.presence.filter(session => session.docId === state.doc?.id && (!session.pageId || session.pageId === page.id));
+  const sessions = state.presence.filter(session => !session.stale && session.docId === state.doc?.id && (!session.pageId || session.pageId === page.id));
   if (!sessions.length) return;
   const overlay = document.createElement('div');
   overlay.className = 'agent-cursors';
