@@ -256,8 +256,8 @@ button { cursor: pointer; }
 .zoom-label { border: 0; background: transparent; font-size: 10.5px; color: var(--ink-2); min-width: 44px; font-variant-numeric: tabular-nums; }
 
 #rightbar { grid-area: right; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--border); }
-.tabs { display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--border); }
-.tab { border: 0; background: transparent; padding: 7px 9px 9px; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
+.tabs { display: flex; flex: 0 0 auto; gap: 2px; min-width: 0; padding: 8px 10px 0; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.tab { flex: 0 0 auto; white-space: nowrap; border: 0; background: transparent; padding: 7px 9px 9px; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
 .tab:hover { color: var(--ink); }
 .tab.active { color: var(--ink); border-bottom-color: var(--accent); }
 .tab-count { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 1px 5px; font-size: 9px; }
