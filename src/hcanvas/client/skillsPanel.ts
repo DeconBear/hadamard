@@ -101,7 +101,7 @@ function skillDetailHtml(skill: HcanvasSkillInfo, duplicate: boolean): string {
 }
 
 function skillItemHtml(skill: HcanvasSkillInfo, duplicate: boolean): string {
-  return '<details class="skill-item" data-skill-scope="' + esc(skill.scope) + '" data-skill-name="' + esc(skill.name) + '">' +
+  return '<details class="skill-item" data-skill-id="' + esc(skill.id) + '" data-skill-scope="' + esc(skill.scope) + '" data-skill-name="' + esc(skill.name) + '">' +
     '<summary class="skill-item-summary">' +
       '<span class="skill-item-top"><span class="skill-item-name">' + esc(skill.name) + '</span>' +
       (duplicate ? '<span class="skill-duplicate">' + esc(translatePhrase('Duplicate in both global and project scopes')) + '</span>' : '') +
@@ -155,6 +155,56 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
       try { await openSkillFilesDialog({ request: deps.request, openModal: deps.openModal, toast: deps.toast }, skill); }
       catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
     };
+
+    let skillContextMenu: HTMLElement | null = null;
+    const closeSkillContextMenu = (): void => { skillContextMenu?.remove(); skillContextMenu = null; };
+    const deleteSkill = async (skill: HcanvasSkillInfo): Promise<void> => {
+      const zh = translatePhrase('Skills') === '技能';
+      const scope = skill.scope === 'global' ? translatePhrase('Global') : translatePhrase('Project');
+      const message = zh
+        ? '确定删除技能“' + skill.name + '”吗？\n\n作用域：' + scope + '\n目录：' + skill.path + '\n\n此操作会永久删除整个技能目录，无法撤销。'
+        : 'Delete skill "' + skill.name + '"?\n\nScope: ' + scope + '\nDirectory: ' + skill.path + '\n\nThis permanently deletes the entire skill directory and cannot be undone.';
+      if (!window.confirm(message)) return;
+      try {
+        await deps.request('/api/skills?skill=' + encodeURIComponent(skill.id), { method: 'DELETE' });
+        deps.toast(zh ? '已删除技能 ' + skill.name : 'Deleted skill ' + skill.name, 'success');
+        await refresh();
+      } catch (error) {
+        deps.toast(error instanceof Error ? error.message : String(error), 'error');
+      }
+    };
+    const showSkillContextMenu = (skill: HcanvasSkillInfo, clientX: number, clientY: number): void => {
+      closeSkillContextMenu();
+      const zh = translatePhrase('Skills') === '技能';
+      const menu = document.createElement('div');
+      menu.className = 'skill-context-menu';
+      menu.setAttribute('role', 'menu');
+      const scope = skill.scope === 'global' ? translatePhrase('Global') : translatePhrase('Project');
+      menu.innerHTML = '<div class="skill-context-menu-title"><strong>' + esc(skill.name) + '</strong><small>' + esc(scope) + '</small></div>' +
+        '<button type="button" class="skill-context-delete" data-skill-delete="' + esc(skill.id) + '" role="menuitem">' + esc(translatePhrase('Delete')) + (zh ? '技能' : ' skill') + '</button>';
+      menu.style.left = Math.max(8, Math.min(clientX, window.innerWidth - 210)) + 'px';
+      menu.style.top = Math.max(8, Math.min(clientY, window.innerHeight - 110)) + 'px';
+      document.body.appendChild(menu);
+      skillContextMenu = menu;
+      menu.querySelector<HTMLButtonElement>('[data-skill-delete]')?.addEventListener('click', () => {
+        closeSkillContextMenu();
+        void deleteSkill(skill);
+      });
+    };
+    document.addEventListener('click', event => {
+      if (skillContextMenu && !skillContextMenu.contains(event.target as Node)) closeSkillContextMenu();
+    });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeSkillContextMenu(); });
+    window.addEventListener('resize', closeSkillContextMenu);
+    panel.addEventListener('contextmenu', event => {
+      const item = (event.target as HTMLElement | null)?.closest<HTMLElement>('.skill-item');
+      if (!item) return;
+      const skill = data?.skills.find(candidate => candidate.id === item.dataset.skillId);
+      if (!skill) return;
+      event.preventDefault();
+      event.stopPropagation();
+      showSkillContextMenu(skill, event.clientX, event.clientY);
+    });
 
     const render = (): void => {
       if (!data) return;

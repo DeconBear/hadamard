@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { lstat, open, readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises';
+import { lstat, open, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { HcanvasSkillInfo, HcanvasSkillScope, HcanvasSkillsScan } from './skillsCatalog.js';
@@ -284,6 +284,31 @@ export async function writeSkillFile(skill: HcanvasSkillInfo, rawPath: string, c
   throw new HcSkillFileError(500, 'write_failed', 'Could not save ' + relative + '.');
 }
 
+function sameFilePath(left: string, right: string): boolean {
+  return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+}
+
+/** Permanently delete one scanned, non-symlink skill directory after the UI's explicit confirmation. */
+export async function deleteSkillDirectory(skill: HcanvasSkillInfo): Promise<void> {
+  const absolute = path.resolve(skill.path);
+  let info;
+  try { info = await lstat(absolute); }
+  catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    throw new HcSkillFileError(code === 'ENOENT' ? 404 : 403, code === 'ENOENT' ? 'skill_not_found' : 'file_not_readable', 'Could not delete the skill directory: ' + errorMessage(error));
+  }
+  if (info.isSymbolicLink()) throw new HcSkillFileError(400, 'symlink_not_followed', 'Symbolic links are not followed for skill deletion.');
+  if (!info.isDirectory()) throw new HcSkillFileError(400, 'not_a_directory', 'The skill path is not a directory.');
+  const parent = path.dirname(absolute);
+  const [realRoot, realTarget] = await Promise.all([realpath(parent), realpath(absolute)]);
+  if (sameFilePath(realRoot, realTarget) || !sameFilePath(path.dirname(realTarget), realRoot) || !isInsideDirectory(realRoot, realTarget)) {
+    throw new HcSkillFileError(400, 'invalid_path', 'Skill deletion is limited to one immediate child of the scanned skills root.');
+  }
+  const manifest = await lstat(path.join(realTarget, 'SKILL.md')).catch(() => null);
+  if (!manifest?.isFile() || manifest.isSymbolicLink()) throw new HcSkillFileError(400, 'invalid_path', 'The deletion target must be a skill directory containing a regular SKILL.md file.');
+  await rm(realTarget, { recursive: true, force: false });
+}
+
 async function readSkillJsonBody(req: IncomingMessage): Promise<{ content?: unknown; baseHash?: unknown }> {
   let size = 0;
   const chunks: Buffer[] = [];
@@ -316,6 +341,20 @@ export async function handleHcSkillFilesRoute(
   url: URL,
   scanSkills: () => Promise<HcanvasSkillsScan>,
 ): Promise<boolean> {
+  if (pathname === '/api/skills' && (req.method || '') === 'DELETE') {
+    try {
+      const scan = await scanSkills();
+      const skillId = url.searchParams.get('skill') || '';
+      const skill = scan.skills.find(candidate => candidate.id === skillId);
+      if (!skill) throw new HcSkillFileError(404, 'skill_not_found', 'Unknown skill: ' + skillId);
+      await deleteSkillDirectory(skill);
+      sendJson(res, 200, { ok: true, deleted: skillId });
+    } catch (error) {
+      if (error instanceof HcSkillFileError) sendJson(res, error.status, { ok: false, code: error.code, error: error.message });
+      else sendJson(res, 500, { ok: false, code: 'skill_files_error', error: errorMessage(error) });
+    }
+    return true;
+  }
   if (pathname !== '/api/skills/files' && pathname !== '/api/skills/file') return false;
   const method = req.method || 'GET';
   if ((pathname === '/api/skills/files' && method !== 'GET') || (pathname === '/api/skills/file' && method !== 'GET' && method !== 'PUT')) {

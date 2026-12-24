@@ -320,7 +320,17 @@ async function main() {
   page.once('dialog', dialog => { void dialog.accept(); });
   await page.locator('.skill-files-modal [data-close]').first().click();
   await page.waitForSelector('.skill-files-modal', { state: 'detached' });
-  assert('closing the file browser leaves the Skills list intact', await page.locator('#skillsPanel .skill-item').count() === 3);
+  const projectSkillItem = page.locator('#skillsPanel .skill-item[data-skill-name="project-demo"]');
+  await projectSkillItem.click({ button: 'right' });
+  await page.locator('[data-skill-delete]').waitFor();
+  await page.screenshot({ path: path.join(root, 'plan', 'acceptance', 'hcanvas', 'skills-delete-context-menu.png') });
+  page.once('dialog', dialog => { void dialog.accept(); });
+  await page.locator('[data-skill-delete]').click();
+  await page.waitForFunction(() => document.querySelectorAll('#skillsPanel .skill-item').length === 2);
+  const skillsAfterDelete = await api('/api/skills');
+  assert('right-click deletes a skill directory and refreshes the list', skillsAfterDelete.status === 200 && skillsAfterDelete.body.counts.total === 2 && (await readFile(path.join(project, '.agents', 'skills', 'project-demo', 'SKILL.md'), 'utf8').then(() => false).catch(() => true)), JSON.stringify(skillsAfterDelete.body.counts));
+  assert('the other global and project scopes remain intact', skillsAfterDelete.body.counts.global === 2 && skillsAfterDelete.body.counts.project === 0, JSON.stringify(skillsAfterDelete.body.counts));
+  assert('closing the file browser leaves the remaining Skills list intact', await page.locator('#skillsPanel .skill-item').count() === 2);
 
   await page.locator('[data-sidebar-target="canvases"]').click();
   await page.locator('#docsList .doc-item').first().click();

@@ -8,6 +8,7 @@ import {
   HCANVAS_SKILL_FILE_LIST_LIMIT,
   HCANVAS_SKILL_FILE_TEXT_LIMIT,
   HcSkillFileError,
+  deleteSkillDirectory,
   listSkillFiles,
   readSkillFile,
   writeSkillFile,
@@ -185,6 +186,18 @@ describe('Hcanvas skill Markdown writing', () => {
   });
 });
 
+describe('Hcanvas skill directory deletion', () => {
+  it('deletes only the scanned skill directory and rejects roots and symlinks', async () => {
+    await expect(deleteSkillDirectory({ ...skill, path: path.dirname(skillDir) })).rejects.toMatchObject({ status: 400, code: 'invalid_path' });
+    const linked = path.join(temp, 'linked-skill');
+    let linkedCreated = false;
+    try { await symlink(skillDir, linked, 'dir'); linkedCreated = true; } catch { /* Windows may not permit symlink creation. */ }
+    if (linkedCreated) await expect(deleteSkillDirectory({ ...skill, path: linked })).rejects.toMatchObject({ status: 400, code: 'symlink_not_followed' });
+    await deleteSkillDirectory(skill);
+    await expect(readFile(path.join(skillDir, 'SKILL.md'), 'utf8')).rejects.toThrow();
+  });
+});
+
 describe('Hcanvas skill files HTTP routes', () => {
   it('lists and reads a project skill, then rejects unknown skills and bad paths', async () => {
     server = await startHcanvasServer({ workspace: path.join(project, '.hcanvas'), runtimeConfigHome: path.join(temp, 'runtime'), port: 0 });
@@ -233,5 +246,11 @@ describe('Hcanvas skill files HTTP routes', () => {
     expect(post.status).toBe(405);
     expect(post.headers.get('allow')).toBe('GET');
     expect((await call('/api/skills/files?skill=' + skillId, { headers: { 'x-hcanvas-token': 'wrong' } })).status).toBe(401);
+    const deleted = await call('/api/skills?skill=' + skillId, { method: 'DELETE' });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toMatchObject({ ok: true, deleted: 'project:file-browser-demo' });
+    await expect(readFile(path.join(skillDir, 'SKILL.md'), 'utf8')).rejects.toThrow();
+    expect((await call('/api/skills/files?skill=' + skillId)).status).toBe(404);
+    expect((await call('/api/skills?skill=' + skillId, { method: 'DELETE' })).status).toBe(404);
   });
 });

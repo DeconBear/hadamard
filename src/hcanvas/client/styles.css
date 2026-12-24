@@ -2820,6 +2820,12 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .skills-agent-id-section .agent-target-disclosure-body { display:block; }
 
 /* Skills — file browser and rich Markdown editor */
+.skill-context-menu { position:fixed; z-index:10000; width:196px; padding:6px; border:1px solid var(--border); border-radius:10px; background:var(--surface); box-shadow:var(--shadow-md); }
+.skill-context-menu-title { display:flex; flex-direction:column; gap:2px; padding:6px 8px 8px; border-bottom:1px solid var(--border); margin-bottom:4px; }
+.skill-context-menu-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+.skill-context-menu-title small { color:var(--muted); font-size:9px; }
+.skill-context-delete { width:100%; padding:7px 8px; border:0; border-radius:6px; background:transparent; color:var(--red); text-align:left; font:600 11px var(--sans); cursor:pointer; }
+.skill-context-delete:hover { background:var(--accent-soft); }
 .skill-open-files { flex:0 0 auto; border:1px solid rgba(109,91,208,.25); border-radius:999px; background:#faf8ff; color:var(--accent); padding:2px 6px; font-size:8.5px; font-weight:700; line-height:1.25; white-space:nowrap; cursor:pointer; }
 .skill-open-files:hover { background:var(--accent-soft); border-color:var(--accent); }
 .skill-files-modal { width:min(1180px, 96vw); height:min(860px, 88vh); max-height:90vh; }
