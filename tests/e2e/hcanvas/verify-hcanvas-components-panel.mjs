@@ -86,6 +86,49 @@ try {
   const afterDelete = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc.pages.find(page => page.id === pageId).blocks.filter(block => block.name === 'My SVG');
   if (afterDelete.length !== 1 || afterDelete[0].id !== renamed.id) throw new Error('Component delete removed the wrong instance');
 
+  // Folder-style classification: create, drag into folder, move menu, nested folder, rename, collapse, filter and delete.
+  const readPage = async () => (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc.pages.find(item => item.id === pageId);
+  const myRow = page.locator('.component-row[data-component-id="' + renamed.id + '"]');
+  await page.locator('#newComponentFolderBtn').click();
+  await page.locator('#promptDialogInput').fill('Optical components');
+  await page.locator('#promptOk').click();
+  await page.waitForTimeout(500);
+  const rootFolderRow = page.locator('.component-folder-row[data-folder-id]').first();
+  await rootFolderRow.waitFor();
+  if (!(await readPage()).componentFolders?.some(folder => folder.name === 'Optical components')) throw new Error('Folder create failed');
+  await myRow.dragTo(rootFolderRow);
+  await page.waitForTimeout(600);
+  if (!(await readPage()).componentFolders?.some(folder => folder.name === 'Optical components' && folder.blockIds?.includes(renamed.id))) throw new Error('Drag into folder failed');
+  await myRow.locator('[data-component-action="move"]').click();
+  await page.locator('.component-move-menu').waitFor();
+  await page.locator('.component-move-menu [data-move-folder=""]').click();
+  await page.waitForTimeout(500);
+  if ((await readPage()).componentFolders?.some(folder => folder.blockIds?.includes(renamed.id))) throw new Error('Move to Uncategorized failed');
+  await myRow.dragTo(page.locator('.component-folder-row[data-folder-id]').first());
+  await page.waitForTimeout(500);
+  await page.locator('.component-folder-row[data-folder-id] > .component-folder-actions [data-folder-action="new-subfolder"]').first().click();
+  await page.locator('#promptDialogInput').fill('Labels');
+  await page.locator('#promptOk').click();
+  await page.waitForTimeout(500);
+  await page.locator('.component-folder-row[data-folder-id] > .component-folder-actions [data-folder-action="rename-folder"]').first().click();
+  await page.locator('#promptDialogInput').fill('Optical assets');
+  await page.locator('#promptOk').click();
+  await page.waitForTimeout(500);
+  const organized = await readPage();
+  const parentFolder = organized.componentFolders?.find(folder => folder.name === 'Optical assets');
+  const childFolder = organized.componentFolders?.find(folder => folder.name === 'Labels');
+  if (!parentFolder?.blockIds?.includes(renamed.id) || childFolder?.parentId !== parentFolder.id) throw new Error('Nested folder or rename failed');
+  const rootToggle = page.locator('.component-folder > .component-folder-row > .component-folder-toggle').first();
+  await rootToggle.click();
+  if (!(await page.locator('.component-folder').first().evaluate(node => node.classList.contains('collapsed')))) throw new Error('Folder collapse failed');
+  if (await myRow.isVisible()) throw new Error('Collapsed folder still shows its components');
+  await page.locator('.components-filter').fill('My SVG');
+  if (await page.locator('.component-row:visible').count() !== 1) throw new Error('Filter did not reveal a component inside a collapsed folder');
+  await page.locator('.components-filter').fill('');
+  if (await myRow.isVisible()) throw new Error('Collapsed folder reopened while filtering');
+  await rootToggle.click();
+  if (!(await myRow.isVisible())) throw new Error('Folder expand did not reveal its components');
+
   const exportButton = page.locator('.component-row', { hasText: 'Optical arrow group' }).locator('[data-component-action="export"]');
   await exportButton.click();
   await page.waitForTimeout(1000);
@@ -104,6 +147,13 @@ try {
   const groupCount = afterImport.pages.find(page => page.id === pageId).blocks.filter(block => block.name === 'Optical arrow group').length;
   if (groupCount !== 2) throw new Error('Panel import did not create a second group instance');
   await page.screenshot({ path: path.join(outDir, 'components-panel.png') });
+  await page.locator('.component-folder-row[data-folder-id] > .component-folder-actions [data-folder-action="delete-folder"]').first().click();
+  await page.locator('#confirmOk').click();
+  await page.waitForTimeout(500);
+  const afterFolderDelete = await readPage();
+  if ((afterFolderDelete.componentFolders || []).length !== 0) throw new Error('Folder delete did not remove nested folders');
+  if (!afterFolderDelete.blocks.some(block => block.id === renamed.id)) throw new Error('Deleting a folder removed its component');
+  if (await page.locator('.component-row[data-component-id="' + renamed.id + '"]').count() !== 1) throw new Error('Component did not return to Uncategorized after folder delete');
   if (errors.length) throw new Error(errors.join('; '));
   console.log(JSON.stringify({ ok: true, packPath, groupCount }));
 } finally {

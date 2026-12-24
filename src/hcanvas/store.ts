@@ -11,6 +11,7 @@ import { HCANVAS_SKILLS_DOC_ID, isHcanvasSkillsDocId } from './skillsShared.js';
 import { excalidrawSceneToNativePage } from './sceneBridge.js';
 import { applyHtmlPatches, normalizeHtml } from './html.js';
 import { markdownPageHtml } from './markdownPage.js';
+import { normalizeComponentFolders } from './componentFolders.js';
 import {
   DEMO_SLIDE_HTML,
   HCANVAS_SCHEMA,
@@ -141,6 +142,7 @@ function ensurePage(input: HcPage): HcPage {
     delete page.html;
     delete page.markdown;
     delete page.blocks;
+    delete page.componentFolders;
     clearLegacyScene(page);
     page.blocks = [];
     const extension = page.extension;
@@ -152,6 +154,7 @@ function ensurePage(input: HcPage): HcPage {
   } else if (page.mode === 'html') {
     delete page.blocks;
     delete page.extension;
+    delete page.componentFolders;
     clearLegacyScene(page);
     if (typeof page.markdown === 'string') page.html = normalizeHtml(markdownPageHtml(page.markdown, page));
     else { delete page.markdown; page.html = normalizeHtml(page.html || '<div style="padding:48px;font-family:Inter,sans-serif"><h1>Untitled page</h1><p>Double-click to edit.</p></div>'); }
@@ -161,6 +164,7 @@ function ensurePage(input: HcPage): HcPage {
     delete page.extension;
     clearLegacyScene(page);
     page.blocks = (page.blocks || []).map(block => ensureBlock(block));
+    page.componentFolders = normalizeComponentFolders(page.componentFolders, new Set(page.blocks.map(block => block.id)));
     if (page.mode === 'infinite') {
       if (!Number.isFinite(page.width) || page.width < 1280) page.width = 4800;
       if (!Number.isFinite(page.height) || page.height < 720) page.height = 3200;

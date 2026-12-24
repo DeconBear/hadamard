@@ -170,6 +170,14 @@ export interface HcExtensionPageContent {
   data: unknown;
 }
 
+export interface HcComponentFolder {
+  id: string;
+  name: string;
+  parentId?: string | null;
+  /** component block ids stored directly in this folder */
+  blockIds?: string[];
+}
+
 export interface HcPage {
   id: string;
   name: string;
@@ -187,6 +195,8 @@ export interface HcPage {
   extension?: HcExtensionPageContent;
   /** user layers ordered bottom → top; omitted means one implicit default layer */
   layers?: HcLayer[];
+  /** folder-style organization for SVG components and frame groups shown in the Components panel */
+  componentFolders?: HcComponentFolder[];
   notes?: string;
   hidden?: boolean;
 }
@@ -284,7 +294,7 @@ export interface HcHtmlPatch {
 export type HcOp =
   | { op: 'update_doc_notes'; notes: string }
   | { op: 'add_page'; page: HcPage; index?: number }
-  | { op: 'update_page'; pageId: string; patch: Partial<Pick<HcPage, 'name' | 'mode' | 'width' | 'height' | 'background' | 'html' | 'notes' | 'hidden' | 'extension'>> }
+  | { op: 'update_page'; pageId: string; patch: Partial<Pick<HcPage, 'name' | 'mode' | 'width' | 'height' | 'background' | 'html' | 'notes' | 'hidden' | 'extension' | 'componentFolders'>> }
   | { op: 'delete_page'; pageId: string }
   | { op: 'add_block'; pageId: string; block: HcBlock; index?: number }
   | { op: 'update_block'; pageId: string; blockId: string; patch: Partial<Omit<HcBlock, 'id' | 'type'>> }

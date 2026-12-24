@@ -212,4 +212,13 @@ export const WORKSPACE_ZH: Record<string, string> = {
   'Rename SVG preset': '重命名 SVG 预设',
   'Preset name is required.': '请输入预设名称。',
   'Component pack exported': '组件包已导出',
+  'New folder': '新建文件夹',
+  'Folder name': '文件夹名称',
+  'New subfolder': '新建子文件夹',
+  'New subfolder name': '新子文件夹名称',
+  'Rename folder': '重命名文件夹',
+  'Delete folder': '删除文件夹',
+  'Move to folder': '移动到文件夹',
+  'Uncategorized': '未分类',
+  'Filter components…': '筛选组件…',
 };

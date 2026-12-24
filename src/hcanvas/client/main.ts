@@ -974,6 +974,9 @@ function bindStaticActions(): void {
       setBlockSelection([]);
     },
     importPack: pack => importComponentPack(pack),
+    setComponentFolders: async folders => { const page = activePage(); if (page) await applyOps([{ op: 'update_page', pageId: page.id, patch: { componentFolders: folders } } as HcOp], { refreshArtboard: false }); },
+    prompt: (title, defaultValue, inputLabel) => promptDialog(title, defaultValue, inputLabel),
+    confirm: message => confirmDialog(message),
     toast,
   });
   shapePicker = createShapePicker({ onChoose: shape => { state.pendingShape = shape; requestInsert('shape'); } });
@@ -4030,6 +4033,7 @@ const modalHost = createModalHost({ isSourceModalOpen: () => state.sourceModalOp
 function openModal(html: string): void { modalHost.openModal(html); }
 function closeModal(): void { modalHost.closeModal(); }
 function confirmDialog(message: string): Promise<boolean> { return modalHost.confirmDialog(message); }
+function promptDialog(title: string, defaultValue?: string, inputLabel?: string): Promise<string | null> { return modalHost.promptDialog(title, defaultValue, inputLabel); }
 
 const exportActions = createExportActions({
   getDoc: () => state.doc,

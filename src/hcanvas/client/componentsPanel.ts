@@ -1,5 +1,6 @@
 import { pluginBlockMarkup } from './pluginBlocks.js';
-import type { HcBlock, HcDocument, HcPage } from '../types.js';
+import type { HcBlock, HcComponentFolder, HcDocument, HcPage } from '../types.js';
+import { componentFolderBlockMap, componentFolderDescendantIds, normalizeComponentFolders, orderedComponentFolders } from '../componentFolders.js';
 import { esc } from './utils.js';
 
 export interface ComponentsPanelDeps {
@@ -13,6 +14,9 @@ export interface ComponentsPanelDeps {
   export(id: string): void | Promise<void>;
   remove(id: string): void | Promise<void>;
   importPack(pack: unknown): void | Promise<void>;
+  setComponentFolders(folders: HcComponentFolder[]): void | Promise<void>;
+  prompt(title: string, defaultValue?: string, inputLabel?: string): Promise<string | null>;
+  confirm(message: string): Promise<boolean>;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
 }
 
@@ -20,66 +24,240 @@ export interface ComponentsPanelController {
   render(): void;
 }
 
-function depthOf(block: HcBlock, blocks: HcBlock[]): number {
-  let depth = 0;
-  let current = block;
-  const seen = new Set<string>();
-  while (current.frameId && !seen.has(current.frameId)) {
-    seen.add(current.frameId);
-    const parent = blocks.find(item => item.id === current.frameId);
-    if (!parent) break;
-    depth += 1;
-    current = parent;
-  }
-  return depth;
-}
+type DragPayload = { kind: 'component' | 'folder'; id: string };
 
-function rowHtml(block: HcBlock, blocks: HcBlock[], selectedIds: string[]): string {
+const FOLDER_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.7 4.1c0-.7.5-1.2 1.2-1.2h3l1.4 1.5h5.8c.7 0 1.2.5 1.2 1.2v6.2c0 .7-.5 1.2-1.2 1.2H2.9c-.7 0-1.2-.5-1.2-1.2V4.1Z"/></svg>';
+const MOVE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.7 4.1c0-.7.5-1.2 1.2-1.2h3l1.4 1.5h5.8c.7 0 1.2.5 1.2 1.2v6.2c0 .7-.5 1.2-1.2 1.2H2.9c-.7 0-1.2-.5-1.2-1.2V4.1Z"/><path d="M8.3 9.2h3.4m0 0-1.4-1.4m1.4 1.4-1.4 1.4"/></svg>';
+
+function rowHtml(block: HcBlock, selectedIds: string[], folderDepth: number): string {
   const selected = selectedIds.includes(block.id);
-  const depth = depthOf(block, blocks);
   const preview = block.type === 'svg'
     ? '<span class="component-preview">' + (pluginBlockMarkup(block) || '') + '</span>'
     : '<span class="component-frame-icon" aria-hidden="true">▣</span>';
-  return '<article class="component-row' + (selected ? ' active' : '') + '" data-component-id="' + esc(block.id) + '" style="--component-depth:' + depth + '">' +
+  return '<article class="component-row' + (selected ? ' active' : '') + '" data-component-id="' + esc(block.id) + '" draggable="true" style="--folder-depth:' + folderDepth + '">' +
     '<button type="button" class="component-main" data-component-action="select" data-component-id="' + esc(block.id) + '" title="Select and edit">' +
       preview + '<span class="component-copy"><strong>' + esc(block.name || block.type) + '</strong><small>' + (block.shape === 'frame' ? 'Group' : 'SVG') + ' · ' + block.w + '×' + block.h + '</small></span></button>' +
     '<span class="component-actions">' +
       '<button type="button" class="component-mini" data-component-action="duplicate" data-component-id="' + esc(block.id) + '" title="Duplicate" aria-label="Duplicate">⧉</button>' +
+      '<button type="button" class="component-mini" data-component-action="move" data-component-id="' + esc(block.id) + '" title="Move to folder" aria-label="Move to folder">' + MOVE_ICON + '</button>' +
       '<button type="button" class="component-mini" data-component-action="rename" data-component-id="' + esc(block.id) + '" title="Rename" aria-label="Rename">✎</button>' +
       '<button type="button" class="component-mini" data-component-action="export" data-component-id="' + esc(block.id) + '" title="Export component pack" aria-label="Export component pack">⇩</button>' +
       '<button type="button" class="component-mini danger" data-component-action="delete" data-component-id="' + esc(block.id) + '" title="Delete" aria-label="Delete">×</button>' +
     '</span></article>';
 }
 
+function folderHtml(
+  folder: HcComponentFolder,
+  depth: number,
+  folders: HcComponentFolder[],
+  blocks: HcBlock[],
+  membership: Map<string, string>,
+  selectedIds: string[],
+  collapsed: Set<string>,
+): string {
+  const childFolders = folders.filter(item => item.parentId === folder.id);
+  const childBlocks = blocks.filter(block => membership.get(block.id) === folder.id);
+  const isCollapsed = collapsed.has(folder.id);
+  const descendantIds = componentFolderDescendantIds(folders, folder.id);
+  const count = blocks.filter(block => {
+    const owner = membership.get(block.id);
+    return Boolean(owner && descendantIds.has(owner));
+  }).length;
+  return '<section class="component-folder' + (isCollapsed ? ' collapsed' : '') + '" data-folder-id="' + esc(folder.id) + '" style="--folder-depth:' + depth + '">' +
+    '<div class="component-folder-row" data-folder-id="' + esc(folder.id) + '" draggable="true">' +
+      '<button type="button" class="component-folder-toggle" data-folder-action="toggle" data-folder-id="' + esc(folder.id) + '" aria-expanded="' + String(!isCollapsed) + '" title="' + esc(isCollapsed ? 'Expand folder' : 'Collapse folder') + '">' + (isCollapsed ? '▸' : '▾') + '</button>' +
+      '<span class="component-folder-icon" aria-hidden="true">' + FOLDER_ICON + '</span>' +
+      '<button type="button" class="component-folder-main" data-folder-action="toggle" data-folder-id="' + esc(folder.id) + '" title="' + esc(folder.name) + '"><strong>' + esc(folder.name) + '</strong><small>' + count + '</small></button>' +
+      '<span class="component-folder-actions">' +
+        '<button type="button" class="component-mini" data-folder-action="new-subfolder" data-folder-id="' + esc(folder.id) + '" title="New subfolder" aria-label="New subfolder">＋</button>' +
+        '<button type="button" class="component-mini" data-folder-action="rename-folder" data-folder-id="' + esc(folder.id) + '" title="Rename folder" aria-label="Rename folder">✎</button>' +
+        '<button type="button" class="component-mini danger" data-folder-action="delete-folder" data-folder-id="' + esc(folder.id) + '" title="Delete folder" aria-label="Delete folder">×</button>' +
+      '</span>' +
+    '</div>' +
+    '<div class="component-folder-children">' +
+      childFolders.map(child => folderHtml(child, depth + 1, folders, blocks, membership, selectedIds, collapsed)).join('') +
+      childBlocks.map(block => rowHtml(block, selectedIds, depth + 1)).join('') +
+    '</div></section>';
+}
+
 export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelDeps): ComponentsPanelController {
   let query = '';
-  const render = (): void => {
-    const doc = deps.getDoc();
+  let dragPayload: DragPayload | null = null;
+  let moveMenu: HTMLDivElement | null = null;
+  const collapsedFolders = new Set<string>();
+
+  const pageState = (): { blocks: HcBlock[]; folders: HcComponentFolder[]; membership: Map<string, string> } => {
     const page = deps.getPage();
-    if (!doc || !page) {
-      mount.innerHTML = '<p class="empty-state">Open a canvas page to manage components.</p>';
-      return;
-    }
-    const blocks = (page.blocks || []).filter(block => block.type === 'svg' || block.shape === 'frame');
-    const selectedIds = deps.getSelectedIds();
-    mount.innerHTML = '<div class="components-toolbar"><strong>' + blocks.length + ' component' + (blocks.length === 1 ? '' : 's') + '</strong>' +
-      '<div class="components-toolbar-actions"><button type="button" class="btn tiny primary" id="addSvgComponentBtn">Add SVG</button><button type="button" class="btn tiny" id="importComponentPackPanelBtn">Import pack</button></div></div>' +
-      '<input class="components-filter" type="search" placeholder="Filter components…" aria-label="Filter components" value="' + esc(query) + '">' +
-      '<div class="components-list">' + (blocks.length ? blocks.map(block => rowHtml(block, page.blocks || [], selectedIds)).join('') : '<p class="empty-state">No SVG components on this page yet.</p>') + '</div>' +
-      '<input id="componentPackPanelFileInput" type="file" accept=".hcanvas-pack,.json,application/json" hidden>';
-    applyFilter();
+    const blocks = (page?.blocks || []).filter(block => block.type === 'svg' || block.shape === 'frame');
+    const validIds = new Set(blocks.map(block => block.id));
+    const folders = normalizeComponentFolders(page?.componentFolders, validIds) || [];
+    return { blocks, folders, membership: componentFolderBlockMap(folders, validIds) };
+  };
+
+  const closeMoveMenu = (): void => {
+    moveMenu?.remove();
+    moveMenu = null;
+  };
+
+  const clearDropTargets = (): void => {
+    mount.querySelectorAll('.drop-target').forEach(node => node.classList.remove('drop-target'));
+  };
+  const clearDragUi = (): void => {
+    mount.querySelectorAll('.drop-target, .dragging').forEach(node => node.classList.remove('drop-target', 'dragging'));
   };
 
   const applyFilter = (): void => {
     const normalized = query.trim().toLowerCase();
+    const list = mount.querySelector<HTMLElement>('.components-list');
+    if (list) list.classList.toggle('filtering', Boolean(normalized));
     let visible = 0;
     mount.querySelectorAll<HTMLElement>('.component-row').forEach(row => {
       const show = !normalized || (row.textContent || '').toLowerCase().includes(normalized);
       row.hidden = !show;
       if (show) visible += 1;
     });
-    const list = mount.querySelector<HTMLElement>('.components-list');
+    mount.querySelectorAll<HTMLElement>('.component-folder').forEach(section => {
+      const hasVisible = Array.from(section.querySelectorAll<HTMLElement>('.component-row')).some(row => !row.hidden);
+      section.hidden = Boolean(normalized) && !hasVisible;
+    });
+    const root = mount.querySelector<HTMLElement>('.component-folder-root');
+    if (root) {
+      const hasVisibleRoot = Array.from(root.querySelectorAll<HTMLElement>('.component-row')).some(row => !row.hidden);
+      root.hidden = Boolean(normalized) && !hasVisibleRoot;
+    }
     if (list) list.dataset.visibleCount = String(visible);
+  };
+
+  const render = (): void => {
+    closeMoveMenu();
+    clearDragUi();
+    dragPayload = null;
+    const doc = deps.getDoc();
+    const page = deps.getPage();
+    if (!doc || !page) {
+      mount.innerHTML = '<p class="empty-state">Open a canvas page to manage components.</p>';
+      return;
+    }
+    const { blocks, folders, membership } = pageState();
+    const folderIds = new Set(folders.map(folder => folder.id));
+    for (const id of [...collapsedFolders]) if (!folderIds.has(id)) collapsedFolders.delete(id);
+    const selectedIds = deps.getSelectedIds();
+    const rootFolders = folders.filter(folder => !folder.parentId);
+    const rootBlocks = blocks.filter(block => !membership.has(block.id));
+    const rootHtml = folders.length
+      ? '<div class="component-folder-root" data-component-root-drop="true"><div class="component-folder-root-head"><span>Uncategorized</span><small>' + rootBlocks.length + '</small></div>' + rootBlocks.map(block => rowHtml(block, selectedIds, 0)).join('') + '</div>'
+      : rootBlocks.map(block => rowHtml(block, selectedIds, 0)).join('');
+    const treeHtml = rootFolders.map(folder => folderHtml(folder, 0, folders, blocks, membership, selectedIds, collapsedFolders)).join('') + rootHtml;
+    const empty = !blocks.length && !folders.length;
+    mount.innerHTML = '<div class="components-toolbar"><strong>' + blocks.length + ' component' + (blocks.length === 1 ? '' : 's') + '</strong>' +
+      '<div class="components-toolbar-actions"><button type="button" class="btn tiny" id="newComponentFolderBtn" title="New folder">New folder</button><button type="button" class="btn tiny primary" id="addSvgComponentBtn">Add SVG</button><button type="button" class="btn tiny" id="importComponentPackPanelBtn">Import pack</button></div></div>' +
+      '<input class="components-filter" type="search" placeholder="Filter components…" aria-label="Filter components" value="' + esc(query) + '">' +
+      '<div class="components-list">' + (empty ? '<p class="empty-state">No SVG components on this page yet.</p>' : treeHtml) + '</div>' +
+      '<input id="componentPackPanelFileInput" type="file" accept=".hcanvas-pack,.json,application/json" hidden>';
+    applyFilter();
+  };
+
+  const toggleFolder = (folderId: string): void => {
+    if (collapsedFolders.has(folderId)) collapsedFolders.delete(folderId);
+    else collapsedFolders.add(folderId);
+    const section = Array.from(mount.querySelectorAll<HTMLElement>('.component-folder')).find(node => node.dataset.folderId === folderId);
+    if (!section) return;
+    const isCollapsed = collapsedFolders.has(folderId);
+    section.classList.toggle('collapsed', isCollapsed);
+    const toggle = section.querySelector<HTMLElement>('.component-folder-toggle');
+    if (toggle) {
+      toggle.textContent = isCollapsed ? '▸' : '▾';
+      toggle.setAttribute('aria-expanded', String(!isCollapsed));
+      toggle.title = isCollapsed ? 'Expand folder' : 'Collapse folder';
+    }
+  };
+
+  const uniqueFolderId = (folders: HcComponentFolder[]): string => {
+    const ids = new Set(folders.map(folder => folder.id));
+    for (;;) {
+      const id = 'folder_' + Math.random().toString(36).slice(2, 10);
+      if (!ids.has(id)) return id;
+    }
+  };
+
+  const createFolder = async (name: string, parentId: string | null): Promise<void> => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const { folders } = pageState();
+    if (parentId) collapsedFolders.delete(parentId);
+    await deps.setComponentFolders([...folders, { id: uniqueFolderId(folders), name: trimmed, parentId }]);
+  };
+
+  const renameFolder = async (folderId: string, name: string): Promise<void> => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const { folders } = pageState();
+    await deps.setComponentFolders(folders.map(folder => folder.id === folderId ? { ...folder, name: trimmed } : folder));
+  };
+
+  const deleteFolder = async (folderId: string): Promise<void> => {
+    const { folders } = pageState();
+    const removing = componentFolderDescendantIds(folders, folderId);
+    for (const id of removing) collapsedFolders.delete(id);
+    await deps.setComponentFolders(folders.filter(folder => !removing.has(folder.id)));
+  };
+
+  const moveComponentToFolder = async (blockId: string, targetFolderId: string | null): Promise<void> => {
+    const { blocks, folders, membership } = pageState();
+    if (!blocks.some(block => block.id === blockId)) return;
+    const target = targetFolderId && folders.some(folder => folder.id === targetFolderId) ? targetFolderId : null;
+    if ((membership.get(blockId) || null) === target) return;
+    if (target) collapsedFolders.delete(target);
+    const next = folders.map(folder => {
+      const blockIds = (folder.blockIds || []).filter(id => id !== blockId);
+      if (folder.id === target) blockIds.push(blockId);
+      const copy: HcComponentFolder = { ...folder };
+      if (blockIds.length) copy.blockIds = blockIds; else delete copy.blockIds;
+      return copy;
+    });
+    await deps.setComponentFolders(next);
+  };
+
+  const moveFolderToParent = async (folderId: string, parentId: string | null): Promise<void> => {
+    const { folders } = pageState();
+    const folder = folders.find(item => item.id === folderId);
+    if (!folder) return;
+    const target: string | null = parentId && folders.some(item => item.id === parentId) ? parentId : null;
+    if (target && componentFolderDescendantIds(folders, folderId).has(target)) {
+      deps.toast('Cannot move a folder into its own subfolder.', 'info');
+      return;
+    }
+    if ((folder.parentId || null) === target) return;
+    if (target) collapsedFolders.delete(target);
+    await deps.setComponentFolders(folders.map(item => item.id === folderId ? { ...item, parentId: target } : item));
+  };
+
+  const openMoveMenu = (trigger: HTMLElement, block: HcBlock): void => {
+    closeMoveMenu();
+    const { folders, membership } = pageState();
+    const current = membership.get(block.id) || null;
+    const menu = document.createElement('div');
+    menu.className = 'component-move-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Move to folder');
+    menu.innerHTML = '<div class="component-move-title">Move to folder</div>' +
+      '<button type="button" role="menuitem" data-move-folder="" class="' + (current === null ? 'active' : '') + '"><span>Uncategorized</span>' + (current === null ? '<em>✓</em>' : '') + '</button>' +
+      orderedComponentFolders(folders).map(({ folder, depth }) => '<button type="button" role="menuitem" data-move-folder="' + esc(folder.id) + '" style="padding-left:' + (10 + depth * 14) + 'px" class="' + (current === folder.id ? 'active' : '') + '"><span>' + esc(folder.name) + '</span>' + (current === folder.id ? '<em>✓</em>' : '') + '</button>').join('');
+    document.body.appendChild(menu);
+    moveMenu = menu;
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(220, window.innerWidth - 16);
+    menu.style.width = width + 'px';
+    const height = menu.offsetHeight || 120;
+    menu.style.left = Math.max(8, Math.min(rect.left - width + rect.width, window.innerWidth - width - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - height - 8)) + 'px';
+    menu.addEventListener('click', event => {
+      const option = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-move-folder]');
+      if (!option) return;
+      const folderId = option.dataset.moveFolder || null;
+      closeMoveMenu();
+      void moveComponentToFolder(block.id, folderId);
+    });
   };
 
   mount.addEventListener('input', event => {
@@ -87,11 +265,40 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     query = (event.target as HTMLInputElement).value;
     applyFilter();
   });
-  mount.addEventListener('click', event => {
+  mount.addEventListener('click', async event => {
     const target = event.target as HTMLElement;
+    if (target.closest('#newComponentFolderBtn')) {
+      const name = await deps.prompt('Folder name', 'New folder', 'Name');
+      if (name && name.trim()) await createFolder(name.trim(), null);
+      return;
+    }
     if (target.closest('#addSvgComponentBtn')) { void deps.addSvg(); return; }
     if (target.closest('#importComponentPackPanelBtn')) {
       mount.querySelector<HTMLInputElement>('#componentPackPanelFileInput')?.click();
+      return;
+    }
+    const folderAction = target.closest<HTMLElement>('[data-folder-action]');
+    if (folderAction) {
+      const folderId = folderAction.dataset.folderId || '';
+      const { folders } = pageState();
+      const folder = folders.find(item => item.id === folderId);
+      if (!folder) return;
+      switch (folderAction.dataset.folderAction) {
+        case 'toggle': toggleFolder(folderId); break;
+        case 'new-subfolder': {
+          const name = await deps.prompt('New subfolder name', 'New folder', 'Name');
+          if (name && name.trim()) await createFolder(name.trim(), folderId);
+          break;
+        }
+        case 'rename-folder': {
+          const next = await deps.prompt('Rename folder', folder.name, 'Name');
+          if (next && next.trim() && next.trim() !== folder.name) await renameFolder(folderId, next.trim());
+          break;
+        }
+        case 'delete-folder':
+          if (await deps.confirm('Delete folder "' + folder.name + '" and its subfolders? Components inside will stay in the component list.')) await deleteFolder(folderId);
+          break;
+      }
       return;
     }
     const action = target.closest<HTMLElement>('[data-component-action]');
@@ -103,6 +310,7 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     switch (action.dataset.componentAction) {
       case 'select': deps.select(id); break;
       case 'duplicate': void deps.duplicate(id); break;
+      case 'move': openMoveMenu(action, block); break;
       case 'export': void deps.export(id); break;
       case 'delete':
         if (window.confirm('Delete "' + (block.name || block.type) + '"' + (block.shape === 'frame' ? ' and all of its children?' : '?'))) void deps.remove(id);
@@ -114,6 +322,62 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
       }
     }
   });
+  mount.addEventListener('dragstart', event => {
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLElement>('.component-row');
+    const folderRow = row ? null : target.closest<HTMLElement>('.component-folder-row');
+    const id = row?.dataset.componentId || folderRow?.dataset.folderId || '';
+    if (!id) return;
+    dragPayload = { kind: row ? 'component' : 'folder', id };
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+    }
+    (row || folderRow)!.classList.add('dragging');
+  });
+  mount.addEventListener('dragover', event => {
+    if (!dragPayload) return;
+    const target = event.target as HTMLElement;
+    const folderRow = target.closest<HTMLElement>('.component-folder-row');
+    const row = folderRow ? null : target.closest<HTMLElement>('.component-row');
+    const root = target.closest<HTMLElement>('.component-folder-root');
+    const list = target.closest<HTMLElement>('.components-list');
+    if (!list) return;
+    if (folderRow && dragPayload.kind === 'folder') {
+      const targetId = folderRow.dataset.folderId || '';
+      if (targetId === dragPayload.id) return;
+      const { folders } = pageState();
+      if (componentFolderDescendantIds(folders, dragPayload.id).has(targetId)) return;
+    }
+    if (row && dragPayload.kind === 'component' && row.dataset.componentId === dragPayload.id) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    clearDropTargets();
+    (folderRow || row || root || list)?.classList.add('drop-target');
+  });
+  mount.addEventListener('drop', event => {
+    const payload = dragPayload;
+    if (!payload) return;
+    event.preventDefault();
+    const target = event.target as HTMLElement;
+    const folderRow = target.closest<HTMLElement>('.component-folder-row');
+    const row = folderRow ? null : target.closest<HTMLElement>('.component-row');
+    const { membership } = pageState();
+    let targetFolderId: string | null = null;
+    if (folderRow?.dataset.folderId) targetFolderId = folderRow.dataset.folderId;
+    else if (row?.dataset.componentId) {
+      if (payload.kind === 'component' && row.dataset.componentId === payload.id) { clearDragUi(); dragPayload = null; return; }
+      targetFolderId = membership.get(row.dataset.componentId) || null;
+    }
+    clearDragUi();
+    dragPayload = null;
+    if (payload.kind === 'component') void moveComponentToFolder(payload.id, targetFolderId);
+    else void moveFolderToParent(payload.id, targetFolderId);
+  });
+  mount.addEventListener('dragend', () => {
+    dragPayload = null;
+    clearDragUi();
+  });
   mount.addEventListener('change', async event => {
     const input = event.target as HTMLInputElement;
     if (input.id !== 'componentPackPanelFileInput') return;
@@ -123,6 +387,16 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
     finally { input.value = ''; }
   });
+  document.addEventListener('pointerdown', event => {
+    if (!moveMenu) return;
+    if (moveMenu.contains(event.target as Node)) return;
+    closeMoveMenu();
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !moveMenu) return;
+    closeMoveMenu();
+    event.stopPropagation();
+  }, true);
   document.addEventListener('hcanvas:canvas-selection-changed', () => {
     const selected = new Set(deps.getSelectedIds());
     mount.querySelectorAll<HTMLElement>('.component-row').forEach(row => row.classList.toggle('active', selected.has(row.dataset.componentId || '')));

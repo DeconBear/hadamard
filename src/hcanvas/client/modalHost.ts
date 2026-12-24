@@ -10,6 +10,7 @@ export interface ModalHostController {
   openModal(html: string): void;
   closeModal(): void;
   confirmDialog(message: string): Promise<boolean>;
+  promptDialog(title: string, defaultValue?: string, inputLabel?: string): Promise<string | null>;
 }
 
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])';
@@ -51,8 +52,11 @@ export function trapDialogFocus(event: KeyboardEvent, root: HTMLElement): boolea
 export function createModalHost(deps: ModalHostDeps): ModalHostController {
   let dialogSequence = 0;
   let returnFocus: HTMLElement | null = null;
+  let closeHook: (() => void) | null = null;
 
   function closeModal(): void {
+    const hook = closeHook;
+    closeHook = null;
     if (deps.isSourceModalOpen()) {
       const custom = (window as unknown as { __hcCloseModal?: () => void }).__hcCloseModal;
       if (custom) { custom(); return; }
@@ -63,6 +67,7 @@ export function createModalHost(deps: ModalHostDeps): ModalHostController {
     setDialogBackgroundInert(false);
     if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
     returnFocus = null;
+    hook?.();
   }
 
   function openModal(html: string): void {
@@ -109,5 +114,32 @@ export function createModalHost(deps: ModalHostDeps): ModalHostController {
     });
   }
 
-  return { openModal, closeModal, confirmDialog };
+  function promptDialog(title: string, defaultValue = '', inputLabel = 'Name'): Promise<string | null> {
+    return new Promise(resolve => {
+      const html = '<div class="modal small"><div class="modal-head"><div><strong>' + esc(translatePhrase(title)) + '</strong></div><button class="icon-btn" data-close aria-label="Close dialog">×</button></div><div class="modal-body"><div class="field"><span>' + esc(translatePhrase(inputLabel)) + '</span><input id="promptDialogInput" autocomplete="off" spellcheck="false"></div></div><div class="modal-foot"><button type="button" class="btn" id="promptCancel">Cancel</button><button type="button" class="btn primary" id="promptOk">OK</button></div></div>';
+      openModal(html);
+      const input = document.getElementById('promptDialogInput') as HTMLInputElement | null;
+      if (!input) { resolve(null); return; }
+      input.value = defaultValue;
+      let settled = false;
+      const finish = (value: string | null): void => {
+        if (settled) return;
+        settled = true;
+        closeModal();
+        resolve(value);
+      };
+      closeHook = () => { if (settled) return; settled = true; resolve(null); };
+      document.getElementById('promptCancel')?.addEventListener('click', () => finish(null));
+      document.getElementById('promptOk')?.addEventListener('click', () => finish(input.value));
+      document.querySelectorAll<HTMLElement>('.modal [data-close]').forEach(button => button.addEventListener('click', () => finish(null)));
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finish(input.value); }
+        else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(null); }
+      });
+      input.focus();
+      input.select();
+    });
+  }
+
+  return { openModal, closeModal, confirmDialog, promptDialog };
 }
