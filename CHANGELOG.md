@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, with automated updates from GitHub Rele
 
 ## Unreleased
 
+### Hcanvas 0.1.33 — SVG 组件与离线组件包
+
+- 左侧竖向工具栏直接调用 SVG 组件；右侧组件管理支持搜索、选择、复制、重命名、导出和删除。
+- 支持原子 SVG、组合 frame、多选组合及文件夹整包的 .hcanvas-pack 导入导出，保留参数、预览、许可、结构与文件夹层级。
+- 组件支持嵌套文件夹分类、拖拽归类和导入还原；Skills 支持富文本 Markdown 编辑与右键删除。
+- 新增只读静态站点导出、后台服务和可选密码保护；修复 Jobs 目标 URL、插入菜单溢出、过期协作光标、编辑器主题与组件分类的 JSON 输出兼容性。
+
 ### Features
 
 - Add the standalone minimal **Hadamard Harness** product: a dedicated composition root and UI for one focused workspace task, with exactly six tools (Read/Glob/Grep/Edit/Write/Bash), AGENTS.md-only project context, real streaming provider calls, approval/stop, durable Task/Run/Event storage, restart recovery, and a review drawer for git diff, file checkpoints and host-run verification evidence

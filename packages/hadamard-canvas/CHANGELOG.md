@@ -1,5 +1,27 @@
 # Hcanvas Changelog
 
+## v0.1.33 - 2026-12-25
+
+### Components, folders and SVG
+
+- Add a dedicated SVG button to the left vertical tool rail, opening built-in and custom SVG components directly.
+- Add a Components management tab with search, selection, duplication, renaming, export and deletion for SVG blocks and frame groups.
+- Add offline .hcanvas-pack export/import for atomic SVGs, composite frame groups and multi-selection compositions; preserve parameters, preview, license and structure.
+- Add folder-style component classification with nested folders, drag/drop and move-to-folder menus, persistence, undo/redo and folder-aware import/export.
+- Export whole component folders as multi-component packs and restore folder hierarchy during import.
+
+### Skills and content
+
+- Edit SKILL.md as rich Markdown or source while preserving YAML frontmatter; save with hash conflict checks and delete skills from the context menu.
+- Add read-only static site export, detached site services and optional password-protected HTTP access.
+- Separate Jobs target URL from the service URL in the CLI.
+
+### UI and reliability
+
+- Synchronize CodeMirror and Notebook palettes with live appearance themes.
+- Fix insert-menu label overlap, stale presence cursors and right-panel tab overflow.
+- Preserve empty component folders as omitted JSON fields so Agent document_apply outputs remain valid.
+
 ## v0.1.32 - 2026-12-21
 
 ### Skills and Git UI polish

@@ -125,7 +125,7 @@ describe('Hcanvas live snapshot peer', () => {
       const docs = await server.store.listDocs();
       const docId = docs[0]!.id;
       const client = new HcanvasIntegrationClient({
-        schemaVersion: 1, app: 'hcanvas', appVersion: '0.1.32', integrationApi: 1,
+        schemaVersion: 1, app: 'hcanvas', appVersion: '0.1.33', integrationApi: 1,
         url: server.url, token: server.token, tokenHeader: 'x-hcanvas-token', workspace: path.join(root, 'workspace'),
         pid: process.pid, instanceId: 'test', startedAt: new Date().toISOString(), capabilities: [HCANVAS_SNAPSHOTS_V1],
       });
