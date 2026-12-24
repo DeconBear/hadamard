@@ -78,6 +78,8 @@ import { createShapePicker, type ShapePicker } from './shapePicker.js';
 import { createHtmlInsertFlyout } from './htmlInsertFlyout.js';
 import { bindComponentPicker, bindPluginInspector, bindPluginPicker, componentPickerMarkup, getPluginCatalog, loadExternalPlugins, pluginInspectorMarkup, pluginPickerMarkup } from './pluginBlocks.js';
 import { bindSvgPresetGallery, bindSvgPresetSave, ensureSvgPresetsLoaded, svgPresetGalleryMarkup, svgPresetSaveMarkup } from './svgPresetUi.js';
+import { bindComponentPackExport, bindComponentPackImport, componentPackExportMarkup, componentPackImportMarkup, downloadComponentPack } from './componentPackUi.js';
+import type { HcComponentPack } from '../componentPack.js';
 import { runPluginAction } from './pluginActions.js';
 import { installPluginIframeBridge } from './pluginIframeBridge.js';
 import { renderCanvasBlockContent } from './blockRenderers.js';
@@ -1517,6 +1519,38 @@ async function duplicateActiveBlock(): Promise<void> {
   const result = await applyOps(copies.map(copy => ({ op: 'add_block', pageId: page.id, block: copy } as HcOp)), { refreshArtboard: true });
   if (result) setBlockSelection(copies.map(copy => copy.id), copies[copies.length - 1]?.id ?? null);
 }
+async function exportSelectedComponentPack(): Promise<void> {
+  const doc = state.doc;
+  const page = activePage();
+  if (!doc || !page) return;
+  if (!state.selectedBlockIds.length) { toast('Select an SVG block or frame container to export.', 'info'); return; }
+  try {
+    const result = await api<{ pack: HcComponentPack; filename: string }>('/api/component-pack/export', {
+      method: 'POST',
+      body: JSON.stringify({ docId: doc.id, pageId: page.id, blockIds: state.selectedBlockIds, name: activeBlock()?.name || page.name + ' components' }),
+    });
+    downloadComponentPack(result.pack, result.filename);
+    toast('Component pack exported', 'success');
+  } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
+}
+
+async function importComponentPack(pack: unknown): Promise<void> {
+  const doc = state.doc;
+  const page = activePage();
+  if (!doc || !page) { toast('Open a canvas page before importing a component pack.', 'info'); return; }
+  try {
+    const result = await api<{ doc: HcDocument; rootBlockIds: string[] }>('/api/component-pack/import', {
+      method: 'POST',
+      body: JSON.stringify({ docId: doc.id, pageId: page.id, baseRevision: doc.revision, pack, position: { x: 24, y: 24 } }),
+    });
+    state.doc = result.doc;
+    patchDocSummary(result.doc);
+    renderAll();
+    setBlockSelection(result.rootBlockIds, result.rootBlockIds[0] || null);
+    toast('Component pack imported', 'success');
+  } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
+}
+
 async function setActiveBlockLayer(direction: 'front' | 'back'): Promise<void> {
   const page = activePage();
   const blocks = selectedBlocks();
@@ -3270,13 +3304,14 @@ function renderMultiSelectionInspector(blocks: HcBlock[]): void {
   let html = '<section class="inspector-section"><div class="inspector-title">Selection · ' + blocks.length + ' blocks</div>';
   html += '<p class="muted">' + blocks.map(block => esc(block.name || block.type)).join(' · ') + '</p>';
   if (groupIds.size) html += '<p class="muted">Group: ' + esc([...groupIds].join(', ')) + '</p>';
-  html += '<div class="actions-row"><button id="multiGroupBtn" class="btn tiny">Group</button><button id="multiContainerBtn" class="btn tiny">Wrap in container</button><button id="multiUngroupBtn" class="btn tiny">Ungroup</button><button id="multiDuplicateBtn" class="btn tiny">Duplicate</button><button id="multiClearBtn" class="btn tiny">Clear</button><button id="multiDeleteBtn" class="btn tiny danger">Delete</button></div></section>';
+  html += '<div class="actions-row"><button id="multiGroupBtn" class="btn tiny">Group</button><button id="multiContainerBtn" class="btn tiny">Wrap in container</button><button id="multiUngroupBtn" class="btn tiny">Ungroup</button><button id="multiDuplicateBtn" class="btn tiny">Duplicate</button><button id="multiComponentPackExportBtn" class="btn tiny">Export pack</button><button id="multiClearBtn" class="btn tiny">Clear</button><button id="multiDeleteBtn" class="btn tiny danger">Delete</button></div></section>';
   html += '<section class="inspector-section"><div class="inspector-title">Multi-transform</div><div class="hint-card">Drag any selected block to move the whole selection. Arrow keys nudge all selected blocks. Group keeps them selectable as one unit. Click empty canvas and drag to marquee-select.</div></section>';
   root.innerHTML = html;
   qs<HTMLButtonElement>('#multiGroupBtn')?.addEventListener('click', () => { void groupSelectedBlocks(); });
   qs<HTMLButtonElement>('#multiContainerBtn')?.addEventListener('click', () => { void wrapSelectedInContainer(); });
   qs<HTMLButtonElement>('#multiUngroupBtn')?.addEventListener('click', () => { void ungroupSelectedBlocks(); });
   qs<HTMLButtonElement>('#multiDuplicateBtn')?.addEventListener('click', () => { void duplicateActiveBlock(); });
+  qs<HTMLButtonElement>('#multiComponentPackExportBtn')?.addEventListener('click', () => { void exportSelectedComponentPack(); });
   qs<HTMLButtonElement>('#multiClearBtn')?.addEventListener('click', () => setBlockSelection([]));
   qs<HTMLButtonElement>('#multiDeleteBtn')?.addEventListener('click', () => { void deleteSelectedBlocks(); });
 }
@@ -3309,7 +3344,7 @@ function renderPageInspector(): void {
   if (page.mode === 'infinite') html += '<div class="hint-card">Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom, Shift+wheel to pan horizontally. Hold Space or middle-drag for temporary panning. Drag shapes to size them; exports crop to content.</div>';
   if (page.mode === 'canvas') html += '<div class="hint-card">Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom. Hold Space or middle-drag for temporary panning.</div>';
   html += '</section>';
-  if (page.mode === 'canvas' || page.mode === 'infinite') { html += componentPickerMarkup(); html += svgPresetGalleryMarkup(); html += pluginPickerMarkup(); }
+  if (page.mode === 'canvas' || page.mode === 'infinite') { html += componentPickerMarkup(); html += svgPresetGalleryMarkup(); html += componentPackImportMarkup(); html += pluginPickerMarkup(); }
   root.innerHTML = html;
   bindPageInspector(page);
 }
@@ -3385,6 +3420,11 @@ function bindPageInspector(page: HcPage): void {
     toast,
     confirm: message => confirmDialog(message),
     onChanged: () => { if (state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector(); },
+    onExport: async (preset, scope) => {
+      const result = await api<{ pack: HcComponentPack; filename?: string }>('/api/component-pack/from-preset', { method: 'POST', body: JSON.stringify({ scope, id: preset.id }) });
+      downloadComponentPack(result.pack, result.filename);
+      toast('Component pack exported', 'success');
+    },
     onInsert: preset => {
       void addBlock('svg', {
         name: preset.name,
@@ -3394,6 +3434,7 @@ function bindPageInspector(page: HcPage): void {
       } as Partial<HcBlock>);
     },
   });
+  bindComponentPackImport(el('inspectorPanel'), pack => importComponentPack(pack));
   void ensureSvgPresetsLoaded(api).then(loaded => {
     if (loaded && state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector();
   });
@@ -3440,6 +3481,7 @@ function renderBlockInspector(): void {
   }
   html += '</section>';
   html += pluginInspectorMarkup(block);
+  html += componentPackExportMarkup(block);
   html += svgPresetSaveMarkup(block);
   root.innerHTML = html;
   bindBlockInspector(block);
@@ -3452,6 +3494,7 @@ function bindBlockInspector(block: HcBlock): void {
     renderInspector();
   };
   bindPluginInspector(el('inspectorPanel'), block, data => { void update({ data }); }, action => { void runPluginAction(block, action, { page, applyOps, createId: genId, select: setBlockSelection, toast }); });
+  bindComponentPackExport(el('inspectorPanel'), () => { void exportSelectedComponentPack(); });
   bindSvgPresetSave(el('inspectorPanel'), block, { request: api, toast, onChanged: () => { if (state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector(); } });
   el<HTMLInputElement>('blockName').addEventListener('change', event => { void update({ name: (event.target as HTMLInputElement).value }, false); });
   el<HTMLInputElement>('blockX').addEventListener('change', event => { void update({ x: Number((event.target as HTMLInputElement).value) || 0 }); });

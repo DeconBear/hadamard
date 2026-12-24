@@ -199,6 +199,16 @@ hcanvas doctor
 
 NPM distribution is a **Preview** channel for the official `@hcanvas/*` kernel packages; the bundled kernels shipped with the app are the stable path. User extensions live under your Hcanvas data root; project extensions live in `.hcanvas/extensions/`. Process-backed extensions (kernels, sidecars, terminals, tools) stay disabled in Restricted Mode; they need an explicit Trust decision after you trust the workspace. `hcanvas doctor` reports Node, Python, g++, GNU Octave and extension compatibility.
 
+## Offline component packs (.hcanvas-pack)
+
+Select an SVG block, a transparent frame, or a multi-block selection and use **Export .hcanvas-pack** in the inspector. The page inspector also provides **Import .hcanvas-pack**. A single JSON file can hold one or more components with schema, version, name, author, license, tags, parameters, preview and structure—no community server is required.
+
+- Atomic SVG keeps source, parameters and styles. Composite components keep transparent frames, nested frameIds, relative coordinates and z-order, so the imported group can move as a unit or be edited block by block.
+- Import remaps internal block IDs, frameIds and bindings to avoid collisions with the current document. Each instance root stores its component ID, version and parameter values.
+- Built-in and custom SVG presets can also be exported from the download button on their preset cards; existing `svg-presets.json` files do not need to be rewritten.
+- The default license is `LicenseRef-Proprietary`; choose an SPDX license or license reference when appropriate. Validation rejects unsafe SVG, invalid structures, invalid parameters and missing licenses.
+- Local API routes: `POST /api/component-pack/validate`, `/api/component-pack/export`, `/api/component-pack/import`, and `/api/component-pack/from-preset`. Import requires `baseRevision` and never overwrites a concurrent revision.
+
 ## Settings
 
 Open **Project Hub → Settings** in the desktop app. The dialog stores preferences in `hcanvas-settings.json` under the Hcanvas config directory.

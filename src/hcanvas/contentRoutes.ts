@@ -6,6 +6,9 @@ import type { HcFileService } from './fileWorkspace.js';
 import { HcLibraryStore } from './libraryStore.js';
 import { hcanvasConfigDir } from './dataRoot.js';
 import { HcSvgPresetStore } from './svgPresetsStore.js';
+import { buildComponentPack, normalizeComponentPack } from './componentPack.js';
+import { componentPackFromSvgPreset, instantiateComponentPack } from './componentPackStore.js';
+import { findBuiltinSvgPreset } from './svgPresets.js';
 import { HcValidationError, type HcStore } from './store.js';
 
 interface ContentRouteDeps {
@@ -92,6 +95,64 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
       const store = presetStoreFor(presetMatch[1]);
       await store.delete(presetMatch[2]!);
       deps.json(res, 200, { ok: true });
+      return true;
+    }
+    if (pathname === '/api/component-pack/validate' && req.method === 'POST') {
+      const body = await deps.readBody(req);
+      try { deps.json(res, 200, { ok: true, pack: normalizeComponentPack(body.pack) }); }
+      catch (error) { throw new HcValidationError(error instanceof Error ? error.message : String(error)); }
+      return true;
+    }
+    if (pathname === '/api/component-pack/export' && req.method === 'POST') {
+      const body = await deps.readBody(req);
+      const doc = await deps.store.readDoc(String(body.docId || ''));
+      const page = doc.pages.find(item => item.id === body.pageId);
+      if (!page) throw new HcValidationError('Page not found: ' + String(body.pageId || ''));
+      const blockIds = Array.isArray(body.blockIds) ? body.blockIds.filter((id): id is string => typeof id === 'string') : [];
+      try {
+        const pack = buildComponentPack(page.blocks || [], blockIds, {
+          id: typeof body.id === 'string' ? body.id : undefined,
+          version: typeof body.version === 'string' ? body.version : undefined,
+          name: typeof body.name === 'string' ? body.name : undefined,
+          description: typeof body.description === 'string' ? body.description : undefined,
+          author: typeof body.author === 'string' ? body.author : undefined,
+          license: typeof body.license === 'string' ? body.license : undefined,
+          tags: Array.isArray(body.tags) ? body.tags.filter((tag): tag is string => typeof tag === 'string') : [],
+        });
+        deps.json(res, 200, { ok: true, pack, filename: pack.id.replace(/^@/u, '').replace(/[^a-zA-Z0-9._-]+/gu, '-') + '.hcanvas-pack' });
+      } catch (error) { throw new HcValidationError(error instanceof Error ? error.message : String(error)); }
+      return true;
+    }
+    if (pathname === '/api/component-pack/import' && req.method === 'POST') {
+      const body = await deps.readBody(req);
+      const doc = await deps.store.readDoc(String(body.docId || ''));
+      const page = doc.pages.find(item => item.id === body.pageId);
+      if (!page) throw new HcValidationError('Page not found: ' + String(body.pageId || ''));
+      if (!Number.isInteger(Number(body.baseRevision))) throw new HcValidationError('baseRevision is required for component import.');
+      try {
+        const position = body.position && typeof body.position === 'object'
+          ? { x: Number((body.position as Record<string, unknown>).x) || 24, y: Number((body.position as Record<string, unknown>).y) || 24 }
+          : { x: 24, y: 24 };
+        const nextZ = Math.max(0, ...(page.blocks || []).map(block => block.z)) + 1;
+        const instance = instantiateComponentPack(body.pack, { position, nextZ });
+        const result = await deps.store.applyOps(doc.id, {
+          baseRevision: Number(body.baseRevision),
+          actor: 'component-pack',
+          ops: instance.blocks.map(block => ({ op: 'add_block', pageId: page.id, block })),
+        });
+        deps.json(res, 200, { ok: true, doc: result.doc, rootBlockIds: instance.rootBlockIds });
+      } catch (error) { throw new HcValidationError(error instanceof Error ? error.message : String(error)); }
+      return true;
+    }
+    if (pathname === '/api/component-pack/from-preset' && req.method === 'POST') {
+      const body = await deps.readBody(req);
+      const scope = body.scope === 'project' || body.scope === 'user' || body.scope === 'builtin' ? body.scope : null;
+      if (!scope) throw new HcValidationError('Preset scope must be builtin, project or user.');
+      const preset = scope === 'builtin'
+        ? findBuiltinSvgPreset(String(body.id || ''))
+        : (scope === 'project' ? await projectPresets.list() : await userPresets.list()).find(item => item.id === body.id);
+      if (!preset) throw new HcValidationError('Preset not found: ' + String(body.id || ''));
+      deps.json(res, 200, { ok: true, pack: componentPackFromSvgPreset(preset, scope) });
       return true;
     }
     return false;

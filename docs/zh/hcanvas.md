@@ -199,6 +199,16 @@ hcanvas doctor
 
 官方 `@hcanvas/*` 内核包的 NPM 分发仍是 **Preview**；稳定路径是随应用提供的 bundled 内核。用户级扩展位于你的 Hcanvas 数据根目录；项目级扩展位于 `.hcanvas/extensions/`。带进程能力的扩展（内核、sidecar、终端、工具）在 Restricted Mode 下默认禁用；信任工作区后仍需显式授予扩展信任。`hcanvas doctor` 会报告 Node、Python、g++、GNU Octave 与扩展兼容性。
 
+## 离线组件包（.hcanvas-pack）
+
+选中 SVG 块、透明 frame 或多选块后，检查器提供 **Export .hcanvas-pack**；页面检查器提供 **Import .hcanvas-pack**。单个 JSON 包可包含一个或多个组件，保存 schema、版本、名称、作者、许可、标签、参数、预览和结构，不需要社区服务器。
+
+- 原子 SVG 保留源码、参数和样式；组合组件保留透明容器、嵌套 frameId、相对坐标和 z-order，安装后可整体移动，也可进入子组件单独编辑。
+- 导入时重新生成内部 block ID 并重映射 frameId/绑定，避免与现有文档冲突；实例根节点保存组件 ID、版本和参数值。
+- 内置和自定义 SVG 预设也可通过预设卡片上的下载按钮导出为同一种包；旧 `svg-presets.json` 不需要改写。
+- 默认许可为 `LicenseRef-Proprietary`，导出时可自行指定 SPDX 或许可引用。包校验拒绝危险 SVG、非法结构、错误参数和缺失许可。
+- 对应本地 API：`POST /api/component-pack/validate`、`/api/component-pack/export`、`/api/component-pack/import`、`/api/component-pack/from-preset`。导入要求 `baseRevision`，冲突不会覆盖其他修改。
+
 ## 设置
 
 在桌面版中打开 **Project Hub → 设置**。设置保存在 Hcanvas 配置目录下的 `hcanvas-settings.json`。

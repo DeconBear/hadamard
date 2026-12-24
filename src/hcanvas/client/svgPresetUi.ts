@@ -65,14 +65,16 @@ function customPresetItemMarkup(scope: 'project' | 'user', preset: HcSvgPresetRe
   return '<div class="svg-preset-item">' +
     '<button type="button" class="svg-preset-btn" data-svg-preset-source="' + scope + '" data-svg-preset-id="' + escapeHtml(preset.id) + '" title="' + escapeHtml(preset.description || preset.name) + '">' +
     presetPreviewMarkup(preset.svg) + '<span class="svg-preset-name">' + escapeHtml(preset.name) + '</span></button>' +
-    '<span class="svg-preset-item-actions"><button type="button" class="svg-preset-mini" data-svg-preset-rename="' + escapeHtml(token) + '" title="Rename preset" aria-label="Rename preset">✎</button>' +
+    '<span class="svg-preset-item-actions"><button type="button" class="svg-preset-mini" data-svg-preset-export="' + escapeHtml(token) + '" title="Export component pack" aria-label="Export component pack">⇩</button>' +
+    '<button type="button" class="svg-preset-mini" data-svg-preset-rename="' + escapeHtml(token) + '" title="Rename preset" aria-label="Rename preset">✎</button>' +
     '<button type="button" class="svg-preset-mini danger" data-svg-preset-delete="' + escapeHtml(token) + '" title="Delete preset" aria-label="Delete preset">×</button></span></div>';
 }
 
 export function svgPresetGalleryMarkup(): string {
   const builtins = BUILTIN_SVG_PRESETS.map(preset =>
-    '<button type="button" class="svg-preset-btn" data-svg-preset-source="builtin" data-svg-preset-id="' + escapeHtml(preset.id) + '" title="' + escapeHtml(preset.description) + '">' +
-    presetPreviewMarkup(preset.svg) + '<span class="svg-preset-name">' + escapeHtml(preset.name) + '</span></button>').join('');
+    '<div class="svg-preset-item"><button type="button" class="svg-preset-btn" data-svg-preset-source="builtin" data-svg-preset-id="' + escapeHtml(preset.id) + '" title="' + escapeHtml(preset.description) + '">' +
+    presetPreviewMarkup(preset.svg) + '<span class="svg-preset-name">' + escapeHtml(preset.name) + '</span></button>' +
+    '<span class="svg-preset-item-actions"><button type="button" class="svg-preset-mini" data-svg-preset-export="builtin:' + escapeHtml(preset.id) + '" title="Export component pack" aria-label="Export component pack">⇩</button></span></div>').join('');
   let custom = '';
   for (const scope of ['project', 'user'] as const) {
     const items = cache[scope];
@@ -92,6 +94,7 @@ export interface SvgPresetGalleryDeps {
   request: RequestFn;
   onInsert(preset: HcSvgPreset): void;
   onChanged(): void;
+  onExport?(preset: HcSvgPreset, scope: 'builtin' | 'project' | 'user'): void | Promise<void>;
   toast(message: string, kind?: 'info' | 'success' | 'error'): void;
   confirm?(message: string): boolean | Promise<boolean>;
 }
@@ -128,6 +131,14 @@ export function bindSvgPresetGallery(root: HTMLElement, deps: SvgPresetGalleryDe
       deps.onChanged();
     } catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
   };
+  const handleExport = async (token: string): Promise<void> => {
+    if (!deps.onExport) return;
+    const [scope, id] = token.split(':') as ['builtin' | 'project' | 'user', string];
+    const preset = scope === 'builtin' ? findBuiltinSvgPreset(id) : findCustomPreset(scope, id);
+    if (!preset) return;
+    try { await deps.onExport(preset, scope); }
+    catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
+  };
   const handleDelete = async (token: string): Promise<void> => {
     const [scope, id] = token.split(':') as ['project' | 'user', string];
     const preset = findCustomPreset(scope, id);
@@ -141,6 +152,9 @@ export function bindSvgPresetGallery(root: HTMLElement, deps: SvgPresetGalleryDe
       deps.onChanged();
     } catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
   };
+  root.querySelectorAll<HTMLButtonElement>('[data-svg-preset-export]').forEach(button => {
+    button.addEventListener('click', () => { void handleExport(button.dataset.svgPresetExport || ''); });
+  });
   root.querySelectorAll<HTMLButtonElement>('[data-svg-preset-rename]').forEach(button => {
     button.addEventListener('click', () => { void handleRename(button.dataset.svgPresetRename || ''); });
   });
