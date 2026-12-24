@@ -2,7 +2,7 @@ import { Compartment, EditorState, Prec, type Extension } from '@codemirror/stat
 import { basicSetup, EditorView } from 'codemirror';
 import { hoverTooltip, keymap } from '@codemirror/view';
 import { autocompletion } from '@codemirror/autocomplete';
-import { oneDark } from '@codemirror/theme-one-dark';
+import { codeEditorThemeForAppearance, registerCodeEditorTheme } from './codeEditorTheme.js';
 import { python } from '@codemirror/lang-python';
 import { cpp } from '@codemirror/lang-cpp';
 import { javascript } from '@codemirror/lang-javascript';
@@ -39,17 +39,18 @@ function languageSupport(language: string): Extension {
 }
 
 export function mountNotebookCodeEditor(options: NotebookCodeEditorOptions): EditorView {
+  const themeCompartment = new Compartment();
   const extensions: Extension[] = [
     basicSetup,
-    oneDark,
+    themeCompartment.of(codeEditorThemeForAppearance(options.parent.ownerDocument.documentElement.dataset.hcanvasTheme)),
     options.wrapCompartment ? options.wrapCompartment.of(options.wordWrap === false ? [] : EditorView.lineWrapping) : EditorView.lineWrapping,
     languageSupport(options.language),
     EditorState.readOnly.of(options.readOnly === true),
     EditorView.editable.of(options.readOnly !== true),
     EditorView.contentAttributes.of({ 'aria-label': 'Notebook code cell', spellcheck: 'false' }),
     EditorView.theme({
-      '&': { backgroundColor: '#181b23', fontSize: '13px' },
-      '.cm-content': { padding: '13px 0', caretColor: '#d8ceff' },
+      '&': { fontSize: '13px' },
+      '.cm-content': { padding: '13px 0' },
       '.cm-line': { padding: '0 17px' },
       '.cm-scroller': { fontFamily: '"JetBrains Mono", ui-monospace, Consolas, monospace', lineHeight: '1.55', overflow: 'visible' },
       '.cm-editor.cm-focused': { outline: 'none' },
@@ -96,5 +97,7 @@ export function mountNotebookCodeEditor(options: NotebookCodeEditorOptions): Edi
       return { pos: position - match[0].length, end: position, above: true, create: () => ({ dom }) };
     }));
   }
-  return new EditorView({ doc: options.source, extensions, parent: options.parent });
+  const view = new EditorView({ doc: options.source, extensions, parent: options.parent });
+  registerCodeEditorTheme(view, themeCompartment);
+  return view;
 }

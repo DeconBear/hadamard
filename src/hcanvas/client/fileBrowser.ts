@@ -1,6 +1,6 @@
 import { basicSetup, EditorView } from 'codemirror';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
-import { oneDark } from '@codemirror/theme-one-dark';
+import { codeEditorThemeForAppearance, registerCodeEditorTheme } from './codeEditorTheme.js';
 import { completeFromList } from '@codemirror/autocomplete';
 import { tabCompletionKeymap } from './completionKeys.js';
 import { undo, redo } from '@codemirror/commands';
@@ -67,6 +67,13 @@ interface FileTab {
   wordWrap: boolean;
   wrapCompartment?: Compartment;
   editor?: EditorView;
+}
+
+const themeCompartments = new WeakMap<FileTab, Compartment>();
+function themeCompartmentForTab(tab: FileTab): Compartment {
+  let compartment = themeCompartments.get(tab);
+  if (!compartment) { compartment = new Compartment(); themeCompartments.set(tab, compartment); }
+  return compartment;
 }
 
 export interface WorkspaceViewTab {
@@ -915,7 +922,7 @@ const viewVersions = new Map<string, number>();
 
   function editorExtensions(tab: FileTab, editable: boolean): Extension[] {
     if (!tab.wrapCompartment) tab.wrapCompartment = new Compartment();
-    const extensions: Extension[] = [basicSetup, tab.wrapCompartment.of(tab.wordWrap ? EditorView.lineWrapping : []), oneDark, EditorView.editable.of(editable), EditorState.readOnly.of(!editable), tabCompletionKeymap()];
+    const extensions: Extension[] = [basicSetup, tab.wrapCompartment.of(tab.wordWrap ? EditorView.lineWrapping : []), themeCompartmentForTab(tab).of(codeEditorThemeForAppearance(document.documentElement.dataset.hcanvasTheme)), EditorView.editable.of(editable), EditorState.readOnly.of(!editable), tabCompletionKeymap()];
     const language = languageExtension(tab.language, tab.path);
     if (language) extensions.push(language);
     const completion = completionExtension(tab.language);
@@ -944,6 +951,7 @@ const viewVersions = new Map<string, number>();
       return;
     }
     tab.editor = new EditorView({ doc: value, extensions: editorExtensions(tab, tab.mode === 'edit'), parent: editorHost });
+    registerCodeEditorTheme(tab.editor, themeCompartmentForTab(tab));
     applyEditorZoom(tab);
   }
   function applyEditorZoom(tab: FileTab): void {

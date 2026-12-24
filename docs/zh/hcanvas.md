@@ -205,7 +205,7 @@ hcanvas doctor
 
 - **运行时**：可选填 Python、GNU Octave、C++ 编译器（`g++`/`clang++`）的绝对路径。留空表示从 `PATH` 自动检测；Windows 上 Octave 还会检查卸载注册表。可用 **Test** 验证路径，或用 **Auto-detect all** 检测本机。修改只影响新内核会话，运行中的会话保持当前解释器。
 - **通用**：界面语言（English/中文）与数据位置。修改数据位置后仍需重启桌面版。
-- **外观**：界面样式——**暖纸**、**纯净**、**青瓷**或**暗夜**；选择后立即应用并保存。
+- **外观**：界面样式——**暖纸**、**纯净**、**青瓷**或**暗夜**；选择后立即应用并保存。主窗口、同源 iframe、已打开的文件/Notebook/源码编辑器会同步切换，CodeMirror 的背景、文字和语法高亮使用对应主题色板；暗色模式同时提高页面标签和 SVG 预设缩略图的可读性。
 - **Notebook**：新建 Notebook 页面的默认内核、`.hnb.md` 本地输出缓存预算，并可清理缓存输出。
 - **更新**：立即检查更新、启动时自动检查、自动下载以及 stable/preview 通道。Stable 通道优先从站点清单 `https://www.deconbear.cn/hcanvas/latest.json` 读取版本，站点不可用时回退到 GitHub Releases；若清单仍停留在当前运行版本，会再检查一次 GitHub 以捕获尚未同步的发布；**Download page** 打开站点下载页。自动安装仅桌面安装包支持。自动下载优先使用清单里可选的 `feedBase`，否则从清单的下载链接推导 feed；当前页面链接到 GitHub Release 资产，若要让自动更新完全走本站，请在站点托管对应的 `latest.yml` 与安装包，并可在清单中声明 `feedBase`。CLI 用户通过安装包或 npm 更新。
 

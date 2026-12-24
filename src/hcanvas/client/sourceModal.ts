@@ -1,6 +1,7 @@
 import { basicSetup, EditorView } from 'codemirror';
+import { Compartment } from '@codemirror/state';
 import { html as htmlLang } from '@codemirror/lang-html';
-import { oneDark } from '@codemirror/theme-one-dark';
+import { codeEditorThemeForAppearance, registerCodeEditorTheme } from './codeEditorTheme.js';
 import { renderMarkdownHtml, renderMathHtml } from '../markdown.js';
 import { createAutoSave } from './autoSave.js';
 import { tabCompletionKeymap } from './completionKeys.js';
@@ -44,13 +45,15 @@ export function openSourceModal(options: SourceModalOptions, host: SourceModalHo
       node.textContent = status === 'pending' ? 'Editing…' : status === 'saving' ? 'Saving…' : status === 'error' ? 'Not saved · edit or retry' : 'Auto-save on';
     },
   });
-  const extensions = [basicSetup, EditorView.lineWrapping, oneDark, tabCompletionKeymap(), EditorView.updateListener.of(update => {
+  const themeCompartment = new Compartment();
+  const extensions = [basicSetup, EditorView.lineWrapping, themeCompartment.of(codeEditorThemeForAppearance(document.documentElement.dataset.hcanvasTheme)), tabCompletionKeymap(), EditorView.updateListener.of(update => {
     if (!update.docChanged) return;
     updatePreview();
     autoSave.change(update.state.doc.toString());
   })];
   if (options.language === 'html') extensions.push(htmlLang());
   const view = new EditorView({ doc: options.value, extensions, parent: hostElement! });
+  registerCodeEditorTheme(view, themeCompartment);
   setPreview(options.kind, options.value);
   view.dom.addEventListener('keydown', event => {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
