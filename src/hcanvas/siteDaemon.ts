@@ -319,7 +319,7 @@ export async function startHcSiteDaemon(options: HcSiteDaemonStartOptions): Prom
   const errFd = openSync(record.errLog, 'a');
   try {
     const invocation = workerInvocation(id);
-    const childEnv: NodeJS.ProcessEnv = { ...process.env, HCANVAS_SITE_WORKER: id };
+    const childEnv: NodeJS.ProcessEnv = { ...process.env, HCANVAS_SITE_WORKER: id, HCANVAS_SITE_CONTROLLER_PID: String(process.pid) };
     if (options.auth) childEnv.HCANVAS_SITE_PASSWORD = options.password;
     const child = spawn(invocation.command, invocation.args, {
       detached: true,
@@ -434,11 +434,15 @@ export async function runHcSiteDaemonWorker(id: string): Promise<void> {
   process.title = 'hcanvas-' + id;
   let server: Awaited<ReturnType<typeof startHcSiteServer>> | null = null;
   let settled = false;
-  const shutdown = async (): Promise<void> => {
+  const shutdown = async (managed = false): Promise<void> => {
     if (settled) return;
     settled = true;
     if (server) await server.close().catch(() => undefined);
-    await updateRecord(id, { status: 'stopped', stoppedAt: nowIso(), exitCode: 0, lastError: undefined }).catch(() => undefined);
+    const controllerPid = Number(process.env.HCANVAS_SITE_CONTROLLER_PID);
+    const expectedStop = managed || (Number.isInteger(controllerPid) && controllerPid === process.ppid);
+    await updateRecord(id, expectedStop
+      ? { status: 'stopped', stoppedAt: nowIso(), exitCode: 0, lastError: undefined }
+      : { status: 'exited', stoppedAt: nowIso(), exitCode: 1, lastError: 'Site worker was terminated externally.' }).catch(() => undefined);
   };
   const fail = async (error: unknown): Promise<void> => {
     if (settled) return;
@@ -453,6 +457,9 @@ export async function runHcSiteDaemonWorker(id: string): Promise<void> {
   process.on('unhandledRejection', error => { void fail(error); });
   process.on('SIGINT', () => { void shutdown().then(() => { process.exitCode = 0; }); });
   process.on('SIGTERM', () => { void shutdown().then(() => { process.exitCode = 0; }); });
+  process.on('message', (message: unknown) => {
+    if (message && typeof message === 'object' && (message as { type?: string }).type === 'stop') void shutdown(true).then(() => { process.exitCode = 0; });
+  });
   try {
     const password = initial.auth ? process.env.HCANVAS_SITE_PASSWORD : undefined;
     if (initial.auth && !password) throw new Error('Password is required to start this protected site.');
