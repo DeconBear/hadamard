@@ -8,29 +8,8 @@ export function componentPackExportMarkup(block: HcBlock): string {
     '<p class="inspector-note">Exports this component with its structure, parameters and metadata. No server account required.</p></section>';
 }
 
-export function componentPackImportMarkup(): string {
-  return '<section class="inspector-section component-pack-section"><div class="inspector-title">Offline component pack</div>' +
-    '<div class="actions-row"><button type="button" class="btn tiny" id="componentPackImportBtn">Import .hcanvas-pack</button></div>' +
-    '<input id="componentPackFileInput" type="file" accept=".hcanvas-pack,.json,application/json" hidden></section>';
-}
-
 export function bindComponentPackExport(root: HTMLElement, onExport: () => void): void {
   root.querySelector<HTMLButtonElement>('#componentPackExportBtn')?.addEventListener('click', onExport);
-}
-
-export function bindComponentPackImport(root: HTMLElement, onImport: (pack: unknown) => void | Promise<void>): void {
-  const input = root.querySelector<HTMLInputElement>('#componentPackFileInput');
-  root.querySelector<HTMLButtonElement>('#componentPackImportBtn')?.addEventListener('click', () => input?.click());
-  input?.addEventListener('change', async () => {
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      await onImport(JSON.parse(text) as unknown);
-    } finally {
-      input.value = '';
-    }
-  });
 }
 
 export function downloadComponentPack(pack: HcComponentPack, filename?: string): void {

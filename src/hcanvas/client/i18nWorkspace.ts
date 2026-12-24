@@ -205,7 +205,7 @@ export const WORKSPACE_ZH: Record<string, string> = {
   'Built-in': '内置',
   'Project presets': '项目预设',
   'User presets': '用户预设',
-  'No custom presets yet. Select an SVG block and save it below.': '还没有自定义预设。选中 SVG 块后在下方保存。',
+  'No custom presets yet. Select an SVG block to save it from the Inspector.': '还没有自定义预设。选中 SVG 块后可在右侧检查器中保存。',
   'Loading custom presets…': '正在加载自定义预设…',
   'Click a component to insert an SVG block; save any selected SVG block as a project or user preset.': '点击组件即可插入 SVG 块；选中的 SVG 块可保存为项目或用户预设。',
   'Preset not found.': '未找到预设。',

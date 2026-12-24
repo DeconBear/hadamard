@@ -78,9 +78,9 @@ import { createShapePicker, type ShapePicker } from './shapePicker.js';
 import { createHtmlInsertFlyout } from './htmlInsertFlyout.js';
 import { bindComponentPicker, bindPluginInspector, bindPluginPicker, componentPickerMarkup, getPluginCatalog, loadExternalPlugins, pluginInspectorMarkup, pluginPickerMarkup } from './pluginBlocks.js';
 import { blockPlugin } from '../blockPlugins.js';
-import { bindSvgPresetGallery, bindSvgPresetSave, ensureSvgPresetsLoaded, svgPresetGalleryMarkup, svgPresetSaveMarkup } from './svgPresetUi.js';
+import { bindSvgPresetSave, svgPresetSaveMarkup } from './svgPresetUi.js';
 import { createSvgComponentPicker, type SvgComponentPicker } from './svgComponentPicker.js';
-import { bindComponentPackExport, bindComponentPackImport, componentPackExportMarkup, componentPackImportMarkup, downloadComponentPack } from './componentPackUi.js';
+import { bindComponentPackExport, componentPackExportMarkup, downloadComponentPack } from './componentPackUi.js';
 import { createComponentsPanel, type ComponentsPanelController } from './componentsPanel.js';
 import type { HcComponentPack } from '../componentPack.js';
 import { runPluginAction } from './pluginActions.js';
@@ -3388,7 +3388,7 @@ function renderPageInspector(): void {
   if (page.mode === 'infinite') html += '<div class="hint-card">Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom, Shift+wheel to pan horizontally. Hold Space or middle-drag for temporary panning. Drag shapes to size them; exports crop to content.</div>';
   if (page.mode === 'canvas') html += '<div class="hint-card">Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom. Hold Space or middle-drag for temporary panning.</div>';
   html += '</section>';
-  if (page.mode === 'canvas' || page.mode === 'infinite') { html += componentPickerMarkup(); html += svgPresetGalleryMarkup(); html += componentPackImportMarkup(); html += pluginPickerMarkup(); }
+  if (page.mode === 'canvas' || page.mode === 'infinite') { html += componentPickerMarkup(); html += pluginPickerMarkup(); }
   root.innerHTML = html;
   bindPageInspector(page);
 }
@@ -3459,29 +3459,6 @@ function bindPageInspector(page: HcPage): void {
     toast('Plugins: ' + result.loaded + ' block' + (result.loaded === 1 ? '' : 's') + ' loaded' + (result.errors.length ? ' · ' + result.errors.length + ' error' + (result.errors.length === 1 ? '' : 's') : ''), result.errors.length ? 'error' : 'success');
     renderInspector();
   }, () => openManager());
-  bindSvgPresetGallery(el('inspectorPanel'), {
-    request: api,
-    toast,
-    confirm: message => confirmDialog(message),
-    onChanged: () => { if (state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector(); },
-    onExport: async (preset, scope) => {
-      const result = await api<{ pack: HcComponentPack; filename?: string }>('/api/component-pack/from-preset', { method: 'POST', body: JSON.stringify({ scope, id: preset.id }) });
-      downloadComponentPack(result.pack, result.filename);
-      toast('Component pack exported', 'success');
-    },
-    onInsert: preset => {
-      void addBlock('svg', {
-        name: preset.name,
-        w: preset.width,
-        h: preset.height,
-        data: { title: preset.name, background: 'transparent', svg: preset.svg },
-      } as Partial<HcBlock>);
-    },
-  });
-  bindComponentPackImport(el('inspectorPanel'), pack => importComponentPack(pack));
-  void ensureSvgPresetsLoaded(api).then(loaded => {
-    if (loaded && state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector();
-  });
 }
 function renderBlockInspector(): void {
   const block = activeBlock();

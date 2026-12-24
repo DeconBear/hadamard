@@ -83,7 +83,7 @@ export function svgPresetGalleryMarkup(): string {
       '<div class="svg-preset-grid">' + items.map(item => customPresetItemMarkup(scope, item)).join('') + '</div>';
   }
   const emptyNote = loaded && !cache.project.length && !cache.user.length
-    ? '<p class="svg-preset-empty">No custom presets yet. Select an SVG block and save it below.</p>'
+    ? '<p class="svg-preset-empty">No custom presets yet. Select an SVG block to save it from the Inspector.</p>'
     : !loaded ? '<p class="svg-preset-empty">Loading custom presets…</p>' : '';
   return '<section class="inspector-section svg-preset-section"><div class="inspector-title">SVG components</div>' +
     '<div class="svg-preset-group-label">Built-in</div><div class="svg-preset-grid">' + builtins + '</div>' + custom + emptyNote +

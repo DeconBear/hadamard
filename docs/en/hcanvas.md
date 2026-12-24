@@ -201,7 +201,7 @@ NPM distribution is a **Preview** channel for the official `@hcanvas/*` kernel p
 
 ## Offline component packs (.hcanvas-pack)
 
-Select an SVG block, a transparent frame, or a multi-block selection and use **Export .hcanvas-pack** in the inspector. The page inspector also provides **Import .hcanvas-pack**. A single JSON file can hold one or more components with schema, version, name, author, license, tags, parameters, preview and structure—no community server is required.
+Select an SVG block, a transparent frame, or a multi-block selection and use **Export .hcanvas-pack** in the inspector. The right **Components** tab provides **Import pack** for component packs. A single JSON file can hold one or more components with schema, version, name, author, license, tags, parameters, preview and structure—no community server is required.
 
 - The **SVG** button in the left vertical tool rail opens the SVG component picker directly, so built-in or custom components can be inserted with one click. The right **Components** tab lists SVG blocks and groups in the current document with search, select, duplicate, rename, export, delete and pack import.
 - Atomic SVG keeps source, parameters and styles. Composite components keep transparent frames, nested frameIds, relative coordinates and z-order, so the imported group can move as a unit or be edited block by block.

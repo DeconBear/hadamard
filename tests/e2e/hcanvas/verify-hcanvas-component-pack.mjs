@@ -52,7 +52,9 @@ try {
   if (pack.components[0].children[0].frameId !== 'frame_root') throw new Error('Nested frame link lost on export');
 
   await page.keyboard.press('Escape');
-  await page.locator('#componentPackFileInput').setInputFiles(packPath);
+  await page.locator('#componentsTab').click();
+  await page.locator('#importComponentPackPanelBtn').click();
+  await page.locator('#componentPackPanelFileInput').setInputFiles(packPath);
   await page.waitForFunction(() => document.querySelector('.block-wrap.selected .block-frame-label')?.textContent?.includes('Optical arrow group'), null, { timeout: 10000 });
   const afterImport = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc;
   const frames = afterImport.pages.find(page => page.id === pageId).blocks.filter(block => block.shape === 'frame' && block.name === 'Optical arrow group');
@@ -62,6 +64,8 @@ try {
   await page.screenshot({ path: path.join(outDir, 'component-pack-imported.png') });
 
   await page.keyboard.press('Escape');
+  await page.locator('#toolRail [data-block="svg"]').click();
+  await page.locator('.svg-preset-flyout').waitFor();
   const presetDownloadPromise = page.waitForEvent('download');
   await page.locator('[data-svg-preset-export="builtin:arrow"]').click();
   const presetDownload = await presetDownloadPromise;
