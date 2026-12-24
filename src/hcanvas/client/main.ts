@@ -79,6 +79,7 @@ import { createHtmlInsertFlyout } from './htmlInsertFlyout.js';
 import { bindComponentPicker, bindPluginInspector, bindPluginPicker, componentPickerMarkup, getPluginCatalog, loadExternalPlugins, pluginInspectorMarkup, pluginPickerMarkup } from './pluginBlocks.js';
 import { blockPlugin } from '../blockPlugins.js';
 import { bindSvgPresetGallery, bindSvgPresetSave, ensureSvgPresetsLoaded, svgPresetGalleryMarkup, svgPresetSaveMarkup } from './svgPresetUi.js';
+import { createSvgComponentPicker, type SvgComponentPicker } from './svgComponentPicker.js';
 import { bindComponentPackExport, bindComponentPackImport, componentPackExportMarkup, componentPackImportMarkup, downloadComponentPack } from './componentPackUi.js';
 import { createComponentsPanel, type ComponentsPanelController } from './componentsPanel.js';
 import type { HcComponentPack } from '../componentPack.js';
@@ -282,6 +283,7 @@ let pendingRemoteRevision = 0;
 let presenceRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 let pagesRenderTimer: ReturnType<typeof setTimeout> | undefined;
 let shapePicker: ShapePicker | null = null;
+let svgComponentPicker: SvgComponentPicker | null = null;
 let fileBrowser: FileBrowserController | null = null;
 let componentsPanelController: ComponentsPanelController | null = null;
 let extensionRuntime: ExtensionRuntime | null = null;
@@ -975,6 +977,18 @@ function bindStaticActions(): void {
     toast,
   });
   shapePicker = createShapePicker({ onChoose: shape => { state.pendingShape = shape; requestInsert('shape'); } });
+  svgComponentPicker = createSvgComponentPicker({
+    request: api,
+    confirm: message => confirmDialog(message),
+    toast,
+    insert: preset => addBlock('svg', { name: preset.name, w: preset.width, h: preset.height, data: { title: preset.name, background: 'transparent', svg: preset.svg } }),
+    onChanged: () => renderInspector(),
+    onExport: async (preset, scope) => {
+      const result = await api<{ pack: HcComponentPack; filename?: string }>('/api/component-pack/from-preset', { method: 'POST', body: JSON.stringify({ scope, id: preset.id }) });
+      downloadComponentPack(result.pack, result.filename);
+      toast('Component pack exported', 'success');
+    },
+  });
   createHtmlInsertFlyout(el('htmlInsertBtn'), htmlEditingContext(), presetId => { void insertHtmlPreset(presetId, htmlEditingContext()); });
   installImageInsert({
     getPage: activePage,
@@ -1240,7 +1254,7 @@ function bindStaticActions(): void {
       const group = blockButton.closest<HTMLDetailsElement>('details.tool-group');
       if (group) group.open = false;
       if (blockType === 'shape') openShapePicker();
-      else if (blockType === 'svg') toggleSvgPresetFlyout();
+      else if (blockType === 'svg') { cancelInsert(); svgComponentPicker?.toggle(); }
       else requestInsert(blockType);
       return;
     }
@@ -1576,51 +1590,6 @@ async function importComponentPack(pack: unknown): Promise<void> {
     toast('Component pack imported', 'success');
   } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
 }
-
-let svgPresetFlyout: HTMLDivElement | null = null;
-function closeSvgPresetFlyout(): void {
-  svgPresetFlyout?.remove();
-  svgPresetFlyout = null;
-}
-function renderSvgPresetFlyout(): void {
-  const flyout = svgPresetFlyout;
-  if (!flyout) return;
-  flyout.innerHTML = '<div class="svg-preset-flyout-head"><strong>SVG presets</strong><button type="button" class="icon-btn" id="svgPresetFlyoutClose" aria-label="Close">×</button></div>' + svgPresetGalleryMarkup();
-  qs<HTMLButtonElement>('#svgPresetFlyoutClose')?.addEventListener('click', closeSvgPresetFlyout);
-  bindSvgPresetGallery(flyout, {
-    request: api,
-    toast,
-    confirm: message => confirmDialog(message),
-    onChanged: () => { renderSvgPresetFlyout(); renderInspector(); },
-    onExport: async (preset, scope) => {
-      const result = await api<{ pack: HcComponentPack; filename?: string }>('/api/component-pack/from-preset', { method: 'POST', body: JSON.stringify({ scope, id: preset.id }) });
-      downloadComponentPack(result.pack, result.filename);
-      toast('Component pack exported', 'success');
-    },
-    onInsert: preset => {
-      void addBlock('svg', { name: preset.name, w: preset.width, h: preset.height, data: { title: preset.name, background: 'transparent', svg: preset.svg } }).then(() => closeSvgPresetFlyout());
-    },
-  });
-}
-function toggleSvgPresetFlyout(): void {
-  if (svgPresetFlyout) { closeSvgPresetFlyout(); return; }
-  const flyout = document.createElement('div');
-  flyout.className = 'svg-preset-flyout';
-  svgPresetFlyout = flyout;
-  document.body.appendChild(flyout);
-  const rect = el('insertTools').getBoundingClientRect();
-  const width = Math.min(430, window.innerWidth - 24);
-  flyout.style.width = width + 'px';
-  flyout.style.left = Math.max(10, Math.min(rect.right + 8, window.innerWidth - width - 10)) + 'px';
-  flyout.style.top = Math.max(10, Math.min(rect.top, window.innerHeight - 140)) + 'px';
-  renderSvgPresetFlyout();
-  void ensureSvgPresetsLoaded(api).then(() => renderSvgPresetFlyout());
-}
-document.addEventListener('pointerdown', event => {
-  if (!svgPresetFlyout) return;
-  const target = event.target as HTMLElement;
-  if (!svgPresetFlyout.contains(target) && !target.closest('#insertTools')) closeSvgPresetFlyout();
-});
 
 async function setActiveBlockLayer(direction: 'front' | 'back'): Promise<void> {
   const page = activePage();

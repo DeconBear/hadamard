@@ -277,6 +277,8 @@ button { cursor: pointer; }
 .svg-preset-group-label { margin: 9px 0 5px; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .svg-preset-flyout { position: fixed; z-index: 1200; max-height: min(720px, 78vh); overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow-lg); }
 .svg-preset-flyout-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
+.svg-preset-flyout .svg-preset-section { margin-bottom: 0; }
+.svg-preset-flyout .svg-preset-section > .inspector-title { display: none; }
 .svg-preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .svg-preset-item { position: relative; min-width: 0; }
 .svg-preset-btn { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 5px 5px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink-2); cursor: pointer; }
