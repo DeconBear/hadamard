@@ -14,8 +14,12 @@ import { htmlToPlainDocument } from './html.js';
 import { blocksInStackOrder } from './layers.js';
 import { blockPlugin } from './blockPlugins.js';
 import { renderBlockBody } from './builtinBlocks.js';
+import { renderStoredOutputsHtml } from './execOutputs.js';
 import { extractHtmlLayout, type HtmlLayout } from './htmlLayout.js';
 import { bundledFontFaceCss, pptxSafeFont } from './fontAssets.js';
+import { renderMarkdownHtml } from './markdown.js';
+import type { NotebookEditorData } from './notebook/types.js';
+import { SITE_VIEWER_CSS, SITE_VIEWER_JS } from './siteViewerAssets.js';
 import type { HcBlock, HcDocument, HcPage } from './types.js';
 
 const execFileAsync = promisify(execFile);
@@ -26,7 +30,23 @@ function katexExportCss(): string {
   return cachedKatexCss;
 }
 
-export type HcExportFormat = 'html' | 'pdf' | 'png' | 'pptx' | 'pptx-editable' | 'docx';
+export type HcExportFormat = 'html' | 'site' | 'pdf' | 'png' | 'pptx' | 'pptx-editable' | 'docx';
+
+export interface HcSiteAssetReaderResult {
+  data: Buffer | Uint8Array;
+  mime?: string;
+}
+
+export type HcSiteAssetReader = (id: string) => Promise<HcSiteAssetReaderResult | null> | HcSiteAssetReaderResult | null;
+
+export interface HcExportOptions {
+  pageId?: string;
+  outPath?: string;
+  bleedMm?: number;
+  cropMarks?: boolean;
+  singleFile?: boolean;
+  assetReader?: HcSiteAssetReader;
+}
 
 export interface HcExportResult {
   format: HcExportFormat;
@@ -35,6 +55,36 @@ export interface HcExportResult {
   width: number;
   height: number;
   bytes: number;
+  entryPath?: string;
+  files?: number;
+  warnings?: string[];
+}
+
+export interface HcSitePagePayload {
+  id: string;
+  name: string;
+  mode: 'canvas' | 'infinite' | 'html' | 'notebook' | 'notice';
+  width: number;
+  height: number;
+  background: string;
+  html?: string;
+  srcdoc?: string;
+  notice?: string;
+}
+
+export interface HcSitePayload {
+  version: 1;
+  title: string;
+  revision: number;
+  generatedAt: string;
+  pages: HcSitePagePayload[];
+}
+
+export interface HcSiteBuildResult {
+  payload: HcSitePayload;
+  payloadJson: string;
+  files: Record<string, { data: Buffer; mime: string }>;
+  warnings: string[];
 }
 
 function escapeHtml(value: string): string {
@@ -551,12 +601,216 @@ async function exportPptx(doc: HcDocument, outDir: string, options: { pageId?: s
   return { format: 'pptx', path: outPath, pageId: options.pageId || null, width: first.width, height: first.height, bytes: data.byteLength };
 }
 
+const SITE_ASSET_URL = /\/api\/assets\/raw\/[^/"'\s<>]+\/(asset_[A-Za-z0-9_-]{1,80})/g;
+const SITE_ASSET_EXT: Record<string, string> = {
+  'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp',
+  'image/svg+xml': 'svg', 'image/avif': 'avif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/ogg': 'ogv', 'application/pdf': 'pdf',
+};
+
+function assetExtension(mime: string): string {
+  return SITE_ASSET_EXT[String(mime || '').split(';')[0]!.trim().toLowerCase()] || 'bin';
+}
+
+function renderNotebookSnapshotHtml(page: HcPage): string {
+  const data = (page.extension?.data || {}) as Partial<NotebookEditorData>;
+  const cells = Array.isArray(data.cells) ? data.cells : [];
+  const head = '<div class="site-nb-head"><span class="site-nb-badge">Read-only notebook snapshot</span><span class="site-nb-note">Cached outputs only · no kernel execution</span></div>';
+  if (!cells.length) return head + '<div class="site-nb-empty">This notebook has no cells.</div>';
+  const parts = cells.map(cell => {
+    if (!cell || typeof cell !== 'object') return '';
+    const source = String(cell.source || '');
+    if (cell.kind === 'markdown') return '<section class="site-nb-cell site-nb-markdown hc-md">' + renderMarkdownHtml(source) + '</section>';
+    const language = escapeHtml(String(cell.language || cell.kernelId || 'code'));
+    const count = cell.executionCount ? '[' + Number(cell.executionCount) + ']' : '[ ]';
+    const outputs = Array.isArray(cell.outputs) && cell.outputs.length ? renderStoredOutputsHtml(cell.outputs) : '';
+    const code = cell.hideCode ? '' : '<div class="site-nb-code-head"><span>' + escapeHtml(count) + '</span><span class="site-nb-lang">' + language + (cell.stale ? ' · stale' : '') + '</span></div><pre class="site-nb-source"><code>' + escapeHtml(source) + '</code></pre>';
+    const output = cell.hideOutput || !outputs ? '' : '<div class="site-nb-outputs">' + outputs + '</div>';
+    return '<section class="site-nb-cell site-nb-code">' + code + output + '</section>';
+  }).join('');
+  return head + parts;
+}
+
+function buildSitePagePayload(page: HcPage): HcSitePagePayload {
+  const base = {
+    id: page.id,
+    name: page.name || 'Untitled',
+    width: Math.max(1, Number(page.width) || 800),
+    height: Math.max(1, Number(page.height) || 600),
+    background: page.background || '#ffffff',
+  };
+  if (page.mode === 'canvas') return { ...base, mode: 'canvas', html: renderCanvasPage(page) };
+  if (page.mode === 'infinite') {
+    const normalized = exportPage(page);
+    return { ...base, mode: 'infinite', width: Math.max(1, normalized.width || 1280), height: Math.max(1, normalized.height || 720), html: renderCanvasPage(normalized) };
+  }
+  if (page.mode === 'html') return { ...base, mode: 'html', srcdoc: page.html || '<!doctype html><html><body></body></html>' };
+  if (page.mode === 'extension' && page.extension?.format === 'hadamard-notebook') return { ...base, mode: 'notebook', html: renderNotebookSnapshotHtml(page) };
+  return {
+    ...base,
+    mode: 'notice',
+    notice: page.mode === 'extension'
+      ? 'Extension page "' + (page.extension?.format || 'unknown') + '" is not available in the static site export.'
+      : 'Page mode "' + page.mode + '" is not available in the static site export.',
+  };
+}
+
+async function embedSiteAssets(
+  pages: HcSitePagePayload[],
+  options: HcExportOptions,
+): Promise<{ pages: HcSitePagePayload[]; files: Record<string, { data: Buffer; mime: string }>; warnings: string[] }> {
+  const ids = new Set<string>();
+  const scan = (text: string | undefined): void => {
+    if (!text) return;
+    const pattern = new RegExp(SITE_ASSET_URL.source, 'g');
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(text))) ids.add(match[1]!);
+  };
+  for (const page of pages) { scan(page.html); scan(page.srcdoc); }
+  const files: Record<string, { data: Buffer; mime: string }> = {};
+  const replacements = new Map<string, string>();
+  const warnings: string[] = [];
+  for (const id of ids) {
+    if (!options.assetReader) {
+      warnings.push('Asset ' + id + ' was not embedded because no asset reader is available.');
+      continue;
+    }
+    let found: HcSiteAssetReaderResult | null = null;
+    try { found = await options.assetReader(id); } catch { found = null; }
+    if (!found || !found.data) {
+      warnings.push('Asset ' + id + ' was not found and remains linked to the original URL.');
+      continue;
+    }
+    const data = Buffer.isBuffer(found.data) ? found.data : Buffer.from(found.data);
+    const mime = String(found.mime || 'application/octet-stream');
+    if (options.singleFile) {
+      replacements.set(id, 'data:' + mime + ';base64,' + data.toString('base64'));
+    } else {
+      const relative = 'assets/' + id + '.' + assetExtension(mime);
+      files[relative] = { data, mime };
+      replacements.set(id, relative);
+    }
+  }
+  const rewrite = (text: string | undefined): string | undefined => {
+    if (!text || !replacements.size) return text;
+    return text.replace(SITE_ASSET_URL, (match: string, id: string) => replacements.get(id) ?? match);
+  };
+  return {
+    pages: pages.map(page => ({
+      ...page,
+      ...(page.html !== undefined ? { html: rewrite(page.html) } : {}),
+      ...(page.srcdoc !== undefined ? { srcdoc: rewrite(page.srcdoc) } : {}),
+    })),
+    files,
+    warnings,
+  };
+}
+
+function escapeJsonForScript(value: unknown): string {
+  const slash = String.fromCharCode(92);
+  const lineSeparators = new RegExp('[' + String.fromCharCode(0x2028) + String.fromCharCode(0x2029) + ']', 'g');
+  return JSON.stringify(value)
+    .replace(/</g, slash + 'u003c')
+    .replace(/>/g, slash + 'u003e')
+    .replace(/&/g, slash + 'u0026')
+    .replace(lineSeparators, ch => slash + 'u' + ch.charCodeAt(0).toString(16));
+}
+
+export async function buildSiteExport(doc: HcDocument, options: HcExportOptions = {}): Promise<HcSiteBuildResult> {
+  const selected = options.pageId ? doc.pages.filter(page => page.id === options.pageId) : doc.pages;
+  if (!selected.length) throw new Error('No pages to export');
+  const embedded = await embedSiteAssets(selected.map(buildSitePagePayload), options);
+  const payload: HcSitePayload = {
+    version: 1,
+    title: doc.title || 'Untitled',
+    revision: Number.isFinite(Number(doc.revision)) ? Number(doc.revision) : 0,
+    generatedAt: new Date().toISOString(),
+    pages: embedded.pages,
+  };
+  return { payload, payloadJson: escapeJsonForScript(payload), files: embedded.files, warnings: embedded.warnings };
+}
+
+let cachedSiteKatexCss = '';
+function inlineSiteKatexCss(): string {
+  if (cachedSiteKatexCss) return cachedSiteKatexCss;
+  let css = katexExportCss();
+  if (!css) return (cachedSiteKatexCss = css);
+  try {
+    const fontsDir = path.join(path.dirname(createRequire(import.meta.url).resolve('katex/dist/katex.min.css')), 'fonts');
+    css = css.replace(/@font-face\{[^}]*?url\(fonts\/([^)]+)\.woff2\)[^}]*\}/g, (block, file: string) => {
+      try {
+        const data = readFileSync(path.join(fontsDir, file + '.woff2'));
+        const family = /font-family:([^;}]+)/.exec(block)?.[1] || 'KaTeX';
+        const style = /font-style:([^;}]+)/.exec(block)?.[1] || 'normal';
+        const weight = /font-weight:([^;}]+)/.exec(block)?.[1] || '400';
+        return '@font-face{font-family:' + family + ';font-style:' + style + ';font-weight:' + weight + ';font-display:block;src:url(data:font/woff2;base64,' + data.toString('base64') + ') format("woff2")}';
+      } catch { return ''; }
+    });
+  } catch { /* keep fallback CSS when fonts cannot be read */ }
+  return (cachedSiteKatexCss = css);
+}
+
+function siteStylesheet(): string {
+  const base = exportCss();
+  const katex = katexExportCss();
+  const inlined = inlineSiteKatexCss();
+  const patched = katex && inlined && base.includes(katex) ? base.replace(katex, inlined) : base;
+  return patched + '\n' + SITE_VIEWER_CSS;
+}
+
+function buildSiteIndexHtml(title: string, singleFile: boolean, css: string, dataScript: string, viewerScript: string): string {
+  const safeTitle = escapeHtml(title || 'Hcanvas');
+  if (singleFile) {
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<meta name="generator" content="Hcanvas"><link rel="icon" href="data:,"><title>' + safeTitle + '</title>' +
+      '<style data-hc-site>' + css + '</style></head><body><div id="app"></div>' +
+      '<script>' + dataScript + '</script><script>' + viewerScript + '</script></body></html>';
+  }
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="generator" content="Hcanvas"><link rel="icon" href="data:,"><title>' + safeTitle + '</title>' +
+    '<link rel="stylesheet" href="viewer.css"></head><body><div id="app"></div>' +
+    '<script src="data.js"></script><script src="viewer.js"></script></body></html>';
+}
+
+async function exportSite(doc: HcDocument, outDir: string, options: HcExportOptions): Promise<HcExportResult> {
+  const built = await buildSiteExport(doc, options);
+  const first = built.payload.pages[0]!;
+  const target = path.resolve(options.outPath || path.join(outDir, doc.id + '-site'));
+  const css = siteStylesheet();
+  const dataScript = 'window.__HC_SITE__ = ' + built.payloadJson + ';\n';
+  const pageId = options.pageId || first.id || null;
+  if (options.singleFile) {
+    const filePath = target.toLowerCase().endsWith('.html') ? target : target + '.html';
+    await mkdir(path.dirname(filePath), { recursive: true });
+    const html = buildSiteIndexHtml(built.payload.title, true, css, dataScript, SITE_VIEWER_JS);
+    await writeFile(filePath, html, 'utf8');
+    const bytes = Buffer.byteLength(html);
+    return { format: 'site', path: filePath, pageId, width: first.width, height: first.height, bytes, entryPath: filePath, files: 1, warnings: built.warnings };
+  }
+  await mkdir(path.join(target, 'assets'), { recursive: true });
+  const entries: Array<[string, string | Buffer]> = [
+    ['index.html', buildSiteIndexHtml(built.payload.title, false, css, dataScript, SITE_VIEWER_JS)],
+    ['viewer.css', css],
+    ['viewer.js', SITE_VIEWER_JS],
+    ['data.js', dataScript],
+  ];
+  for (const [relative, file] of Object.entries(built.files)) entries.push([relative, file.data]);
+  let bytes = 0;
+  for (const [relative, content] of entries) {
+    const dest = path.join(target, relative);
+    await mkdir(path.dirname(dest), { recursive: true });
+    await writeFile(dest, content);
+    bytes += Buffer.isBuffer(content) ? content.byteLength : Buffer.byteLength(content, 'utf8');
+  }
+  return { format: 'site', path: target, pageId, width: first.width, height: first.height, bytes, entryPath: path.join(target, 'index.html'), files: entries.length, warnings: built.warnings };
+}
+
 export async function exportFile(
   doc: HcDocument,
   format: HcExportFormat,
   outDir: string,
-  options: { pageId?: string; outPath?: string; bleedMm?: number; cropMarks?: boolean } = {},
+  options: HcExportOptions = {},
 ): Promise<HcExportResult> {
+  if (format === 'site') return exportSite(doc, outDir, options);
   const candidatePages = options.pageId ? [firstPage(doc, options.pageId)] : doc.pages;
   if (candidatePages.some(page => page.mode === 'extension')) {
     throw new Error('Extension pages cannot be exported yet. Use the extension viewer to capture its content.');

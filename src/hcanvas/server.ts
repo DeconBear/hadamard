@@ -1148,14 +1148,18 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         const body = await readBody(req);
         const doc = await store.readDoc(String(body.docId));
         const format = String(body.format || 'html') as HcExportFormat;
-        if (!['html', 'pdf', 'png', 'pptx', 'pptx-editable', 'docx'].includes(format)) throw new HcValidationError('format must be html, pdf, png, pptx, pptx-editable or docx');
+        if (!['html', 'site', 'pdf', 'png', 'pptx', 'pptx-editable', 'docx'].includes(format)) throw new HcValidationError('format must be html, site, pdf, png, pptx, pptx-editable or docx');
+        const singleFile = body.singleFile === true;
         const result = await enqueueExport(() => exportFile(doc, format, store.exportsDir, {
           pageId: typeof body.pageId === 'string' ? body.pageId : undefined,
           outPath: typeof body.outPath === 'string' ? body.outPath : undefined,
           bleedMm: Number.isFinite(Number(body.bleedMm)) ? Number(body.bleedMm) : undefined,
           cropMarks: body.cropMarks === true,
+          singleFile,
+          assetReader: id => assets.read(id),
         }));
-        json(res, 200, { ok: true, ...result, downloadUrl: '/api/export/download?name=' + encodeURIComponent(path.basename(result.path)) });
+        const isDirectorySite = format === 'site' && !singleFile;
+        json(res, 200, { ok: true, ...result, ...(isDirectorySite ? {} : { downloadUrl: '/api/export/download?name=' + encodeURIComponent(path.basename(result.path)) }) });
         return;
       }
       if (pathname === '/api/export/download' && req.method === 'GET') {

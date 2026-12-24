@@ -108,6 +108,12 @@ export class HcAssetService {
     await this.persist();
   }
 
+  async read(id: string): Promise<{ data: Buffer; mime: string } | null> {
+    const asset = this.assets.find(item => item.id === id);
+    if (!asset) return null;
+    try { return { data: await readFile(path.join(this.root, asset.file)), mime: asset.mime }; } catch { return null; }
+  }
+
   async serve(id: string): Promise<{ stream: ReturnType<typeof createReadStream>; type: string; size: number }> {
     const asset = this.assets.find(item => item.id === id);
     if (!asset) throw new Error('Asset not found');

@@ -64,6 +64,16 @@ hcanvas desktop --workspace ~/.hcanvas  # Electron 桌面窗口
 - **局域网直连：**`hcanvas serve --workspace <目录> --port 4319 --host 0.0.0.0` 会输出带 `?token=...` 的 `accessUrls`。只要绑定非 loopback，或经非 loopback 的 Host 访问，浏览器 UI 就必须使用带 token 的 URL（随后设置 HttpOnly cookie）。拿到 access URL 的人可以读写工作区；不可信网络请使用 SSH、TLS 或带认证的反向代理。
 - **浏览器模式：**一个服务服务一个工作区。Projects 会给出切换项目的 `hcanvas serve --project <目录>` 命令；数据根目录、更新安装与原生文件夹定位仍仅桌面端可用。
 
+### 静态只读站点（HTML 包）
+
+`hcanvas export <doc> --format site [--out <目录>] [--single-file]` 会生成可离线打开或直接静态托管的只读站点：
+
+- **目录包**（默认）：`index.html`、`viewer.css`、`viewer.js`、`data.js`，工作区图片/视频资源会复制到 `assets/` 并改写引用。
+- **单文件包**（`--single-file`）：把样式、脚本、页面数据与图片内联为一个 `.html`，可直接通过 `file://` 打开。
+- **页面展示**：有限画布（canvas）按视口等比适配并支持缩放/平移；无限画布（infinite）保留内容包围盒并在只读相机里平移、滚轮/双指缩放、Fit 复位；HTML 页在沙箱 iframe 中运行；Notebook 页导出为**只读快照**（代码与缓存输出，含表格复制/下载 CSV），**不启动内核、不执行 Python**；未知扩展页显示占位提示。
+- **本地预览**：`hcanvas site serve <站点目录|单文件.html> [--port 4320] [--host 127.0.0.1] [--open]` 启动纯静态只读 HTTP 预览，不挂载编辑 API、资源写入或内核接口。
+- GUI 导出菜单的 **Static site (single HTML)** 等价于导出单文件站点。
+
 ## 10 分钟上手
 
 <div class="hc-step"><div class="hc-step-num">1</div><div><strong>选择工作目录</strong><p>从 <code>~/.hcanvas</code> 开始，或用 <code>--project &lt;目录&gt;</code> 把演示、报告或研究项目独立管理。</p></div></div>

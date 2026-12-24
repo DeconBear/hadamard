@@ -11,7 +11,7 @@ export interface ExportActionsDeps {
 
 export interface ExportActionsController {
   toggleExportMenu(force?: boolean): void;
-  exportCurrent(format: string, options?: { bleedMm?: number; cropMarks?: boolean }): Promise<void>;
+  exportCurrent(format: string, options?: { bleedMm?: number; cropMarks?: boolean; singleFile?: boolean }): Promise<void>;
 }
 
 /** Export menu + export pipeline (extracted from main.ts). */
@@ -25,11 +25,11 @@ export function createExportActions(deps: ExportActionsDeps): ExportActionsContr
     button?.setAttribute('aria-expanded', String(show));
   };
 
-  const exportCurrent = async (format: string, options: { bleedMm?: number; cropMarks?: boolean } = {}): Promise<void> => {
+  const exportCurrent = async (format: string, options: { bleedMm?: number; cropMarks?: boolean; singleFile?: boolean } = {}): Promise<void> => {
     const doc = deps.getDoc();
     if (!doc) return;
     const page = deps.getPage();
-    if (page && page.mode === 'extension') {
+    if (page && page.mode === 'extension' && format !== 'site') {
       deps.toast('Extension pages cannot be exported yet. Use the extension viewer instead.', 'error');
       return;
     }
@@ -50,7 +50,7 @@ export function createExportActions(deps: ExportActionsDeps): ExportActionsContr
     }
     try {
       deps.toast('Rendering ' + format.toUpperCase() + '…', 'info');
-      const result = await deps.request<{ downloadUrl?: string; path?: string; format: string }>('/api/export', { method: 'POST', body: JSON.stringify({ docId: doc.id, format, pageId: format === 'pptx' || format === 'pptx-editable' ? undefined : page?.id, bleedMm: options.bleedMm || undefined, cropMarks: options.cropMarks || undefined }) });
+      const result = await deps.request<{ downloadUrl?: string; path?: string; format: string }>('/api/export', { method: 'POST', body: JSON.stringify({ docId: doc.id, format, pageId: format === 'pptx' || format === 'pptx-editable' || format === 'site' ? undefined : page?.id, bleedMm: options.bleedMm || undefined, cropMarks: options.cropMarks || undefined, singleFile: format === 'site' ? options.singleFile === true : undefined }) });
       if (result.downloadUrl) {
         const anchor = document.createElement('a');
         anchor.href = result.downloadUrl + (result.downloadUrl.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(deps.token());

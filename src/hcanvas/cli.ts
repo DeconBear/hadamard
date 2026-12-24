@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { startHcanvasServer } from './server.js';
+import { startHcSiteServer } from './siteServer.js';
 import { initWorkspace, projectWorkspaceDir, workspaceInfo } from './workspace.js';
 import { excalidrawSceneToNativePage, nativeBlocksToExcalidrawScene } from './sceneBridge.js';
 import { parseExcalidrawScene } from '../canvas/excalidrawScene.js';
@@ -50,6 +51,7 @@ function usage(): string {
     '  hcanvas --version',
     '  hcanvas desktop [--project <dir> | --workspace <dir>] [--port <n>]   # standalone Electron window',
     '  hcanvas serve [--workspace <dir> | --project <dir>] [--port <n>] [--host <host>] [--open]   # headless server + browser UI (no desktop app)',
+    '  hcanvas site serve <dir|file.html> [--port <n>] [--host <host>] [--open]   # read-only static site preview (no APIs, no execution)',
     '  hcanvas workspace init [projectDir]',
     '  hcanvas workspace info [projectDir]',
     '  hcanvas projects list',
@@ -85,7 +87,7 @@ function usage(): string {
     '  hcanvas annotations delete [doc] <annotationId>',
     '  hcanvas import-scene <file.excalidraw> [doc] [--title <t>]',
     '  hcanvas export-scene <doc> [--page <pageId>] [--out <file.excalidraw>]',
-    '  hcanvas export [doc] --format html|pdf|png|pptx|pptx-editable|docx [--page <id>] [--out <file>] [--bleed-mm <n>] [--crop-marks]',
+    '  hcanvas export [doc] --format html|site|pdf|png|pptx|pptx-editable|docx [--page <id>] [--out <path>] [--single-file] [--bleed-mm <n>] [--crop-marks]',
     '  hcanvas masters list',
     '  hcanvas masters save [doc] --page <id> [--name <name>]',
     '  hcanvas masters apply <masterId> [doc]',
@@ -420,6 +422,26 @@ function launchDesktop(args: ParsedArgs): void {
   print({ ok: true, desktop: true, workspace: effectiveWorkspace, project: project || null, pid: child.pid, log: logPath }, flagBool(args, 'pretty'));
 }
 
+async function siteCommand(args: ParsedArgs, pretty: boolean): Promise<void> {
+  const sub = args.positionals[1];
+  if (sub !== 'serve') throw new Error('Unknown site command: ' + (sub || '(missing)') + ' (expected serve)');
+  const target = args.positionals[2];
+  if (!target) throw new Error('site serve requires a static site directory or .html file');
+  const portValue = flagString(args, 'port');
+  const port = portValue ? Number(portValue) : 4320;
+  if (!Number.isFinite(port) || port < 0 || port > 65535) throw new Error('Invalid port: ' + portValue);
+  const site = await startHcSiteServer(path.resolve(target), { port, host: flagString(args, 'host') || '127.0.0.1' });
+  print({ ok: true, mode: 'static-readonly', url: site.url, urls: site.urls, path: site.path, singleFile: site.singleFile, execution: false, pid: process.pid }, pretty);
+  if (flagBool(args, 'open') && !flagBool(args, 'no-open')) openBrowser(site.url);
+  const shutdown = async (): Promise<void> => {
+    await site.close().catch(() => undefined);
+    process.exit(0);
+  };
+  process.on('SIGINT', () => { void shutdown(); });
+  process.on('SIGTERM', () => { void shutdown(); });
+  await new Promise<void>(() => undefined);
+}
+
 async function runServe(args: ParsedArgs, open: boolean): Promise<void> {
   const workspace = workspacePath(args);
   const project = projectPath(args);
@@ -644,6 +666,7 @@ async function dispatch(args: ParsedArgs): Promise<void> {
   const pretty = flagBool(args, 'pretty');
   if (command === 'app') throw new Error('Use hcanvas desktop --workspace <dir> (or --project <dir>).');
   if (command === 'serve') { await runServe(args, flagBool(args, 'open')); return; }
+  if (command === 'site') { await siteCommand(args, pretty); return; }
   if (command === 'desktop') { launchDesktop(args); return; }
   if (command === 'extension' || command === 'extensions' || command === 'plugin' || command === 'plugins') { await extensionCommand(args, pretty); return; }
   if (command === 'doctor') { await doctorCommand(args, pretty); return; }
@@ -1050,7 +1073,7 @@ async function dispatch(args: ParsedArgs): Promise<void> {
     const result = await request(conn, '/api/export', {
       method: 'POST',
       body: JSON.stringify({
-        docId, format, pageId: flagString(args, 'page'), outPath: flagString(args, 'out'),
+        docId, format, pageId: flagString(args, 'page'), outPath: flagString(args, 'out'), singleFile: flagBool(args, 'single-file'),
         bleedMm: flagString(args, 'bleed-mm') ? Number(flagString(args, 'bleed-mm')) : undefined,
         cropMarks: flagBool(args, 'crop-marks'),
       }),

@@ -64,6 +64,16 @@ Without a desktop app, `hcanvas serve --workspace <dir> --port 4319` starts a he
 - **Direct LAN:** `hcanvas serve --workspace <dir> --port 4319 --host 0.0.0.0` prints `accessUrls` with `?token=...`. The UI requires that tokenized URL (then sets an HttpOnly cookie) whenever the server is bound beyond loopback or reached through a non-loopback Host. Anyone with an access URL can read and edit the workspace; use SSH, TLS or an authenticated reverse proxy on untrusted networks.
 - **Browser mode:** one server serves one workspace. The Projects hub shows the `hcanvas serve --project <dir>` command for another project; data-root changes, update installs and native folder reveal remain desktop-only.
 
+### Static read-only site (HTML bundle)
+
+`hcanvas export <doc> --format site [--out <dir>] [--single-file]` produces a read-only site you can open offline or host as static files:
+
+- **Directory bundle** (default): `index.html`, `viewer.css`, `viewer.js`, `data.js`; workspace image/video assets are copied into `assets/` and references are rewritten.
+- **Single-file bundle** (`--single-file`): inlines styles, scripts, page data and images into one `.html` that opens directly from `file://`.
+- **Page modes**: finite canvas pages scale to fit with zoom/pan; infinite canvas pages keep their content bounds in a read-only camera with pan, wheel/pinch zoom and Fit reset; HTML pages run inside a sandboxed iframe; Notebook pages export as a **read-only snapshot** (code and cached outputs, including table copy/download CSV) with **no kernel and no Python execution**; unknown extension pages show a placeholder notice.
+- **Local preview**: `hcanvas site serve <site-dir|file.html> [--port 4320] [--host 127.0.0.1] [--open]` serves the bundle over plain static HTTP without editor APIs, asset writes or kernel endpoints.
+- The GUI export menu item **Static site (single HTML)** exports the single-file variant.
+
 ## First 10 minutes
 
 <div class="hc-step"><div class="hc-step-num">1</div><div><strong>Choose a workspace</strong><p>Start with <code>~/.hcanvas</code>, or pass <code>--project &lt;dir&gt;</code> to keep a deck, report or research project self-contained.</p></div></div>

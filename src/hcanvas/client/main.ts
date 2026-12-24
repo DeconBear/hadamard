@@ -1185,7 +1185,7 @@ function bindStaticActions(): void {
     const target = (event.target as HTMLElement).closest('[data-export]') as HTMLElement | null;
     if (!target) return;
     toggleExportMenu(false);
-    void exportCurrent(target.dataset.export || 'html', { bleedMm: Number(target.dataset.bleed || 0), cropMarks: target.dataset.crop === '1' });
+    void exportCurrent(target.dataset.export || 'html', { bleedMm: Number(target.dataset.bleed || 0), cropMarks: target.dataset.crop === '1', singleFile: target.dataset.singleFile === '1' });
   });
   el('zoomIn').addEventListener('click', () => setZoom(state.zoom * 1.15));
   el('zoomOut').addEventListener('click', () => setZoom(state.zoom / 1.15));
