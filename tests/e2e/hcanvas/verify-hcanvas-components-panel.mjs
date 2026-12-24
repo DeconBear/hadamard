@@ -1,0 +1,90 @@
+import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { startHcanvasServer } from '../../../dist/hcanvas-node/hcanvas/server.js';
+
+const root = process.cwd();
+const workspace = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-components-panel-'));
+const outDir = path.join(root, 'plan', 'acceptance', 'hcanvas');
+await mkdir(outDir, { recursive: true });
+const server = await startHcanvasServer({ workspace, port: 0, staticDir: path.resolve('dist/hcanvas') });
+const base = server.url.replace(/\/$/, '');
+const headers = { 'x-hcanvas-token': server.token, 'content-type': 'application/json' };
+let browser;
+try {
+  const state = await (await fetch(base + '/api/state', { headers })).json();
+  const docId = state.active.docId;
+  const current = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc;
+  const pageId = current.pages.find(page => page.mode === 'infinite').id;
+  const blocks = [
+    { id: 'frame_root', type: 'shape', shape: 'frame', name: 'Optical arrow group', x: 100, y: 100, w: 300, h: 320, z: 0, frameId: null, style: { fill: 'transparent', frameChrome: 'hidden' } },
+    { id: 'block_label', type: 'svg', name: '606 nm', x: 150, y: 180, w: 80, h: 60, z: 10, frameId: 'frame_root', data: { title: '606 nm', background: 'transparent', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60"><rect width="80" height="60" fill="#ffffff" stroke="#111111" stroke-width="2"/><text data-field="label" data-field-label="Text" data-field-kind="text" x="8" y="32" fill="#111111">606 nm</text></svg>' } },
+  ];
+  const applyResponse = await fetch(base + '/api/docs/' + docId + '/apply', { method: 'POST', headers, body: JSON.stringify({ baseRevision: current.revision, actor: 'e2e', ops: blocks.map(block => ({ op: 'add_block', pageId, block })) }) });
+  await applyResponse.json();
+  await fetch(base + '/api/context/activate', { method: 'POST', headers, body: JSON.stringify({ docId, pageId }) });
+
+  const candidates = [process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright', 'chromium-1234', 'chrome-win64', 'chrome.exe')].filter(Boolean);
+  const executablePath = candidates.find(candidate => existsSync(candidate));
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], ...(executablePath ? { executablePath } : {}) });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(base + '/?token=' + encodeURIComponent(server.token), { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1200);
+
+  // Left rail insertion creates a fully initialized SVG block.
+  await page.locator('#insertTools > summary').click();
+  await page.locator('[data-block="svg"]').click();
+  await page.locator('#viewport').click({ position: { x: 580, y: 380 } });
+  await page.waitForFunction(() => document.querySelectorAll('.block-wrap.type-svg').length >= 2);
+  const inserted = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc.pages.find(page => page.id === pageId).blocks.find(block => block.name === 'SVG graphic');
+  if (!inserted?.data?.svg?.includes('<svg')) throw new Error('Inserted SVG has no default SVG source');
+
+  await page.locator('[data-sidebar-target="components"]').click();
+  await page.locator('.components-filter').fill('Optical');
+  if (await page.locator('.component-row:visible').count() !== 1) throw new Error('Component filter did not narrow to the optical group');
+  await page.locator('.components-filter').fill('');
+  const newRow = page.locator('.component-row', { hasText: 'SVG graphic' });
+  page.once('dialog', dialog => { void dialog.accept('My SVG'); });
+  await newRow.locator('[data-component-action="rename"]').click();
+  await page.waitForTimeout(500);
+  const renamed = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc.pages.find(page => page.id === pageId).blocks.find(block => block.name === 'My SVG');
+  if (!renamed) throw new Error('Component rename failed');
+
+  await page.locator('.component-row', { hasText: 'My SVG' }).locator('[data-component-action="duplicate"]').click();
+  await page.waitForTimeout(600);
+  const duplicated = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc.pages.find(page => page.id === pageId).blocks.filter(block => block.name === 'My SVG');
+  if (duplicated.length !== 2) throw new Error('Component duplicate failed');
+  const duplicateId = duplicated.find(block => block.id !== renamed.id)?.id;
+  page.once('dialog', dialog => { void dialog.accept(); });
+  await page.locator('.component-row[data-component-id="' + duplicateId + '"] [data-component-action="delete"]').click();
+  await page.waitForTimeout(600);
+  const afterDelete = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc.pages.find(page => page.id === pageId).blocks.filter(block => block.name === 'My SVG');
+  if (afterDelete.length !== 1 || afterDelete[0].id !== renamed.id) throw new Error('Component delete removed the wrong instance');
+
+  const exportButton = page.locator('.component-row', { hasText: 'Optical arrow group' }).locator('[data-component-action="export"]');
+  const downloadPromise = page.waitForEvent('download');
+  await exportButton.click();
+  const download = await downloadPromise;
+  const packPath = path.join(outDir, 'component-panel-group.hcanvas-pack');
+  await download.saveAs(packPath);
+  const pack = JSON.parse(await readFile(packPath, 'utf8'));
+  if (pack.components[0].kind !== 'group') throw new Error('Panel export did not produce a group');
+
+  await page.locator('#importComponentPackPanelBtn').click();
+  await page.locator('#componentPackPanelFileInput').setInputFiles(packPath);
+  await page.waitForTimeout(800);
+  const afterImport = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc;
+  const groupCount = afterImport.pages.find(page => page.id === pageId).blocks.filter(block => block.name === 'Optical arrow group').length;
+  if (groupCount !== 2) throw new Error('Panel import did not create a second group instance');
+  await page.screenshot({ path: path.join(outDir, 'components-panel.png') });
+  if (errors.length) throw new Error(errors.join('; '));
+  console.log(JSON.stringify({ ok: true, packPath, groupCount }));
+} finally {
+  await browser?.close().catch(() => undefined);
+  await server.close().catch(() => undefined);
+  await rm(workspace, { recursive: true, force: true });
+}

@@ -77,8 +77,10 @@ import type { HcBlockPlugin } from '../blockPlugins.js';
 import { createShapePicker, type ShapePicker } from './shapePicker.js';
 import { createHtmlInsertFlyout } from './htmlInsertFlyout.js';
 import { bindComponentPicker, bindPluginInspector, bindPluginPicker, componentPickerMarkup, getPluginCatalog, loadExternalPlugins, pluginInspectorMarkup, pluginPickerMarkup } from './pluginBlocks.js';
+import { blockPlugin } from '../blockPlugins.js';
 import { bindSvgPresetGallery, bindSvgPresetSave, ensureSvgPresetsLoaded, svgPresetGalleryMarkup, svgPresetSaveMarkup } from './svgPresetUi.js';
 import { bindComponentPackExport, bindComponentPackImport, componentPackExportMarkup, componentPackImportMarkup, downloadComponentPack } from './componentPackUi.js';
+import { createComponentsPanel, type ComponentsPanelController } from './componentsPanel.js';
 import type { HcComponentPack } from '../componentPack.js';
 import { runPluginAction } from './pluginActions.js';
 import { installPluginIframeBridge } from './pluginIframeBridge.js';
@@ -281,6 +283,7 @@ let presenceRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 let pagesRenderTimer: ReturnType<typeof setTimeout> | undefined;
 let shapePicker: ShapePicker | null = null;
 let fileBrowser: FileBrowserController | null = null;
+let componentsPanelController: ComponentsPanelController | null = null;
 let extensionRuntime: ExtensionRuntime | null = null;
 let kernelManager: KernelManager | null = null;
 let terminalDock: TerminalDockController | null = null;
@@ -949,6 +952,26 @@ function beginMarquee(event: PointerEvent): void {
 
 function bindStaticActions(): void {
   initSidebarLayout();
+  componentsPanelController = createComponentsPanel(el('componentsPanel'), {
+    getDoc: () => state.doc,
+    getPage: activePage,
+    getSelectedIds: () => state.selectedBlockIds,
+    select: id => { setBlockSelection([id], id); state.tab = 'inspector'; renderInspector(); },
+    addSvg: () => addBlock('svg', { name: 'SVG graphic' }),
+    duplicate: async id => { setBlockSelection([id], id); await duplicateActiveBlock(); },
+    rename: async (id, name) => { const page = activePage(); if (page) await applyOps([{ op: 'update_block', pageId: page.id, blockId: id, patch: { name } }], { refreshArtboard: false }); },
+    export: id => { setBlockSelection([id], id); return exportSelectedComponentPack(); },
+    remove: async id => {
+      const page = activePage();
+      const block = page?.blocks?.find(item => item.id === id);
+      if (!page || !block) return;
+      const descendants = expandSelectionWithFrameDescendants(page.blocks || [], [block]);
+      await applyOps(descendants.map(item => ({ op: 'delete_block', pageId: page.id, blockId: item.id } as HcOp)), { refreshArtboard: true });
+      setBlockSelection([]);
+    },
+    importPack: pack => importComponentPack(pack),
+    toast,
+  });
   shapePicker = createShapePicker({ onChoose: shape => { state.pendingShape = shape; requestInsert('shape'); } });
   createHtmlInsertFlyout(el('htmlInsertBtn'), htmlEditingContext(), presetId => { void insertHtmlPreset(presetId, htmlEditingContext()); });
   installImageInsert({
@@ -1762,6 +1785,7 @@ function renderAll(): void {
   renderToolbarState();
   renderDocs();
   renderPages();
+  componentsPanelController?.render();
   renderArtboard();
   renderProposalBadge();
   renderAnnotationBadge();
@@ -2888,6 +2912,7 @@ async function applyOpsNow(ops: HcOp[], options: ApplyOptions = {}): Promise<HcD
       updateHistoryButtons();
     }
     patchDocSummary(result.doc);
+    componentsPanelController?.render();
     for (const op of finalOps) {
       if (op.op !== 'update_page' || typeof op.patch?.name !== 'string') continue;
       const renamed = result.doc.pages.find(page => page.id === op.pageId)?.name;
@@ -3863,12 +3888,14 @@ async function addBlock(type: HcBlock['type'], extra: Partial<HcBlock> = {}, pos
   if (page.mode === 'html' || page.mode === 'extension') { toast('Add blocks on a canvas or infinite page, not an HTML or extension page.', 'error'); return false; }
   const z = Math.max(0, ...(page.blocks || []).map(block => block.z)) + 1;
   const center = position || (page.mode === 'infinite' ? viewportWorldCenter() : { x: page.width / 2, y: page.height / 2 });
-  const blockW = Number(extra.w) || 420;
-  const blockH = Number(extra.h) || 240;
+  const plugin = blockPlugin(type);
+  const blockW = Number(extra.w) || plugin?.defaultSize?.w || 420;
+  const blockH = Number(extra.h) || plugin?.defaultSize?.h || 240;
   const startX = page.mode === 'infinite' ? snapCoordinate(center.x - blockW / 2) : Math.max(0, Math.min(Math.max(0, page.width - blockW), Math.round(center.x - blockW / 2)));
   const startY = page.mode === 'infinite' ? snapCoordinate(center.y - blockH / 2) : Math.max(0, Math.min(Math.max(0, page.height - blockH), Math.round(center.y - blockH / 2)));
   const block: HcBlock = {
-    id: genId('block'), type, x: startX, y: startY, w: blockW, h: blockH, z, layerId: activeLayerId(page), name: type + ' block',
+    id: genId('block'), type, x: startX, y: startY, w: blockW, h: blockH, z, layerId: activeLayerId(page), name: extra.name || plugin?.label || type + ' block',
+    ...(plugin && extra.data === undefined ? { data: plugin.defaultData() } : {}),
     ...(type === 'html' ? { html: '<div style="box-sizing:border-box;height:100%;padding:28px;border:1px solid #e7e0d2;border-radius:18px;background:#fffdf8;font-family:Inter,sans-serif;color:#2e2a24"><h2 style="margin:0 0 8px;font-family:Georgia,serif;font-weight:500;font-size:28px;letter-spacing:-.03em">New HTML block</h2><p style="margin:0;font-size:15px;line-height:1.6;color:#655e52">Double-click to edit text directly.</p></div>' } : {}),
     ...(type === 'text' ? { text: 'New text block', style: { fontSize: 30, fontWeight: 600, color: '#1d232e' } } : {}),
     ...(type === 'markdown' ? { markdown: '## New markdown block\n\nWrite **markdown** here.', style: { fill: '#ffffff', radius: 16 } } : {}),
