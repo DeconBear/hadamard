@@ -39,6 +39,7 @@ try {
   await page.locator('#inspectorTab').click();
   if (await page.locator('#inspectorPanel .svg-preset-section').count() !== 0) throw new Error('Right inspector still shows the SVG component library');
   if (await page.locator('#inspectorPanel #componentPackImportBtn').count() !== 0) throw new Error('Right inspector still shows the offline component pack import');
+  if (await page.locator('#inspectorPanel [data-component-add]').count() !== 0) throw new Error('Right inspector still shows the plugin component picker');
 
   // The vertical tool rail exposes SVG components directly, with the flyout anchored beside the button.
   const svgButton = page.locator('#toolRail [data-block="svg"]');

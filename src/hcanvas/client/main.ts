@@ -76,7 +76,7 @@ import { startShapeTextEdit } from './shapeText.js';
 import type { HcBlockPlugin } from '../blockPlugins.js';
 import { createShapePicker, type ShapePicker } from './shapePicker.js';
 import { createHtmlInsertFlyout } from './htmlInsertFlyout.js';
-import { bindComponentPicker, bindPluginInspector, bindPluginPicker, componentPickerMarkup, getPluginCatalog, loadExternalPlugins, pluginInspectorMarkup, pluginPickerMarkup } from './pluginBlocks.js';
+import { bindPluginInspector, bindPluginPicker, getPluginCatalog, loadExternalPlugins, pluginInspectorMarkup, pluginPickerMarkup } from './pluginBlocks.js';
 import { blockPlugin } from '../blockPlugins.js';
 import { bindSvgPresetSave, svgPresetSaveMarkup } from './svgPresetUi.js';
 import { createSvgComponentPicker, type SvgComponentPicker } from './svgComponentPicker.js';
@@ -3388,7 +3388,7 @@ function renderPageInspector(): void {
   if (page.mode === 'infinite') html += '<div class="hint-card">Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom, Shift+wheel to pan horizontally. Hold Space or middle-drag for temporary panning. Drag shapes to size them; exports crop to content.</div>';
   if (page.mode === 'canvas') html += '<div class="hint-card">Two-finger scroll to pan, pinch or Ctrl/Cmd+wheel to zoom. Hold Space or middle-drag for temporary panning.</div>';
   html += '</section>';
-  if (page.mode === 'canvas' || page.mode === 'infinite') { html += componentPickerMarkup(); html += pluginPickerMarkup(); }
+  if (page.mode === 'canvas' || page.mode === 'infinite') { html += pluginPickerMarkup(); }
   root.innerHTML = html;
   bindPageInspector(page);
 }
@@ -3451,7 +3451,6 @@ function bindPageInspector(page: HcPage): void {
     if (plugin.defaultSize) { extra.w = plugin.defaultSize.w; extra.h = plugin.defaultSize.h; }
     void addBlock(plugin.type, extra);
   };
-  bindComponentPicker(el('inspectorPanel'), addPluginBlock);
   bindPluginPicker(el('inspectorPanel'), plugin => {
     addPluginBlock(plugin);
   }, async () => {

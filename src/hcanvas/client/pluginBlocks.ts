@@ -1,5 +1,5 @@
 import type { HcBlock, HcPage } from '../types.js';
-import { blockPlugin, clearExternalBlockPlugins, listBlockPlugins, listComponentPlugins, registerBlockPlugin, type HcBlockPlugin, type HcPluginField } from '../blockPlugins.js';
+import { blockPlugin, clearExternalBlockPlugins, listBlockPlugins, registerBlockPlugin, type HcBlockPlugin, type HcPluginField } from '../blockPlugins.js';
 import { renderDeclarativeTemplate, type HcPluginManifest, type HcPluginPagePreset } from '../pluginManifest.js';
 import { clearCustomShapes, registerCustomShape } from '../shapes.js';
 import { clearPluginSandboxes } from './pluginSandbox.js';
@@ -258,21 +258,4 @@ export async function loadExternalPlugins(fetcher: (path: string) => Promise<unk
     lastExternalLoad = { loaded: 0, plugins: 0, errors: lastCatalog.errors };
     return lastExternalLoad;
   }
-}
-export function componentPickerMarkup(): string {
-  const components = listComponentPlugins();
-  if (!components.length) return '';
-  return '<section class="inspector-section"><div class="inspector-title">Components</div><div class="plugin-block-grid">' +
-    components.map(plugin => '<button type="button" class="plugin-block-btn" data-component-add="' + escapeHtml(plugin.type) + '" title="' + escapeHtml(plugin.hint || plugin.label) + '"><strong>' + escapeHtml(plugin.label) + '</strong><small>' + escapeHtml(plugin.hint || 'Style-linked component') + '</small></button>').join('') +
-    '</div><p class="inspector-note">Components carry linked style fields in the Inspector.</p></section>';
-}
-
-export function bindComponentPicker(root: HTMLElement, onAdd: (plugin: HcBlockPlugin) => void): void {
-  const components = listComponentPlugins();
-  root.querySelectorAll<HTMLButtonElement>('[data-component-add]').forEach(button => {
-    button.addEventListener('click', () => {
-      const plugin = components.find(item => item.type === button.dataset.componentAdd);
-      if (plugin) onAdd(plugin);
-    });
-  });
 }
