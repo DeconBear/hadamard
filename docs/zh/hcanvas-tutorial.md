@@ -106,6 +106,8 @@ hcanvas jobs disable job_xxx
 hcanvas jobs enable job_xxx
 ~~~
 
+通常直接使用上面的 **Jobs** 界面创建即可。命令行中，`jobs add --url` 始终是要抓取的目标网址，不是 Hcanvas 服务地址；如需显式指定服务地址，使用 `--service-url`（服务 token 仍用 `--token`）。其他命令中的 `--url` 仍保留为服务地址别名。
+
 ## 6. 文本、CSV 与标签页
 
 文本、CSV 和代码文件的顶部同样提供 **↵** 按钮，只显示符号，不占用额外文字空间。切换偏好按文件保存。

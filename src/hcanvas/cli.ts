@@ -75,7 +75,7 @@ function usage(): string {
     '  hcanvas compose [scene.json|-|--template <name>] [doc] [--title <t>] [--base-revision <n>] [--dry-run]',
     '  hcanvas template list',
     '  hcanvas assets list | upload <file> [--name <name>] | delete <assetId>',
-    '  hcanvas jobs list | add --url <url> --doc <docId> --page <pageId> [--name <name>] [--format text|json] [--json-path <path>] [--interval <seconds>] [--mode append|replace] [--allow-private] | run <jobId> | enable <jobId> | disable <jobId> | delete <jobId>',
+    '  hcanvas jobs list | add --url <url> --doc <docId> --page <pageId> [--name <name>] [--format text|json] [--json-path <path>] [--interval <seconds>] [--mode append|replace] [--allow-private] [--service-url <hcanvasUrl>] | run <jobId> | enable <jobId> | disable <jobId> | delete <jobId>',
     '  hcanvas schema [scene|ops|layout]',
     '  hcanvas apply [doc] --ops-file <file|-> --base-revision <n> [--actor <name>] [--dry-run] [--compact] [--idempotency-key <key>]',
     '  hcanvas propose [doc] --ops-file <file|-> --base-revision <n> --intent <text>',
@@ -123,7 +123,8 @@ function usage(): string {
     '  hcanvas skills guide [--pretty]   # maintenance brief for the dedicated Skills guide',
     '  hcanvas skill install [--project <dir> | --dest <dir>] [--force] [--dry-run]',
     '',
-    'Global flags: --project <dir> --workspace <dir> --home <dir> --url <url> --token <token> --session <id> --actor <name> --pretty [--json]',
+    'Global flags: --project <dir> --workspace <dir> --home <dir> --service-url <url> --token <token> --session <id> --actor <name> --pretty [--json]',
+    '  --url remains a service-address alias except for jobs add, where it is always the fetched target URL.',
     '',
     'Environment: HCANVAS_HOME HCANVAS_URL HCANVAS_TOKEN HCANVAS_SESSION HCANVAS_ACTOR HCANVAS_DOC',
     '',
@@ -193,7 +194,9 @@ function workspacePath(args: ParsedArgs): string {
 }
 
 async function findConnection(args: ParsedArgs): Promise<Connection> {
-  const explicitUrl = flagString(args, 'url') || process.env.HCANVAS_URL;
+  // jobs add --url is the target URL to fetch, not the Hcanvas service endpoint.
+  const isJobTargetUrl = args.positionals[0] === 'jobs' && args.positionals[1] === 'add';
+  const explicitUrl = flagString(args, 'service-url') || (isJobTargetUrl ? undefined : flagString(args, 'url')) || process.env.HCANVAS_URL;
   const explicitToken = flagString(args, 'token') || process.env.HCANVAS_TOKEN;
   if (explicitUrl && explicitToken) return { url: explicitUrl, token: explicitToken };
   const project = projectPath(args);

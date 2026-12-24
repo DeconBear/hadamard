@@ -75,6 +75,8 @@ hcanvas jobs disable job_xxx
 hcanvas jobs enable job_xxx
 ~~~
 
+The **Jobs** dialog above is the simplest way to create a task. On the CLI, `jobs add --url` is always the target URL to fetch, never the Hcanvas service address. Use `--service-url` when you need an explicit service endpoint (and `--token` for its token). For other commands, `--url` remains a service-address alias.
+
 ## 6. Text, CSV and tab state
 
 Text, CSV and code editors have the same icon-only **↵** action in the toolbar. The wrapping preference is remembered per file.
