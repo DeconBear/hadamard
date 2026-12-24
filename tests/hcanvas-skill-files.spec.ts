@@ -10,6 +10,7 @@ import {
   HcSkillFileError,
   listSkillFiles,
   readSkillFile,
+  writeSkillFile,
 } from '../src/hcanvas/skillFiles.js';
 
 let temp = '';
@@ -155,6 +156,35 @@ describe('Hcanvas skill file reading', () => {
   });
 });
 
+describe('Hcanvas skill Markdown writing', () => {
+  it('saves Markdown atomically with a new hash and preserves exact content', async () => {
+    const before = await readSkillFile(skill, 'references/guide.md');
+    expect(before.hash).toMatch(/^[a-f0-9]{64}$/u);
+    const nextSource = '---\ntitle: Guide\n---\n\n# Updated guide\n\n**Rich text** and `code`.\n';
+    const saved = await writeSkillFile(skill, 'references/guide.md', nextSource, before.hash!);
+    expect(saved.saved).toBe(true);
+    expect(saved.content).toBe(nextSource);
+    expect(saved.hash).not.toBe(before.hash);
+    expect(await readFile(path.join(skillDir, 'references/guide.md'), 'utf8')).toBe(nextSource);
+    const reread = await readSkillFile(skill, 'references/guide.md');
+    expect(reread.hash).toBe(saved.hash);
+  });
+
+  it('rejects stale writes without overwriting external changes', async () => {
+    const before = await readSkillFile(skill, 'references/guide.md');
+    await write('references/guide.md', '# Externally changed\n');
+    await expect(writeSkillFile(skill, 'references/guide.md', '# My stale edit\n', before.hash!)).rejects.toMatchObject({ status: 409, code: 'revision_conflict' });
+    expect(await readFile(path.join(skillDir, 'references/guide.md'), 'utf8')).toBe('# Externally changed\n');
+  });
+
+  it('rejects non-Markdown writes, traversal and invalid hashes', async () => {
+    const before = await readSkillFile(skill, 'SKILL.md');
+    await expect(writeSkillFile(skill, 'scripts/run.sh', 'echo changed', before.hash!)).rejects.toMatchObject({ status: 400, code: 'markdown_only' });
+    await expect(writeSkillFile(skill, '../outside.md', '# Nope', before.hash!)).rejects.toMatchObject({ status: 400, code: 'invalid_path' });
+    await expect(writeSkillFile(skill, 'SKILL.md', '# Nope', 'bad-hash')).rejects.toMatchObject({ status: 400, code: 'invalid_base_hash' });
+  });
+});
+
 describe('Hcanvas skill files HTTP routes', () => {
   it('lists and reads a project skill, then rejects unknown skills and bad paths', async () => {
     server = await startHcanvasServer({ workspace: path.join(project, '.hcanvas'), runtimeConfigHome: path.join(temp, 'runtime'), port: 0 });
@@ -174,6 +204,26 @@ describe('Hcanvas skill files HTTP routes', () => {
     expect(file.status).toBe(200);
     expect(file.body).toMatchObject({ ok: true, kind: 'text', path: 'references/guide.md' });
     expect(String(file.body.content)).toContain('Guide body.');
+    expect(String(file.body.hash || '')).toMatch(/^[a-f0-9]{64}$/u);
+    const updated = await call('/api/skills/file?skill=' + skillId + '&path=' + encodeURIComponent('references/guide.md'), {
+      method: 'PUT',
+      body: JSON.stringify({ content: '# Guide updated through HTTP\n', baseHash: file.body.hash }),
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({ ok: true, saved: true, content: '# Guide updated through HTTP\n' });
+    const stale = await call('/api/skills/file?skill=' + skillId + '&path=' + encodeURIComponent('references/guide.md'), {
+      method: 'PUT',
+      body: JSON.stringify({ content: '# Stale overwrite\n', baseHash: file.body.hash }),
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe('revision_conflict');
+    expect(await readFile(path.join(skillDir, 'references/guide.md'), 'utf8')).toBe('# Guide updated through HTTP\n');
+    const nonMarkdown = await call('/api/skills/file?skill=' + skillId + '&path=' + encodeURIComponent('scripts/run.sh'), {
+      method: 'PUT',
+      body: JSON.stringify({ content: 'echo no', baseHash: file.body.hash }),
+    });
+    expect(nonMarkdown.status).toBe(400);
+    expect(nonMarkdown.body.code).toBe('markdown_only');
     const traversal = await call('/api/skills/file?skill=' + skillId + '&path=' + encodeURIComponent('../outside.txt'));
     expect(traversal.status).toBe(400);
     expect(traversal.body.code).toBe('invalid_path');

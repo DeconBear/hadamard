@@ -1,4 +1,5 @@
-import { lstat, open, readdir, realpath } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
+import { lstat, open, readFile, readdir, realpath, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { HcanvasSkillInfo, HcanvasSkillScope, HcanvasSkillsScan } from './skillsCatalog.js';
@@ -54,6 +55,8 @@ export interface HcanvasSkillFileContent {
   content?: string;
   dataUrl?: string;
   lineCount?: number;
+  /** SHA-256 of the complete unmodified file, required for optimistic-concurrency writes. */
+  hash?: string;
   message?: string;
 }
 
@@ -223,7 +226,7 @@ export async function readSkillFile(skill: HcanvasSkillInfo, rawPath: string): P
   }
 
   const maxTextBytes = Math.min(size, HCANVAS_SKILL_FILE_TEXT_LIMIT);
-  if (size === 0) return { ...base, kind: 'text', truncated: false, content: '', lineCount: 0 };
+  if (size === 0) return { ...base, kind: 'text', truncated: false, content: '', lineCount: 0, hash: createHash('sha256').update(Buffer.alloc(0)).digest('hex') };
   let buffer: Buffer;
   try { buffer = await readPrefix(realTarget, maxTextBytes); }
   catch (error) { throw new HcSkillFileError(403, 'file_not_readable', 'Could not read ' + relative + ': ' + errorMessage(error)); }
@@ -233,7 +236,68 @@ export async function readSkillFile(skill: HcanvasSkillInfo, rawPath: string): P
   const text = decodeUtf8(buffer, truncated);
   if (text === null || text.includes('\uFFFD')) return { ...base, kind: 'binary', truncated, message: 'Binary file — no text preview.' };
   const normalized = text.replace(/\r\n?/g, '\n');
-  return { ...base, kind: 'text', truncated, content: text, lineCount: normalized.length === 0 ? 0 : normalized.split('\n').length };
+  return { ...base, kind: 'text', truncated, content: text, lineCount: normalized.length === 0 ? 0 : normalized.split('\n').length, ...(truncated ? {} : { hash: createHash('sha256').update(buffer).digest('hex') }) };
+}
+
+export async function writeSkillFile(skill: HcanvasSkillInfo, rawPath: string, content: string, baseHash: string): Promise<HcanvasSkillFileContent & { saved: true }> {
+  const relative = normalizeRelativePath(rawPath);
+  const extension = path.posix.extname(relative).toLowerCase();
+  if (extension !== '.md' && extension !== '.markdown') throw new HcSkillFileError(400, 'markdown_only', 'Only Markdown skill files can be edited.');
+  if (typeof content !== 'string') throw new HcSkillFileError(400, 'invalid_content', 'Markdown content must be a string.');
+  if (content.includes('\0')) throw new HcSkillFileError(400, 'invalid_content', 'Markdown content must not contain NUL bytes.');
+  const nextBytes = Buffer.byteLength(content, 'utf8');
+  if (nextBytes > HCANVAS_SKILL_FILE_TEXT_LIMIT) throw new HcSkillFileError(413, 'content_too_large', 'Markdown content is limited to 1 MiB.');
+  if (typeof baseHash !== 'string' || !/^[a-f0-9]{64}$/u.test(baseHash)) throw new HcSkillFileError(400, 'invalid_base_hash', 'A SHA-256 base hash is required for saving.');
+
+  const absolute = path.resolve(skill.path, ...relative.split('/'));
+  if (!isInsideDirectory(skill.path, absolute)) throw new HcSkillFileError(400, 'invalid_path', 'The path leaves the skill directory.');
+  let info;
+  try { info = await lstat(absolute); }
+  catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    throw new HcSkillFileError(code === 'ENOENT' ? 404 : 403, code === 'ENOENT' ? 'file_not_found' : 'file_not_readable', 'Could not read ' + relative + ': ' + errorMessage(error));
+  }
+  if (info.isSymbolicLink()) throw new HcSkillFileError(400, 'symlink_not_followed', 'Symbolic links are not followed for skill files.');
+  if (info.isDirectory()) throw new HcSkillFileError(400, 'path_is_directory', 'The path is a directory.');
+  if (!info.isFile()) throw new HcSkillFileError(400, 'not_a_file', 'The path is not a regular file.');
+  let realRoot = '';
+  let realTarget = '';
+  try { realRoot = await realpath(skill.path); realTarget = await realpath(absolute); }
+  catch (error) { throw new HcSkillFileError(404, 'file_not_found', 'Could not resolve ' + relative + ': ' + errorMessage(error)); }
+  if (!isInsideDirectory(realRoot, realTarget)) throw new HcSkillFileError(400, 'invalid_path', 'The resolved path leaves the skill directory.');
+
+  const current = await readFile(realTarget);
+  const currentHash = createHash('sha256').update(current).digest('hex');
+  if (currentHash !== baseHash) throw new HcSkillFileError(409, 'revision_conflict', 'This file changed on disk after it was opened. Reload it and review your changes before saving again.');
+  const temporary = absolute + '.' + process.pid + '.' + randomBytes(6).toString('hex') + '.tmp';
+  await writeFile(temporary, content, 'utf8');
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      await rename(temporary, realTarget);
+      return { ...(await readSkillFile(skill, relative)), saved: true };
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if ((code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') || attempt === 7) throw error;
+      await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)));
+    }
+  }
+  throw new HcSkillFileError(500, 'write_failed', 'Could not save ' + relative + '.');
+}
+
+async function readSkillJsonBody(req: IncomingMessage): Promise<{ content?: unknown; baseHash?: unknown }> {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > HCANVAS_SKILL_FILE_TEXT_LIMIT + 64 * 1024) throw new HcSkillFileError(413, 'content_too_large', 'Request body is too large.');
+    chunks.push(buffer);
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as { content?: unknown; baseHash?: unknown };
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('not an object');
+    return value;
+  } catch { throw new HcSkillFileError(400, 'invalid_json', 'A JSON body with content and baseHash is required.'); }
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
@@ -253,8 +317,9 @@ export async function handleHcSkillFilesRoute(
   scanSkills: () => Promise<HcanvasSkillsScan>,
 ): Promise<boolean> {
   if (pathname !== '/api/skills/files' && pathname !== '/api/skills/file') return false;
-  if ((req.method || 'GET') !== 'GET') {
-    sendJson(res, 405, { ok: false, code: 'method_not_allowed', error: 'Method not allowed.' }, { allow: 'GET' });
+  const method = req.method || 'GET';
+  if ((pathname === '/api/skills/files' && method !== 'GET') || (pathname === '/api/skills/file' && method !== 'GET' && method !== 'PUT')) {
+    sendJson(res, 405, { ok: false, code: 'method_not_allowed', error: 'Method not allowed.' }, { allow: pathname === '/api/skills/file' ? 'GET, PUT' : 'GET' });
     return true;
   }
   try {
@@ -264,6 +329,11 @@ export async function handleHcSkillFilesRoute(
     if (!skill) throw new HcSkillFileError(404, 'skill_not_found', 'Unknown skill: ' + skillId);
     if (pathname === '/api/skills/files') {
       sendJson(res, 200, await listSkillFiles(skill));
+    } else if (method === 'PUT') {
+      const body = await readSkillJsonBody(req);
+      if (typeof body.content !== 'string') throw new HcSkillFileError(400, 'invalid_content', 'Markdown content must be a string.');
+      if (typeof body.baseHash !== 'string') throw new HcSkillFileError(400, 'invalid_base_hash', 'A SHA-256 base hash is required for saving.');
+      sendJson(res, 200, await writeSkillFile(skill, url.searchParams.get('path') || '', body.content, body.baseHash));
     } else {
       sendJson(res, 200, await readSkillFile(skill, url.searchParams.get('path') || ''));
     }

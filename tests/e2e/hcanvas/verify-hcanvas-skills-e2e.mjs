@@ -7,7 +7,7 @@
  *  - the copied CLI runs and returns maintenance instructions.
  */
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -44,6 +44,30 @@ function runCopiedCli(command) {
 
 async function main() {
   tmp = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-skills-e2e-'));
+  const roundtripSource = [
+    '# Original heading',
+    '',
+    'Paragraph with **bold**, *emphasis*, `inline code`, and [a link](https://example.com/docs).',
+    '',
+    '- Parent item',
+    '  - Nested child',
+    '- Second item',
+    '',
+    '| Name | Value |',
+    '| --- | --- |',
+    '| Alpha | 1 |',
+    '| Beta | 2 |',
+    '',
+    '```python',
+    'def answer():',
+    '    return 42',
+    '```',
+    '',
+    '<div class="note">Raw <em>HTML block</em>.</div>',
+    '',
+    'Inline <span data-kind="raw">raw HTML span</span> after a paragraph.',
+    '',
+  ].join('\n');
   const home = path.join(tmp, 'home');
   const project = path.join(tmp, 'project');
   const workspace = path.join(project, '.hcanvas');
@@ -51,7 +75,7 @@ async function main() {
   await mkdir(path.join(home, '.agents', 'skills', 'manual-demo'), { recursive: true });
   await mkdir(path.join(project, '.agents', 'skills', 'project-demo'), { recursive: true });
   await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'SKILL.md'),
-    '---\nname: auto-demo\ndescription: Auto demo skill for the Hcanvas Skills panel.\nversion: 1.0.0\n---\n\n# Auto demo\n\nUse this automatically.\n');
+    '---\nname: auto-demo\ndescription: Auto demo skill for the Hcanvas Skills panel.\nversion: 1.0.0\n---\n\n# Auto demo\n\nUse this automatically.\n\n<script>window.parent.__skillPwned = true</script>\n');
   await writeFile(path.join(home, '.agents', 'skills', 'manual-demo', 'SKILL.md'),
     '---\nname: manual-demo\ndescription: Manual demo skill for the Hcanvas Skills panel.\ndisable-model-invocation: true\nargument-hint: <topic>\n---\n\n# Manual demo\n');
   await writeFile(path.join(project, '.agents', 'skills', 'project-demo', 'SKILL.md'),
@@ -59,7 +83,7 @@ async function main() {
   await mkdir(path.join(home, '.agents', 'skills', 'auto-demo', 'references', 'deep'), { recursive: true });
   await mkdir(path.join(home, '.agents', 'skills', 'auto-demo', 'scripts'), { recursive: true });
   await mkdir(path.join(home, '.agents', 'skills', 'auto-demo', 'assets'), { recursive: true });
-  await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'references', 'guide.md'), '# Guide\n\nRead this reference.\n');
+  await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'references', 'guide.md'), roundtripSource);
   await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'references', 'deep', 'nested.json'), '{"deep-value": true}\n');
   await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', 'scripts', 'run.sh'), '#!/bin/sh\necho demo\n');
   await writeFile(path.join(home, '.agents', 'skills', 'auto-demo', '.hidden-note.txt'), 'hidden note body\n');
@@ -183,7 +207,8 @@ async function main() {
   await page.locator('#skillsPanel [data-skill-open="global:manual-demo"]').click();
   await page.waitForSelector('.skill-files-modal');
   await page.waitForFunction(() => document.querySelector('#skillBrowserFilePath')?.textContent === 'SKILL.md');
-  await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('Manual demo'));
+  await page.waitForSelector('.skill-md-editor-host iframe');
+  assert('View files renders SKILL.md as rich Markdown', (await page.frameLocator('.skill-md-editor-host iframe').locator('h1').innerText()) === 'Manual demo');
   assert('View files opens the skill modal at SKILL.md', (await page.locator('#skillBrowserTitle').innerText()).includes('manual-demo'));
   assert('View files does not toggle the skill details row', !(await manualItem.evaluate(node => node.open)));
   await page.locator('.skill-files-modal [data-close]').first().click();
@@ -195,8 +220,65 @@ async function main() {
   await page.locator('[data-skill-open="' + autoId + '"]').click();
   await page.waitForSelector('.skill-files-modal');
   await page.waitForFunction(() => document.querySelector('#skillBrowserFilePath')?.textContent === 'SKILL.md');
-  await page.waitForFunction(() => (document.querySelector('#skillBrowserContent')?.innerText || '').includes('# Auto demo'));
-  assert('auto-demo SKILL.md opens in the read-only viewer', await page.locator('.skill-browser-text').count() === 1 && await page.locator('.skill-files-modal').getAttribute('data-skill-id') === autoId);
+  await page.waitForSelector('.skill-md-editor-host iframe');
+  const richFrame = page.frameLocator('.skill-md-editor-host iframe');
+  await richFrame.locator('h1').waitFor();
+  assert('auto-demo SKILL.md opens as rendered rich Markdown', (await richFrame.locator('h1').innerText()) === 'Auto demo' && (await richFrame.locator('body').getAttribute('contenteditable')) === 'true');
+  assert('opening an unchanged file does not mark it dirty', await page.locator('#skillMdSaveBtn').isDisabled());
+  assert('rich Markdown controls use Chinese labels', (await page.locator('#skillBrowserStatus').innerText()).includes('Markdown 富文本') && (await page.locator('.skill-md-frontmatter summary').innerText()).includes('YAML frontmatter'));
+  assert('embedded skill HTML scripts cannot execute in the parent', await page.evaluate(() => window.__skillPwned === undefined));
+  await richFrame.locator('h1').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+End');
+  await page.keyboard.type('Auto demo edited');
+  await page.waitForFunction(() => document.querySelector('#skillMdSaveBtn')?.disabled === false);
+  await page.locator('#skillMdSaveBtn').click();
+  await page.waitForFunction(() => document.querySelector('#skillBrowserStatus')?.textContent?.includes('Ctrl+S'));
+  const richSaved = await readFile(path.join(home, '.agents', 'skills', 'auto-demo', 'SKILL.md'), 'utf8');
+  assert('rich-text edits save to the skill file and preserve frontmatter', richSaved.includes('# Auto demo edited') && richSaved.startsWith('---\nname: auto-demo\ndescription: Auto demo skill for the Hcanvas Skills panel.\nversion: 1.0.0\n---\n'));
+
+  await page.locator('#skillMdModeBtn').click();
+  await page.waitForSelector('[data-skill-md-source]');
+  const sourceText = await page.locator('[data-skill-md-source]').inputValue();
+  assert('source mode exposes Markdown and YAML frontmatter', sourceText.includes('name: auto-demo') && sourceText.includes('# Auto demo edited'));
+  await page.locator('[data-skill-md-source]').fill(sourceText + '\n\nAdded from source.\n');
+  await page.locator('[data-skill-md-source]').press('Control+s');
+  await page.waitForFunction(() => document.querySelector('#skillBrowserStatus')?.textContent?.includes('Ctrl+S'));
+  const sourceSaved = await readFile(path.join(home, '.agents', 'skills', 'auto-demo', 'SKILL.md'), 'utf8');
+  assert('source edits save to the same skill file', sourceSaved.includes('Added from source.'));
+
+  await page.locator('#skillMdModeBtn').click();
+  await page.waitForSelector('.skill-md-editor-host iframe');
+  const richAgain = page.frameLocator('.skill-md-editor-host iframe');
+  await richAgain.locator('body').waitFor();
+  assert('source content returns to rendered rich-text mode', (await richAgain.locator('body').innerText()).includes('Added from source.'));
+  await richAgain.locator('h1').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+End');
+  await page.keyboard.type('Auto demo keyboard save');
+  await page.waitForFunction(() => document.querySelector('#skillMdSaveBtn')?.disabled === false);
+  await richAgain.locator('h1').press('Control+s');
+  await page.waitForFunction(() => document.querySelector('#skillBrowserStatus')?.textContent?.includes('Ctrl+S'));
+  const keyboardSaved = await readFile(path.join(home, '.agents', 'skills', 'auto-demo', 'SKILL.md'), 'utf8');
+  assert('Ctrl+S saves the rich Markdown edit', keyboardSaved.includes('# Auto demo keyboard save'));
+  await page.screenshot({ path: path.join(root, 'plan', 'acceptance', 'hcanvas', 'skills-rich-markdown.png') });
+
+  await page.locator('[data-skill-file-path="references/guide.md"]').click();
+  await page.waitForSelector('.skill-md-editor-host iframe');
+  const roundtripFrame = page.frameLocator('.skill-md-editor-host iframe');
+  await roundtripFrame.locator('h1').waitFor();
+  await roundtripFrame.locator('h1').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+End');
+  await page.keyboard.type('Updated heading');
+  await page.waitForFunction(() => document.querySelector('#skillMdSaveBtn')?.disabled === false);
+  await page.locator('#skillMdSaveBtn').click();
+  await page.waitForFunction(() => document.querySelector('#skillBrowserStatus')?.textContent?.includes('Ctrl+S'));
+  const roundtripSaved = await readFile(path.join(home, '.agents', 'skills', 'auto-demo', 'references', 'guide.md'), 'utf8');
+  const roundtripExpected = roundtripSource.replace('# Original heading', '# Updated heading');
+  const roundtripMismatch = [...roundtripSaved].findIndex((char, index) => char !== roundtripExpected[index]);
+  assert('editing one heading preserves code fences, tables, links, nested lists, raw HTML and blank lines', roundtripSaved === roundtripExpected, JSON.stringify({ actualLength: roundtripSaved.length, expectedLength: roundtripExpected.length, mismatch: roundtripMismatch, actual: roundtripSaved.slice(Math.max(0, roundtripMismatch - 60), roundtripMismatch + 120), expected: roundtripExpected.slice(Math.max(0, roundtripMismatch - 60), roundtripMismatch + 120) }));
+
   assert('the file tree lists nested, hidden and asset entries', await page.locator('.skill-browser-file').count() === 7 && await page.locator('.skill-browser-dir').count() === 4 && (await page.locator('#skillBrowserTree').innerText()).includes('.hidden-note.txt'));
   await page.locator('#skillFileFilter').fill('nested');
   await page.waitForFunction(() => document.querySelectorAll('.skill-browser-file').length === 1);
@@ -219,6 +301,23 @@ async function main() {
   await page.locator('[data-skill-file-path="assets/blob.bin"]').click();
   await page.waitForSelector('.skill-browser-binary');
   assert('binary files show metadata instead of text', (await page.locator('.skill-browser-binary').innerText()).includes('application/octet-stream'));
+  await page.locator('[data-skill-file-path="references/guide.md"]').click();
+  await page.waitForSelector('.skill-md-editor-host iframe');
+  const dirtyFrame = page.frameLocator('.skill-md-editor-host iframe');
+  await dirtyFrame.locator('h1').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+End');
+  await page.keyboard.type('Unsaved close test');
+  await page.waitForFunction(() => document.querySelector('#skillMdSaveBtn')?.disabled === false);
+  page.once('dialog', dialog => { void dialog.dismiss(); });
+  await page.locator('[data-skill-file-path="references/deep/nested.json"]').click();
+  await page.waitForTimeout(250);
+  assert('switching files can be cancelled without losing unsaved edits', (await page.locator('#skillBrowserFilePath').innerText()) === 'references/guide.md');
+  page.once('dialog', dialog => { void dialog.dismiss(); });
+  await page.locator('.skill-files-modal [data-close]').first().click();
+  await page.waitForTimeout(250);
+  assert('closing with unsaved changes can be cancelled', await page.locator('.skill-files-modal').count() === 1);
+  page.once('dialog', dialog => { void dialog.accept(); });
   await page.locator('.skill-files-modal [data-close]').first().click();
   await page.waitForSelector('.skill-files-modal', { state: 'detached' });
   assert('closing the file browser leaves the Skills list intact', await page.locator('#skillsPanel .skill-item').count() === 3);

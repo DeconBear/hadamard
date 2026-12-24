@@ -2819,7 +2819,7 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 .skill-fact code { font:8px/1.45 var(--mono); color:#5c554a; overflow-wrap:anywhere; }
 .skills-agent-id-section .agent-target-disclosure-body { display:block; }
 
-/* Skills — read-only file browser */
+/* Skills — file browser and rich Markdown editor */
 .skill-open-files { flex:0 0 auto; border:1px solid rgba(109,91,208,.25); border-radius:999px; background:#faf8ff; color:var(--accent); padding:2px 6px; font-size:8.5px; font-weight:700; line-height:1.25; white-space:nowrap; cursor:pointer; }
 .skill-open-files:hover { background:var(--accent-soft); border-color:var(--accent); }
 .skill-files-modal { width:min(1180px, 96vw); height:min(860px, 88vh); max-height:90vh; }
@@ -2853,6 +2853,13 @@ body:has(.notebook-host) .workspace-tab.active { border-color:var(--notebook-bor
 #skillBrowserFilePath { color:var(--ink); font:11.5px/1.5 var(--mono); overflow-wrap:anywhere; }
 .skill-browser-filemeta { margin-left:auto; color:var(--muted); font-size:10px; white-space:nowrap; }
 .skill-browser-content { flex:1 1 auto; min-height:0; overflow:auto; }
+.skill-browser-content:has(.skill-md-editor-host) { display:flex; flex-direction:column; overflow:hidden; }
+.skill-md-editor-host { position:relative; flex:1 1 auto; min-height:0; display:flex; }
+.skill-md-editor-host .html-page-surface { flex:1 1 auto; min-height:0; }
+.skill-md-frontmatter { flex:0 0 auto; margin:10px 12px 0; border:1px solid var(--border); border-radius:8px; background:var(--surface); }
+.skill-md-frontmatter summary { padding:6px 9px; color:var(--muted); font:10px var(--mono); cursor:pointer; }
+.skill-md-frontmatter textarea { display:block; width:100%; min-height:86px; max-height:190px; padding:8px 10px; border:0; border-top:1px solid var(--border); border-radius:0 0 8px 8px; background:transparent; color:var(--ink); resize:vertical; outline:none; font:11px/1.55 var(--mono); }
+.skill-browser-source { box-sizing:border-box; display:block; width:100%; height:100%; min-height:320px; margin:0; padding:14px 18px 30px; border:0; outline:none; resize:none; background:transparent; color:var(--ink); font:12.5px/1.65 var(--mono); tab-size:2; }
 .skill-browser-text { margin:0; padding:14px 18px 30px; background:transparent; color:var(--ink); font:12.5px/1.65 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; tab-size:2; }
 .skill-browser-text code { font:inherit; }
 .skill-browser-warning { margin:8px 12px; padding:7px 9px; border:1px solid #f1dfb4; border-radius:6px; background:#fff8e8; color:#7c5a17; font-size:10px; line-height:1.45; }

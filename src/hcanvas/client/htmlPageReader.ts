@@ -15,10 +15,13 @@ export interface HtmlPageSurfaceOptions {
   hint?: string;
   richMarkdown?: boolean;
   showEdit?: boolean;
+  showMarkdownHelp?: boolean;
   onLoad?(iframe: HTMLIFrameElement): void;
   onEdit?(pageId: string): void;
   onMarkdownChange?(markdown: string): void;
   onMarkdownCommit?(markdown: string): void;
+  /** Explicit Ctrl/Cmd+S from the rich editor, without conflating blur commits. */
+  onMarkdownSave?(markdown: string): void;
   onMarkdownSource?(pageId: string, x: number, y: number): void;
   contextEventType?: string;
   language?: 'en' | 'zh';
@@ -71,8 +74,8 @@ export function renderHtmlPageSurface(container: HTMLElement, page: HcPage, opti
     });
   }
   container.appendChild(surface);
-  if (options.richMarkdown) installMarkdownHelp(container, page.name || 'Markdown page');
-  else if (!options.editing) {
+  if (options.richMarkdown && options.showMarkdownHelp !== false) installMarkdownHelp(container, page.name || 'Markdown page');
+  else if (!options.editing && !options.richMarkdown) {
     const badge = document.createElement('div');
     badge.className = 'html-reader-badge';
     badge.innerHTML = '<span>' + escapeHtml(options.label || 'HTML PAGE') + '</span><strong>' + escapeHtml(page.name || 'Page') + '</strong><small>' + escapeHtml(options.hint || 'select text · Edit') + '</small>' + (options.showEdit === false ? '' : '<button type="button" class="html-reader-edit" title="Edit this page">Edit</button>');
@@ -148,6 +151,7 @@ function setupMarkdownRichEditing(iframe: HTMLIFrameElement, page: HcPage, optio
       event.preventDefault();
       if (timer) clearTimeout(timer);
       emit(true);
+      if (doc.body) options.onMarkdownSave?.(htmlToMarkdown(doc.body));
     }
   });
 }

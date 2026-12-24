@@ -1,6 +1,8 @@
 import type { HcanvasSkillInfo } from '../skillsCatalog.js';
 import type { HcanvasSkillFileContent, HcanvasSkillFileEntry, HcanvasSkillFileListing } from '../skillFiles.js';
-import { translatePhrase } from './i18n.js';
+import { getLanguage, translatePhrase } from './i18n.js';
+import { createSkillMarkdownEditor, type SkillMarkdownEditorController } from './skillMarkdownEditor.js';
+import { isSkillMarkdownPath } from './skillMarkdown.js';
 import { filterSkillFileEntries } from './skillsFilter.js';
 import { uiIcon } from './uiIcons.js';
 import { esc } from './utils.js';
@@ -113,7 +115,9 @@ export function skillFilesModalHtml(skill: HcanvasSkillInfo, listing: HcanvasSki
       '</section>' +
     '</div>' +
     '<div class="modal-foot">' +
-      '<span class="skill-browser-foot">' + esc(translatePhrase('Skill files are read-only.')) + '</span>' +
+      '<span id="skillBrowserStatus" class="skill-browser-foot">' + esc(translatePhrase('Skill files are read-only.')) + '</span>' +
+      '<button type="button" class="btn hidden" id="skillMdModeBtn">' + esc(translatePhrase('Source')) + '</button>' +
+      '<button type="button" class="btn primary hidden" id="skillMdSaveBtn">' + esc(translatePhrase('Save')) + '</button>' +
       '<button type="button" class="btn" data-close>' + esc(translatePhrase('Close')) + '</button>' +
     '</div>' +
   '</div>';
@@ -158,6 +162,61 @@ export async function openSkillFilesDialog(deps: SkillFilesDialogDeps, skill: Hc
   const contentEl = modal.querySelector<HTMLElement>('#skillBrowserContent');
   if (!tree || !filePathEl || !metaEl || !contentEl) return;
 
+  const statusEl = modal.querySelector<HTMLElement>('#skillBrowserStatus');
+  const modeBtn = modal.querySelector<HTMLButtonElement>('#skillMdModeBtn');
+  const saveBtn = modal.querySelector<HTMLButtonElement>('#skillMdSaveBtn');
+  let editor: SkillMarkdownEditorController | null = null;
+  let currentHash = '';
+  let currentPath = '';
+  let saving = false;
+
+  const updateFooter = (): void => {
+    const markdown = Boolean(editor);
+    modeBtn?.classList.toggle('hidden', !markdown);
+    saveBtn?.classList.toggle('hidden', !markdown);
+    if (modeBtn && editor) modeBtn.textContent = editor.mode() === 'source' ? translatePhrase('Rich text') : translatePhrase('Source');
+    if (saveBtn) saveBtn.disabled = saving || !editor?.isDirty();
+    if (!statusEl) return;
+    if (!editor) { statusEl.textContent = translatePhrase('Non-Markdown files are read-only.'); return; }
+    statusEl.textContent = saving
+      ? translatePhrase('Saving…')
+      : editor.isDirty()
+        ? translatePhrase('Unsaved changes')
+        : translatePhrase('Markdown rich text') + ' · Ctrl+S';
+  };
+
+  const saveCurrent = async (): Promise<void> => {
+    const targetEditor = editor;
+    const targetPath = currentPath;
+    if (!targetEditor || saving || !targetEditor.isDirty()) return;
+    const source = targetEditor.currentSource();
+    saving = true;
+    updateFooter();
+    try {
+      const result = await deps.request<HcanvasSkillFileContent & { saved: true }>('/api/skills/file?skill=' + encodeURIComponent(skill.id) + '&path=' + encodeURIComponent(targetPath), {
+        method: 'PUT',
+        body: JSON.stringify({ content: source, baseHash: currentHash }),
+      });
+      if (currentPath === targetPath && editor === targetEditor) {
+        targetEditor.markSaved(source);
+        currentHash = result.hash || '';
+        metaEl.textContent = fileMetaLabel(result);
+      }
+      deps.toast(translatePhrase('Saved') + ' ' + targetPath, 'success');
+    } catch (error) {
+      deps.toast(error instanceof Error ? error.message : String(error), 'error');
+    } finally {
+      saving = false;
+      updateFooter();
+    }
+  };
+  modeBtn?.addEventListener('click', () => {
+    if (!editor) return;
+    editor.setMode(editor.mode() === 'rich' ? 'source' : 'rich');
+    updateFooter();
+  });
+  saveBtn?.addEventListener('click', () => { void saveCurrent(); });
+
   const filterInput = modal.querySelector<HTMLInputElement>('#skillFileFilter');
   const filterMeta = modal.querySelector<HTMLElement>('#skillBrowserFilterMeta');
   const renderFilteredTree = (): void => {
@@ -187,6 +246,13 @@ export async function openSkillFilesDialog(deps: SkillFilesDialogDeps, skill: Hc
   };
 
   const selectFile = async (path: string): Promise<void> => {
+    if (currentPath && currentPath !== path && editor?.isDirty()) {
+      if (!window.confirm(translatePhrase('Discard unsaved changes and open another file?'))) return;
+    }
+    editor = null;
+    currentHash = '';
+    currentPath = path;
+    updateFooter();
     const sequence = ++loadSequence;
     markActive(path);
     filePathEl.textContent = path;
@@ -197,7 +263,23 @@ export async function openSkillFilesDialog(deps: SkillFilesDialogDeps, skill: Hc
       if (sequence !== loadSequence) return;
       filePathEl.textContent = content.path;
       metaEl.textContent = fileMetaLabel(content);
-      contentEl.innerHTML = fileContentHtml(content);
+      currentPath = content.path;
+      currentHash = content.hash || '';
+      if (content.kind === 'text' && !content.truncated && isSkillMarkdownPath(content.path)) {
+        editor = createSkillMarkdownEditor({
+          container: contentEl,
+          skillId: skill.id,
+          filePath: content.path,
+          source: content.content || '',
+          language: getLanguage(),
+          onDirtyChange: () => updateFooter(),
+          onRequestSave: () => { void saveCurrent(); },
+        });
+      } else {
+        editor = null;
+        contentEl.innerHTML = fileContentHtml(content);
+      }
+      updateFooter();
     } catch (error) {
       if (sequence !== loadSequence) return;
       contentEl.innerHTML = '<div class="skill-browser-error"><strong>' + esc(translatePhrase('Could not load file')) + '</strong><p>' + esc(error instanceof Error ? error.message : String(error)) + '</p></div>';
@@ -209,6 +291,20 @@ export async function openSkillFilesDialog(deps: SkillFilesDialogDeps, skill: Hc
     if (!button) return;
     void selectFile(button.getAttribute('data-skill-file-path') || '');
   });
+
+  const confirmDiscard = (): boolean => !editor?.isDirty() || window.confirm(translatePhrase('Discard unsaved changes?'));
+  modal.querySelectorAll<HTMLElement>('[data-close]').forEach(button => button.addEventListener('click', event => {
+    if (!confirmDiscard()) { event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true));
+  modal.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      event.stopPropagation();
+      void saveCurrent();
+      return;
+    }
+    if (event.key === 'Escape' && !confirmDiscard()) { event.preventDefault(); event.stopImmediatePropagation(); }
+  }, true);
 
   const firstFile = listing.entries.find(entry => entry.kind === 'file' && entry.path === 'SKILL.md')
     || listing.entries.find(entry => entry.kind === 'file');
