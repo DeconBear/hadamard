@@ -188,7 +188,7 @@ describe('Hadamard agent Hcanvas tools', () => {
     const state = await response.json() as { hcanvasTools?: string[] };
     expect(state.hcanvasTools).toEqual(expect.arrayContaining(['hcanvas_context', 'hcanvas_apply']));
     const status = await fetch(gui.url + 'api/integrations/hcanvas', { headers: { 'x-hadamard-token': gui.token } });
-    expect(await status.json()).toMatchObject({ running: true, version: '0.1.33' });
+    expect(await status.json()).toMatchObject({ running: true, version: '0.1.34' });
     await gui.close();
     gui = null;
   });

@@ -50,7 +50,7 @@ try {
   await page.goto(gui.url, { waitUntil: 'domcontentloaded' });
   await page.locator('#projectConversation').waitFor({ state: 'visible', timeout: 30_000 });
   const integration = await (await fetch(gui.url + 'api/integrations/hcanvas', { headers: { 'x-hadamard-token': gui.token } })).json();
-  assert('Hadamard peer API shows the automatically connected Hcanvas', integration.running === true && integration.version === '0.1.33', JSON.stringify(integration));
+  assert('Hadamard peer API shows the automatically connected Hcanvas', integration.running === true && integration.version === '0.1.34', JSON.stringify(integration));
   const health = await (await fetch(gui.url + 'api/integration/v1/health', { headers: { 'x-hadamard-token': gui.token } })).json();
   assert('Hadamard advertises composer drafts through peer v1', health.capabilities?.includes('hadamard.composer-drafts.v1'));
   await page.locator('#settingsBtn').click();

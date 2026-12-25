@@ -6,6 +6,13 @@ The format is based on Keep a Changelog, with automated updates from GitHub Rele
 
 ## Unreleased
 
+### Hcanvas 0.1.34 — 组件库、AI 组件草稿与网站预览
+
+- 新增项目/用户组件库、版本管理、实时预览和参数试用；组件实例可直接在 Inspector 中修改绑定参数。
+- 支持通过 Hadamard 生成并校验组件草稿，预览后手动保存或插入；修改后的草稿自动创建下一个补丁版本。
+- 新增「导出 → 网站预览」，在界面中启动只读网站、选择本机/局域网访问、设置密码、复制地址、更新快照和停止服务。
+- 新增 `hcanvas open` 与 `hcanvas settings get/set`，拆分全局/项目 Skills 说明文档，并补充受确认的 Git 仓库删除和已处理提议折叠。
+
 ### Hcanvas 0.1.33 — SVG 组件与离线组件包
 
 - 左侧竖向工具栏直接调用 SVG 组件；右侧组件管理支持搜索、选择、复制、重命名、导出和删除。

@@ -1,5 +1,25 @@
 # Hcanvas Changelog
 
+## v0.1.34 - 2026-12-26
+
+### Component libraries and AI drafts
+
+- Add project and user component libraries with reusable versions, live previews, parameter trials and insertion using trial values.
+- Edit bound component parameters from the Inspector and reset instances to their defaults.
+- Generate validated component drafts through Hadamard, then preview, save or insert them explicitly; revised drafts create the next patch version instead of overwriting an existing version.
+
+### Website preview and Agent controls
+
+- Add **Export → Website preview…** to export a whole document and manage its read-only background service from the editor, with loopback/LAN access, automatic ports, optional passwords, Secure Cookie, link copying, snapshot updates and stop controls.
+- Reuse the running website process when updating content, including password-protected sites, and support the same flow from the packaged Electron app.
+- Add `hcanvas open` for document/page navigation, Settings and desktop launch, plus `hcanvas settings get/set` for supported appearance, language, Notebook and runtime preferences.
+
+### Skills, Git and review polish
+
+- Split Skills guides into project-local and shared global Notebook documents with independent coverage and migration of legacy global entries.
+- Add a guarded **Delete repository** action that requires the exact repository root and name, removes only a standard local `.git` directory and preserves project files.
+- Collapse accepted and rejected proposal details by default while keeping pending proposals expanded for review.
+
 ## v0.1.33 - 2026-12-25
 
 ### Components, folders and SVG

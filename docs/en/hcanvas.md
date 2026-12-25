@@ -4,7 +4,7 @@ description: Go from download to a local-first, agent-ready canvas in minutes.
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.33</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.34</div>
   <h1>Make the page<br /><span>the workspace.</span></h1>
   <p class="hc-sub">Hcanvas is a local-first canvas for serious visual work. Build pages, slides and diagrams, then let people and agents edit the same document through one clean, JSON-first interface.</p>
   <div class="hc-actions">
@@ -74,6 +74,12 @@ Without a desktop app, `hcanvas serve --workspace <dir> --port 4319` starts a he
 - **Local preview**: `hcanvas site serve <site-dir|file.html> [--port 4320] [--host 127.0.0.1] [--open]` serves the bundle over plain static HTTP without editor APIs, asset writes or kernel endpoints.
 - The GUI export menu item **Static site (single HTML)** exports the single-file variant.
 
+#### Website preview from the GUI
+
+Open **Export → Website preview…** to export the whole document and start its read-only service directly from the editor. Choose **This computer only** or **Local network**, set a port (`0` selects an available port automatically), and optionally require a password of at least 8 characters. HTTPS deployments can also mark the session cookie **Secure**.
+
+Select **Export & start website** to display the local and, when applicable, LAN addresses. Open a link or copy it with **Copy URL**. **Update content** exports the latest revision to the same directory and reuses the running process, including for password-protected sites; it does not ask for the password again. **Stop service** stops the managed background process before you change its host, port, password or cookie settings. The service is a static snapshot, so later document edits take effect only after **Update content**.
+
 ### Password-protected access
 
 Both `site serve` and `site start` accept `--auth`: enter and confirm a hidden password in the terminal (minimum 8 characters), or set `HCANVAS_SITE_PASSWORD` for noninteractive use. Plaintext passwords are never placed in command arguments, URLs, instance state, or logs. Restarting a protected background instance requires the password again.
@@ -118,6 +124,30 @@ hcanvas docs create --title "Research sync" --preset canvas
 hcanvas apply --ops-file changes.json --base-revision 5 --actor my-agent
 ~~~
 
+Open a real Hcanvas window, activate a page, open Settings, or launch the desktop app:
+
+~~~bash
+hcanvas open "My document" --page page_intro
+hcanvas open settings
+hcanvas open app --project /path/to/project
+~~~
+
+`--session <windowSessionId>` selects a window when several are connected. `open app` also accepts `--user-data-dir <dir>` and `--remote-debugging-port <n>` for isolated launches and inspection.
+
+Read and update supported preferences through the same settings service used by the desktop UI:
+
+~~~bash
+hcanvas settings get
+hcanvas settings get notebook.defaultKernel
+hcanvas settings set appearance midnight
+hcanvas settings set notebook.defaultKernel cpp
+hcanvas settings set runtimes.python /path/to/python
+hcanvas settings set notebook.outputCacheBytes 8388608
+hcanvas settings set notebook.htmlExportIncludeOutputs false
+~~~
+
+Appearance options are `warm`, `porcelain`, `sage` and `midnight`; kernels are `python`, `cpp` and `octave`. Empty runtime paths restore auto-detection. Theme changes apply immediately to open windows and are persisted for later launches.
+
 Install the portable **Hcanvas Agent Skill** so coding agents can discover this workflow:
 
 ~~~bash
@@ -126,9 +156,9 @@ hcanvas skill install     # writes ~/.agents/skills/hcanvas/SKILL.md
 
 Agents that scan `.agents/skills` pick up the skill from their next session. Use `hcanvas skill install --project <dir>` for a project-level copy (`.agents/skills/hcanvas`), or `--dest <dir>` for another skills root (for example `~/.claude/skills/hcanvas`). The skill starts with `hcanvas context --json`, reads before writing with `--base-revision`, prefers `compose` for new pages, and verifies with `lint`; `hcanvas guide` and `hcanvas schema scene|ops|layout` remain the full reference, and `.hcanvas/CLI.md` has the workspace-specific examples.
 
-Need a stable target? Open the page Inspector and copy the **document CLI command** or **page CLI command**, or right-click a page (or multi-select pages/canvases) in the sidebar for the same actions. Right-clicking a Notebook cell also copies a cell-scoped `hcanvas agent tree --target ...` context command. Document/page commands include `--workspace` and avoid a Target JSON blob; the cell context command carries only that cell's target payload.
+Need a stable target? Open the page Inspector and copy the **document CLI command** or **page CLI command**, or right-click a page (or multi-select pages/canvases) in the sidebar for the same actions. Double-click a document in **Documents** to open it and switch to its page directory; a single click opens the document without leaving the list. Right-clicking a Notebook cell also copies a cell-scoped `hcanvas agent tree --target ...` context command. Document/page commands include `--workspace` and avoid a Target JSON blob; the cell context command carries only that cell's target payload.
 
-Agent proposals are reviewed in **Proposals**: each card summarizes the operations, **Preview** shows before/after page and Notebook-cell changes, and feedback stays attached to the proposal for the agent to read (`hcanvas proposal list`, `hcanvas proposal feedback`). Use **Notes** to leave whole-document or page-scoped annotations for the agent; open annotations are included in `hcanvas context` and can be managed with `hcanvas annotations`.
+Agent proposals are reviewed in **Proposals**: each card summarizes the operations, **Preview** shows before/after page and Notebook-cell changes, and feedback stays attached to the proposal for the agent to read (`hcanvas proposal list`, `hcanvas proposal feedback`). Pending proposals stay expanded for review; accepted and rejected proposals collapse by default, with a **Show details** toggle to inspect their operations and feedback. Use **Notes** to leave whole-document or page-scoped annotations for the agent; open annotations are included in `hcanvas context` and can be managed with `hcanvas annotations`.
 
 <div class="hc-note"><strong>Installing with an agent?</strong> Point it at the <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> section in the README. On Windows the desktop installer also provisions the bundled CLI and the Hcanvas Agent Skill automatically; on macOS/Linux and for headless use, <code>npm install -g hadamard-canvas</code> provides the CLI.</div>
 
@@ -136,7 +166,7 @@ Agent proposals are reviewed in **Proposals**: each card summarizes the operatio
 
 The **Skills** tab in the left sidebar lists installed skills from two roots only for now: global `~/.agents/skills` and the current project's `.agents/skills`. Each entry shows its description and whether it is model-invoked (its description is available to the agent and the full `SKILL.md` is loaded on demand) or manual-only (`disable-model-invocation: true`). Expand an entry for its usage, dependencies, source (omitted when unknown) and path. Use the **Skills search** box to filter by name, description or scope, with per-group match counts and a clear action. Every skill also has a **View files** button that opens the entire skill directory: `SKILL.md` opens by default, the tree includes every nested folder, hidden file, script, reference and asset, images get inline previews, and other binaries show metadata. Markdown files such as `SKILL.md` and `references/*.md` open as **editable rich text**, with a source/rich-text toggle and YAML frontmatter kept as a separate source editor. Use **Save** or Ctrl+S to write back to the original file. Saving checks a SHA-256 base hash and refuses to overwrite a file that changed on disk since it was opened. Non-Markdown files remain read-only. Right-click a skill card and choose **Delete skill** to permanently delete its entire directory after confirmation. Only scanned regular directories are allowed; symlinks and out-of-root paths are rejected, and the list refreshes automatically. The browser also has a **Filter files** box that keeps matches with their parent folders; large trees and text previews show truncation notices.
 
-Open the **Skills guide** card to edit the dedicated Notebook-format guide. It is independent from ordinary documents and is not listed under Documents. Hcanvas generates an initial guide covering every discovered skill's purpose, usage, example, dependencies and known source. The guide's Agent target shows only one **Copy Skills CLI** button. The copied command, `hcanvas skills guide --workspace <workspace>`, returns the guide summary, scan coverage, current skill metadata and maintenance instructions; `hcanvas skills list` returns a fresh scan. Edits still go through `hcanvas read` / `hcanvas apply` with `--base-revision`.
+The Skills panel provides two Notebook-format guides: **Global skills guide** (`doc_skillsguideglobal`), shared across projects and stored in the user-local Hcanvas config area, and **Project skills guide** (`doc_skillsguide`), stored separately in each workspace. Neither appears under ordinary Documents. Initial guides cover purpose, usage, examples, dependencies and known sources for their respective scopes; later refreshes preserve edits and report missing entries instead of overwriting the documents. Existing mixed guides are migrated by moving global cells into the shared guide while retaining project and custom cells in the project guide. The Agent target shows only **Copy Skills CLI**. The copied `hcanvas skills guide --workspace <workspace>` command returns both documents with their summaries, scoped skills, coverage and maintenance commands; `hcanvas skills list` returns a fresh combined scan. Edits go through `hcanvas read` / `hcanvas apply` with the corresponding document ID and `--base-revision`.
 
 ## Git changes, branches and version diffs
 
@@ -147,7 +177,7 @@ When the project sits inside a Git worktree, Hcanvas adds a **Git** section to t
 - **History and comparison** — the History tab draws a connected graph of local branches, remote branches and tags (or the current branch only), 200 commits at a time. Click a commit to select it and see its detail card (message, refs, author, parents); the card offers **View changes** (first-parent diff), **Compare to worktree** and **Copy SHA**. Arrow keys move the selection and Enter/double-click opens the diff. The branch pill opens branch management; compare any two refs, revert a commit or restore one file to a selected version.
 - **Diffs** — unified inline by default with a side-by-side toggle. Hcanvas document JSON (`.hcanvas/docs/*.json`) opens as a semantic page/block/text diff with a Raw JSON switch; `.hnb.md` adds a rendered before/after preview; images compare before/after; binaries show metadata. Large patches load a truncated view first (1 MB / 2,000 lines) with **Load full patch**.
 - **Remote** — Fetch, Pull (merge, `--no-rebase`) and Push. Missing upstream asks for a remote and sets `-u`; a non-fast-forward push is rejected instead of silently force-pushing. Credentials stay with your system Git (credential helper / SSH agent); Hcanvas stores no tokens. Remote configuration is read-only in the UI.
-- **CLI and safety** — the same operations are available through `hcanvas git status|log|compare|diff|stage|unstage|discard|commit|branch|merge|revert|continue|abort|fetch|pull|push|ignore|restore|init|identity|remotes`; run `hcanvas git --help`. Git writes are audited. Hcanvas does not expose force push, `reset --hard`, rebase or cherry-pick; destructive actions ask for confirmation.
+- **CLI and safety** — the same operations are available through `hcanvas git status|log|compare|diff|stage|unstage|discard|commit|branch|merge|revert|continue|abort|fetch|pull|push|ignore|restore|init|identity|remotes`; run `hcanvas git --help`. Git writes are audited. Hcanvas does not expose force push, `reset --hard`, rebase or cherry-pick; destructive actions ask for confirmation. The repository card also offers **Delete repository**: the dialog shows the exact root and history-loss risks and requires the repository name, while `POST /api/git/delete` validates both `repoRoot` and `confirmation`. Only a standard `.git` directory is removed; project files and remote-hosted repositories stay intact. In-progress operations block deletion, and linked worktrees/submodules are rejected for CLI handling.
 
 ## Hadamard interoperability
 
@@ -207,7 +237,7 @@ Select an SVG block, a transparent frame, or a multi-block selection and use **E
 - Components support folder-style classification: **New folder** creates folders with nested subfolders, components or folders can be dragged onto a target folder, and each component row has a **Move to folder** menu. Folders can be collapsed, renamed and deleted; deleting a folder only clears its classification and never deletes canvas components. Folders are stored on the page, follow document sync and support undo/redo. Each folder row has **⇩** (Export folder) to bundle every component in that folder and its subfolders into one `.hcanvas-pack`; the pack keeps the folder hierarchy and restores it on import.
 - The right **Components** tab switches between **This page** and **Component library**. Project and user libraries are persisted separately and support saving the current selection or folder, installing packs, inserting into the canvas, exporting, renaming, deleting and explicitly switching versions. Installing a new version of an existing pack id never silently replaces the active version, and reusing a version with different content is rejected.
 - Library entries open a preview with folder/group structure, live SVG preview, parameter trial, reset and error reporting; inserting can apply the trial values. Selecting a component instance shows **Component parameters** in the Inspector; edits update every bound descendant SVG and **Reset parameters** restores defaults.
-- With `HCANVAS_AGENT_UI=1`, the component library offers **Generate with Hadamard**: Hcanvas sends a prompt plus the current page/selection reference as a Hadamard composer draft, and Hadamard submits a complete pack or `name + svg` through the controlled `hcanvas_component_draft` tool. Validated drafts appear only as pending **AI component drafts** and are never auto-inserted, saved to a library or published; users can preview and trial parameters, then save to the project/user library, insert into the canvas or discard. The cross-product capability is advertised as `hcanvas.component-drafts.v1`.
+- With `HCANVAS_AGENT_UI=1`, the component library offers **Generate with Hadamard**: Hcanvas sends a prompt plus the current page/selection reference as a Hadamard composer draft, and Hadamard submits a complete pack or `name + svg` through the controlled `hcanvas_component_draft` tool. Validated drafts appear only as pending **AI component drafts** and are never auto-inserted, saved to a library or published; users can preview and trial parameters, then save to the project/user library, insert into the canvas or discard. Saving a revised draft with the same pack id creates the next patch version instead of conflicting with the existing version. The cross-product capability is advertised as `hcanvas.component-drafts.v1`.
 - Atomic SVG keeps source, parameters and styles. Composite components keep transparent frames, nested frameIds, relative coordinates and z-order, so the imported group can move as a unit or be edited block by block.
 - Import remaps internal block IDs, frameIds and bindings to avoid collisions with the current document. Each instance root stores its component ID, version and parameter values.
 - Built-in and custom SVG presets can also be exported from the download button on their preset cards; existing `svg-presets.json` files do not need to be rewritten.
@@ -234,6 +264,14 @@ Use **Add to canvas** in a code cell header to reference the whole cell, source 
 Notebook outputs are cached in the local Hcanvas profile for `.hnb.md` files, and stored in the native page for Notebook pages. HTML export embeds the visible output (including image assets) so it can be opened outside Hcanvas. Jupyter `.ipynb` files are not imported or exported.
 
 If another window, the CLI or an Agent deletes an open page, file or document, Hcanvas removes the affected tabs, falls back to a remaining page/document, and stops kernels owned by the deleted page or file. A clean file tab deleted on disk closes within a few seconds; a dirty editor tab stays open so you can save a copy. Deleting the last document leaves the workspace intentionally empty, and a server restart does not recreate the demo document. The top **Refresh** button flushes and remounts file/custom viewers, reloads the active canvas document, drops pages deleted elsewhere, and switches to the next document if the current one is gone. Right-click any open tab to close it, close all tabs, or close every other tab. Page images stay decoded in memory when switching between pages, so returning to a page does not reload them. Deleting a document writes a durable marker under `deleted/` and then unlinks its JSON file directly instead of renaming it first, so a cloud-sync client sees a real removal. If the provider restores the old JSON, the marker keeps the document hidden and prevents reads, saves and patches through Hcanvas. A sync provider can still retain its own cloud copy, so when Hcanvas detects a known sync folder (WPS Cloud, OneDrive, Dropbox, iCloud Drive, …), the delete confirmation explains how to remove the cloud copy as well.
+
+## What's new in 0.1.34 — Component libraries, AI drafts and website preview
+
+- **Reusable component libraries** — project and user libraries keep component versions, live previews and parameter trials; inserted instances expose bound parameters in the Inspector.
+- **Hadamard AI component drafts** — generate validated packs or SVG drafts, preview and trial them, then explicitly save or insert; revised drafts become a new patch version.
+- **Website preview from the GUI** — export and serve a read-only document from **Export → Website preview…**, with local/LAN access, optional passwords, link copying, snapshot updates and stop controls in both browser and desktop builds.
+- **CLI and workspace controls** — `hcanvas open` activates pages, Settings or the desktop app, while `hcanvas settings get/set` manages supported preferences; global and project Skills guides are now separate.
+- **Review and Git polish** — decided proposals collapse by default, and a guarded Git repository deletion flow removes only local metadata after exact confirmation while preserving project files.
 
 ## What's new in 0.1.33 — Component packs, SVG components, folders, Skills editing and static sites
 

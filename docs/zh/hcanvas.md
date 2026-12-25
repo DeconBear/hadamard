@@ -4,7 +4,7 @@ description: 从下载到本地优先、Agent 原生的画布，只需要几分�
 ---
 
 <div class="hc-hero">
-  <div class="hc-kicker">Hadamard Canvas · v0.1.33</div>
+  <div class="hc-kicker">Hadamard Canvas · v0.1.34</div>
   <h1>让页面<br /><span>成为工作空间。</span></h1>
   <p class="hc-sub">Hcanvas 是面向严肃视觉工作的本地优先画布。在这里做页面、幻灯片和图示，再让人类与 Agent 通过同一套 JSON-first 接口编辑同一份文档。</p>
   <div class="hc-actions">
@@ -74,6 +74,12 @@ hcanvas desktop --workspace ~/.hcanvas  # Electron 桌面窗口
 - **本地预览**：`hcanvas site serve <站点目录|单文件.html> [--port 4320] [--host 127.0.0.1] [--open]` 启动纯静态只读 HTTP 预览，不挂载编辑 API、资源写入或内核接口。
 - GUI 导出菜单的 **Static site (single HTML)** 等价于导出单文件站点。
 
+#### 在界面中启动网站预览
+
+打开 **导出 → 网站预览…**，即可在编辑器里导出整个文档并启动只读网站服务。访问范围可选 **仅本机** 或 **局域网**；端口填 `0` 时自动分配可用端口；需要保护时可设置至少 8 个字符的访问密码。通过 HTTPS 反向代理提供访问时，还可把会话 Cookie 标记为 **Secure**。
+
+点击 **导出并启动网站** 后，对话框会列出本机地址和可用的局域网地址，可直接打开或点击 **复制链接**。修改文档后，点击 **更新网站内容** 会把最新修订重新导出到同一目录并复用当前进程；密码保护的网站也不需要重新输入密码。需要更改访问范围、端口、密码或 Cookie 设置时，先点击 **停止服务**。网站是静态快照，后续编辑需要点击 **更新网站内容** 后才会显示。
+
 ### 密码访问
 
 `site serve` 和 `site start` 都支持 `--auth`：启动时在终端隐藏输入并确认密码（至少 8 个字符）；非交互环境可设置 `HCANVAS_SITE_PASSWORD`。密码不会出现在命令行参数、URL、实例状态或日志中。后台重启受保护实例时需要重新提供密码。
@@ -118,6 +124,30 @@ hcanvas docs create --title "研究同步" --preset canvas
 hcanvas apply --ops-file changes.json --base-revision 5 --actor my-agent
 ~~~
 
+打开真实 Hcanvas 窗口、激活页面、打开设置或启动桌面应用：
+
+~~~bash
+hcanvas open "我的文档" --page page_intro
+hcanvas open settings
+hcanvas open app --project /path/to/project
+~~~
+
+多个窗口同时连接时，用 `--session <windowSessionId>` 选择目标窗口。`open app` 还支持 `--user-data-dir <目录>` 和 `--remote-debugging-port <端口>`，便于隔离启动和检查。
+
+通过桌面端共用的设置服务读取和修改偏好：
+
+~~~bash
+hcanvas settings get
+hcanvas settings get notebook.defaultKernel
+hcanvas settings set appearance midnight
+hcanvas settings set notebook.defaultKernel cpp
+hcanvas settings set runtimes.python /path/to/python
+hcanvas settings set notebook.outputCacheBytes 8388608
+hcanvas settings set notebook.htmlExportIncludeOutputs false
+~~~
+
+主题可选 `warm`、`porcelain`、`sage`、`midnight`；内核可选 `python`、`cpp`、`octave`。运行时路径留空则恢复自动检测。主题修改会立即应用到已打开的窗口并持久保存。
+
 安装可移植的 **Hcanvas Agent Skill**，让编码 Agent 自动发现这套工作流：
 
 ~~~bash
@@ -126,9 +156,9 @@ hcanvas skill install     # 写入 ~/.agents/skills/hcanvas/SKILL.md
 
 会扫描 `.agents/skills` 的 Agent 在下一个会话即可发现该 skill。项目级副本用 `hcanvas skill install --project <目录>`（写入 `.agents/skills/hcanvas`）；其他技能目录用 `--dest <目录>`（例如 Claude Code 的 `~/.claude/skills/hcanvas`）。skill 从 `hcanvas context --json` 开始，要求写入前先读并用 `--base-revision`，新页面优先 `compose`，最后用 `lint` 验证；完整命令参考仍是 `hcanvas guide` 与 `hcanvas schema scene|ops|layout`，工作区示例在 `.hcanvas/CLI.md`。
 
-需要稳定目标？打开页面 Inspector 复制**文档 CLI 命令**或**页面 CLI 命令**，或右键侧边栏中的页面（也支持多选页面/画布）使用同样的操作。命令自带 `--workspace`，直接连接正在运行的 Hcanvas 服务，不再复制 Target JSON。右键 Notebook 单元还会复制包含该单元的 `hcanvas agent tree --target ...` 上下文命令；文档/页面命令仍不携带 Target JSON，单元上下文命令只携带该单元的目标信息。
+需要稳定目标？打开页面 Inspector 复制**文档 CLI 命令**或**页面 CLI 命令**，或右键侧边栏中的页面（也支持多选页面/画布）使用同样的操作。双击**文档**列表中的文档可打开它并进入对应的页面目录，单击则只打开文档并停留在文档列表。命令自带 `--workspace`，直接连接正在运行的 Hcanvas 服务，不再复制 Target JSON。右键 Notebook 单元还会复制包含该单元的 `hcanvas agent tree --target ...` 上下文命令；文档/页面命令仍不携带 Target JSON，单元上下文命令只携带该单元的目标信息。
 
-Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**预览** 会展示页面/Notebook 单元修改前后的内容，反馈会附在提案上供 Agent 读取（`hcanvas proposal list`、`hcanvas proposal feedback`）。用 **注释** 面板留下全文或页面级注释；未解决注释会进入 `hcanvas context`，也可通过 `hcanvas annotations` 管理。
+Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**预览** 会展示页面/Notebook 单元修改前后的内容，反馈会附在提案上供 Agent 读取（`hcanvas proposal list`、`hcanvas proposal feedback`）。待决策提案保持展开以便处理，已接受或拒绝的提案默认折叠，可点击**显示详情**展开操作和反馈。用 **注释** 面板留下全文或页面级注释；未解决注释会进入 `hcanvas context`，也可通过 `hcanvas annotations` 管理。
 
 <div class="hc-note"><strong>用 Agent 安装？</strong>让它阅读 README 的 <a href="https://github.com/DeconBear/hadamard#quick-start-with-ai-agents">Quick start with AI Agents</a> 部分。Windows 桌面安装包也会自动部署内置 CLI 与 Hcanvas Agent Skill；macOS/Linux 及 headless 场景用 <code>npm install -g hadamard-canvas</code> 提供 CLI。</div>
 
@@ -136,7 +166,7 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 
 左侧边栏的 **技能** tab 目前只扫描两个目录：全局 `~/.agents/skills` 与当前项目的 `.agents/skills`。每个条目显示用途，以及它是 model-invoked（description 会进入技能目录，完整 `SKILL.md` 按需加载）还是仅手动触发（`disable-model-invocation: true`）；展开后可看使用说明、依赖、来源（未知时不写）和路径。顶部 **Skills 搜索** 支持按名称、描述和范围过滤，显示每组匹配数量并可一键清空。每个 skill 还有 **查看文件** 按钮，打开整个 skill 目录浏览器：默认打开 `SKILL.md`，目录树包含所有子目录、隐藏文件、脚本、references 与 assets；图片显示预览，其他二进制文件显示元数据。`SKILL.md` 与 `references/*.md` 等 Markdown 文件默认以**可编辑富文本**渲染，可在富文本和源码之间切换，YAML frontmatter 单独保留源码编辑；点击 **保存** 或按 Ctrl+S 写回原文件，保存使用 SHA-256 基线哈希检查，若文件已在磁盘上被其他程序修改会拒绝覆盖并提示。非 Markdown 文件仍只读。右键技能卡片可选择 **删除技能**，确认后会永久删除对应的整个技能目录；只允许删除扫描到的普通目录，拒绝符号链接与越界路径，删除后自动刷新列表。浏览器内还有 **筛选文件** 输入框，会保留匹配文件及其父目录；过大的目录树与文本预览会显示截断提示。
 
-点击 **Skills 说明文档** 卡片，打开专属的 Notebook 格式说明文档。它与普通文档独立，不出现在文档列表中。Hcanvas 会生成初稿，覆盖所有已发现 skill 的用途、使用说明、示例、依赖和已知来源。该文档右上角的 Agent target 只有一个 **复制 Skills CLI** 按钮；复制出的 `hcanvas skills guide --workspace <工作区>` 会返回文档摘要、扫描覆盖率、当前 skill 元数据和维护说明，`hcanvas skills list` 可获取最新扫描。修改仍通过 `hcanvas read` / `hcanvas apply`（带 `--base-revision`）完成。
+Skills 面板提供两份 Notebook 格式说明文档：**全局 Skills 说明文档**（`doc_skillsguideglobal`）跨项目共享，保存在用户本地 Hcanvas 配置区；**项目 Skills 说明文档**（`doc_skillsguide`）分别保存在各工作区。两者都不出现在普通文档列表中。初稿只覆盖各自作用域内 skill 的用途、使用说明、示例、依赖和已知来源；后续刷新保留编辑内容并用缺漏统计提示未覆盖条目，不会自动覆盖文档。旧的混合文档会把全局单元迁移到共享文档，项目和自定义单元留在项目文档。Agent target 只有一个 **复制 Skills CLI** 按钮；复制出的 `hcanvas skills guide --workspace <工作区>` 会同时返回两份文档的摘要、各自 Skills、覆盖率和维护命令，`hcanvas skills list` 返回合并后的实时扫描。修改仍通过 `hcanvas read` / `hcanvas apply`，使用对应文档 ID 和 `--base-revision` 完成。
 
 ## Git 更改、分支与版本差异
 
@@ -147,7 +177,7 @@ Agent 提案在 **提案** 面板中审阅：每张卡片显示操作摘要，**
 - **历史与比较** — History 绘制本地分支、远程分支和 tag 的连续提交图（可切只看当前分支），每次 200 条。点提交可选中并查看详情卡（提交信息、refs、作者、父提交）；卡片提供 **查看改动**（第一父提交差异）、**与工作区比较** 和 **复制 SHA**。↑↓ 键切换选择，Enter 或双击打开差异。分支 pill 可打开分支管理；也可比较任意两个 ref、撤销提交或把某个文件恢复到所选版本。
 - **差异** — 默认统一行内 diff，可切并排。`.hcanvas/docs/*.json` 以页面/block/文本语义 diff 呈现，并可切换 Raw JSON；`.hnb.md` 额外提供渲染前后预览；图片显示前后对比；二进制只给元数据。大补丁先显示截断视图（1 MB / 2000 行），可「加载完整补丁」。
 - **远程** — Fetch、Pull（merge，`--no-rebase`）与 Push。缺少 upstream 时选择 remote 并设置 `-u`；non-fast-forward 推送会被拒绝，不会静默 force push。凭据由系统 Git 的 credential helper / SSH agent 处理，Hcanvas 不保存 token；UI 中 remote 为只读。
-- **CLI 与安全** — 同一组操作可通过 `hcanvas git status|log|compare|diff|stage|unstage|discard|commit|branch|merge|revert|continue|abort|fetch|pull|push|ignore|restore|init|identity|remotes` 使用；运行 `hcanvas git --help`。Git 写操作进入审计。Hcanvas 不提供 force push、`reset --hard`、rebase 或 cherry-pick；破坏性操作需要确认。
+- **CLI 与安全** — 同一组操作可通过 `hcanvas git status|log|compare|diff|stage|unstage|discard|commit|branch|merge|revert|continue|abort|fetch|pull|push|ignore|restore|init|identity|remotes` 使用；运行 `hcanvas git --help`。Git 写操作进入审计。Hcanvas 不提供 force push、`reset --hard`、rebase 或 cherry-pick；破坏性操作需要确认。仓库卡片还提供**删除仓库**：对话框显示准确根目录和历史丢失风险，并要求输入仓库名；`POST /api/git/delete` 会同时校验 `repoRoot` 与 `confirmation`。仅删除标准 `.git` 目录，项目文件和远端托管仓库保持完整；有进行中的操作时会阻止删除，链接 worktree 与 submodule 会拒绝并提示改用 CLI 处理。
 
 ## 与 Hadamard 互联
 
@@ -207,7 +237,7 @@ hcanvas doctor
 - 组件支持类似文件夹的分类：**New folder** 创建文件夹并支持嵌套子文件夹，可直接拖拽组件或文件夹到目标文件夹，也可通过组件行的 **Move to folder** 菜单归类；文件夹可折叠、重命名和删除，删除文件夹只解除归类，不会删除画布上的组件。分类保存在页面数据中，跟随文档同步并支持撤销/重做。文件夹行提供 **⇩**（Export folder），会把该文件夹及子文件夹内的组件打包成一个 `.hcanvas-pack`，包内保留文件夹层级并在导入时恢复归类。
 - 右侧 **组件** 标签提供 **This page / Component library** 切换：项目库与用户库分别持久化，支持保存当前选区或文件夹、整包导入、插入画布、导出、重命名、删除以及显式的版本切换。安装同 ID 的新版本不会自动覆盖当前激活版本，同版本不同内容会被拒绝。
 - 组件库条目支持预览与参数试用：显示文件夹与组合结构、实时 SVG 预览、参数重置与错误提示；插入画布时可带试用参数值。选中组件实例后，检查器的 **Component parameters** 面板可修改参数并同步更新所有绑定 SVG 后代，**Reset parameters** 恢复默认值。
-- 启用 `HCANVAS_AGENT_UI=1` 后，组件库提供 **Generate with Hadamard**：Hcanvas 将提示词与当前页面/选区引用作为 Hadamard composer draft 发送；Hadamard 通过受控工具 `hcanvas_component_draft` 提交完整 pack 或 `name + svg`。草稿经 Hcanvas 校验后只作为待审 **AI 组件草稿**显示，不会自动写入画布、覆盖组件库或发布；用户可在预览中试用参数后选择保存到项目/用户库、插入画布或丢弃。跨产品能力通过 `hcanvas.component-drafts.v1` 协议声明。
+- 启用 `HCANVAS_AGENT_UI=1` 后，组件库提供 **Generate with Hadamard**：Hcanvas 将提示词与当前页面/选区引用作为 Hadamard composer draft 发送；Hadamard 通过受控工具 `hcanvas_component_draft` 提交完整 pack 或 `name + svg`。草稿经 Hcanvas 校验后只作为待审 **AI 组件草稿**显示，不会自动写入画布、覆盖组件库或发布；用户可在预览中试用参数后选择保存到项目/用户库、插入画布或丢弃；保存同 pack ID 的修订草稿时会自动创建下一补丁版本，不会与已有版本冲突。跨产品能力通过 `hcanvas.component-drafts.v1` 协议声明。
 - 原子 SVG 保留源码、参数和样式；组合组件保留透明容器、嵌套 frameId、相对坐标和 z-order，安装后可整体移动，也可进入子组件单独编辑。
 - 导入时重新生成内部 block ID 并重映射 frameId/绑定，避免与现有文档冲突；实例根节点保存组件 ID、版本和参数值。
 - 内置和自定义 SVG 预设也可通过预设卡片上的下载按钮导出为同一种包；旧 `svg-presets.json` 不需要改写。
@@ -234,6 +264,14 @@ hcanvas doctor
 `.hnb.md` 的输出缓存在本地 Hcanvas 配置中，Notebook 页面的输出保存在原生文档中。HTML 导出会内联当前可见输出（包括图片资源），可以在 Hcanvas 之外打开。不导入或导出 Jupyter `.ipynb` 文件。
 
 当另一个窗口、CLI 或 Agent 删除正在打开的页面、文件或文档时，Hcanvas 会移除对应标签页、切换到剩余页面/文档，并停止被删除页面或文件拥有的内核。磁盘上被删掉的干净文件标签会在几秒内自动关闭；有未保存修改的编辑器标签会保留，便于另存副本。删除最后一个文档后工作区会保持为空，服务重启也不会重新生成示例文档。顶栏 **刷新** 会保存并重新挂载文件/自定义 viewer、重载当前画布文档，丢弃已在别处删除的页面；当前文档被删除时切换到下一个文档。右键任意打开的标签页，可以关闭当前标签页、关闭所有标签页，或关闭其他标签页。页面图片在切换页面时会保留已解码的图片元素，返回页面时不会重新加载。删除文档会先在 `deleted/` 写入持久删除标记，再直接 unlink 文档 JSON，而不是先重命名，避免同步盘把删除识别成移动。即使云盘写回旧 JSON，删除标记也会让文档保持隐藏，并阻止通过 Hcanvas 读取、保存或修改。云盘仍可能保留自己的云端副本，因此检测到常见同步目录（WPS 云盘、OneDrive、Dropbox、iCloud Drive 等）时，删除确认会说明如何同时清除云端副本。
+
+## 0.1.34 新功能：组件库、AI 组件草稿与网站预览
+
+- **可复用组件库** — 项目和用户组件库支持版本管理、实时预览与参数试用；插入后的组件实例可在 Inspector 中直接修改绑定参数或恢复默认值。
+- **Hadamard AI 组件草稿** — 通过 Hadamard 生成并校验组件包或 SVG 草稿，预览和试用后由用户明确保存或插入；修改后的草稿会生成新的补丁版本，不覆盖已有版本。
+- **界面内网站预览** — 通过「导出 → 网站预览」导出并启动只读网站，支持本机/局域网访问、自动端口、密码保护、复制地址、更新快照和停止服务，桌面版同样可用。
+- **CLI 与工作区控制** — `hcanvas open` 可打开文档页面、设置或桌面应用，`hcanvas settings get/set` 可管理支持的首选项；全局与项目 Skills 说明文档拆分维护。
+- **审阅与 Git 精修** — 已接受/拒绝的提议默认折叠；删除 Git 仓库需要精确确认，只删除本地标准 `.git` 元数据并保留项目文件。
 
 ## 0.1.33 新功能：组件包与 SVG 组件、离线组件文件夹、Skills 富文本、静态站点
 
