@@ -17,9 +17,10 @@ const servers: HcServer[] = [];
 
 beforeEach(async () => {
   temp = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-skills-guides-'));
-  previousEnv = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  previousEnv = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, HCANVAS_CONFIG_HOME: process.env.HCANVAS_CONFIG_HOME };
   process.env.HOME = path.join(temp, 'home');
   process.env.USERPROFILE = path.join(temp, 'home');
+  process.env.HCANVAS_CONFIG_HOME = path.join(temp, 'config');
   await writeSkill(path.join(temp, 'home'), 'global-demo');
 });
 
@@ -135,7 +136,7 @@ describe('Hcanvas global and project Skills guides', () => {
     expect(globalDoc.revision).toBe(0);
 
     const projectDoc = (await api(server, '/api/docs/' + HCANVAS_SKILLS_DOC_ID)).body.doc;
-    expect(projectDoc.title).toBe('项目 Skills 说明文档');
+    expect(projectDoc.title).toBe('Project skills guide');
     expect(projectDoc.revision).toBe(2);
     expect(skillsGuideCells(projectDoc).some(cell => cell.source === 'LEGACY_PROJECT_CUSTOM')).toBe(true);
     expect(skillsGuideCells(projectDoc).some(cell => cell.source.includes('project-demo'))).toBe(true);
