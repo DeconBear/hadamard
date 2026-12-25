@@ -1,11 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { INTEGRATION_API_VERSION } from '../integrations/peers.js';
 import { HADAMARD_COMPOSER_DRAFTS_V1, HCANVAS_SNAPSHOTS_V1, type HcanvasSnapshotRequestV1 } from '../integrations/hcanvas/references.js';
+import { HCANVAS_COMPONENT_DRAFTS_V1 } from '../integrations/hcanvas/componentDrafts.js';
+import type { HcComponentDraftStore } from './componentDraftStore.js';
 import { liveHadamardClient } from '../integrations/hadamard/client.js';
 import type { HadamardComposerDraftRequestV1 } from '../integrations/hadamard/drafts.js';
 import { HcanvasReferenceSnapshotter, HcanvasSnapshotError, type HcanvasReferenceSnapshotStore } from './referenceSnapshots.js';
 
-export const HCANVAS_INTEGRATION_CAPABILITIES = [HCANVAS_SNAPSHOTS_V1] as const;
+export const HCANVAS_INTEGRATION_CAPABILITIES = [HCANVAS_SNAPSHOTS_V1, HCANVAS_COMPONENT_DRAFTS_V1] as const;
 
 interface IntegrationContext {
   docId?: string;
@@ -21,6 +24,7 @@ interface HcanvasIntegrationRoutesOptions {
   workspace: string;
   version: string;
   store: HcanvasReferenceSnapshotStore & { getContext(): Promise<unknown> };
+  componentDrafts: HcComponentDraftStore;
   json(res: ServerResponse, status: number, payload: unknown): void;
   readBody(req: IncomingMessage): Promise<Record<string, unknown>>;
 }
@@ -50,6 +54,68 @@ export function createHcanvasIntegrationRoutes(options: HcanvasIntegrationRoutes
           workspace: options.workspace,
           capabilities: HCANVAS_INTEGRATION_CAPABILITIES,
         });
+        return true;
+      }
+      if (pathname === '/api/integration/v1/component-drafts' && req.method === 'POST') {
+        try {
+          const body = await options.readBody(req);
+          const draft = await options.componentDrafts.createFromSubmission({ ...body, version: body.version ?? 1 });
+          options.json(res, 200, {
+            ok: true,
+            draftId: draft.id,
+            status: draft.status,
+            ...(draft.requestId ? { requestId: draft.requestId } : {}),
+            pack: { id: draft.pack.id, name: draft.pack.name, version: draft.pack.version, components: draft.pack.components.length },
+            summary: draft.summary,
+          });
+        } catch (error) {
+          const candidate = error as { status?: number; message?: string };
+          options.json(res, typeof candidate.status === 'number' ? candidate.status : 400, { ok: false, code: 'COMPONENT_DRAFT_INVALID', error: candidate.message || 'Invalid component draft.' });
+        }
+        return true;
+      }
+      if (pathname === '/api/integration/v1/hadamard/component-draft' && req.method === 'POST') {
+        try {
+          const body = await options.readBody(req);
+          const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 4000) : '';
+          if (!prompt) {
+            options.json(res, 400, { ok: false, code: 'DRAFT_INVALID', error: 'A component draft prompt is required.' });
+            return true;
+          }
+          let referenceInput = body.reference && typeof body.reference === 'object' && !Array.isArray(body.reference)
+            ? body.reference as Record<string, unknown>
+            : {};
+          if (!referenceInput.docId) {
+            const active = (await options.store.getContext() as { active?: { docId?: string; pageId?: string } }).active;
+            if (!active?.docId) {
+              options.json(res, 409, { ok: false, code: 'NO_ACTIVE_DOCUMENT', error: 'No active Hcanvas document is available for the component draft.' });
+              return true;
+            }
+            referenceInput = { kind: active.pageId ? 'page' : 'document', docId: active.docId, ...(active.pageId ? { pageId: active.pageId } : {}), ...referenceInput };
+          }
+          const reference = await snapshots.capture({ ...referenceInput, version: 1 } as HcanvasSnapshotRequestV1);
+          const requestId = 'creq_' + randomUUID().replace(/-/g, '').slice(0, 12);
+          const text = 'Create an Hcanvas SVG component draft for this request:\n' + prompt +
+            '\n\nSubmit the draft with the hcanvas_component_draft tool and requestId "' + requestId +
+            '". Provide either a complete hadamard-canvas-pack/1 pack or name and svg. Do not modify Hcanvas documents directly; the user will preview and choose whether to save or insert the draft.';
+          const target = body.target && typeof body.target === 'object' && !Array.isArray(body.target)
+            ? body.target as HadamardComposerDraftRequestV1['target']
+            : { kind: 'new' as const };
+          const result = await (await draftClient()).draft({
+            version: 1,
+            draftId: 'cdraft_req_' + requestId.slice('creq_'.length),
+            target,
+            text,
+            references: [reference],
+          });
+          options.json(res, 200, { ok: true, requestId, draftId: result.draftId, sessionId: result.sessionId, prompt: text });
+        } catch (error) {
+          if (error instanceof HcanvasSnapshotError) options.json(res, error.status, { ok: false, code: error.code, error: error.message });
+          else {
+            const candidate = error as { status?: number; code?: string; message?: string };
+            options.json(res, candidate.status ?? 503, { ok: false, ...(candidate.code ? { code: candidate.code } : {}), error: candidate.message || 'Hadamard component draft delivery failed.' });
+          }
+        }
         return true;
       }
       if (pathname === '/api/integration/v1/hadamard/sessions' && req.method === 'GET') {

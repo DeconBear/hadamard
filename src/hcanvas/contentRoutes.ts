@@ -7,6 +7,7 @@ import { HcLibraryStore } from './libraryStore.js';
 import { hcanvasConfigDir } from './dataRoot.js';
 import { HcSvgPresetStore } from './svgPresetsStore.js';
 import { HcComponentLibraryStore, nextComponentLibraryVersion } from './componentLibraryStore.js';
+import { HcComponentDraftStore } from './componentDraftStore.js';
 import { buildComponentFolderPack, buildComponentPack, normalizeComponentPack } from './componentPack.js';
 import { normalizeComponentFolders } from './componentFolders.js';
 import { hcId, type HcOp } from './types.js';
@@ -20,6 +21,7 @@ interface ContentRouteDeps {
   content?: HcanvasContentService;
   json(res: ServerResponse, status: number, payload: unknown): void;
   readBody(req: IncomingMessage, limit?: number): Promise<Record<string, unknown>>;
+  componentDrafts?: HcComponentDraftStore;
 }
 
 export async function createContentRoutes(deps: ContentRouteDeps): Promise<(pathname: string, req: IncomingMessage, url: URL, res: ServerResponse) => Promise<boolean>> {
@@ -31,6 +33,8 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
   const userComponentLibrary = new HcComponentLibraryStore(hcanvasConfigDir());
   await projectComponentLibrary.init();
   await userComponentLibrary.init();
+  const componentDrafts = deps.componentDrafts || new HcComponentDraftStore(deps.store.root);
+  await componentDrafts.init();
   const componentLibraryStoreFor = (scope: unknown): HcComponentLibraryStore => {
     if (scope === 'project') return projectComponentLibrary;
     if (scope === 'user') return userComponentLibrary;
@@ -106,6 +110,26 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
     if (presetMatch && req.method === 'DELETE') {
       const store = presetStoreFor(presetMatch[1]);
       await store.delete(presetMatch[2]!);
+      deps.json(res, 200, { ok: true });
+      return true;
+    }
+    if (pathname === '/api/component-library/drafts' && req.method === 'GET') {
+      deps.json(res, 200, { ok: true, drafts: await componentDrafts.list() });
+      return true;
+    }
+    const draftSaveMatch = pathname.match(/^\/api\/component-library\/drafts\/(cdraft_[A-Za-z0-9_-]+)\/save$/);
+    if (draftSaveMatch && req.method === 'POST') {
+      const body = await deps.readBody(req);
+      const store = componentLibraryStoreFor(body.scope);
+      const draft = await componentDrafts.get(draftSaveMatch[1]!);
+      const result = await store.savePack(draft.pack, { activate: true });
+      await componentDrafts.remove(draft.id);
+      deps.json(res, 200, { ok: true, scope: body.scope, entry: result.entry, addedVersion: result.addedVersion, created: result.created, draftId: draft.id });
+      return true;
+    }
+    const draftDiscardMatch = pathname.match(/^\/api\/component-library\/drafts\/(cdraft_[A-Za-z0-9_-]+)\/discard$/);
+    if (draftDiscardMatch && req.method === 'POST') {
+      await componentDrafts.remove(draftDiscardMatch[1]!);
       deps.json(res, 200, { ok: true });
       return true;
     }

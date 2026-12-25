@@ -39,6 +39,7 @@ import { scanHcanvasSkills } from './skillsCatalog.js';
 import { handleHcSkillFilesRoute } from './skillFiles.js';
 import { buildSkillsGuideDocument, buildSkillsGuidePayload, skillsGuideCoverage, skillsGuideSummary } from './skillsGuide.js';
 import { createHcanvasIntegrationRoutes, HCANVAS_INTEGRATION_CAPABILITIES } from './integrationRoutes.js';
+import { HcComponentDraftStore } from './componentDraftStore.js';
 import { removePeerManifest, writePeerManifest } from '../integrations/peers.js';
 import { HcAgentRequestBroker, HcAgentRequestError } from './agent/requestBroker.js';
 import { handleHcanvasBridgeRoutes } from './agent/bridgeRoutes.js';
@@ -319,7 +320,9 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
   await assets.init();
   const jobs = new HcJobManager({ store, workspace: options.workspace });
   await jobs.start();
-  const contentRoutes = await createContentRoutes({ store, files, content, json, readBody });
+  const componentDrafts = new HcComponentDraftStore(options.workspace);
+  await componentDrafts.init();
+  const contentRoutes = await createContentRoutes({ store, files, content, json, readBody, componentDrafts });
   const gitRoutes = createHcGitRoutes({ workspace: options.workspace, json, readBody });
   const extensionHost = createExtensionHost({
     workspace: options.workspace,
@@ -337,6 +340,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     workspace: options.workspace,
     version: HCANVAS_VERSION,
     store,
+    componentDrafts,
     json,
     readBody,
   });

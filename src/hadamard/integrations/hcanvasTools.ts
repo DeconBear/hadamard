@@ -8,6 +8,7 @@ import type {
 import { pageContentToken } from '../../integrations/hcanvas/contracts.js';
 import { tool } from '../runtime/tools.js';
 import { HcanvasIntegrationError, HcanvasIntegrationUnavailableError, liveHcanvasClient, type HcanvasContext } from '../../integrations/hcanvas/client.js';
+import { HCANVAS_COMPONENT_DRAFTS_V1, isHcanvasComponentDraftSubmissionV1 } from '../../integrations/hcanvas/componentDrafts.js';
 
 function pageSummary(page: HcPage): Record<string, unknown> {
   return {
@@ -422,5 +423,38 @@ export function createHcanvasTools(options: { workspace?: string } = {}): AgentT
     },
   });
 
-  return [contextTool, listTool, readTool, searchTool, applyTool, notebookReadTool, notebookApplyTool, annotationsTool];
+  const componentDraftTool = defineTool({
+    name: 'hcanvas_component_draft',
+    description: 'Submit a reusable Hcanvas SVG component draft to the connected Hcanvas workspace. Use this when the user asks to create or revise a reusable SVG component. Provide either a complete hadamard-canvas-pack/1 pack object, or name + svg (optional width/height/license/tags) so Hcanvas can wrap it into a validated pack. The draft is validated and stored as PENDING only: it is never auto-inserted, saved to the library or published; the user must preview, trial parameters and explicitly save or insert it in Hcanvas. Invalid or unsafe SVG/markup returns a precise error you can fix and resubmit.',
+    inputSchema: z.strictObject({
+      requestId: z.string().max(128).optional(),
+      summary: z.string().max(2000).optional(),
+      pack: z.record(z.string(), z.unknown()).optional(),
+      name: z.string().max(160).optional(),
+      svg: z.string().max(1_048_576).optional(),
+      width: z.number().positive().max(10_000).optional(),
+      height: z.number().positive().max(10_000).optional(),
+      license: z.string().max(100).optional(),
+      tags: z.array(z.string().max(40)).max(12).optional(),
+    }),
+    isReadOnly: () => false,
+    isDestructive: () => false,
+    isConcurrencySafe: () => false,
+    async execute(input: {
+      requestId?: string; summary?: string; pack?: Record<string, unknown>; name?: string; svg?: string;
+      width?: number; height?: number; license?: string; tags?: string[];
+    }) {
+      try {
+        const client = await liveHcanvasClient(options.workspace);
+        if (!client.hasCapability(HCANVAS_COMPONENT_DRAFTS_V1)) {
+          throw new Error('The connected Hcanvas version does not support AI component drafts (requires ' + HCANVAS_COMPONENT_DRAFTS_V1 + ').');
+        }
+        const submission = { version: 1 as const, ...input };
+        if (!isHcanvasComponentDraftSubmissionV1(submission)) throw new Error('Provide either a complete pack or both name and svg.');
+        return await client.request('api/integration/v1/component-drafts', { method: 'POST', body: JSON.stringify(submission) }, 30_000);
+      } catch (error) { throw describeError(error); }
+    },
+  });
+
+  return [contextTool, listTool, readTool, searchTool, applyTool, notebookReadTool, notebookApplyTool, annotationsTool, componentDraftTool];
 }
