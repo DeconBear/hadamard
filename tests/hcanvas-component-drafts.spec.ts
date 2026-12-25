@@ -69,6 +69,14 @@ describe('hcanvas component drafts', () => {
       expect(saved.ok).toBe(true);
       expect(saved.entry).toMatchObject({ id: 'ai/draft-badge', name: 'Draft Badge', activeVersion: '1.0.0' });
       expect((await (await fetch(base + '/api/component-library/drafts', { headers })).json()).drafts).toHaveLength(0);
+      const revised = await (await fetch(base + '/api/integration/v1/component-drafts', { method: 'POST', headers, body: JSON.stringify({ version: 1, summary: 'Revised badge', name: 'Draft Badge', svg: SAFE_SVG.replace('#e8eefc', '#dce8fc'), width: 120, height: 60 }) })).json();
+      const revisedSaveResponse = await fetch(base + '/api/component-library/drafts/' + revised.draftId + '/save', { method: 'POST', headers, body: JSON.stringify({ scope: 'project' }) });
+      expect(revisedSaveResponse.status).toBe(200);
+      const revisedSaved = await revisedSaveResponse.json();
+      expect(revisedSaved.entry).toMatchObject({ id: 'ai/draft-badge', activeVersion: '1.0.1' });
+      expect(revisedSaved.entry.versions.map((version: { version: string }) => version.version)).toEqual(['1.0.1', '1.0.0']);
+      expect(revisedSaved.entry.versions[1].pack.components[0].preview.svg).toContain('#e8eefc');
+      expect((await (await fetch(base + '/api/component-library/drafts', { headers })).json()).drafts).toHaveLength(0);
       const second = await (await fetch(base + '/api/integration/v1/component-drafts', { method: 'POST', headers, body: JSON.stringify({ version: 1, name: 'Another', svg: SAFE_SVG }) })).json();
       const discarded = await (await fetch(base + '/api/component-library/drafts/' + second.draftId + '/discard', { method: 'POST', headers })).json();
       expect(discarded.ok).toBe(true);

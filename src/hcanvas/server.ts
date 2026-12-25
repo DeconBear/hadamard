@@ -8,7 +8,7 @@ import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 import { htmlOutline } from './html.js';
-import { exportFile, type HcExportFormat } from './export.js';
+import { exportFile, handleHcanvasSitePreviewRoute, type HcExportFormat } from './export.js';
 import {
   HcNotFoundError,
   HcRevisionConflictError,
@@ -26,7 +26,7 @@ import { HcJobManager } from './jobs.js';
 import { listProjects, setProjectFavorite } from './projectRegistry.js';
 import { HcFileConflictError, HcFileService } from './fileWorkspace.js';
 import { HcAssetService } from './assets.js';
-import { hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, readHcanvasSettingsSync, updateHcanvasSettings, writeHcanvasLanguage } from './dataRoot.js';
+import { hcanvasConfigDir, hcanvasSettingsPath, readHcanvasLanguageSync, readHcanvasSettings, readHcanvasSettingsSync, updateHcanvasSettings, writeHcanvasLanguage } from './dataRoot.js';
 import { isHcanvasAppearance, normalizeHcanvasAppearance } from './appearance.js';
 import { createContentRoutes } from './contentRoutes.js';
 import { createHcanvasContentService } from './contentService.js';
@@ -37,7 +37,8 @@ import { createExtensionHost } from './extensionHost.js';
 import { HCANVAS_VERSION } from './version.js';
 import { scanHcanvasSkills } from './skillsCatalog.js';
 import { handleHcSkillFilesRoute } from './skillFiles.js';
-import { buildSkillsGuideDocument, buildSkillsGuidePayload, skillsGuideCoverage, skillsGuideSummary } from './skillsGuide.js';
+import { buildSkillsGuideDocument, buildSkillsGuidePayload, legacyGlobalSkillsGuideCells, projectCellsAfterSkillsGuideMigration, skillsGuideCells, skillsGuideTitle, withSkillsGuideCells } from './skillsGuide.js';
+import { HCANVAS_SKILLS_DOC_ID, HCANVAS_SKILLS_GLOBAL_DOC_ID } from './skillsShared.js';
 import { createHcanvasIntegrationRoutes, HCANVAS_INTEGRATION_CAPABILITIES } from './integrationRoutes.js';
 import { HcComponentDraftStore } from './componentDraftStore.js';
 import { removePeerManifest, writePeerManifest } from '../integrations/peers.js';
@@ -61,6 +62,7 @@ export interface HcServerOptions {
   staticDir?: string;
   token?: string;
   runtimeConfigHome?: string;
+  globalSkillsGuideRoot?: string;
   agentProvider?: ModelProvider;
   agentProviderModel?: string;
 }
@@ -296,6 +298,9 @@ function remoteUiLoginPage(params: URLSearchParams, invalid: boolean, language: 
 export async function startHcanvasServer(options: HcServerOptions): Promise<HcServer> {
   const store = new HcStore(options.workspace);
   await store.init();
+  const globalSkillsGuideStore = new HcStore(options.globalSkillsGuideRoot || path.join(hcanvasConfigDir(), 'skills-guide-global'), { createDemoDocument: false });
+  await globalSkillsGuideStore.init();
+  const storeForDocument = (docId: string): HcStore => docId === HCANVAS_SKILLS_GLOBAL_DOC_ID ? globalSkillsGuideStore : store;
   const audit = await HcanvasAuditStore.open({
     workspace: options.workspace,
     ...(options.runtimeConfigHome || process.env.VITEST ? { configHome: options.runtimeConfigHome || path.join(options.workspace, '.runtime-config') } : {}),
@@ -375,10 +380,53 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
     const workspace = await workspaceInfo(store.root);
     return scanHcanvasSkills({ workspace: store.root, projectRoot: workspace.project || store.root });
   };
-  const ensureSkillsGuide = async (scan: Awaited<ReturnType<typeof scanSkills>>) => {
+  const ensureSkillsGuides = async (scan: Awaited<ReturnType<typeof scanSkills>>) => {
     const language = readHcanvasLanguageSync();
-    const result = await store.ensureSkillsGuideDoc(() => buildSkillsGuideDocument(scan, { language }));
-    return { ...result, language };
+    const previousProject = await store.readSkillsGuideDoc();
+    const legacyGlobal = previousProject ? legacyGlobalSkillsGuideCells(previousProject) : [];
+    const globalResult = await globalSkillsGuideStore.ensureSkillsGuideDoc(() => {
+      const generated = buildSkillsGuideDocument(scan, { language, scope: 'global' });
+      const overview = skillsGuideCells(generated)[0]!;
+      return legacyGlobal.length ? withSkillsGuideCells(generated, [overview, ...legacyGlobal]) : generated;
+    }, HCANVAS_SKILLS_GLOBAL_DOC_ID);
+    let globalDoc = globalResult.doc;
+    if (!globalResult.created && legacyGlobal.length) {
+      const existing = skillsGuideCells(globalDoc);
+      const ids = new Set(existing.map(cell => cell.id));
+      const sources = new Set(existing.map(cell => cell.source));
+      const additions = legacyGlobal.filter(cell => !sources.has(cell.source)).map(cell => {
+        let id = cell.id;
+        while (ids.has(id)) id += '_migrated';
+        ids.add(id);
+        sources.add(cell.source);
+        return { ...cell, id };
+      });
+      if (additions.length) {
+        const next = withSkillsGuideCells(globalDoc, [...existing, ...additions]);
+        globalDoc = (await globalSkillsGuideStore.applyOps(HCANVAS_SKILLS_GLOBAL_DOC_ID, {
+          baseRevision: globalDoc.revision,
+          actor: 'hcanvas',
+          source: 'skills-guide-migration',
+          ops: [{ op: 'update_page', pageId: next.pages[0]!.id, patch: { extension: next.pages[0]!.extension } }],
+        })).doc;
+      }
+    }
+    let projectResult = await store.ensureSkillsGuideDoc(() => buildSkillsGuideDocument(scan, { language, scope: 'project' }));
+    if (previousProject && legacyGlobal.length) {
+      const generated = buildSkillsGuideDocument(scan, { language, scope: 'project' });
+      const next = withSkillsGuideCells(previousProject, projectCellsAfterSkillsGuideMigration(previousProject, skillsGuideCells(generated)[0]!));
+      const projectDoc = (await store.applyOps(HCANVAS_SKILLS_DOC_ID, {
+        baseRevision: previousProject.revision,
+        actor: 'hcanvas',
+        source: 'skills-guide-migration',
+        ops: [{ op: 'update_page', pageId: next.pages[0]!.id, patch: { name: generated.pages[0]!.name, extension: next.pages[0]!.extension } }],
+      })).doc;
+      projectResult = { ...projectResult, doc: projectDoc };
+      if (previousProject.title === skillsGuideTitle(language) && projectDoc.title !== generated.title) {
+        projectResult = { ...projectResult, doc: await store.updateTitle(HCANVAS_SKILLS_DOC_ID, generated.title, 'skills-guide-migration') };
+      }
+    }
+    return { projectDoc: projectResult.doc, globalDoc, language };
   };
   const server = createServer(async (req, res) => {
     try {
@@ -601,7 +649,11 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (await handleHcSkillFilesRoute(req, res, pathname, url, scanSkills)) return;
       if (pathname === '/api/skills' && req.method === 'GET') {
         const scan = await scanSkills();
-        const guide = await ensureSkillsGuide(scan);
+        const guides = await ensureSkillsGuides(scan);
+        const documents = {
+          global: buildSkillsGuidePayload(scan, guides.globalDoc, guides.language, 'global'),
+          project: buildSkillsGuidePayload(scan, guides.projectDoc, guides.language, 'project'),
+        };
         json(res, 200, {
           ok: true,
           scannedAt: scan.scannedAt,
@@ -612,15 +664,20 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           duplicates: scan.duplicates,
           diagnostics: scan.diagnostics,
           skills: scan.skills,
-          document: skillsGuideSummary(guide.doc),
-          coverage: skillsGuideCoverage(scan, guide.doc),
+          document: documents.project.document,
+          coverage: documents.project.coverage,
+          documents,
         });
         return;
       }
       if (pathname === '/api/skills/guide' && req.method === 'GET') {
         const scan = await scanSkills();
-        const guide = await ensureSkillsGuide(scan);
-        json(res, 200, buildSkillsGuidePayload(scan, guide.doc, guide.language));
+        const guides = await ensureSkillsGuides(scan);
+        const documents = {
+          global: buildSkillsGuidePayload(scan, guides.globalDoc, guides.language, 'global'),
+          project: buildSkillsGuidePayload(scan, guides.projectDoc, guides.language, 'project'),
+        };
+        json(res, 200, { ...documents.project, documents });
         return;
       }
       if (pathname === '/api/docs' && req.method === 'GET') {
@@ -648,7 +705,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       }
       const docDuplicateMatch = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/duplicate$/);
       if (docDuplicateMatch && req.method === 'POST') {
-        const doc = await store.duplicateDoc(docDuplicateMatch[1]!);
+        const doc = await storeForDocument(docDuplicateMatch[1]!).duplicateDoc(docDuplicateMatch[1]!);
         json(res, 201, { ok: true, doc });
         return;
       }
@@ -656,18 +713,18 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (match) {
         const docId = match[1]!;
         if (req.method === 'GET') {
-          json(res, 200, { ok: true, doc: await store.readDoc(docId) });
+          json(res, 200, { ok: true, doc: await storeForDocument(docId).readDoc(docId) });
           return;
         }
         if (req.method === 'DELETE') {
-          await store.deleteDoc(docId);
+          await storeForDocument(docId).deleteDoc(docId);
           json(res, 200, { ok: true });
           return;
         }
         if (req.method === 'PATCH') {
           const body = await readBody(req);
           if (typeof body.title !== 'string') throw new HcValidationError('title is required');
-          json(res, 200, { ok: true, doc: await store.updateTitle(docId, body.title, typeof body.source === 'string' ? body.source : undefined) });
+          json(res, 200, { ok: true, doc: await storeForDocument(docId).updateTitle(docId, body.title, typeof body.source === 'string' ? body.source : undefined) });
           return;
         }
 
@@ -677,17 +734,17 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         const docId = notesMatch[1]!;
         const body = await readBody(req);
         if (typeof body.notes !== 'string') throw new HcValidationError('notes is required');
-        json(res, 200, { ok: true, doc: await store.updateNotes(docId, body.notes, typeof body.source === 'string' ? body.source : undefined) });
+        json(res, 200, { ok: true, doc: await storeForDocument(docId).updateNotes(docId, body.notes, typeof body.source === 'string' ? body.source : undefined) });
         return;
       }
       const revisionsMatch = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/revisions$/);
       if (revisionsMatch && req.method === 'GET') {
-        json(res, 200, { ok: true, revisions: await store.listRevisions(revisionsMatch[1]!) });
+        json(res, 200, { ok: true, revisions: await storeForDocument(revisionsMatch[1]!).listRevisions(revisionsMatch[1]!) });
         return;
       }
       const revisionMatch = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/revisions\/(\d+)$/);
       if (revisionMatch && req.method === 'GET') {
-        json(res, 200, { ok: true, doc: await store.readRevision(revisionMatch[1]!, Number(revisionMatch[2])) });
+        json(res, 200, { ok: true, doc: await storeForDocument(revisionMatch[1]!).readRevision(revisionMatch[1]!, Number(revisionMatch[2])) });
         return;
       }
       const restoreMatch = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/restore$/);
@@ -695,7 +752,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         const body = await readBody(req);
         const revision = Number(body.revision);
         if (!Number.isInteger(revision) || revision < 0) throw new HcValidationError('revision is required');
-        const doc = await store.restoreRevision(restoreMatch[1]!, revision, {
+        const doc = await storeForDocument(restoreMatch[1]!).restoreRevision(restoreMatch[1]!, revision, {
           baseRevision: Number.isFinite(Number(body.baseRevision)) ? Number(body.baseRevision) : undefined,
           actor: typeof body.actor === 'string' ? body.actor : 'human',
         });
@@ -704,7 +761,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/read$/);
       if (match && req.method === 'GET') {
-        const doc = await store.readDoc(match[1]!);
+        const doc = await storeForDocument(match[1]!).readDoc(match[1]!);
         const format = url.searchParams.get('format') || 'outline';
         const pageId = url.searchParams.get('pageId') || undefined;
         const blockId = url.searchParams.get('blockId') || undefined;
@@ -770,7 +827,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
             return;
           }
         }
-        const result = await store.applyOps(docId, {
+        const result = await storeForDocument(docId).applyOps(docId, {
           baseRevision: typeof body.baseRevision === 'number' ? body.baseRevision : undefined,
           basePageTokens,
           actor: typeof body.actor === 'string' ? body.actor : 'cli',
@@ -797,12 +854,12 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (match) {
         const docId = match[1]!;
         if (req.method === 'GET') {
-          json(res, 200, { ok: true, annotations: await store.listAnnotations(docId) });
+          json(res, 200, { ok: true, annotations: await storeForDocument(docId).listAnnotations(docId) });
           return;
         }
         if (req.method === 'POST') {
           const body = await readBody(req);
-          const result = await store.addAnnotation(docId, {
+          const result = await storeForDocument(docId).addAnnotation(docId, {
             text: String(body.text || ''),
             actor: typeof body.actor === 'string' ? body.actor : 'human',
             pageId: typeof body.pageId === 'string' && body.pageId ? body.pageId : undefined,
@@ -817,7 +874,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/annotations\/(annotation_[A-Za-z0-9]+)\/resolve$/);
       if (match && req.method === 'POST') {
         const body = await readBody(req);
-        const result = await store.resolveAnnotation(match[1]!, match[2]!, body.resolved !== false, typeof body.actor === 'string' ? body.actor : 'human');
+        const result = await storeForDocument(match[1]!).resolveAnnotation(match[1]!, match[2]!, body.resolved !== false, typeof body.actor === 'string' ? body.actor : 'human');
         json(res, 200, { ok: true, ...result });
         return;
       }
@@ -825,7 +882,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (match && req.method === 'PATCH') {
         const body = await readBody(req);
         if (body.kind !== undefined && body.kind !== 'note' && body.kind !== 'todo') throw new HcValidationError('kind must be note or todo');
-        const result = await store.updateAnnotation(match[1]!, match[2]!, {
+        const result = await storeForDocument(match[1]!).updateAnnotation(match[1]!, match[2]!, {
           text: typeof body.text === 'string' ? body.text : undefined,
           kind: body.kind === 'note' || body.kind === 'todo' ? body.kind : undefined,
           actor: typeof body.actor === 'string' ? body.actor : 'human',
@@ -834,7 +891,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         return;
       }
       if (match && req.method === 'DELETE') {
-        json(res, 200, { ok: true, ...await store.deleteAnnotation(match[1]!, match[2]!) });
+        json(res, 200, { ok: true, ...await storeForDocument(match[1]!).deleteAnnotation(match[1]!, match[2]!) });
         return;
       }
       if (pathname === '/api/jobs') {
@@ -881,13 +938,13 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       if (match) {
         const docId = match[1]!;
         if (req.method === 'GET') {
-          const doc = await store.readDoc(docId);
+          const doc = await storeForDocument(docId).readDoc(docId);
           json(res, 200, { ok: true, proposals: doc.proposals });
           return;
         }
         if (req.method === 'POST') {
           const body = await readBody(req);
-          const proposal = await store.createProposal(docId, {
+          const proposal = await storeForDocument(docId).createProposal(docId, {
             baseRevision: Number(body.baseRevision),
             actor: typeof body.actor === 'string' ? body.actor : 'agent',
             intent: typeof body.intent === 'string' ? body.intent : 'Agent proposal',
@@ -899,28 +956,28 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
       }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals\/(proposal_[A-Za-z0-9]+)\/preview$/);
       if (match && req.method === 'GET') {
-        const result = await store.previewProposal(match[1]!, match[2]!);
+        const result = await storeForDocument(match[1]!).previewProposal(match[1]!, match[2]!);
         json(res, 200, { ok: true, ...result });
         return;
       }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals\/(proposal_[A-Za-z0-9]+)\/feedback$/);
       if (match && req.method === 'POST') {
         const body = await readBody(req);
-        const result = await store.addProposalFeedback(match[1]!, match[2]!, String(body.text || ''), typeof body.actor === 'string' ? body.actor : 'human');
+        const result = await storeForDocument(match[1]!).addProposalFeedback(match[1]!, match[2]!, String(body.text || ''), typeof body.actor === 'string' ? body.actor : 'human');
         json(res, 200, { ok: true, ...result });
         return;
       }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals\/(proposal_[A-Za-z0-9]+)\/accept$/);
       if (match && req.method === 'POST') {
         const body = await readBody(req);
-        const result = await store.resolveProposal(match[1]!, match[2]!, 'accept', typeof body.actor === 'string' ? body.actor : 'human');
+        const result = await storeForDocument(match[1]!).resolveProposal(match[1]!, match[2]!, 'accept', typeof body.actor === 'string' ? body.actor : 'human');
         json(res, result.conflict ? 409 : 200, { ok: !result.conflict, doc: result.doc, proposal: result.proposal, conflict: result.conflict });
         return;
       }
       match = pathname.match(/^\/api\/docs\/(doc_[A-Za-z0-9]+)\/proposals\/(proposal_[A-Za-z0-9]+)\/reject$/);
       if (match && req.method === 'POST') {
         const body = await readBody(req);
-        const result = await store.resolveProposal(match[1]!, match[2]!, 'reject', typeof body.actor === 'string' ? body.actor : 'human');
+        const result = await storeForDocument(match[1]!).resolveProposal(match[1]!, match[2]!, 'reject', typeof body.actor === 'string' ? body.actor : 'human');
         json(res, 200, { ok: true, doc: result.doc, proposal: result.proposal });
         return;
       }
@@ -965,6 +1022,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
           ...(body.notebook && typeof body.notebook === 'object' && !Array.isArray(body.notebook) ? { notebook: body.notebook } : {}),
           ...(body.updates && typeof body.updates === 'object' && !Array.isArray(body.updates) ? { updates: body.updates } : {}),
         } as Parameters<typeof updateHcanvasSettings>[0]);
+        store.emit({ type: 'settings.changed', settings });
         json(res, 200, { ok: true, settings, configPath: hcanvasSettingsPath() });
         return;
       }
@@ -1148,13 +1206,14 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         json(res, 200, { ok: true, plugins: discovery.plugins, errors: discovery.errors });
         return;
       }
-      if (pathname === '/api/export' && req.method === 'POST') {
+      if (await handleHcanvasSitePreviewRoute(pathname, req, url, res, { storeForDocument, assetReader: id => assets.read(id), exportFile, enqueueExport, readBody, json })) return; if (pathname === '/api/export' && req.method === 'POST') {
         const body = await readBody(req);
-        const doc = await store.readDoc(String(body.docId));
+        const documentStore = storeForDocument(String(body.docId));
+        const doc = await documentStore.readDoc(String(body.docId));
         const format = String(body.format || 'html') as HcExportFormat;
         if (!['html', 'site', 'pdf', 'png', 'pptx', 'pptx-editable', 'docx'].includes(format)) throw new HcValidationError('format must be html, site, pdf, png, pptx, pptx-editable or docx');
         const singleFile = body.singleFile === true;
-        const result = await enqueueExport(() => exportFile(doc, format, store.exportsDir, {
+        const result = await enqueueExport(() => exportFile(doc, format, documentStore.exportsDir, {
           pageId: typeof body.pageId === 'string' ? body.pageId : undefined,
           outPath: typeof body.outPath === 'string' ? body.outPath : undefined,
           bleedMm: Number.isFinite(Number(body.bleedMm)) ? Number(body.bleedMm) : undefined,

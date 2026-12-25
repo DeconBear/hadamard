@@ -35,6 +35,12 @@ describe('hcanvas component instance parameters', () => {
     expect(meta?.parameters.length).toBeGreaterThan(0);
     expect(meta?.parameters.find(parameter => parameter.key === 'label')).toMatchObject({ key: 'label', label: 'Label', type: 'text', default: 'Alpha' });
     expect(meta?.id).toBe('local/diagram');
+    const initialSvgBlocks = instance.blocks.filter(block => block.type === 'svg');
+    expect(initialSvgBlocks).toHaveLength(2);
+    for (const svg of initialSvgBlocks) {
+      expect(String(svg.data?.svg)).toContain('Alpha');
+      expect(String(svg.data?.svg)).not.toContain('Beta');
+    }
     const rendered = componentInstanceInspectorMarkup(root);
     expect(rendered).toContain('data-component-param="label"');
     expect(rendered).toContain('Reset parameters');

@@ -422,6 +422,8 @@ describe('hcanvas git CLI against the real /api/git service', () => {
       HCANVAS_HOME: workspace,
       HCANVAS_CONFIG_HOME: path.join(root, 'config'),
       HADAMARD_HOME: path.join(root, 'hadamard'),
+      HCANVAS_URL: server.url,
+      HCANVAS_TOKEN: server.token,
     };
     const cli = (args: string[]) => spawnGitCli(env, args);
     try {

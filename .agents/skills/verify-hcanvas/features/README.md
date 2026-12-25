@@ -124,3 +124,4 @@ required state, commands, and observable proof.
   presets, page rename and editing/persistence.
 - [Skills panel and guide](./skills-panel.md) covers skill discovery, details and
   the dedicated Skills guide document.
+- [Website preview](./site-preview.md) covers exporting and starting a read-only website, local/LAN access, password login, content updates and stopping the service.

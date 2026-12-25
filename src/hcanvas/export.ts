@@ -850,3 +850,4 @@ export async function exportFile(
   const data = await readFile(outPath);
   return { format, path: outPath, pageId: page.id, width: page.width, height: page.height, bytes: data.byteLength };
 }
+export { handleHcanvasSitePreviewRoute } from './sitePreviewRoutes.js';

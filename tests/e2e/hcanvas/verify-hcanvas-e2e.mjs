@@ -127,6 +127,15 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await page.waitForFunction(() => document.querySelectorAll('#docsList .doc-item:not([hidden])').length === 1, undefined, { timeout }).catch(() => undefined);
   assert('Canvas filter narrows visible rows', await page.locator('#docsList .doc-item:visible').count() === 1);
   await page.locator('.sidebar-filter input').fill('');
+  await page.locator('#docsList .doc-item[data-doc-id="' + refreshProbe.doc.id + '"]').dblclick();
+  await page.waitForFunction(pageId => document.querySelector('#docTitle')?.value === 'CLI refresh probe'
+    && !document.querySelector('[data-sidebar-section="pages"]')?.hidden
+    && document.querySelector('.page-item.active .page-open')?.getAttribute('data-page-id') === pageId, refreshProbe.doc.pages[0].id);
+  assert('Double-clicking a document opens its page directory', await page.locator('[data-sidebar-section="pages"]').isVisible());
+  await page.locator('[data-sidebar-target="canvases"]').click();
+  await page.locator('#docsList .doc-item[data-doc-id="' + originalContext.active.docId + '"]').click();
+  await page.waitForFunction(title => document.querySelector('#docTitle')?.value === title, originalContext.active.title);
+  assert('Single-clicking a document keeps the document list visible', await page.locator('#docsList').isVisible() && !(await page.locator('#pagesList').isVisible()));
   await page.locator('[data-sidebar-target="pages"]').focus();
   await page.keyboard.press('ArrowRight');
   assert('Arrow key switches workspace sections', await page.locator('#filesPanel').isVisible());
@@ -189,6 +198,27 @@ await page.locator('.modal').waitFor({ state: 'detached', timeout }).catch(() =>
   await page.locator('.page-open').nth(1).click();
   await page.waitForTimeout(400);
   assert('Pages intentionally reopen a closed canvas tab', await page.locator('.canvas-tab.active').count() === 1);
+  const markdownCard = page.locator('.block-wrap.type-markdown').first();
+  await markdownCard.locator('.block-hit').click();
+  const selectionGeometry = await markdownCard.evaluate(wrap => {
+    const card = wrap.querySelector('.block-md');
+    const hit = wrap.querySelector('.block-hit');
+    if (!card || !hit) return null;
+    const wrapRect = wrap.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const hitRect = hit.getBoundingClientRect();
+    const wrapStyle = getComputedStyle(wrap);
+    return {
+      radius: getComputedStyle(card).borderRadius,
+      wrapRadius: wrapStyle.borderRadius,
+      hitRadius: getComputedStyle(hit).borderRadius,
+      wrapBounds: [wrapRect.x, wrapRect.y, wrapRect.width, wrapRect.height],
+      cardBounds: [cardRect.x, cardRect.y, cardRect.width, cardRect.height],
+      hitBounds: [hitRect.x, hitRect.y, hitRect.width, hitRect.height],
+      outlineOffset: wrapStyle.outlineOffset,
+    };
+  });
+  assert('Markdown selection follows the card bounds and corner radius', Boolean(selectionGeometry) && selectionGeometry.radius === '18px' && selectionGeometry.wrapRadius === selectionGeometry.radius && selectionGeometry.hitRadius === selectionGeometry.radius && selectionGeometry.wrapBounds.every((value, index) => Math.abs(value - selectionGeometry.cardBounds[index]) < 0.01 && Math.abs(value - selectionGeometry.hitBounds[index]) < 0.01), JSON.stringify(selectionGeometry));
 
   // Shape library: compact category navigation, filtering, keyboard use and insertion.
   await page.locator('#addPageMini').click();

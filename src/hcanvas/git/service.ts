@@ -3,7 +3,7 @@
 // argv, and maps git failures to user-actionable HcGitError values.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { HcGitError, type HcGitErrorCode } from './errors.js';
@@ -1180,6 +1180,42 @@ export class HcGitService {
     const result = await this.git(args, { cwd: projectRoot, allowFailure: true });
     if (result.code !== 0) throw this.failure(args, result);
     return { ok: true, state: await this.state(), message: 'Initialized Git repository.' };
+  }
+
+  async deleteRepository(input: { repoRoot?: unknown; confirmation?: unknown }): Promise<HcGitActionResponse> {
+    const { repoRoot } = await this.requireRepo();
+    const expectedRoot = optionalString(input.repoRoot, 'repoRoot');
+    if (!expectedRoot || path.resolve(expectedRoot) !== path.resolve(repoRoot)) {
+      throw new HcGitError('The repository root confirmation does not match the current repository.', 409, 'validation_error', 'Refresh Git state and confirm the displayed repository path again.');
+    }
+    const repoName = path.basename(repoRoot.replace(/[\\/]+$/u, '')) || repoRoot;
+    if (optionalString(input.confirmation, 'confirmation') !== repoName) {
+      throw new HcGitError('Type the repository name "' + repoName + '" to confirm deletion.', 400, 'validation_error');
+    }
+    if (await this.currentOperation(repoRoot)) {
+      throw new HcGitError('Finish or abort the current Git operation before deleting this repository.', 409, 'operation_in_progress');
+    }
+    const gitDir = await this.gitDir(repoRoot);
+    const dotGit = path.join(repoRoot, '.git');
+    if (!gitDir || path.resolve(gitDir) !== path.resolve(dotGit)) {
+      throw new HcGitError('This repository uses a linked Git metadata layout.', 409, 'unsupported_repo_layout', 'Hcanvas can only delete a standard repository whose metadata is stored in its .git directory. Use the Git CLI for linked worktrees and submodules.');
+    }
+    let metadata;
+    try { metadata = await lstat(dotGit); } catch {
+      throw new HcGitError('The repository metadata directory is missing: ' + dotGit, 409, 'not_a_repo');
+    }
+    if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
+      throw new HcGitError('This repository does not have a standard .git directory.', 409, 'unsupported_repo_layout', 'Use the Git CLI to remove this repository safely.');
+    }
+    try {
+      await rm(dotGit, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch (error) {
+      throw new HcGitError('Could not delete the Git metadata directory: ' + (error instanceof Error ? error.message : String(error)), 500, 'git_failed', 'Close applications that may lock Git files, then try again. Project files were not changed.');
+    }
+    this.repoRootCache = null;
+    this.gitDirCache.delete(repoRoot);
+    this.emptyTreeCache.delete(repoRoot);
+    return { ok: true, state: await this.state(), message: 'Deleted the local Git repository. Project files were kept.' };
   }
 
   async identity(input: { name?: unknown; email?: unknown }): Promise<HcGitActionResponse> {

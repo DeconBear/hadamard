@@ -71,6 +71,12 @@ function lanUrls(port: number): string[] {
   return urls;
 }
 
+export function hcSiteUrls(host: string, port: number): string[] {
+  const loopback = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host === '::1' ? '[::1]' : host;
+  const url = 'http://' + loopback + ':' + port + '/';
+  return [url, ...(host === '0.0.0.0' || host === '::' ? lanUrls(port) : [])];
+}
+
 /** Serves a directory site bundle or a single-file site HTML read-only over local HTTP. No APIs, no writes, no kernels. */
 export async function startHcSiteServer(target: string, options: HcSiteServerOptions = {}): Promise<HcSiteServer> {
   const resolvedTarget = path.resolve(target);
@@ -167,9 +173,8 @@ export async function startHcSiteServer(target: string, options: HcSiteServerOpt
   });
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : portRequested;
-  const loopback = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host === '::1' ? '[::1]' : host;
-  const url = 'http://' + loopback + ':' + port + '/';
-  const urls = [url, ...(host === '0.0.0.0' || host === '::' ? lanUrls(port) : [])];
+  const urls = hcSiteUrls(host, port);
+  const url = urls[0]!;
   return {
     url, urls, port, host, path: resolvedTarget, root, singleFile, authEnabled: Boolean(auth),
     close: () => new Promise<void>(resolve => { server.close(() => resolve()); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }),

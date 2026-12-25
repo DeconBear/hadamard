@@ -5,7 +5,8 @@ export type HcAgentAction =
   | { type: 'click'; ref: string; snapshotId?: string }
   | { type: 'fill'; ref: string; value: string; snapshotId?: string }
   | { type: 'press'; ref: string; key: string; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean; snapshotId?: string }
-  | { type: 'waitFor'; ref?: string; role?: string; text?: string; output?: string; state?: Record<string, string | number | boolean | null>; timeoutMs?: number; snapshotId?: string };
+  | { type: 'waitFor'; ref?: string; role?: string; text?: string; output?: string; state?: Record<string, string | number | boolean | null>; timeoutMs?: number; snapshotId?: string }
+  | { type: 'openSettings' };
 
 export interface HcAgentAuditEntry {
   action: HcAgentAction['type'] | 'selection.get' | 'notebook.insertFigure';
@@ -38,7 +39,7 @@ function delay(milliseconds: number, signal?: AbortSignal): Promise<void> {
 export class HcSemanticActions {
   private readonly entries: HcAgentAuditEntry[] = [];
 
-  constructor(private readonly tree: HcSemanticTree) {}
+  constructor(private readonly tree: HcSemanticTree, private readonly openSettingsAction?: () => unknown | Promise<unknown>) {}
 
   audit(): HcAgentAuditEntry[] { return this.entries.slice(); }
 
@@ -63,7 +64,9 @@ export class HcSemanticActions {
       const result = action.type === 'click' ? this.click(action.ref, action.snapshotId)
         : action.type === 'fill' ? this.fill(action.ref, action.value, action.snapshotId)
         : action.type === 'press' ? this.press(action.ref, action.key, action, action.snapshotId)
-        : await this.waitFor(action, signal);
+        : action.type === 'openSettings'
+          ? (this.openSettingsAction ? await this.openSettingsAction() : Promise.reject(new Error('Opening settings is not available in this window.')))
+          : await this.waitFor(action, signal);
       this.record(action, true, started);
       return result;
     } catch (error) {

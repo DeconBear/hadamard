@@ -260,15 +260,16 @@ async function assertPortAvailable(host: string, port: number, waitMs = 0): Prom
   }
 }
 
-function workerInvocation(id: string): { command: string; args: string[] } {
-  const own = fileURLToPath(import.meta.url);
+export function hcSiteWorkerInvocation(id: string, runtime: { entry?: string; electron?: boolean; own?: string } = {}): { command: string; args: string[]; electron: boolean } {
+  const own = runtime.own || fileURLToPath(import.meta.url);
+  const electron = runtime.electron ?? Boolean(process.versions.electron);
   if (own.endsWith('.ts')) {
     const tsx = createRequire(import.meta.url).resolve('tsx/cli');
-    return { command: process.execPath, args: [tsx, own.replace(/siteDaemon\.ts$/u, 'cli.ts'), 'site', 'worker', '--id', id] };
+    return { command: process.execPath, args: [tsx, own.replace(/siteDaemon\.ts$/u, 'cli.ts'), 'site', 'worker', '--id', id], electron };
   }
-  const entry = process.argv[1];
+  const entry = runtime.entry || process.argv[1];
   if (!entry) throw new Error('Cannot determine the Hcanvas CLI entry for the background worker.');
-  return { command: process.execPath, args: [path.resolve(entry), 'site', 'worker', '--id', id] };
+  return { command: process.execPath, args: [electron ? path.join(path.dirname(own), 'cli.js') : path.resolve(entry), 'site', 'worker', '--id', id], electron };
 }
 
 function initialRecord(options: HcSiteDaemonStartOptions, id: string, target: string, singleFile: boolean): HcSiteDaemonRecord {
@@ -318,8 +319,9 @@ export async function startHcSiteDaemon(options: HcSiteDaemonStartOptions): Prom
   const outFd = openSync(record.outLog, 'a');
   const errFd = openSync(record.errLog, 'a');
   try {
-    const invocation = workerInvocation(id);
+    const invocation = hcSiteWorkerInvocation(id);
     const childEnv: NodeJS.ProcessEnv = { ...process.env, HCANVAS_SITE_WORKER: id, HCANVAS_SITE_CONTROLLER_PID: String(process.pid) };
+    if (invocation.electron) childEnv.ELECTRON_RUN_AS_NODE = '1';
     if (options.auth) childEnv.HCANVAS_SITE_PASSWORD = options.password;
     const child = spawn(invocation.command, invocation.args, {
       detached: true,

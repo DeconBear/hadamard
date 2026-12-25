@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -66,6 +66,45 @@ describe('HcGitService state and initialization', () => {
     const again = await service.init();
     expect(again.message).toContain('already exists');
     expect(again.state.repo!.sha).toBeNull();
+  });
+
+  it('deletes only Git metadata after exact confirmation and blocks an in-progress operation', async () => {
+    const { dir, sha, service } = await makeRepoWithCommit();
+    await writeRepoFile(dir, 'notes.txt', 'keep this file\n');
+    const confirmation = { repoRoot: dir, confirmation: path.basename(dir) };
+
+    await expect(service.deleteRepository({ ...confirmation, confirmation: 'wrong-name' })).rejects.toMatchObject({ code: 'validation_error', status: 400 });
+    expect(existsSync(path.join(dir, '.git'))).toBe(true);
+    await expect(service.deleteRepository({ ...confirmation, repoRoot: path.join(dir, 'other') })).rejects.toMatchObject({ code: 'validation_error', status: 409 });
+    expect(existsSync(path.join(dir, '.git'))).toBe(true);
+
+    await writeFile(path.join(dir, '.git', 'MERGE_HEAD'), sha + '\n', 'utf8');
+    await expect(service.deleteRepository(confirmation)).rejects.toMatchObject({ code: 'operation_in_progress', status: 409 });
+    expect(existsSync(path.join(dir, '.git'))).toBe(true);
+    await rm(path.join(dir, '.git', 'MERGE_HEAD'));
+
+    const deleted = await service.deleteRepository(confirmation);
+    expect(deleted.ok).toBe(true);
+    expect(deleted.state.repo).toBeNull();
+    expect(existsSync(path.join(dir, '.git'))).toBe(false);
+    expect(await readFile(path.join(dir, 'README.md'), 'utf8')).toBe('# test repo\n');
+    expect(await readFile(path.join(dir, 'notes.txt'), 'utf8')).toBe('keep this file\n');
+
+    const reinitialized = await service.init();
+    expect(path.resolve(reinitialized.state.repo!.root)).toBe(path.resolve(dir));
+    expect(existsSync(path.join(dir, '.git'))).toBe(true);
+  });
+
+  it('refuses to delete linked-worktree metadata', async () => {
+    const { dir } = await makeRepoWithCommit();
+    const parent = await makeTempDir('hcanvas-git-linked-');
+    const linked = path.join(parent, 'linked');
+    gitSync(dir, ['worktree', 'add', '-b', 'review-worktree', linked, 'HEAD']);
+    const service = newService(linked);
+
+    await expect(service.deleteRepository({ repoRoot: linked, confirmation: 'linked' })).rejects.toMatchObject({ code: 'unsupported_repo_layout', status: 409 });
+    expect(existsSync(path.join(linked, '.git'))).toBe(true);
+    expect(existsSync(path.join(dir, '.git'))).toBe(true);
   });
 
   it('throws not_a_repo for repository operations before init', async () => {

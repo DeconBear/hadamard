@@ -10,6 +10,7 @@ export interface HcanvasAgentBridgeDeps {
   getDocument(): HcDocument | null;
   getActivePageId(): string | null;
   insertFigure?(input: Record<string, unknown>, selection?: HcSelectionContext): Promise<unknown>;
+  openSettings?(): unknown | Promise<unknown>;
 }
 
 export class HcanvasAgentBridge {
@@ -20,7 +21,7 @@ export class HcanvasAgentBridge {
 
   constructor(deps: HcanvasAgentBridgeDeps) {
     this.tree = new HcSemanticTree(deps);
-    this.actions = new HcSemanticActions(this.tree);
+    this.actions = new HcSemanticActions(this.tree, deps.openSettings);
     this.selections = new HcSelectionStore();
     this.runner = new HcAgentCodeRunner(this.tree, this.actions, selectionId => this.selections.get(selectionId), deps.insertFigure);
   }

@@ -22,6 +22,24 @@ function assert(name, condition, detail = '') {
   if (!condition) throw new Error(name + (detail ? ': ' + detail : ''));
 }
 
+async function runCli(base, token, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['bin/hcanvas.js', ...args, '--url', base, '--token', token, '--pretty'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error('CLI timed out: ' + args.join(' '))); }, 20000);
+    child.stdout.on('data', chunk => { stdout += String(chunk); });
+    child.stderr.on('data', chunk => { stderr += String(chunk); });
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('close', code => {
+      clearTimeout(timer);
+      let payload;
+      try { payload = JSON.parse(code === 0 ? stdout : stderr); } catch { payload = { raw: stdout || stderr }; }
+      resolve({ code, payload, stdout, stderr });
+    });
+  });
+}
+
 function contrastRatio(foreground, background) {
   const luminance = color => {
     const values = color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
@@ -83,6 +101,12 @@ async function main() {
   await page.goto(base + '/?hub=1', { waitUntil: 'domcontentloaded' });
   await page.locator('#projectHub:not(.hidden)').waitFor();
   assert('Project Hub no longer duplicates language and data-location settings', await page.locator('#hubLanguageSelect, .hub-data-root').count() === 0);
+  const openedSettings = await runCli(base, started.info.token, ['open', 'settings']);
+  assert('open settings opens the real Settings dialog through Agent Bridge', openedSettings.code === 0 && openedSettings.payload.opened.kind === 'settings', openedSettings.stderr || openedSettings.stdout);
+  await page.locator('.settings-modal').waitFor();
+  assert('open settings makes Settings visible', await page.locator('.settings-modal').isVisible());
+  await page.locator('.settings-modal [data-close]').first().click();
+  await page.locator('.settings-modal').waitFor({ state: 'detached' });
   await page.locator('#hubSettingsBtn').click();
   await page.locator('.settings-modal').waitFor();
   assert('Settings dialog opens from Project Hub', await page.locator('.settings-modal').isVisible());
@@ -150,6 +174,17 @@ async function main() {
   const saved = await (await fetch(base + '/api/settings', { headers })).json();
   assert('Settings persist configured Python path', saved.settings?.runtimes?.python === process.execPath, JSON.stringify(saved.settings?.runtimes));
   assert('Settings persist language, appearance, default kernel, cache budget and HTML export option', saved.settings?.language === 'zh' && saved.settings?.appearance === 'midnight' && saved.settings?.notebook?.defaultKernel === 'cpp' && saved.settings?.notebook?.outputCacheBytes === 8 * 1024 * 1024 && saved.settings?.notebook?.htmlExportIncludeOutputs === false, JSON.stringify(saved.settings?.notebook));
+  const cliAppearance = await runCli(base, started.info.token, ['settings', 'set', 'appearance', 'porcelain']);
+  assert('settings set persists appearance through the CLI', cliAppearance.code === 0 && cliAppearance.payload.settings.appearance === 'porcelain', cliAppearance.stderr || cliAppearance.stdout);
+  await page.waitForFunction(() => document.documentElement.dataset.hcanvasTheme === 'porcelain');
+  assert('settings set applies the new theme to the open window immediately', await page.evaluate(() => document.documentElement.dataset.hcanvasTheme) === 'porcelain');
+  const cliTheme = await runCli(base, started.info.token, ['settings', 'set', 'theme', 'midnight']);
+  assert('settings set supports the theme alias', cliTheme.code === 0 && cliTheme.payload.settings.appearance === 'midnight', cliTheme.stderr || cliTheme.stdout);
+  await page.waitForFunction(() => document.documentElement.dataset.hcanvasTheme === 'midnight');
+  const cliKernel = await runCli(base, started.info.token, ['settings', 'get', 'kernel']);
+  assert('settings get returns the configured default kernel', cliKernel.code === 0 && cliKernel.payload.value === 'cpp', cliKernel.stderr || cliKernel.stdout);
+  const invalidAppearance = await runCli(base, started.info.token, ['settings', 'set', 'appearance', 'not-a-theme']);
+  assert('settings set rejects an unknown appearance', invalidAppearance.code !== 0, invalidAppearance.stderr);
   await page.waitForFunction(() => document.querySelector('#settings-save')?.textContent === '保存设置');
   const settingsHeadings = await page.locator('.settings-section h3').allInnerTexts();
   assert('Settings renders localized sections and actions', settingsHeadings.includes('常规') && settingsHeadings.includes('外观') && settingsHeadings.includes('语言运行时') && settingsHeadings.includes('更新'), JSON.stringify(settingsHeadings));

@@ -21,7 +21,16 @@ or `workspace.json` directly.
    `hcanvas serve --workspace <dir> --port 4319` and use the printed URL/token.
 3. If no document is active or the context is ambiguous, run `hcanvas docs list`
    and ask which document to use before any write.
-4. For the full command list run `hcanvas guide` (usage plus agent notes) or
+4. To activate a real Hcanvas window page, run
+   `hcanvas open <doc> --page <pageId>`. Add `--session <windowSessionId>` when
+   multiple windows are connected; `hcanvas agent windows` lists the sessions.
+   This is UI navigation, not a content edit. Use `hcanvas open settings` to open
+   the Settings dialog, or `hcanvas open app` to launch the desktop app.
+   Manage supported preferences with `hcanvas settings get [key]` and
+   `hcanvas settings set <key> <value>` (`appearance`, `language`,
+   `notebook.defaultKernel`, `notebook.outputCacheBytes`,
+   `notebook.htmlExportIncludeOutputs`, `runtimes.python|octave|cpp`).
+5. For the full command list run `hcanvas guide` (usage plus agent notes) or
    `hcanvas --help`. Read `.hcanvas/CLI.md` inside the workspace for
    workspace-specific examples. Use `hcanvas schema scene|ops|layout` for
    machine-readable shapes.

@@ -1,5 +1,6 @@
 import type { HcanvasSkillInfo, HcanvasSkillsScan } from '../skillsCatalog.js';
-import { HCANVAS_SKILLS_SECTION_ID } from '../skillsShared.js';
+import type { SkillsGuidePayload } from '../skillsGuide.js';
+import { HCANVAS_SKILLS_SECTION_ID, type HcanvasSkillsGuideScope } from '../skillsShared.js';
 import { translatePhrase } from './i18n.js';
 import { openSkillFilesDialog } from './skillFilesDialog.js';
 import { filterHcanvasSkills, skillSearchTerms } from './skillsFilter.js';
@@ -27,6 +28,7 @@ export interface SkillsPanelPayload {
     headings: string[];
   };
   coverage: { total: number; documented: number; missing: string[] };
+  documents?: Record<HcanvasSkillsGuideScope, SkillsGuidePayload>;
 }
 
 export interface SkillsPanelDeps {
@@ -38,7 +40,7 @@ export interface SkillsPanelDeps {
 
 export interface SkillsPanelHandle {
   refresh(): Promise<void>;
-  openGuide(): Promise<void>;
+  openGuide(scope?: HcanvasSkillsGuideScope): Promise<void>;
 }
 
 function shortText(value: string, limit = 150): string {
@@ -144,10 +146,13 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
       renderList();
     };
 
-    const openGuide = async (): Promise<void> => {
+    const openGuide = async (scope: HcanvasSkillsGuideScope = 'project'): Promise<void> => {
       if (!data) await refresh();
       if (!data) return;
-      try { await deps.openDoc(data.document.id, data.document.pageId); }
+      const guide = data.documents?.[scope];
+      const document = guide?.document || (scope === 'project' ? data.document : null);
+      if (!document) return;
+      try { await deps.openDoc(document.id, document.pageId); }
       catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
     };
 
@@ -219,13 +224,19 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
         '<div class="skills-scope-line"><span>' + esc(translatePhrase('Global')) + ' ' + counts.global + '</span><i>•</i><span>' + esc(translatePhrase('Project')) + ' ' + counts.project + '</span></div>' +
         (data.duplicates.length ? '<div class="skills-duplicate-note">' + esc(translatePhrase('Duplicate in both global and project scopes')) + '：' + esc(data.duplicates.join(', ')) + '</div>' : '');
 
-      const missing = data.coverage?.missing?.length || 0;
-      const meta = (zh ? 'Notebook · rev ' + data.document.revision + ' · ' + data.document.cellCount + ' 个 cell' : 'Notebook · rev ' + data.document.revision + ' · ' + data.document.cellCount + ' cells') +
-        (missing ? (zh ? ' · ' + missing + ' 个缺漏' : ' · ' + missing + ' missing') : '');
-      guideHost.innerHTML = '<button type="button" class="skills-guide-card" data-skill-open-guide="1" title="' + esc(translatePhrase('Open the Skills guide')) + '">' +
-        '<span class="skills-guide-mark" aria-hidden="true">▤</span>' +
-        '<span class="skills-guide-text"><strong>' + esc(translatePhrase('Skills guide')) + '</strong><small>' + esc(meta) + '</small></span>' +
-        '<span class="skills-guide-arrow" aria-hidden="true">→</span></button>';
+      guideHost.innerHTML = (['global', 'project'] as const).map(scope => {
+        const guide = data!.documents?.[scope];
+        const document = guide?.document || (scope === 'project' ? data!.document : null);
+        const coverage = guide?.coverage || (scope === 'project' ? data!.coverage : null);
+        if (!document || !coverage) return '';
+        const missing = coverage.missing.length;
+        const meta = (zh ? 'Notebook · rev ' + document.revision + ' · ' + document.cellCount + ' 个 cell' : 'Notebook · rev ' + document.revision + ' · ' + document.cellCount + ' cells') +
+          (missing ? (zh ? ' · ' + missing + ' 个缺漏' : ' · ' + missing + ' missing') : '');
+        return '<button type="button" class="skills-guide-card" data-skill-open-guide="' + scope + '" title="' + esc(translatePhrase('Open the Skills guide')) + '">' +
+          '<span class="skills-guide-mark" aria-hidden="true">▤</span>' +
+          '<span class="skills-guide-text"><strong>' + esc(document.title) + '</strong><small>' + esc(meta) + '</small></span>' +
+          '<span class="skills-guide-arrow" aria-hidden="true">→</span></button>';
+      }).join('');
 
       renderList();
     };
@@ -294,7 +305,8 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
         if (skill) void openSkillFiles(skill);
         return;
       }
-      if (target?.closest('[data-skill-open-guide]')) { event.preventDefault(); void openGuide(); }
+      const guideTrigger = target?.closest<HTMLElement>('[data-skill-open-guide]');
+      if (guideTrigger) { event.preventDefault(); void openGuide(guideTrigger.dataset.skillOpenGuide === 'global' ? 'global' : 'project'); }
     });
     searchInput?.addEventListener('input', () => setQuery(searchInput.value));
     searchInput?.addEventListener('keydown', event => {
@@ -304,7 +316,7 @@ export function installSkillsPanel(deps: SkillsPanelDeps): SkillsPanelHandle {
     document.querySelector<HTMLElement>('[data-sidebar-target="' + HCANVAS_SKILLS_SECTION_ID + '"]')?.addEventListener('click', () => { void refresh(); });
 
     void refresh();
-    return { refresh, openGuide };
+    return { refresh, openGuide: scope => openGuide(scope) };
   }
   return { refresh: async () => undefined, openGuide: async () => undefined };
 }

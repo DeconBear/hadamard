@@ -122,7 +122,12 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
       const body = await deps.readBody(req);
       const store = componentLibraryStoreFor(body.scope);
       const draft = await componentDrafts.get(draftSaveMatch[1]!);
-      const result = await store.savePack(draft.pack, { activate: true });
+      const existing = (await store.list()).find(entry => entry.id === draft.pack.id);
+      const conflicts = existing?.versions.some(version => version.version === draft.pack.version && JSON.stringify(version.pack) !== JSON.stringify(draft.pack));
+      const pack = existing && conflicts
+        ? normalizeComponentPack({ ...draft.pack, version: nextComponentLibraryVersion(existing) })
+        : draft.pack;
+      const result = await store.savePack(pack, { activate: true });
       await componentDrafts.remove(draft.id);
       deps.json(res, 200, { ok: true, scope: body.scope, entry: result.entry, addedVersion: result.addedVersion, created: result.created, draftId: draft.id });
       return true;

@@ -149,7 +149,7 @@ async function main() {
   assert('project group shown', panelText.includes('项目 skills') && panelText.includes('project-demo'));
   assert('automatic badge shown', panelText.includes('自动加载'));
   assert('manual badge shown', panelText.includes('仅手动'));
-  assert('guide card shown', await page.locator('[data-skill-open-guide]').count() === 1);
+  assert('global and project guide cards shown', await page.locator('[data-skill-open-guide]').count() === 2 && await page.locator('[data-skill-open-guide="global"]').count() === 1 && await page.locator('[data-skill-open-guide="project"]').count() === 1);
   await page.screenshot({ path: path.join(root, 'plan', 'skills-tab-e2e.png') });
 
   // Skills search: AND filtering, empty state and clear restore.
@@ -171,16 +171,24 @@ async function main() {
 
   const docItemsBefore = await page.locator('#docsList .doc-item').count();
   assert('guide is not in Documents list before opening', docItemsBefore === 1, 'docs=' + docItemsBefore);
-  await page.locator('[data-skill-open-guide]').click();
+  await page.locator('[data-skill-open-guide="global"]').click();
   await page.waitForSelector('#copySkillsGuideCliBtn');
   await page.waitForSelector('.notebook-host');
   await page.waitForFunction(() => (document.querySelector('#docTitle')?.value || '').length > 0);
-  assert('guide opens as a Notebook page', await page.locator('.notebook-host').count() === 1);
+  assert('global guide opens as a Notebook page', await page.locator('.notebook-host').count() === 1);
   await page.waitForFunction(() => document.querySelector('.notebook-host')?.innerText.includes('auto-demo'));
-  const guideText = await page.locator('.notebook-host').innerText();
-  assert('guide mentions skills and invocation', guideText.includes('auto-demo') && guideText.includes('manual-demo') && guideText.includes('project-demo') && guideText.includes('使用说明'));
-  assert('document title follows the guide', (await page.locator('#docTitle').inputValue()).includes('Skills'));
-  assert('guide is not added to Documents list', await page.locator('#docsList .doc-item').count() === docItemsBefore);
+  const globalGuideText = await page.locator('.notebook-host').innerText();
+  assert('global guide contains only global skills', globalGuideText.includes('auto-demo') && globalGuideText.includes('manual-demo') && !globalGuideText.includes('project-demo') && globalGuideText.includes('使用说明'));
+  assert('global document title follows the guide', (await page.locator('#docTitle').inputValue()).includes('全局'));
+  assert('global guide is not added to Documents list', await page.locator('#docsList .doc-item').count() === docItemsBefore);
+
+  await nav.click();
+  await page.locator('[data-skill-open-guide="project"]').click();
+  await page.waitForFunction(() => document.querySelector('.notebook-host')?.innerText.includes('project-demo'));
+  const projectGuideText = await page.locator('.notebook-host').innerText();
+  assert('project guide contains only project skills', projectGuideText.includes('project-demo') && !projectGuideText.includes('auto-demo') && !projectGuideText.includes('manual-demo'));
+  assert('project document title follows the guide', (await page.locator('#docTitle').inputValue()).includes('项目'));
+  assert('project guide is not added to Documents list', await page.locator('#docsList .doc-item').count() === docItemsBefore);
   assert('two old CLI buttons are gone', await page.locator('#copyAgentDocCliBtn').count() === 0 && await page.locator('#copyAgentPageCliBtn').count() === 0);
   assert('document notes button is gone for guide', await page.locator('#openDocNotesBtn').count() === 0);
   assert('exactly one Agent CLI button appears', await page.locator('.skills-agent-id-section .agent-target-actions button').count() === 1 && await page.locator('#copySkillsGuideCliBtn').count() === 1);
@@ -194,8 +202,9 @@ async function main() {
   const result = await runCopiedCli(command);
   assert('copied CLI exits 0', result.code === 0, result.stderr.slice(0, 300));
   assert('copied CLI returns the guide payload', result.payload.kind === 'hcanvas-skills-guide' && result.payload.document?.id === 'doc_skillsguide');
+  assert('copied CLI returns both scoped documents', result.payload.documents?.global?.document?.id === 'doc_skillsguideglobal' && result.payload.documents?.project?.document?.id === 'doc_skillsguide');
   assert('copied CLI tells the agent how to maintain', Array.isArray(result.payload.instructions) && result.payload.instructions.length >= 5 && result.payload.nextCommands?.dryRun?.includes('--dry-run'));
-  assert('copied CLI includes scanned skills and coverage', result.payload.skills?.length === 3 && result.payload.coverage?.missing?.length === 0);
+  assert('copied CLI includes scanned skills and coverage', result.payload.skills?.length === 1 && result.payload.coverage?.missing?.length === 0 && result.payload.documents?.global?.skills?.length === 2 && result.payload.documents?.global?.coverage?.missing?.length === 0);
 
   // Skill file browser: every skill can be entered, SKILL.md is the default and
   // the full nested tree (hidden files, scripts, references, images, binaries) is readable.

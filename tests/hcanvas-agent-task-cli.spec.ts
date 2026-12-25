@@ -13,9 +13,9 @@ const temps: string[] = [];
 const servers: HcServer[] = [];
 let home = '';
 afterEach(async () => { await Promise.all(servers.splice(0).map(server => server.close())); await Promise.all(temps.splice(0).map(dir => rm(dir, { recursive: true, force: true }))); });
-async function run(args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }> {
+async function run(args: string[], server: HcServer): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [tsx, mainCli, 'agent', ...args], { cwd: root, env: { ...process.env, HCANVAS_HOME: home, HCANVAS_CONFIG_HOME: path.join(home, 'config') }, windowsHide: true });
+    const child = spawn(process.execPath, [tsx, mainCli, 'agent', ...args], { cwd: root, env: { ...process.env, HCANVAS_HOME: home, HCANVAS_CONFIG_HOME: path.join(home, 'config'), HCANVAS_URL: server.url, HCANVAS_TOKEN: server.token }, windowsHide: true });
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('Agent CLI timeout')); }, 30000);
@@ -43,16 +43,16 @@ describe('Hcanvas managed Agent task CLI', () => {
     const task = server.agentTasks.createTask({ goal: '[read] inspect', scope: { kind: 'document', docId: doc.id, baseRevision: 0 }, permissionMode: 'readOnly' });
     await server.agentTasks.startRun(task.id);
     await server.agentTasks.waitForIdle(task.id);
-    const listed = await run(['tasks', 'list', '--limit', '5']);
+    const listed = await run(['tasks', 'list', '--limit', '5'], server);
     expect(listed.code).toBe(0);
     expect(json(listed.stdout).tasks.some((item: { id: string }) => item.id === task.id)).toBe(true);
-    const shown = await run(['task', 'show', task.id, '--events', '--after-seq', '1', '--limit', '5']);
+    const shown = await run(['task', 'show', task.id, '--events', '--after-seq', '1', '--limit', '5'], server);
     expect(shown.code).toBe(0);
     expect(json(shown.stdout).snapshot.task.id).toBe(task.id);
     expect(json(shown.stdout).events.events.length).toBeGreaterThan(0);
     const slow = server.agentTasks.createTask({ goal: '[slow] wait', scope: { kind: 'document', docId: doc.id, baseRevision: 0 } });
     await server.agentTasks.startRun(slow.id);
-    const cancelled = await run(['task', 'cancel', slow.id]);
+    const cancelled = await run(['task', 'cancel', slow.id], server);
     expect(cancelled.code).toBe(0);
     expect(json(cancelled.stdout).ok).toBe(true);
     expect(server.agentTasks.getTask(slow.id).status).toBe('cancelled');

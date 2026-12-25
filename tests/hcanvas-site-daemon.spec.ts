@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  hcSiteWorkerInvocation,
   hcanvasSiteServiceDir,
   isHcSiteProcessAlive,
   listHcSiteDaemons,
@@ -191,4 +192,18 @@ describe('hcanvas managed background static sites', () => {
     const finalStatus = await runCli(['site', 'status', site.id], configHome);
     expect(finalStatus.payload.site.status).toBe('stopped');
   }, 90_000);
+
+  it('uses the Hcanvas CLI with Node semantics for Electron desktop workers', () => {
+    const invocation = hcSiteWorkerInvocation('site_demo', { electron: true, entry: path.join(root, 'dist', 'hcanvas-node', 'hcanvas', 'electronMain.js') });
+    expect(invocation.electron).toBe(true);
+    expect(invocation.command).toBe(process.execPath);
+    expect(invocation.args[1]).toBe(path.join(root, 'src', 'hcanvas', 'cli.ts'));
+    expect(invocation.args.slice(2)).toEqual(['site', 'worker', '--id', 'site_demo']);
+  });
+
+  it('resolves the compiled desktop CLI beside the daemon module', () => {
+    const invocation = hcSiteWorkerInvocation('site_demo', { electron: true, own: path.join(root, 'dist', 'hcanvas-node', 'hcanvas', 'siteDaemon.js') });
+    expect(invocation.args[0]).toBe(path.join(root, 'dist', 'hcanvas-node', 'hcanvas', 'cli.js'));
+    expect(invocation.args.slice(1)).toEqual(['site', 'worker', '--id', 'site_demo']);
+  });
 });

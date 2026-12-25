@@ -11,6 +11,7 @@ export type HcGitErrorCode =
   | 'no_remote'
   | 'non_fast_forward'
   | 'operation_in_progress'
+  | 'unsupported_repo_layout'
   | 'no_operation'
   | 'conflict'
   | 'git_failed';

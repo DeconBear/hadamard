@@ -6,7 +6,7 @@ import type { GitApi, GitWriteOptions } from './gitApi.js';
 import { createGitApi } from './gitApi.js';
 import { createGitDiffOpener, type GitDiffOpener } from './gitDiffView.js';
 import {
-  gitConfirm, openBranchManagerDialog, openCompareDialog, openIdentityDialog,
+  gitConfirm, openBranchManagerDialog, openCompareDialog, openDeleteRepositoryDialog, openIdentityDialog,
   openIgnoreDialog, openMergeDialog, openPushDialog, type GitDialogHost,
 } from './gitDialogs.js';
 import {
@@ -302,7 +302,8 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
         '</button>' +
         upstreamHtml +
         '<button type="button" id="gitMergeBtn" class="git-state-btn" title="' + esc(gitT('Merge another local branch into the current branch', '将另一个本地分支合并到当前分支')) + '"' + (writing ? ' disabled' : '') + '>' + uiIcon('merge') + esc(gitT('Merge…', '合并…')) + '</button>' +
-      '</div>';
+      '</div>' +
+      '<div class="git-repo-footer"><button type="button" id="gitDeleteRepoBtn" class="git-delete-repo-btn" title="' + esc(gitT('Permanently delete local Git history and settings; keep project files', '永久删除本地 Git 历史和配置，保留项目文件')) + '"' + (writing ? ' disabled' : '') + '>' + uiIcon('alert') + '<span>' + esc(gitT('Delete repository…', '删除仓库…')) + '</span></button></div>';
   }
 
   function operationTitle(kind: string): string {
@@ -897,6 +898,7 @@ export function installGitPanel(options: GitPanelOptions): GitPanelController {
     if (identity) { openIdentityDialog(host); return; }
 
     if (target.closest('#gitMergeBtn')) { openMergeDialog(host); return; }
+    if (target.closest('#gitDeleteRepoBtn')) { openDeleteRepositoryDialog(host); return; }
 
     if (target.closest('#gitStageAllBtn')) { await stageAll(); return; }
     if (target.closest('#gitUnstageAllBtn')) { await unstageAll(); return; }

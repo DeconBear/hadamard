@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -176,6 +177,25 @@ describe('Hcanvas /api/git HTTP routes', () => {
     expect(diffOps[0]?.safeArgs?.path).toBe('hello.txt');
     const failedCommit = server.audit.list({ action: 'git.commit' }).find((operation) => operation.status === 'failed');
     expect(failedCommit?.errorCode).toBe('no_staged_changes');
+  });
+
+  it('requires exact confirmation to delete repository metadata and records git.delete', async () => {
+    const { server, workspace } = await startServer();
+    expect((await api(server, '/api/git/init', { method: 'POST', body: {} })).status).toBe(200);
+    await writeFile(path.join(workspace, 'keep.txt'), 'keep\n', 'utf8');
+
+    const rejected = await api(server, '/api/git/delete', { method: 'POST', body: { repoRoot: workspace, confirmation: 'wrong' } });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.code).toBe('validation_error');
+    expect(existsSync(path.join(workspace, '.git'))).toBe(true);
+
+    const deleted = await api(server, '/api/git/delete', { method: 'POST', body: { repoRoot: workspace, confirmation: path.basename(workspace) } });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.ok).toBe(true);
+    expect(deleted.body.state.repo).toBeNull();
+    expect(existsSync(path.join(workspace, '.git'))).toBe(false);
+    expect(existsSync(path.join(workspace, 'keep.txt'))).toBe(true);
+    expect(server.audit.list({ action: 'git.delete' }).some(operation => operation.status === 'succeeded')).toBe(true);
   });
 
   it('returns HTTP 200 conflicts with state.operation for merge/continue and records the flow', async () => {

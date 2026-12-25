@@ -107,8 +107,8 @@ export class HcAgentCodeRunner {
             throw error;
           }
         }
-        if (!['click', 'fill', 'press', 'waitFor'].includes(data.method || '')) throw new Error('Unknown Agent RPC: ' + data.method);
-        if (data.method !== 'waitFor' && (typeof args.ref !== 'string' || args.ref.length > 240)) throw new Error('Invalid semantic ref.');
+        if (!['click', 'fill', 'press', 'waitFor', 'openSettings'].includes(data.method || '')) throw new Error('Unknown Agent RPC: ' + data.method);
+        if (!['waitFor', 'openSettings'].includes(data.method || '') && (typeof args.ref !== 'string' || args.ref.length > 240)) throw new Error('Invalid semantic ref.');
         if (data.method === 'fill' && (typeof args.value !== 'string' || args.value.length > 100_000)) throw new Error('Invalid fill value.');
         if (data.method === 'press' && (typeof args.key !== 'string' || args.key.length > 40)) throw new Error('Invalid key.');
         return this.actions.execute({ type: data.method, ...args } as HcAgentAction, options.signal);

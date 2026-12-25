@@ -496,7 +496,7 @@ export class HcStore {
   };
   private locks = new Map<string, Promise<unknown>>();
 
-  constructor(public readonly root: string) {
+  constructor(public readonly root: string, private readonly options: { createDemoDocument?: boolean } = {}) {
     this.docsDir = path.join(root, 'docs');
     this.exportsDir = path.join(root, 'exports');
     this.statePath = path.join(root, 'state.json');
@@ -530,6 +530,7 @@ export class HcStore {
       this.masters = Array.isArray(parsedMasters.masters) ? parsedMasters.masters : [];
     } catch { /* first run */ }
     const docs = await this.listDocs();
+    if (this.options.createDemoDocument === false) return;
     if (docs.length === 0) {
       if (initializedBefore) {
         // Deleting the last document leaves an intentionally empty workspace.
@@ -797,18 +798,18 @@ export class HcStore {
     return doc;
   }
 
-  async readSkillsGuideDoc(): Promise<HcDocument | null> {
-    try { return await this.readDoc(HCANVAS_SKILLS_DOC_ID); }
+  async readSkillsGuideDoc(docId = HCANVAS_SKILLS_DOC_ID): Promise<HcDocument | null> {
+    try { return await this.readDoc(docId); }
     catch (error) { if (error instanceof HcNotFoundError) return null; throw error; }
   }
 
   /** Lazily create the dedicated Skills guide without making it the active document. */
-  async ensureSkillsGuideDoc(build: () => HcDocument): Promise<{ doc: HcDocument; created: boolean }> {
-    return this.withLock(HCANVAS_SKILLS_DOC_ID, async () => {
-      const existing = await this.readSkillsGuideDoc();
+  async ensureSkillsGuideDoc(build: () => HcDocument, docId = HCANVAS_SKILLS_DOC_ID): Promise<{ doc: HcDocument; created: boolean }> {
+    return this.withLock(docId, async () => {
+      const existing = await this.readSkillsGuideDoc(docId);
       if (existing) return { doc: existing, created: false };
       const doc = build();
-      doc.id = HCANVAS_SKILLS_DOC_ID;
+      doc.id = docId;
       doc.revision = 0;
       await this.saveDocument(doc);
       await this.saveRevisionSnapshot(doc);

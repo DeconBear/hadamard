@@ -1,6 +1,7 @@
 import type { HcBlock, HcDocument, HcPage, HcProposal } from '../types.js';
 import { summarizeHcOps } from '../opSummary.js';
 import { esc } from './utils.js';
+import { translatePhrase } from './i18n.js';
 
 export { summarizeHcOps } from '../opSummary.js';
 
@@ -143,4 +144,32 @@ export function renderProposalPreviewHtml(proposal: HcProposal, sections: Propos
   return '<div class="proposal-preview"><div class="proposal-preview-head"><div><strong>' + esc(proposal.intent) + '</strong><small>' + esc(proposal.actor) + ' · base rev ' + proposal.baseRevision + ' · ' + esc(proposal.status) + '</small></div></div>' +
     (stale ? '<p class="proposal-preview-warning">This proposal was based on an older revision. The preview applies its operations to the current document; accepting may conflict.</p>' : '') +
     '<div class="proposal-preview-summary"><h5>Operations</h5><ul>' + summary + '</ul></div>' + diff + '</div>';
+}
+
+
+export function installDecidedProposalCollapses(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>('.proposal-card[data-proposal-status]').forEach((card, index) => {
+    const status = card.dataset.proposalStatus;
+    if (status !== 'accepted' && status !== 'rejected') return;
+    const content = document.createElement('div');
+    content.className = 'proposal-collapsible-content';
+    content.id = 'proposal-details-' + index;
+    content.hidden = true;
+    const details = Array.from(card.querySelectorAll<HTMLElement>(':scope > .proposal-op-summary, :scope > .proposal-raw, :scope > .proposal-feedback-list, :scope > .inspector-note'));
+    if (!details.length) return;
+    for (const element of details) content.appendChild(element);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'btn tiny proposal-collapse-toggle';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', content.id);
+    toggle.textContent = translatePhrase('Show details');
+    toggle.addEventListener('click', () => {
+      const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.textContent = translatePhrase(expanded ? 'Hide details' : 'Show details');
+      content.hidden = !expanded;
+    });
+    card.append(toggle, content);
+  });
 }

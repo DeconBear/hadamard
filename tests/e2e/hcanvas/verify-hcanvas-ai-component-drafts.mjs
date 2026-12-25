@@ -87,6 +87,16 @@ try {
   if (!library.project.some(entry => entry.name === 'AI Saved')) throw new Error('Saving AI draft to the project library failed');
   if ((await readDrafts()).length !== 0) throw new Error('Saved AI draft was not cleared from pending drafts');
 
+  await submitDraft('AI Saved', 'AI saved badge revision', badgeSvg.replace('#e8eefc', '#dce8fc'));
+  await page.locator('#refreshComponentLibraryBtn').click();
+  await page.locator('.component-draft-entry').first().waitFor();
+  await page.locator('.component-draft-entry [data-draft-action="save"]').first().click();
+  await page.waitForTimeout(600);
+  const revisedLibrary = await (await fetch(base + '/api/component-library', { headers })).json();
+  const revisedEntry = revisedLibrary.project.find(entry => entry.name === 'AI Saved');
+  if (!revisedEntry || revisedEntry.activeVersion !== '1.0.1' || revisedEntry.versions.length !== 2) throw new Error('Saving a revised AI draft did not create the next patch version');
+  if ((await readDrafts()).length !== 0) throw new Error('Revised AI draft was not cleared from pending drafts');
+
   await submitDraft('AI Discard', 'AI discard badge', badgeSvg);
   await page.locator('#refreshComponentLibraryBtn').click();
   await page.locator('.component-draft-entry').first().waitFor();

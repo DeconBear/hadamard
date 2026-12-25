@@ -80,6 +80,12 @@ jobs:
         run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:npm-extension:e2e
       - name: Run Settings E2E
         run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:settings:e2e
+      - name: Run website preview E2E
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:site-preview:e2e
+      - name: Run component library E2E
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:component-library:e2e
+      - name: Run AI component draft E2E
+        run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:component-drafts:e2e
       - name: Run Notebook figures E2E
         run: node tests/e2e/shared/run-e2e-retry.mjs test:hcanvas:figures:e2e
       - name: Run Agent target E2E

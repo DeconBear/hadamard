@@ -9,6 +9,8 @@ export const HCANVAS_CLI_ROUTE_COVERAGE: readonly HcCliRouteCoverage[] = [
   { command: 'status', routes: ['/api/state'] },
   { command: 'context', routes: ['/api/context'] },
   { command: 'agent', routes: ['/api/agent/windows', '/api/agent/requests', '/api/agent/tasks'] },
+  { command: 'open', routes: ['/api/agent/requests'] },
+  { command: 'settings', routes: ['/api/settings'] },
   { command: 'assets', routes: ['/api/assets'] },
   { command: 'jobs', routes: ['/api/jobs'] },
   { command: 'resolve', routes: ['/api/resolve'] },

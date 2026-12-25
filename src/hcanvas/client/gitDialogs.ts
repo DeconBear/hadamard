@@ -67,6 +67,59 @@ export function gitConfirm(host: GitDialogHost, options: GitConfirmOptions): Pro
   });
 }
 
+export function openDeleteRepositoryDialog(host: GitDialogHost): void {
+  const repo = host.getState()?.repo;
+  if (!repo) return;
+  host.openModal(
+    '<div class="modal small git-modal git-delete-repository-modal">' +
+    '<div class="modal-head"><div><strong>' + esc(gitT('Delete Git repository?', '删除 Git 仓库？')) + '</strong><small>' + esc(gitT('This action cannot be undone.', '此操作无法撤销。')) + '</small></div><button type="button" class="icon-btn" data-close aria-label="' + esc(gitT('Close', '关闭')) + '">×</button></div>' +
+    '<div class="modal-body">' +
+    '<p class="git-dialog-text">' + esc(gitT('Repository', '仓库')) + ': <strong>' + esc(repo.name) + '</strong><br><code>' + esc(repo.root) + '</code></p>' +
+    '<div class="git-inline-warning git-delete-repository-warning"><strong>' + esc(gitT('The local .git directory will be permanently deleted.', '本地 .git 目录将被永久删除。')) + '</strong>' +
+    '<ul class="git-delete-risks">' +
+    '<li>' + esc(gitT('All commit history, branches and tags will be lost.', '全部提交历史、分支和标签都将丢失。')) + '</li>' +
+    '<li>' + esc(gitT('Remote settings and repository-local Git identity will be removed.', '远端配置和仓库本地的 Git 身份将被删除。')) + '</li>' +
+    '<li>' + esc(gitT('Uncommitted changes can no longer be recovered through Git.', '未提交的更改将无法再通过 Git 恢复。')) + '</li>' +
+    '</ul></div>' +
+    '<p class="git-dialog-text">' + esc(gitT('Project documents and files remain on disk. Remote-hosted repositories are not changed.', '项目文档和文件会保留在磁盘上，托管在远端的仓库不会被修改。')) + '</p>' +
+    '<label class="git-field"><span>' + esc(gitT('Type the repository name to confirm', '输入仓库名以确认')) + ' <strong>' + esc(repo.name) + '</strong></span>' +
+    '<input id="gitDeleteRepositoryName" autocomplete="off" spellcheck="false" data-autofocus></label>' +
+    '<p id="gitDeleteRepositoryError" class="git-dialog-error hidden"></p>' +
+    '</div>' +
+    '<div class="modal-foot"><button type="button" class="btn" data-close>' + esc(gitT('Cancel', '取消')) + '</button>' +
+    '<button type="button" class="btn danger" id="gitDeleteRepositoryConfirmBtn" disabled>' + esc(gitT('Delete repository', '删除仓库')) + '</button></div>' +
+    '</div>'
+  );
+  const input = byId<HTMLInputElement>('gitDeleteRepositoryName');
+  const confirmButton = byId<HTMLButtonElement>('gitDeleteRepositoryConfirmBtn');
+  if (!input || !confirmButton) return;
+  let pending = false;
+  const sync = (): void => {
+    input.disabled = pending;
+    confirmButton.disabled = pending || input.value.trim() !== repo.name;
+    confirmButton.textContent = pending ? gitT('Deleting…', '正在删除…') : gitT('Delete repository', '删除仓库');
+  };
+  const submit = async (): Promise<void> => {
+    if (pending || input.value.trim() !== repo.name) { sync(); return; }
+    pending = true;
+    setDialogError('gitDeleteRepositoryError', '');
+    sync();
+    const result = await host.write('delete', { repoRoot: repo.root, confirmation: input.value.trim() }, { success: gitT('Git repository deleted. Project files were kept.', 'Git 仓库已删除，项目文件已保留。') });
+    if (result) { host.closeModal(); return; }
+    pending = false;
+    sync();
+    setDialogError('gitDeleteRepositoryError', host.getLastError?.() || gitT('Could not delete the Git repository.', '无法删除 Git 仓库。'));
+  };
+  input.addEventListener('input', sync);
+  input.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    void submit();
+  });
+  confirmButton.addEventListener('click', () => { void submit(); });
+  sync();
+}
+
 /* ---------------- Identity ---------------- */
 
 export function openIdentityDialog(host: GitDialogHost, onSaved?: () => void): void {

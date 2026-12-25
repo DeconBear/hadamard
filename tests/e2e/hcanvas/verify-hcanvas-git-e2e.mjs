@@ -420,6 +420,28 @@ async function run() {
   const cliLog = spawnSync(process.execPath, ['bin/hcanvas.js', 'git', 'log', '--limit', '1', '--project', project], { cwd: root, env: gitEnv, encoding: 'utf8', timeout: 30_000 });
   assert('hcanvas git log returns the latest commit', cliLog.status === 0 && cliLog.stdout.includes('Merge branch'));
 
+  // Repository deletion requires an exact name confirmation and preserves project files and remotes.
+  const remoteHead = execFileSync('git', ['--git-dir', bare, 'rev-parse', 'refs/heads/main'], { encoding: 'utf8' }).trim();
+  const deleteState = await getJson('/api/git/state');
+  await page.locator('#gitDeleteRepoBtn').click();
+  await page.waitForSelector('.git-delete-repository-modal');
+  assert('delete dialog shows repository path and irreversible history warning', (await page.locator('.git-delete-repository-modal').innerText()).includes(deleteState.repo.root) && (await page.locator('.git-delete-repository-modal').innerText()).includes('.git'));
+  await page.locator('#gitDeleteRepositoryName').fill('wrong-name');
+  assert('wrong repository name keeps deletion disabled', await page.locator('#gitDeleteRepositoryConfirmBtn').isDisabled());
+  await page.locator('.git-delete-repository-modal [data-close]').first().click();
+  await page.waitForSelector('.git-delete-repository-modal', { state: 'detached' });
+  assert('cancelling deletion keeps the repository', existsSync(path.join(project, '.git')));
+
+  await page.locator('#gitDeleteRepoBtn').click();
+  await page.locator('#gitDeleteRepositoryName').fill(path.basename(project));
+  assert('exact repository name enables deletion', !(await page.locator('#gitDeleteRepositoryConfirmBtn').isDisabled()));
+  await page.locator('#gitDeleteRepositoryConfirmBtn').click();
+  await page.waitForSelector('.git-delete-repository-modal', { state: 'detached' });
+  await page.waitForSelector('#gitNoRepo', { state: 'visible' });
+  assert('confirmed deletion removes only local Git metadata', !existsSync(path.join(project, '.git')) && (await readFile(path.join(project, 'README.md'), 'utf8')) === 'resolved content\n');
+  assert('deleted repository returns to the Initialize Git state', (await getJson('/api/git/state')).repo === null && await page.locator('#gitInitBtn').isVisible());
+  assert('remote-hosted repository remains intact', execFileSync('git', ['--git-dir', bare, 'rev-parse', 'refs/heads/main'], { encoding: 'utf8' }).trim() === remoteHead);
+
   assert('no browser page errors', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 500));
   console.log('Hcanvas Git v1 E2E passed');
 }

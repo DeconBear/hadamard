@@ -15,9 +15,9 @@ function assert(name, condition, detail = '') {
   console.log('PASS ' + name);
 }
 
-async function runCli(base, token, args) {
+async function runCli(base, token, args, command = 'agent') {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['bin/hcanvas.js', 'agent', ...args, '--url', base, '--token', token, '--pretty'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const child = spawn(process.execPath, ['bin/hcanvas.js', command, ...args, '--url', base, '--token', token, '--pretty'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('Target CLI timed out: ' + args.join(' '))); }, 20000);
@@ -155,6 +155,13 @@ async function main() {
 
     const missingDocument = await runCli(base, info.token, ['tree', '--target', JSON.stringify({ ...selectionTarget, document: { id: 'doc_missing', title: 'Missing document' } }), '--activate']);
     assert('missing activation document returns available workspace documents', missingDocument.code !== 0 && missingDocument.payload.code === 'target_document_not_found' && missingDocument.payload.payload.availableDocuments.some(item => item.id === doc.id) && missingDocument.payload.payload.availableDocuments.some(item => item.id === otherDoc.id), missingDocument.stderr || missingDocument.stdout);
+    const reopened = await runCli(base, info.token, ['CV Notebook', '--page', 'page_intro', '--session', windowSessionId], 'open');
+    assert('open CLI activates a document by title and returns the opened target', reopened.code === 0 && reopened.payload.opened.docId === doc.id && reopened.payload.opened.pageId === 'page_intro' && reopened.payload.opened.session === windowSessionId, reopened.stderr || reopened.stdout);
+    await page.waitForFunction(() => document.querySelector('#docTitle')?.value === 'CV Notebook' && document.querySelector('.notebook-host')?.textContent?.includes('Introduction'));
+    assert('open CLI switches the real window to the requested document and page', (await page.locator('#docTitle').inputValue()) === 'CV Notebook');
+    const openMissing = await runCli(base, info.token, [doc.id, '--page', 'page_missing'], 'open');
+    assert('open CLI reports missing pages with available candidates', openMissing.code !== 0 && openMissing.payload.code === 'page_not_found' && openMissing.payload.payload.availablePages.some(page => page.id === 'page_intro'), openMissing.stderr);
+
     const missingSelection = await runCli(base, info.token, ['run', '--file', script, '--target', JSON.stringify({ ...selectionTarget, selection: { id: 'sel_missing', expiresAt: selectionTarget.selection.expiresAt } })]);
     assert('target-driven missing selection keeps its structured error', missingSelection.code !== 0 && missingSelection.payload.code === 'selection_not_found', missingSelection.stderr);
     const oldTree = await runCli(base, info.token, ['tree', '--session', selectionTarget.windowSessionId, '--page', 'page_intro']);

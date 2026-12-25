@@ -7,6 +7,9 @@ are set consistently.
 | Directory | Coverage | Example command |
 |---|---|---|
 | `hcanvas/` | Hcanvas browser, Notebook, extensions, desktop, packaging | `npm run test:hcanvas:e2e` |
+| `hcanvas/` | Static website preview dialog, managed service, LAN and password flows | `npm run test:hcanvas:site-preview:e2e` |
+| `hcanvas/` | Project/user component library, previews and parameter trials | `npm run test:hcanvas:component-library:e2e` |
+| `hcanvas/` | Hadamard AI component drafts, review, save and insertion | `npm run test:hcanvas:component-drafts:e2e` |
 | `orchadama/` | orchadama unified canvas, DSL editor and deterministic Test Run | `npm run test:orchadama:e2e` |
 | `gui/` | Simplified workspaces, chat/runtime, models, Automation, Capabilities and Devices | `npm run test:gui:e2e` / `npm run test:gui:simplified:e2e` |
 | `tui/` | TUI terminal flow | `npm run test:tui:e2e` |

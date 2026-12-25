@@ -40,6 +40,7 @@ function workerMain(token: string): void {
       fill: (ref: unknown, value: string, snapshotId?: string) => send('fill', { ...refArgs(ref, snapshotId), value }),
       press: (ref: unknown, key: string, modifiers: Record<string, unknown> = {}) => send('press', { ...refArgs(ref), key, ...modifiers }),
       waitFor: (options: Record<string, unknown>) => send('waitFor', options),
+      openSettings: () => send('openSettings', {}),
     },
     find: (tree: { nodes?: Array<Record<string, unknown>> }, query: Record<string, unknown> = {}) => {
       const name = String(query.name || '').toLowerCase();

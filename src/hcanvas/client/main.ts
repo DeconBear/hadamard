@@ -25,7 +25,7 @@ import { installToolRailInteractions, syncToolGroupSummaries } from './toolRailI
 import { installPluginSidebar } from './pluginSidebar.js';
 import { createProjectHub, type ProjectHubDesktopBridge } from './projectHub.js';
 import { createModalHost } from './modalHost.js';
-import { createExportActions } from './exportActions.js';
+import { createExportActions, createSitePreview } from './exportActions.js';
 import { createPresentSession } from './presentSession.js';
 import { disposePresentExtensionPage } from './presentView.js';
 import { installCoreCommands } from './coreCommands.js';
@@ -67,7 +67,7 @@ import { wrapBlockHtml } from './htmlBlockSurface.js';
 import { agentIdsMarkup, bindAgentIdButtons, bindSkillsAgentIdButton, canvasAgentIdMenuActions, pageAgentIdMenuActions, skillsAgentIdsMarkup } from './agentIds.js';
 import { installSkillsPanel } from './skillsPanel.js';
 import { installGitPanel } from './gitPanel.js';
-import { isHcanvasSkillsDocId, skillsGuideCliCommand } from '../skillsShared.js';
+import { HCANVAS_SKILLS_GLOBAL_DOC_ID, isHcanvasSkillsDocId, skillsGuideCliCommand } from '../skillsShared.js';
 import { createDocumentNotesTab } from './documentNotesTab.js';
 import { installHcanvasAgentRuntime } from './agentRuntime.js'; import { agentTargetForPage } from './agentTargetResolver.js'; import { documentCliCommand, pageCliCommand } from '../agent/targetTypes.js';
 import { installHcanvasIntegration, setHcanvasAgentUiEnabled, isHcanvasAgentUiEnabled } from './integration.js'; import { installContentWorkspace } from './contentWorkspace.js';
@@ -87,7 +87,7 @@ import type { HcComponentPack } from '../componentPack.js';
 import { runPluginAction } from './pluginActions.js';
 import { installPluginIframeBridge } from './pluginIframeBridge.js';
 import { renderCanvasBlockContent } from './blockRenderers.js';
-import { buildProposalDiff, proposalOpSummary, renderProposalPreviewHtml } from './proposalPreview.js';
+import { buildProposalDiff, installDecidedProposalCollapses, proposalOpSummary, renderProposalPreviewHtml } from './proposalPreview.js';
 import { installAnnotationsPanel, type AnnotationsPanelHandle } from './annotationsPanel.js';
 import { openPluginManager } from './pluginManager.js';
 import { openPluginStudio } from './pluginStudio.js';
@@ -313,7 +313,7 @@ const notebookReferences = createNotebookReferenceController({
 });
 const hcanvasIntegration = installHcanvasIntegration({ request: api, getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, toast, openModal, closeModal }); hcanvasIntegration.install();
 if (!isHcanvasAgentUiEnabled()) { for (const id of ['agentBtn', 'sendSelectionToAgent']) { const button = document.getElementById(id); if (button) button.style.display = 'none'; } }
-installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, toast, onTaskSelection: (selection, target) => { void hcanvasIntegration.openSelection(selection, target); } });
+installHcanvasAgentRuntime({ getDocument: () => state.doc, getActivePageId: () => state.activePageId, getSelectedBlockIds: () => state.selectedBlockIds, session: windowSessionId, token: boot.token, request: api, selectBlocks: ids => setBlockSelection(ids, ids[ids.length - 1] || null), navigate: (docId, pageId) => openDoc(docId, pageId), openFile: (rootId, filePath) => fileBrowser ? fileBrowser.openFile(rootId, filePath) : Promise.reject(new Error('The workspace file browser is unavailable.')), openSettings: () => projectHub.openSettings(), flushSources: async () => { await fileBrowser?.flushActiveView(); await flushExtensionPage(); }, toast, onTaskSelection: (selection, target) => { void hcanvasIntegration.openSelection(selection, target); } });
 document.getElementById('agentBtn')?.addEventListener('click', () => { void hcanvasIntegration.openCurrent(); });
 const markdownPages = new MarkdownPageController({
   getPage: pageId => state.doc?.pages.find(page => page.id === pageId) || null,
@@ -569,7 +569,7 @@ async function openDoc(docId: string, pageId?: string, reopenTab = true): Promis
   patchDocSummary(result.doc);
   renderAll();
   notifyCanvasTab(reopenTab);
-  void syncActive();
+  if (docId !== HCANVAS_SKILLS_GLOBAL_DOC_ID) void syncActive();
 }
 async function initialize(): Promise<void> {
   installColorPickers();
@@ -1028,6 +1028,30 @@ function bindStaticActions(): void {
   el('workspacePath').addEventListener('click', () => { void openWorkspaceModal(); });
   el('addPageMini').addEventListener('click', () => openAddPageModal());
   bindSidebarSections();
+  let pendingSidebarDocOpen: { docId: string; promise: Promise<boolean> } | null = null;
+  const openDocFromSidebar = (docId: string): Promise<boolean> => {
+    if (state.doc?.id === docId) return Promise.resolve(true);
+    if (pendingSidebarDocOpen?.docId === docId) return pendingSidebarDocOpen.promise;
+    const promise = openDoc(docId).then(() => true).catch(error => {
+      toast(error instanceof Error ? error.message : String(error), 'error');
+      return false;
+    });
+    pendingSidebarDocOpen = { docId, promise };
+    void promise.then(() => { if (pendingSidebarDocOpen?.promise === promise) pendingSidebarDocOpen = null; });
+    return promise;
+  };
+  el('docsList').addEventListener('click', event => {
+    const item = (event.target as HTMLElement).closest<HTMLElement>('.doc-item[data-doc-id]');
+    const docId = item?.dataset.docId;
+    if (docId) void openDocFromSidebar(docId);
+  });
+  el('docsList').addEventListener('dblclick', async event => {
+    const item = (event.target as HTMLElement).closest<HTMLElement>('.doc-item[data-doc-id]');
+    const docId = item?.dataset.docId;
+    if (!docId) return;
+    event.preventDefault();
+    if (await openDocFromSidebar(docId)) qs<HTMLButtonElement>('[data-sidebar-target="pages"]')?.click();
+  });
   installPageListInteractions({ root: el('pagesList'), onReorder: (pageId, index) => movePageToIndex(pageId, index) });
   installListSelection({
     root: el('pagesList'),
@@ -1872,10 +1896,7 @@ function renderDocs(): void {
     button.dataset.docId = doc.id;
     if (state.doc?.id === doc.id) button.setAttribute('aria-current', 'page');
     button.innerHTML = '<span class="doc-mark" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="4" width="12" height="10" rx="2"/><path d="M7 16v1m2-9h7v9H9"/></svg></span><span class="doc-copy"><strong>' + esc(doc.title) + '</strong><small>' + doc.pages + ' page' + (doc.pages === 1 ? '' : 's') + ' · rev ' + doc.revision + (doc.pendingProposals ? ' · ' + doc.pendingProposals + ' pending' : '') + '</small></span>';
-    button.addEventListener('click', () => {
-      if (state.doc?.id === doc.id) return;
-      void openDoc(doc.id);
-    });
+    button.title = translatePhrase('Open document · double-click to browse pages');
     root.appendChild(button);
   }
 }
@@ -2557,6 +2578,7 @@ function blockWrapper(block: HcBlock, page: HcPage): HTMLDivElement {
   wrap.style.top = block.y + 'px';
   wrap.style.width = block.w + 'px';
   wrap.style.height = block.h + 'px';
+  if (block.type === 'markdown') wrap.style.borderRadius = String(block.style?.radius || 16) + 'px';
   wrap.style.zIndex = String(blockRenderZ(page, block));
   if (block.rotation || block.style?.flipX || block.style?.flipY) { wrap.style.transform = (block.rotation ? 'rotate(' + block.rotation + 'deg) ' : '') + (block.style?.flipX ? 'scaleX(-1) ' : '') + (block.style?.flipY ? 'scaleY(-1)' : ''); wrap.style.transformOrigin = 'center center'; }
   if (block.style?.opacity !== undefined) wrap.style.opacity = String(block.style.opacity);
@@ -3644,7 +3666,7 @@ function renderProposals(): void {
   let html = '';
   for (const proposal of proposals.slice().reverse()) {
     const feedback = (proposal.feedback || []).map(item => '<div class="proposal-feedback-item"><strong>' + esc(item.actor) + '</strong><p>' + esc(item.text) + '</p></div>').join('');
-    html += '<div class="proposal-card"><strong>' + esc(proposal.intent) + '</strong><div class="proposal-meta">' + esc(proposal.actor) + ' · base rev ' + proposal.baseRevision + ' · ' + esc(proposal.status) + '</div>' +
+    html += '<div class="proposal-card" data-proposal-status="' + esc(proposal.status) + '" data-proposal-id="' + esc(proposal.id) + '"><strong>' + esc(proposal.intent) + '</strong><div class="proposal-meta">' + esc(proposal.actor) + ' · base rev ' + proposal.baseRevision + ' · ' + esc(proposal.status) + '</div>' +
       '<ul class="proposal-op-summary">' + proposalOpSummary(proposal).map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>' +
       '<details class="proposal-raw"><summary>Raw operations</summary><pre>' + esc(JSON.stringify(proposal.ops, null, 2)).slice(0, 4000) + '</pre></details>';
     if (feedback) html += '<div class="proposal-feedback-list"><h5>Feedback</h5>' + feedback + '</div>';
@@ -3656,6 +3678,7 @@ function renderProposals(): void {
     html += '</div>';
   }
   root.innerHTML = html;
+  installDecidedProposalCollapses(root);
   root.querySelectorAll<HTMLButtonElement>('[data-preview]').forEach(button => button.addEventListener('click', () => { void openProposalPreview(button.dataset.preview || ''); }));
   root.querySelectorAll<HTMLButtonElement>('[data-accept]').forEach(button => button.addEventListener('click', () => { void resolveProposal(button.dataset.accept || '', true); }));
   root.querySelectorAll<HTMLButtonElement>('[data-reject]').forEach(button => button.addEventListener('click', () => { void resolveProposal(button.dataset.reject || '', false); }));
@@ -3677,11 +3700,8 @@ async function openProposalPreview(proposalId: string): Promise<void> {
   try {
     const result = await api<{ proposal: HcProposal; proposed: HcDocument; stale: boolean }>('/api/docs/' + docId + '/proposals/' + proposalId + '/preview');
     const sections = buildProposalDiff(state.doc, result.proposed);
-    const pending = result.proposal.status === 'pending';
-    openModal('<div class="modal proposal-preview-modal"><div class="modal-head"><div><strong>Proposal preview</strong><small>' + esc(result.proposal.intent) + '</small></div><button class="icon-btn" data-proposal-preview-close title="Close preview" aria-label="Close preview">×</button></div><div class="modal-body">' + renderProposalPreviewHtml(result.proposal, sections, result.stale) + '</div><div class="modal-foot">' + (pending ? '<button class="btn" data-proposal-preview-reject>Reject</button><button class="btn primary" data-proposal-preview-accept>Accept proposal</button>' : '<button class="btn" data-proposal-preview-close>Close</button>') + '</div></div>');
+    openModal('<div class="modal proposal-preview-modal"><div class="modal-head"><div><strong>Proposal preview</strong><small>' + esc(result.proposal.intent) + '</small></div><button class="icon-btn" data-proposal-preview-close title="Close preview" aria-label="Close preview">×</button></div><div class="modal-body">' + renderProposalPreviewHtml(result.proposal, sections, result.stale) + '</div><div class="modal-foot"><button class="btn" data-proposal-preview-close>Close</button></div></div>');
     document.querySelectorAll<HTMLElement>('[data-proposal-preview-close]').forEach(button => button.addEventListener('click', () => closeModal()));
-    document.querySelector<HTMLElement>('[data-proposal-preview-accept]')?.addEventListener('click', () => { closeModal(); void resolveProposal(proposalId, true); });
-    document.querySelector<HTMLElement>('[data-proposal-preview-reject]')?.addEventListener('click', () => { closeModal(); void resolveProposal(proposalId, false); });
   } catch (error) {
     toast(error instanceof Error ? error.message : String(error), 'error');
   }
@@ -3736,6 +3756,9 @@ function connectEvents(): void {
       }
       if (payload.type === 'doc.deleted' && typeof payload.docId === 'string') {
         void handleDeletedDocument(payload.docId);
+      }
+      if (payload.type === 'settings.changed' && payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
+        applyHcanvasAppearance((payload.settings as { appearance?: HcanvasAppearance }).appearance);
       }
       if (payload.type === 'session.changed') {
         if (presenceRefreshTimer) clearTimeout(presenceRefreshTimer);
@@ -4069,6 +4092,8 @@ const exportActions = createExportActions({
   token: () => boot.token,
   toast,
 });
+const sitePreview = createSitePreview({ getDoc: () => state.doc, request: api, openModal, closeModal, toast });
+el('sitePreviewBtn').addEventListener('click', () => { exportActions.toggleExportMenu(false); void sitePreview.open(); });
 function toggleExportMenu(force?: boolean): void { exportActions.toggleExportMenu(force); }
 function exportCurrent(format: string, options?: { bleedMm?: number; cropMarks?: boolean }): Promise<void> { return exportActions.exportCurrent(format, options); }
 

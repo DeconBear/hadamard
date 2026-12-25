@@ -22,6 +22,7 @@ const GIT_HTTP_ACTIONS: Readonly<Record<string, string>> = {
   '/api/git/compare': 'git.compare',
   '/api/git/diff': 'git.diff',
   '/api/git/init': 'git.init',
+  '/api/git/delete': 'git.delete',
   '/api/git/identity': 'git.identity',
   '/api/git/stage': 'git.stage',
   '/api/git/unstage': 'git.unstage',
@@ -84,6 +85,10 @@ function descriptor(pathname: string, method: string, url: URL, workspace: strin
   if (pathname.includes('/annotations')) return { action: method === 'GET' ? 'annotation.read' : 'annotation.write', target, safeArgs };
   if (/^\/api\/docs\/doc_[A-Za-z0-9]+$/u.test(pathname)) return { action: method === 'DELETE' ? 'document.delete' : 'document.read', target, safeArgs };
   if (pathname === '/api/export') return { action: 'document.export', target, safeArgs };
+  if (pathname === '/api/site-preview') {
+    target.docId = url.searchParams.get('docId') || undefined;
+    return { action: method === 'GET' ? 'site.preview.read' : method === 'DELETE' ? 'site.preview.stop' : 'site.preview.start', target, safeArgs };
+  }
   if (pathname.startsWith('/api/masters')) return { action: method === 'GET' ? 'master.list' : 'master.write', target, safeArgs };
   if (pathname.startsWith('/api/sessions')) return { action: method === 'GET' ? 'session.list' : 'session.write', target, safeArgs };
   if (pathname.startsWith('/api/assets')) return { action: method === 'GET' ? 'asset.list' : 'asset.write', target, safeArgs };

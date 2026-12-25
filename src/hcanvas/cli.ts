@@ -16,6 +16,7 @@ import type { HcDocument } from './types.js';
 import { listProjects, registerProject, registryFilePath, touchProject } from './projectRegistry.js';
 import { readHcanvasSettings, resolveDataRootSync } from './dataRoot.js';
 import { detectRuntime } from './runtimes.js';
+import { HCANVAS_APPEARANCES, isHcanvasAppearance } from './appearance.js';
 import { compileScene, type ComposeScene } from './composeScene.js';
 import { AGENT_SCHEMAS, SCENE_EXAMPLE } from './agentSchemas.js';
 import { getComposeTemplate, listComposeTemplates } from './composeTemplates.js';
@@ -69,6 +70,8 @@ function usage(): string {
     '  hcanvas agent task cancel <taskId>',
     '  hcanvas resolve <query>',
     '  hcanvas docs list [--query <q>] [--recent] [--limit <n>] | create --title <t> [--preset slide|a4|poster|square|canvas|infinite] | delete <doc>',
+    '  hcanvas open <doc|settings|app> [--page <id>] [--session <windowSessionId>] [--project <dir>] [--user-data-dir <dir>] [--remote-debugging-port <n>]   # open a page, Settings, or launch the desktop app',
+    '  hcanvas settings get [key] | set <key> <value>   # appearance, language, notebook.*, runtimes.* (aliases: theme, kernel)',
     '  hcanvas read [doc] [--format outline|layout|lint|html|json|page] [--page <id>] [--block <id>] [--limit <n>]',
     '  hcanvas notes [doc] [--set <text>] [--pretty]  # read or update document notes (Markdown)',
     '  hcanvas lint [doc] [--page <id>] [--limit <n>]',
@@ -413,6 +416,10 @@ function launchDesktop(args: ParsedArgs): void {
   else if (workspace) childArgs.push('--workspace', path.resolve(workspace));
   const port = flagString(args, 'port');
   if (port) childArgs.push('--port', port);
+  const userDataDir = flagString(args, 'user-data-dir');
+  if (userDataDir) childArgs.push('--user-data-dir=' + path.resolve(userDataDir));
+  const debuggingPort = flagString(args, 'remote-debugging-port');
+  if (debuggingPort) childArgs.push('--remote-debugging-port=' + debuggingPort);
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ELECTRON_NO_ATTACH_CONSOLE;
@@ -605,6 +612,100 @@ async function doctorCommand(args: ParsedArgs, pretty: boolean): Promise<void> {
   print({ ok: checks.every(check => check.ok === true || check.required !== true), workspace, dataRoot: resolveDataRootSync(), checks }, pretty);
 }
 
+async function openSettingsCommand(conn: Connection, args: ParsedArgs, pretty: boolean): Promise<void> {
+  const session = flagString(args, 'session') || process.env.HCANVAS_SESSION;
+  const result = await request<{ session: string }>(conn, '/api/agent/requests', {
+    method: 'POST',
+    body: JSON.stringify({ kind: 'run', code: 'await hc.ui.openSettings();', ...(session ? { session } : {}) }),
+  });
+  print({ ...result, opened: { kind: 'settings', session: result.session } }, pretty);
+}
+
+const SETTING_KEY_ALIASES: Record<string, string> = { theme: 'appearance', kernel: 'notebook.defaultKernel' };
+const SETTING_KEYS = ['appearance', 'language', 'notebook.defaultKernel', 'notebook.outputCacheBytes', 'notebook.htmlExportIncludeOutputs', 'runtimes.python', 'runtimes.octave', 'runtimes.cpp'];
+
+function settingKey(value: string | undefined): string {
+  const key = value || '';
+  return SETTING_KEY_ALIASES[key] || key;
+}
+
+function settingPatch(key: string, value: string): Record<string, unknown> {
+  if (key === 'appearance') {
+    if (!isHcanvasAppearance(value)) throw new Error('appearance must be one of: ' + HCANVAS_APPEARANCES.join(', '));
+    return { appearance: value };
+  }
+  if (key === 'language') {
+    if (value !== 'en' && value !== 'zh') throw new Error('language must be en or zh');
+    return { language: value };
+  }
+  if (key === 'notebook.defaultKernel') {
+    if (!['python', 'cpp', 'octave'].includes(value)) throw new Error('notebook.defaultKernel must be python, cpp or octave');
+    return { notebook: { defaultKernel: value } };
+  }
+  if (key === 'notebook.outputCacheBytes') {
+    const bytes = Number(value);
+    if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > 64 * 1024 * 1024) throw new Error('notebook.outputCacheBytes must be an integer from 0 to 67108864');
+    return { notebook: { outputCacheBytes: bytes } };
+  }
+  if (key === 'notebook.htmlExportIncludeOutputs') {
+    if (!['true', 'false', '1', '0'].includes(value)) throw new Error('notebook.htmlExportIncludeOutputs must be true or false');
+    return { notebook: { htmlExportIncludeOutputs: value === 'true' || value === '1' } };
+  }
+  if (key === 'runtimes.python' || key === 'runtimes.octave' || key === 'runtimes.cpp') return { runtimes: { [key.slice('runtimes.'.length)]: value } };
+  throw new Error('Unknown setting: ' + key + '. Supported keys: ' + SETTING_KEYS.join(', ') + ', theme, kernel');
+}
+
+async function settingsCommand(conn: Connection, args: ParsedArgs, pretty: boolean): Promise<void> {
+  const action = args.positionals[1] || 'get';
+  const key = settingKey(args.positionals[2]);
+  if (action === 'get') {
+    const result = await request<{ settings: Record<string, unknown>; configPath: string }>(conn, '/api/settings');
+    if (!key) { print(result, pretty); return; }
+    const value = key.split('.').reduce<unknown>((current, part) => current && typeof current === 'object' && !Array.isArray(current) ? (current as Record<string, unknown>)[part] : undefined, result.settings);
+    if (value === undefined) throw new Error('Setting is not configured: ' + key + '. Use settings set ' + key + ' <value> to configure it, or settings get to inspect supported keys.');
+    print({ ok: true, key, value, configPath: result.configPath }, pretty);
+    return;
+  }
+  if (action !== 'set') throw new Error('Unknown settings command: ' + action + ' (expected get or set)');
+  if (!key || args.positionals[3] === undefined) throw new Error('settings set requires a key and value. Supported keys: ' + SETTING_KEYS.join(', ') + ', theme, kernel');
+  const result = await request(conn, '/api/settings', { method: 'PUT', body: JSON.stringify(settingPatch(key, args.positionals.slice(3).join(' '))) });
+  print(result, pretty);
+}
+
+async function openDocumentCommand(conn: Connection, args: ParsedArgs, pretty: boolean): Promise<void> {
+  if (args.positionals[1] === 'settings') { await openSettingsCommand(conn, args, pretty); return; }
+  const docId = await resolveDoc(conn, args, args.positionals[1]);
+  const [result, context] = await Promise.all([
+    request<{ doc: HcDocument }>(conn, '/api/docs/' + docId),
+    request<{ active?: { docId?: string; pageId?: string } }>(conn, '/api/context'),
+  ]);
+  const doc = result.doc;
+  const requestedPage = flagString(args, 'page');
+  const pageId = requestedPage || (context.active?.docId === doc.id ? context.active.pageId : '') || doc.pages[0]?.id;
+  if (!pageId) throw new Error('Document has no pages: ' + doc.title);
+  const page = doc.pages.find(item => item.id === pageId);
+  if (!page) {
+    throw Object.assign(new Error('Page not found: ' + pageId + '. Available pages: ' + doc.pages.map(item => item.id + ' "' + item.name + '"').join(', ')), {
+      status: 404,
+      payload: { code: 'page_not_found', availablePages: doc.pages.map(item => ({ id: item.id, title: item.name })) },
+    });
+  }
+  const session = flagString(args, 'session') || process.env.HCANVAS_SESSION;
+  const activated = await request<{ session: string }>(conn, '/api/agent/requests', {
+    method: 'POST',
+    body: JSON.stringify({
+      kind: 'tree', activate: true,
+      tree: { limit: 1 },
+      target: { version: 1, document: { id: doc.id, title: doc.title }, page: { id: page.id, title: page.name }, revision: doc.revision },
+      ...(session ? { session } : {}),
+    }),
+  });
+  print({
+    ...activated,
+    opened: { docId: doc.id, pageId: page.id, title: doc.title + ' / ' + page.name, revision: doc.revision, session: activated.session },
+  }, pretty);
+}
+
 async function skillsCommand(conn: Connection, args: ParsedArgs, pretty: boolean): Promise<void> {
   const sub = args.positionals[1] || 'list';
   if (sub === 'list') {
@@ -680,7 +781,7 @@ async function dispatch(args: ParsedArgs): Promise<void> {
   }
   if (command === 'skill') { skillCommand(args, pretty); return; }
   if (command === 'guide') {
-    process.stdout.write(usage() + '\n\nAgent notes:\n- Always run "hcanvas context --json" first when the user refers to "this canvas".\n- If context is absent or ambiguous, list documents and ask the user; never guess for writes.\n- All writes are revision-checked; read, then apply with --base-revision.\n- HTML edits should patch data-hc-id targets, not rewrite whole documents.\n- Prefer "hcanvas read --format layout" for a compact page/block view, and "hcanvas lint" before presenting a result.\n- Prefer "hcanvas compose scene.json" for new pages instead of hand-computing x/y/w/h.\n- Install the portable agent skill with "hcanvas skill install" (writes ~/.agents/skills/hcanvas).\n- Use "hcanvas schema scene|ops|layout" for exact JSON shapes.\n- Use "hcanvas skills list" / "hcanvas skills guide" to inspect installed skills and maintain the dedicated Skills guide document.\n- Git: use \"hcanvas git --help\" for status/log/diff/stage/commit/branch/merge/push and more; JSON output by default; merge conflicts exit 2.\n');
+    process.stdout.write(usage() + '\n\nAgent notes:\n- Use "hcanvas open <doc> --page <pageId>" to activate a page in a connected window.\n- Always run "hcanvas context --json" first when the user refers to "this canvas".\n- If context is absent or ambiguous, list documents and ask the user; never guess for writes.\n- All writes are revision-checked; read, then apply with --base-revision.\n- HTML edits should patch data-hc-id targets, not rewrite whole documents.\n- Prefer "hcanvas read --format layout" for a compact page/block view, and "hcanvas lint" before presenting a result.\n- Prefer "hcanvas compose scene.json" for new pages instead of hand-computing x/y/w/h.\n- Install the portable agent skill with "hcanvas skill install" (writes ~/.agents/skills/hcanvas).\n- Use "hcanvas schema scene|ops|layout" for exact JSON shapes.\n- Use "hcanvas skills list" / "hcanvas skills guide" to inspect installed skills and maintain the dedicated Skills guide document.\n- Git: use \"hcanvas git --help\" for status/log/diff/stage/commit/branch/merge/push and more; JSON output by default; merge conflicts exit 2.\n');
     return;
   }
   if (command === 'schema') {
@@ -702,8 +803,10 @@ async function dispatch(args: ParsedArgs): Promise<void> {
     throw new Error('Unknown template command: ' + sub + ' (expected list)');
   }
   if (command === 'audit' && sub === 'local') { await runHcanvasAuditLocal(args, pretty, print); return; }
+  if (command === 'open' && sub === 'app') { launchDesktop(args); return; }
   const conn = await findConnection(args);
   const actor = flagString(args, 'actor') || process.env.HCANVAS_ACTOR || 'cli';
+  if (command === 'settings') { await settingsCommand(conn, args, pretty); return; }
   if (command === 'skills') { await skillsCommand(conn, args, pretty); return; }
   if (command === 'agent') { await runHcanvasAgentCommand(conn, args, pretty, request, print); return; }
   if (command === 'audit') { await runHcanvasAuditCommand(conn, args, pretty, request, print); return; }
@@ -771,6 +874,7 @@ async function dispatch(args: ParsedArgs): Promise<void> {
     }
     throw new Error('Unknown docs command: ' + sub);
   }
+  if (command === 'open') { await openDocumentCommand(conn, args, pretty); return; }
   if (command === 'read') {
     const docId = await resolveDoc(conn, args, args.positionals[1]);
     const format = flagString(args, 'format') || 'outline';

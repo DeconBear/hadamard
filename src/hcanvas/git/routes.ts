@@ -23,6 +23,7 @@ export type HcGitRouteHandler = (
 const GET_ROUTES = new Set(['/api/git/state', '/api/git/log', '/api/git/compare', '/api/git/diff']);
 const POST_ROUTES = new Set([
   '/api/git/init',
+  '/api/git/delete',
   '/api/git/identity',
   '/api/git/stage',
   '/api/git/unstage',
@@ -112,6 +113,7 @@ export function createHcGitRoutes(options: HcGitRoutesOptions): HcGitRouteHandle
         const body = await readBody(req);
         switch (pathname) {
           case '/api/git/init': payload = await service.init(); break;
+          case '/api/git/delete': payload = await service.deleteRepository(body); break;
           case '/api/git/identity': payload = await service.identity(body); break;
           case '/api/git/stage': payload = await service.stage(body); break;
           case '/api/git/unstage': payload = await service.unstage(body); break;

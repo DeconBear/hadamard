@@ -71,7 +71,7 @@ function instantiateComponent(pack: HcComponentPack, component: HcComponentPackC
     let svg = current;
     for (const parameter of component.parameters) {
       const value = values[parameter.key];
-      if (value === undefined || value === parameter.default) continue;
+      if (value === undefined) continue;
       for (const binding of parameter.bindings) {
         if (binding.blockId === sourceBlock.id) svg = applySvgFieldValue(svg, binding.fieldKey, value);
       }
