@@ -422,8 +422,7 @@ export async function startHcanvasServer(options: HcServerOptions): Promise<HcSe
         ops: [{ op: 'update_page', pageId: next.pages[0]!.id, patch: { name: generated.pages[0]!.name, extension: next.pages[0]!.extension } }],
       })).doc;
       projectResult = { ...projectResult, doc: projectDoc };
-      const legacyTitle = previousProject.title === skillsGuideTitle('zh') || previousProject.title === skillsGuideTitle('en');
-      if (legacyTitle && projectDoc.title !== generated.title) {
+      if ((previousProject.title === skillsGuideTitle('zh') || previousProject.title === skillsGuideTitle('en')) && projectDoc.title !== generated.title) {
         projectResult = { ...projectResult, doc: await store.updateTitle(HCANVAS_SKILLS_DOC_ID, generated.title, 'skills-guide-migration') };
       }
     }
