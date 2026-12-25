@@ -1,6 +1,10 @@
 import { pluginBlockMarkup } from './pluginBlocks.js';
 import type { HcBlock, HcComponentFolder, HcDocument, HcPage } from '../types.js';
+import type { HcComponentPack } from '../componentPack.js';
+import type { HcComponentLibraryEntry, HcComponentLibraryScope } from '../componentLibraryStore.js';
 import { componentFolderBlockMap, componentFolderDescendantIds, normalizeComponentFolders, orderedComponentFolders } from '../componentFolders.js';
+import { activeLibraryPack, componentLibraryEntryHtml, openComponentPackPreview, openLibrarySaveDialog } from './componentLibraryUi.js';
+import { downloadComponentPack } from './componentPackUi.js';
 import { esc } from './utils.js';
 
 export interface ComponentsPanelDeps {
@@ -13,7 +17,8 @@ export interface ComponentsPanelDeps {
   rename(id: string, name: string): void | Promise<void>;
   export(id: string): void | Promise<void>;
   remove(id: string): void | Promise<void>;
-  importPack(pack: unknown): void | Promise<void>;
+  importPack(pack: unknown, values?: Record<string, Record<string, string>>): void | Promise<void>;
+  request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
   setComponentFolders(folders: HcComponentFolder[]): void | Promise<void>;
   exportFolder(folderId: string): void | Promise<void>;
   prompt(title: string, defaultValue?: string, inputLabel?: string): Promise<string | null>;
@@ -70,6 +75,7 @@ function folderHtml(
       '<span class="component-folder-icon" aria-hidden="true">' + FOLDER_ICON + '</span>' +
       '<button type="button" class="component-folder-main" data-folder-action="toggle" data-folder-id="' + esc(folder.id) + '" title="' + esc(folder.name) + '"><strong>' + esc(folder.name) + '</strong><small>' + count + '</small></button>' +
       '<span class="component-folder-actions">' +
+        '<button type="button" class="component-mini" data-folder-action="save-folder" data-folder-id="' + esc(folder.id) + '" title="Save folder to library" aria-label="Save folder to library">⊞</button>' +
         '<button type="button" class="component-mini" data-folder-action="export-folder" data-folder-id="' + esc(folder.id) + '" title="Export folder" aria-label="Export folder">⇩</button>' +
         '<button type="button" class="component-mini" data-folder-action="new-subfolder" data-folder-id="' + esc(folder.id) + '" title="New subfolder" aria-label="New subfolder">＋</button>' +
         '<button type="button" class="component-mini" data-folder-action="rename-folder" data-folder-id="' + esc(folder.id) + '" title="Rename folder" aria-label="Rename folder">✎</button>' +
@@ -87,6 +93,13 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
   let dragPayload: DragPayload | null = null;
   let moveMenu: HTMLDivElement | null = null;
   const collapsedFolders = new Set<string>();
+  let view: 'page' | 'library' = 'page';
+  let libraryScope: HcComponentLibraryScope = 'project';
+  let libraryEntries: Record<HcComponentLibraryScope, HcComponentLibraryEntry[]> = { project: [], user: [] };
+  let libraryLoaded = false;
+  let libraryLoading = false;
+  let libraryError = '';
+  let libraryQuery = '';
 
   const pageState = (): { blocks: HcBlock[]; folders: HcComponentFolder[]; membership: Map<string, string> } => {
     const page = deps.getPage();
@@ -130,6 +143,76 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     if (list) list.dataset.visibleCount = String(visible);
   };
 
+  const viewTabsHtml = (): string => '<div class="components-view-tabs" role="tablist">' +
+    '<button type="button" role="tab" class="components-view-tab' + (view === 'page' ? ' active' : '') + '" data-components-view="page" aria-selected="' + String(view === 'page') + '">This page</button>' +
+    '<button type="button" role="tab" class="components-view-tab' + (view === 'library' ? ' active' : '') + '" data-components-view="library" aria-selected="' + String(view === 'library') + '">Component library</button></div>';
+
+  const applyLibraryFilter = (): void => {
+    const normalized = libraryQuery.trim().toLowerCase();
+    let visible = 0;
+    mount.querySelectorAll<HTMLElement>('.component-library-entry').forEach(row => {
+      const show = !normalized || (row.textContent || '').toLowerCase().includes(normalized);
+      row.hidden = !show;
+      if (show) visible += 1;
+    });
+    const noMatch = mount.querySelector<HTMLElement>('.component-library-no-match');
+    if (noMatch) noMatch.hidden = visible > 0;
+  };
+
+  const loadLibrary = async (): Promise<void> => {
+    if (libraryLoading) return;
+    libraryLoading = true;
+    libraryError = '';
+    if (view === 'library') render();
+    try {
+      const data = await deps.request<{ project?: HcComponentLibraryEntry[]; user?: HcComponentLibraryEntry[] }>('/api/component-library');
+      libraryEntries = { project: Array.isArray(data.project) ? data.project : [], user: Array.isArray(data.user) ? data.user : [] };
+      libraryLoaded = true;
+    } catch (error) {
+      libraryError = error instanceof Error ? error.message : String(error);
+      libraryLoaded = true;
+    } finally {
+      libraryLoading = false;
+      if (view === 'library') render();
+    }
+  };
+
+  const libraryEntryFor = (scope: HcComponentLibraryScope, id: string): HcComponentLibraryEntry | undefined =>
+    libraryEntries[scope].find(entry => entry.id === id);
+
+  const upsertLibraryEntry = (scope: HcComponentLibraryScope, entry: HcComponentLibraryEntry): void => {
+    const existing = libraryEntries[scope].some(item => item.id === entry.id);
+    libraryEntries[scope] = existing ? libraryEntries[scope].map(item => item.id === entry.id ? entry : item) : [entry, ...libraryEntries[scope]];
+  };
+
+  const openSaveDialog = (options: { folderId?: string; defaultName: string }): void => {
+    openLibrarySaveDialog({
+      defaultName: options.defaultName || 'Component',
+      defaultScope: libraryScope,
+      onSave: async payload => {
+        const doc = deps.getDoc();
+        const page = deps.getPage();
+        if (!doc || !page) throw new Error('Open a canvas page before saving to the component library.');
+        const blockIds = options.folderId ? [] : deps.getSelectedIds();
+        if (!options.folderId && !blockIds.length) throw new Error('Select an SVG block or frame first.');
+        await deps.request('/api/component-library/save', {
+          method: 'POST',
+          body: JSON.stringify({
+            scope: payload.scope,
+            docId: doc.id,
+            pageId: page.id,
+            ...(options.folderId ? { folderId: options.folderId } : { blockIds }),
+            name: payload.name,
+            ...(payload.version ? { version: payload.version } : {}),
+          }),
+        });
+        libraryLoaded = false;
+        deps.toast('Saved to component library', 'success');
+        if (view === 'library') { libraryScope = payload.scope; void loadLibrary(); }
+      },
+    });
+  };
+
   const render = (): void => {
     closeMoveMenu();
     clearDragUi();
@@ -138,6 +221,25 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     const page = deps.getPage();
     if (!doc || !page) {
       mount.innerHTML = '<p class="empty-state">Open a canvas page to manage components.</p>';
+      return;
+    }
+    const tabs = viewTabsHtml();
+    if (view === 'library') {
+      if (!libraryLoaded && !libraryLoading) void loadLibrary();
+      const entries = libraryEntries[libraryScope] || [];
+      const scopes = '<div class="components-library-scopes" role="group" aria-label="Library scope">' +
+        '<button type="button" class="components-library-scope' + (libraryScope === 'project' ? ' active' : '') + '" data-library-scope-btn="project">Project</button>' +
+        '<button type="button" class="components-library-scope' + (libraryScope === 'user' ? ' active' : '') + '" data-library-scope-btn="user">User</button></div>';
+      const toolbar = '<div class="components-toolbar">' + scopes + '<div class="components-toolbar-actions"><button type="button" class="btn tiny" id="refreshComponentLibraryBtn" title="Refresh library">Refresh</button><button type="button" class="btn tiny" id="importComponentLibraryBtn">Import pack</button></div></div>';
+      const filter = '<input class="components-filter" type="search" placeholder="Search library…" aria-label="Search library" value="' + esc(libraryQuery) + '">';
+      let body: string;
+      if (libraryLoading && !libraryLoaded) body = '<p class="empty-state">Loading component library…</p>';
+      else if (libraryError) body = '<p class="empty-state">' + esc(libraryError) + '</p>';
+      else if (!entries.length) body = '<p class="empty-state">No component packs in this library yet. Save a selection or import a .hcanvas-pack.</p>';
+      else body = entries.map(entry => componentLibraryEntryHtml(entry, libraryScope)).join('') + '<p class="empty-state component-library-no-match" hidden>No component packs match this search.</p>';
+      mount.innerHTML = tabs + toolbar + filter + '<div class="components-list component-library-list">' + body + '</div>' +
+        '<input id="componentLibraryFileInput" type="file" accept=".hcanvas-pack,.json,application/json" hidden>';
+      applyLibraryFilter();
       return;
     }
     const { blocks, folders, membership } = pageState();
@@ -151,8 +253,8 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
       : rootBlocks.map(block => rowHtml(block, selectedIds, 0)).join('');
     const treeHtml = rootFolders.map(folder => folderHtml(folder, 0, folders, blocks, membership, selectedIds, collapsedFolders)).join('') + rootHtml;
     const empty = !blocks.length && !folders.length;
-    mount.innerHTML = '<div class="components-toolbar"><strong>' + blocks.length + ' component' + (blocks.length === 1 ? '' : 's') + '</strong>' +
-      '<div class="components-toolbar-actions"><button type="button" class="btn tiny" id="newComponentFolderBtn" title="New folder">New folder</button><button type="button" class="btn tiny primary" id="addSvgComponentBtn">Add SVG</button><button type="button" class="btn tiny" id="importComponentPackPanelBtn">Import pack</button></div></div>' +
+    mount.innerHTML = tabs + '<div class="components-toolbar"><strong>' + blocks.length + ' component' + (blocks.length === 1 ? '' : 's') + '</strong>' +
+      '<div class="components-toolbar-actions"><button type="button" class="btn tiny" id="saveComponentLibraryBtn" title="Save selection to library">Save</button><button type="button" class="btn tiny" id="newComponentFolderBtn" title="New folder">New folder</button><button type="button" class="btn tiny primary" id="addSvgComponentBtn">Add SVG</button><button type="button" class="btn tiny" id="importComponentPackPanelBtn">Import pack</button></div></div>' +
       '<input class="components-filter" type="search" placeholder="Filter components…" aria-label="Filter components" value="' + esc(query) + '">' +
       '<div class="components-list">' + (empty ? '<p class="empty-state">No SVG components on this page yet.</p>' : treeHtml) + '</div>' +
       '<input id="componentPackPanelFileInput" type="file" accept=".hcanvas-pack,.json,application/json" hidden>';
@@ -263,12 +365,36 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
   };
 
   mount.addEventListener('input', event => {
-    if (!(event.target as HTMLElement).classList.contains('components-filter')) return;
-    query = (event.target as HTMLInputElement).value;
+    const input = event.target as HTMLElement;
+    if (!input.classList.contains('components-filter')) return;
+    if (view === 'library') { libraryQuery = (input as HTMLInputElement).value; applyLibraryFilter(); return; }
+    query = (input as HTMLInputElement).value;
     applyFilter();
   });
   mount.addEventListener('click', async event => {
     const target = event.target as HTMLElement;
+    const viewButton = target.closest<HTMLElement>('[data-components-view]');
+    if (viewButton) {
+      const nextView = viewButton.dataset.componentsView === 'library' ? 'library' : 'page';
+      if (nextView !== view) { view = nextView; render(); }
+      return;
+    }
+    const scopeButton = target.closest<HTMLElement>('[data-library-scope-btn]');
+    if (scopeButton) {
+      const nextScope: HcComponentLibraryScope = scopeButton.dataset.libraryScopeBtn === 'user' ? 'user' : 'project';
+      if (nextScope !== libraryScope) { libraryScope = nextScope; render(); }
+      return;
+    }
+    if (target.closest('#refreshComponentLibraryBtn')) { libraryLoaded = false; libraryError = ''; void loadLibrary(); return; }
+    if (target.closest('#importComponentLibraryBtn')) { mount.querySelector<HTMLInputElement>('#componentLibraryFileInput')?.click(); return; }
+    if (target.closest('#saveComponentLibraryBtn')) {
+      const selected = deps.getSelectedIds();
+      if (!selected.length) { deps.toast('Select an SVG block or frame first.', 'info'); return; }
+      const page = deps.getPage();
+      const block = page?.blocks?.find(item => item.id === selected[0]);
+      openSaveDialog({ defaultName: block?.name || block?.type || 'Component' });
+      return;
+    }
     if (target.closest('#newComponentFolderBtn')) {
       const name = await deps.prompt('Folder name', 'New folder', 'Name');
       if (name && name.trim()) await createFolder(name.trim(), null);
@@ -279,6 +405,47 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
       mount.querySelector<HTMLInputElement>('#componentPackPanelFileInput')?.click();
       return;
     }
+    const libraryAction = target.closest<HTMLElement>('[data-library-action]');
+    if (libraryAction) {
+      const actionName = libraryAction.dataset.libraryAction || '';
+      const entryId = libraryAction.dataset.libraryEntryId || '';
+      const scope: HcComponentLibraryScope = libraryAction.dataset.libraryScope === 'user' ? 'user' : 'project';
+      const entry = libraryEntryFor(scope, entryId);
+      if (!entry) return;
+      const pack = activeLibraryPack(entry);
+      if (!pack) return;
+      try {
+        if (actionName === 'preview') {
+          openComponentPackPreview(pack, {
+            title: 'Component pack preview',
+            actions: [
+              { id: 'insert', label: 'Insert into canvas', primary: true, onClick: async (_pack, values) => { await deps.importPack(pack, values); } },
+              { id: 'export', label: 'Export .hcanvas-pack', onClick: async () => { downloadComponentPack(pack, pack.id.replace(/^@/u, '').replace(/[^a-zA-Z0-9._-]+/gu, '-') + '.hcanvas-pack'); } },
+            ],
+          });
+        } else if (actionName === 'insert') {
+          await deps.importPack(pack);
+        } else if (actionName === 'export') {
+          const resolved = await deps.request<{ pack: HcComponentPack; filename?: string }>('/api/component-library/pack?scope=' + scope + '&id=' + encodeURIComponent(entry.id) + '&version=' + encodeURIComponent(entry.activeVersion));
+          downloadComponentPack(resolved.pack, resolved.filename);
+          deps.toast('Component pack exported', 'success');
+        } else if (actionName === 'rename') {
+          const next = await deps.prompt('Rename component pack', entry.name, 'Name');
+          if (!next || !next.trim() || next.trim() === entry.name) return;
+          const result = await deps.request<{ entry: HcComponentLibraryEntry }>('/api/component-library/entry', { method: 'PATCH', body: JSON.stringify({ scope, id: entry.id, name: next.trim() }) });
+          upsertLibraryEntry(scope, result.entry);
+          render();
+          deps.toast('Component pack renamed', 'success');
+        } else if (actionName === 'delete') {
+          if (!(await deps.confirm('Delete component pack "' + entry.name + '" and all of its versions? Components already inserted on the canvas are not affected.'))) return;
+          await deps.request('/api/component-library/entry?scope=' + scope + '&id=' + encodeURIComponent(entry.id), { method: 'DELETE' });
+          libraryEntries[scope] = libraryEntries[scope].filter(item => item.id !== entry.id);
+          render();
+          deps.toast('Component pack deleted', 'success');
+        }
+      } catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
+      return;
+    }
     const folderAction = target.closest<HTMLElement>('[data-folder-action]');
     if (folderAction) {
       const folderId = folderAction.dataset.folderId || '';
@@ -287,6 +454,7 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
       if (!folder) return;
       switch (folderAction.dataset.folderAction) {
         case 'toggle': toggleFolder(folderId); break;
+        case 'save-folder': openSaveDialog({ folderId, defaultName: folder.name }); break;
         case 'export-folder': await deps.exportFolder(folderId); break;
         case 'new-subfolder': {
           const name = await deps.prompt('New subfolder name', 'New folder', 'Name');
@@ -383,6 +551,32 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
   });
   mount.addEventListener('change', async event => {
     const input = event.target as HTMLInputElement;
+    if (input instanceof HTMLSelectElement && input.dataset.libraryVersion) {
+      const entryId = input.dataset.libraryVersion;
+      const scope = libraryScope;
+      const entry = libraryEntryFor(scope, entryId);
+      if (!entry) return;
+      try {
+        const result = await deps.request<{ entry: HcComponentLibraryEntry }>('/api/component-library/entry', { method: 'PATCH', body: JSON.stringify({ scope, id: entry.id, activeVersion: input.value }) });
+        upsertLibraryEntry(scope, result.entry);
+        render();
+        deps.toast('Component pack version selected', 'success');
+      } catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); render(); }
+      return;
+    }
+    if (input.id === 'componentLibraryFileInput') {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const pack = JSON.parse(await file.text());
+        const result = await deps.request<{ entry: HcComponentLibraryEntry }>('/api/component-library/install', { method: 'POST', body: JSON.stringify({ scope: libraryScope, pack }) });
+        upsertLibraryEntry(libraryScope, result.entry);
+        render();
+        deps.toast('Installed in component library', 'success');
+      } catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
+      finally { input.value = ''; }
+      return;
+    }
     if (input.id !== 'componentPackPanelFileInput') return;
     const file = input.files?.[0];
     if (!file) return;

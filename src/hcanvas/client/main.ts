@@ -974,7 +974,8 @@ function bindStaticActions(): void {
       await applyOps(descendants.map(item => ({ op: 'delete_block', pageId: page.id, blockId: item.id } as HcOp)), { refreshArtboard: true });
       setBlockSelection([]);
     },
-    importPack: pack => importComponentPack(pack),
+    importPack: (pack, values) => importComponentPack(pack, values),
+    request: api,
     setComponentFolders: async folders => { const page = activePage(); if (page) await applyOps([{ op: 'update_page', pageId: page.id, patch: { componentFolders: folders } } as HcOp], { refreshArtboard: false }); },
     exportFolder: async folderId => {
       const doc = state.doc; const page = activePage(); if (!doc || !page) return;
@@ -1586,14 +1587,14 @@ async function exportSelectedComponentPack(): Promise<void> {
   } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
 }
 
-async function importComponentPack(pack: unknown): Promise<void> {
+async function importComponentPack(pack: unknown, values?: Record<string, Record<string, string>>): Promise<void> {
   const doc = state.doc;
   const page = activePage();
   if (!doc || !page) { toast('Open a canvas page before importing a component pack.', 'info'); return; }
   try {
     const result = await api<{ doc: HcDocument; rootBlockIds: string[] }>('/api/component-pack/import', {
       method: 'POST',
-      body: JSON.stringify({ docId: doc.id, pageId: page.id, baseRevision: doc.revision, pack, position: { x: 24, y: 24 } }),
+      body: JSON.stringify({ docId: doc.id, pageId: page.id, baseRevision: doc.revision, pack, position: { x: 24, y: 24 }, source: clientId, ...(values && Object.keys(values).length ? { values } : {}) }),
     });
     state.doc = result.doc;
     patchDocSummary(result.doc);

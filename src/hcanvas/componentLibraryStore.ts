@@ -239,6 +239,15 @@ export class HcComponentLibraryStore {
     });
   }
 
+  async deleteEntry(id: string): Promise<void> {
+    await this.update(library => {
+      const index = library.entries.findIndex(item => item.id === id);
+      if (index < 0) throw new HcNotFoundError('Library component pack not found: ' + id);
+      library.entries.splice(index, 1);
+      return null;
+    });
+  }
+
   /** Export pack uses the current entry name; stored versions stay immutable. */
   async exportPack(id: string, version?: string): Promise<HcComponentPack> {
     const entry = await this.get(id);

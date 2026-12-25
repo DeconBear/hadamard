@@ -164,8 +164,14 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
       const store = componentLibraryStoreFor(url.searchParams.get('scope'));
       const id = url.searchParams.get('id') || '';
       if (!id) throw new HcValidationError('Component library id is required.');
-      const entry = await store.deleteVersion(id, url.searchParams.get('version') || undefined);
-      deps.json(res, 200, { ok: true, entry });
+      const version = url.searchParams.get('version');
+      if (version) {
+        const entry = await store.deleteVersion(id, version);
+        deps.json(res, 200, { ok: true, entry });
+      } else {
+        await store.deleteEntry(id);
+        deps.json(res, 200, { ok: true, entry: null });
+      }
       return true;
     }
     if (pathname === '/api/component-library/pack' && req.method === 'GET') {
@@ -217,7 +223,15 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
           ? { x: Number((body.position as Record<string, unknown>).x) || 24, y: Number((body.position as Record<string, unknown>).y) || 24 }
           : { x: 24, y: 24 };
         const nextZ = Math.max(0, ...(page.blocks || []).map(block => block.z)) + 1;
-        const instance = instantiateComponentPack(body.pack, { position, nextZ });
+        const values: Record<string, Record<string, string>> = {};
+        if (body.values && typeof body.values === 'object' && !Array.isArray(body.values)) {
+          for (const [componentIdValue, raw] of Object.entries(body.values as Record<string, unknown>)) {
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+            const entries = Object.entries(raw as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+            if (entries.length) values[componentIdValue] = Object.fromEntries(entries);
+          }
+        }
+        const instance = instantiateComponentPack(body.pack, { position, nextZ, ...(Object.keys(values).length ? { values } : {}) });
         const ops: HcOp[] = instance.blocks.map(block => ({ op: 'add_block', pageId: page.id, block }));
         if (instance.folders.length) {
           const existing = normalizeComponentFolders(page.componentFolders, new Set((page.blocks || []).map(block => block.id))) || [];
@@ -243,6 +257,7 @@ export async function createContentRoutes(deps: ContentRouteDeps): Promise<(path
         const result = await deps.store.applyOps(doc.id, {
           baseRevision: Number(body.baseRevision),
           actor: 'component-pack',
+          ...(typeof body.source === 'string' && body.source ? { source: body.source } : {}),
           ops,
         });
         deps.json(res, 200, { ok: true, doc: result.doc, rootBlockIds: instance.rootBlockIds });

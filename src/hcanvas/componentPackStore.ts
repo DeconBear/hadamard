@@ -1,5 +1,6 @@
 import { cloneBlocksForPlacement } from './blockClipboard.js';
 import { buildComponentPack, normalizeComponentPack, type HcComponentPack, type HcComponentPackComponent, type HcComponentPackFolder, type HcComponentPackParameter } from './componentPack.js';
+import { applySvgFieldValue } from './svgFields.js';
 import type { HcSvgPreset } from './svgPresets.js';
 import { hcId, type HcBlock } from './types.js';
 
@@ -7,6 +8,8 @@ export interface HcComponentPackImportOptions {
   position?: { x: number; y: number };
   nextZ?: number;
   createId?: (prefix: string) => string;
+  /** Optional trial values keyed by component id then parameter key. */
+  values?: Record<string, Record<string, string>>;
 }
 
 export interface HcComponentPackInstance {
@@ -34,12 +37,12 @@ function parameterDefinition(parameter: HcComponentPackParameter): Record<string
   };
 }
 
-function componentData(pack: HcComponentPack, component: HcComponentPackComponent): Record<string, unknown> {
+function componentData(pack: HcComponentPack, component: HcComponentPackComponent, values: Record<string, string>): Record<string, unknown> {
   return {
     id: pack.id,
     componentId: component.id,
     version: pack.version,
-    values: valuesFor(component.parameters),
+    values,
     parameters: component.parameters.map(parameterDefinition),
   };
 }
@@ -59,9 +62,25 @@ function instantiateComponent(pack: HcComponentPack, component: HcComponentPackC
   const offsetY = options.position.y + index * 24;
   const nextZ = options.nextZ + index * 1000;
   const source = component.kind === 'svg' ? [component.block!] : [component.root!, ...(component.children || [])];
-  const blocks = cloneBlocksForPlacement(source, { offsetX, offsetY, nextZ, createId: options.createId });
+  const overrideValues = options.values[component.id] || {};
+  const values = { ...valuesFor(component.parameters), ...Object.fromEntries(Object.entries(overrideValues).filter(([key, value]) => key in valuesFor(component.parameters) && typeof value === 'string')) };
+  const sourceWithValues = source.map(sourceBlock => {
+    if (sourceBlock.type !== 'svg') return sourceBlock;
+    const current = String(sourceBlock.data?.svg || '');
+    if (!current) return sourceBlock;
+    let svg = current;
+    for (const parameter of component.parameters) {
+      const value = values[parameter.key];
+      if (value === undefined || value === parameter.default) continue;
+      for (const binding of parameter.bindings) {
+        if (binding.blockId === sourceBlock.id) svg = applySvgFieldValue(svg, binding.fieldKey, value);
+      }
+    }
+    return svg === current ? sourceBlock : { ...sourceBlock, data: { ...(sourceBlock.data || {}), svg } };
+  });
+  const blocks = cloneBlocksForPlacement(sourceWithValues, { offsetX, offsetY, nextZ, createId: options.createId });
   const root = blocks[0]!;
-  root.data = { ...(root.data || {}), component: componentData(pack, component) };
+  root.data = { ...(root.data || {}), component: componentData(pack, component, values) };
   if (component.kind === 'group') root.frameId = null;
   source.forEach((sourceBlock, blockIndex) => {
     if (sourceBlock.type !== 'svg') return;
@@ -78,6 +97,7 @@ export function instantiateComponentPack(input: unknown, options: HcComponentPac
     position: options.position || { x: 24, y: 24 },
     nextZ: options.nextZ ?? 1,
     createId: options.createId || hcId,
+    values: options.values || {},
   };
   const blocks: HcBlock[] = [];
   const rootBlockIds: string[] = [];
