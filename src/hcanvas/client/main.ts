@@ -81,6 +81,7 @@ import { blockPlugin } from '../blockPlugins.js';
 import { bindSvgPresetSave, svgPresetSaveMarkup } from './svgPresetUi.js';
 import { createSvgComponentPicker, type SvgComponentPicker } from './svgComponentPicker.js';
 import { bindComponentPackExport, componentPackExportMarkup, downloadComponentPack } from './componentPackUi.js';
+import { bindComponentInstanceInspector, buildComponentInstanceOps, componentInstanceInspectorMarkup, componentParameterDefaults } from './componentInstanceUi.js';
 import { createComponentsPanel, type ComponentsPanelController } from './componentsPanel.js';
 import type { HcComponentPack } from '../componentPack.js';
 import { runPluginAction } from './pluginActions.js';
@@ -3511,6 +3512,7 @@ function renderBlockInspector(): void {
     if (block.type === 'arrow') html += arrowInspectorMarkup(block);
   }
   html += '</section>';
+  html += componentInstanceInspectorMarkup(block);
   html += pluginInspectorMarkup(block);
   html += componentPackExportMarkup(block);
   html += svgPresetSaveMarkup(block);
@@ -3525,6 +3527,20 @@ function bindBlockInspector(block: HcBlock): void {
     renderInspector();
   };
   bindPluginInspector(el('inspectorPanel'), block, data => { void update({ data }); }, action => { void runPluginAction(block, action, { page, applyOps, createId: genId, select: setBlockSelection, toast }); });
+  const applyInstanceValues = (values: Record<string, string>, changedKeys: string[]): void => {
+    const currentPage = activePage();
+    if (!currentPage) return;
+    const ops = buildComponentInstanceOps(currentPage.id, currentPage.blocks || [], block, values, changedKeys);
+    if (!ops.length) return;
+    void applyOps(ops, { refreshArtboard: true }).then(() => renderInspector());
+  };
+  bindComponentInstanceInspector(el('inspectorPanel'), block, {
+    apply: applyInstanceValues,
+    reset: () => {
+      const defaults = componentParameterDefaults(block);
+      applyInstanceValues(defaults, Object.keys(defaults));
+    },
+  });
   bindComponentPackExport(el('inspectorPanel'), () => { void exportSelectedComponentPack(); });
   bindSvgPresetSave(el('inspectorPanel'), block, { request: api, toast, onChanged: () => { if (state.doc && activePage()?.id === page.id && state.selectedBlockIds.length === 0 && !state.editing) renderInspector(); } });
   el<HTMLInputElement>('blockName').addEventListener('change', event => { void update({ name: (event.target as HTMLInputElement).value }, false); });

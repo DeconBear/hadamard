@@ -223,4 +223,7 @@ export const WORKSPACE_ZH: Record<string, string> = {
   'Move to folder': '移动到文件夹',
   'Uncategorized': '未分类',
   'Filter components…': '筛选组件…',
+  'Component parameters': '组件参数',
+  'Reset parameters': '重置参数',
+  'Changes update this component instance and its bound SVG fields.': '修改会更新当前组件实例及其绑定的 SVG 字段。',
 };

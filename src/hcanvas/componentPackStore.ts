@@ -20,12 +20,27 @@ function valuesFor(parameters: HcComponentPackParameter[]): Record<string, strin
   return Object.fromEntries(parameters.map(parameter => [parameter.key, parameter.default]));
 }
 
+function parameterDefinition(parameter: HcComponentPackParameter): Record<string, unknown> {
+  return {
+    key: parameter.key,
+    label: parameter.label,
+    type: parameter.type,
+    default: parameter.default,
+    ...(parameter.attr ? { attr: parameter.attr } : {}),
+    ...(parameter.min !== undefined ? { min: parameter.min } : {}),
+    ...(parameter.max !== undefined ? { max: parameter.max } : {}),
+    ...(parameter.step !== undefined ? { step: parameter.step } : {}),
+    ...(parameter.options ? { options: parameter.options.map(option => ({ value: option.value, label: option.label })) } : {}),
+  };
+}
+
 function componentData(pack: HcComponentPack, component: HcComponentPackComponent): Record<string, unknown> {
   return {
     id: pack.id,
     componentId: component.id,
     version: pack.version,
     values: valuesFor(component.parameters),
+    parameters: component.parameters.map(parameterDefinition),
   };
 }
 
