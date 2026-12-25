@@ -1,4 +1,5 @@
 import type { HcComponentLibraryEntry, HcComponentLibraryScope } from '../componentLibraryStore.js';
+import type { HcComponentDraft } from '../componentDraftStore.js';
 import { renderComponentPackPreview, type HcComponentPack, type HcComponentPackComponent, type HcComponentPackParameter } from '../componentPack.js';
 import type { HcBlock } from '../types.js';
 import { esc } from './utils.js';
@@ -105,6 +106,80 @@ function folderTreeMarkup(pack: HcComponentPack): string {
   return '<section class="pack-preview-folders"><div class="inspector-title">Folders</div><ul>' + folders.map(folder =>
     '<li style="--pack-depth:' + depthOf(folder.id) + '"><span>▸ ' + esc(folder.name) + '</span><small>' + folder.componentIds.length + ' component' + (folder.componentIds.length === 1 ? '' : 's') + '</small></li>'
   ).join('') + '</ul></section>';
+}
+
+export function componentDraftEntryHtml(draft: HcComponentDraft): string {
+  const previewSvg = draft.pack.components[0]?.preview?.svg || '';
+  const preview = previewSvg ? '<span class="component-library-preview">' + previewSvg + '</span>' : '<span class="component-frame-icon" aria-hidden="true">▣</span>';
+  const meta = (draft.summary || draft.pack.description || 'Pending AI component draft').slice(0, 140);
+  return '<article class="component-draft-entry" data-component-draft-id="' + esc(draft.id) + '">' +
+    '<button type="button" class="component-library-main" data-draft-action="preview" data-draft-id="' + esc(draft.id) + '" title="Preview AI draft">' +
+      preview + '<span class="component-copy"><strong>' + esc(draft.pack.name) + '</strong><small>' + esc(meta) + '</small></span></button>' +
+    '<span class="component-library-actions">' +
+      '<button type="button" class="component-mini" data-draft-action="save" data-draft-id="' + esc(draft.id) + '" title="Save draft to library" aria-label="Save draft to library">⊞</button>' +
+      '<button type="button" class="component-mini" data-draft-action="insert" data-draft-id="' + esc(draft.id) + '" title="Insert draft into canvas" aria-label="Insert draft into canvas">＋</button>' +
+      '<button type="button" class="component-mini danger" data-draft-action="discard" data-draft-id="' + esc(draft.id) + '" title="Discard draft" aria-label="Discard draft">×</button>' +
+    '</span></article>';
+}
+
+export interface ComponentDraftDialogSession {
+  id: string;
+  title?: string;
+  preview?: string;
+}
+
+export function openComponentDraftDialog(options: {
+  sessions: ComponentDraftDialogSession[];
+  referenceLabel: string;
+  onSubmit(payload: { prompt: string; target: { kind: 'new' } | { kind: 'existing'; sessionId: string } }): Promise<unknown>;
+}): void {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop component-draft-dialog-backdrop';
+  const sessionOptions = options.sessions.map(session =>
+    '<option value="' + esc(session.id) + '">' + esc(session.title || session.preview || session.id) + '</option>'
+  ).join('');
+  backdrop.innerHTML = '<form class="modal small" id="componentDraftForm"><div class="modal-head"><div><strong>Generate component with Hadamard</strong><small>Creates a pending AI draft — nothing is saved or inserted until you approve it.</small></div><button type="button" class="icon-btn" data-draft-dialog-close aria-label="Close dialog">×</button></div>' +
+    '<div class="modal-body">' +
+      '<p class="inspector-note">Reference: ' + esc(options.referenceLabel) + '</p>' +
+      '<label class="field"><span>Target conversation</span><select id="componentDraftTarget"><option value="">+ New conversation</option>' + sessionOptions + '</select></label>' +
+      '<label class="field"><span>Prompt</span><textarea id="componentDraftPrompt" rows="5" placeholder="Describe the SVG component or revision you want…"></textarea></label>' +
+      '<p class="muted">Hadamard submits the draft through the controlled hcanvas_component_draft tool; Hcanvas validates it and lists it as a pending AI draft.</p>' +
+      '<p class="muted" id="componentDraftStatus"></p>' +
+    '</div><div class="modal-foot"><button type="button" class="btn" data-draft-dialog-close>Cancel</button><button type="submit" class="btn primary" id="componentDraftSubmit">Send to Hadamard</button></div></form>';
+  document.body.appendChild(backdrop);
+  document.body.classList.add('modal-open');
+  const form = backdrop.querySelector<HTMLFormElement>('#componentDraftForm')!;
+  const promptInput = backdrop.querySelector<HTMLTextAreaElement>('#componentDraftPrompt')!;
+  const targetInput = backdrop.querySelector<HTMLSelectElement>('#componentDraftTarget')!;
+  const status = backdrop.querySelector<HTMLElement>('#componentDraftStatus')!;
+  const submit = backdrop.querySelector<HTMLButtonElement>('#componentDraftSubmit')!;
+  const close = (): void => {
+    backdrop.remove();
+    document.body.classList.remove('modal-open');
+    document.removeEventListener('keydown', onKey, true);
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+  document.addEventListener('keydown', onKey, true);
+  backdrop.addEventListener('click', event => { if (event.target === backdrop) close(); });
+  backdrop.querySelectorAll<HTMLElement>('[data-draft-dialog-close]').forEach(button => button.addEventListener('click', close));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const prompt = promptInput.value.trim();
+    if (!prompt) { status.textContent = 'Describe the component you want to generate.'; promptInput.focus(); return; }
+    const sessionId = targetInput.value;
+    submit.disabled = true;
+    status.textContent = '';
+    Promise.resolve(options.onSubmit({ prompt, target: sessionId ? { kind: 'existing', sessionId } : { kind: 'new' } })).then(() => close()).catch(error => {
+      status.textContent = error instanceof Error ? error.message : String(error);
+      submit.disabled = false;
+    });
+  });
+  setTimeout(() => promptInput.focus(), 0);
 }
 
 export function openComponentPackPreview(pack: HcComponentPack, options: ComponentPreviewOptions): void {

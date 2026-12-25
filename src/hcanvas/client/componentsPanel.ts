@@ -3,8 +3,10 @@ import type { HcBlock, HcComponentFolder, HcDocument, HcPage } from '../types.js
 import type { HcComponentPack } from '../componentPack.js';
 import type { HcComponentLibraryEntry, HcComponentLibraryScope } from '../componentLibraryStore.js';
 import { componentFolderBlockMap, componentFolderDescendantIds, normalizeComponentFolders, orderedComponentFolders } from '../componentFolders.js';
-import { activeLibraryPack, componentLibraryEntryHtml, openComponentPackPreview, openLibrarySaveDialog } from './componentLibraryUi.js';
+import type { HcComponentDraft } from '../componentDraftStore.js';
+import { activeLibraryPack, componentDraftEntryHtml, componentLibraryEntryHtml, openComponentDraftDialog, openComponentPackPreview, openLibrarySaveDialog } from './componentLibraryUi.js';
 import { downloadComponentPack } from './componentPackUi.js';
+import { isHcanvasAgentUiEnabled } from './integration.js';
 import { esc } from './utils.js';
 
 export interface ComponentsPanelDeps {
@@ -17,8 +19,9 @@ export interface ComponentsPanelDeps {
   rename(id: string, name: string): void | Promise<void>;
   export(id: string): void | Promise<void>;
   remove(id: string): void | Promise<void>;
-  importPack(pack: unknown, values?: Record<string, Record<string, string>>): void | Promise<void>;
+  importPack(pack: unknown, values?: Record<string, Record<string, string>>): boolean | void | Promise<boolean | void>;
   request<T = Record<string, unknown>>(pathname: string, init?: RequestInit): Promise<T>;
+  openHadamard?(): void | Promise<void>;
   setComponentFolders(folders: HcComponentFolder[]): void | Promise<void>;
   exportFolder(folderId: string): void | Promise<void>;
   prompt(title: string, defaultValue?: string, inputLabel?: string): Promise<string | null>;
@@ -100,6 +103,7 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
   let libraryLoading = false;
   let libraryError = '';
   let libraryQuery = '';
+  let draftEntries: HcComponentDraft[] = [];
 
   const pageState = (): { blocks: HcBlock[]; folders: HcComponentFolder[]; membership: Map<string, string> } => {
     const page = deps.getPage();
@@ -165,8 +169,14 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     libraryError = '';
     if (view === 'library') render();
     try {
-      const data = await deps.request<{ project?: HcComponentLibraryEntry[]; user?: HcComponentLibraryEntry[] }>('/api/component-library');
+      const [data, drafts] = await Promise.all([
+        deps.request<{ project?: HcComponentLibraryEntry[]; user?: HcComponentLibraryEntry[] }>('/api/component-library'),
+        isHcanvasAgentUiEnabled()
+          ? deps.request<{ drafts?: HcComponentDraft[] }>('/api/component-library/drafts').catch(() => ({ drafts: [] as HcComponentDraft[] }))
+          : Promise.resolve({ drafts: [] as HcComponentDraft[] }),
+      ]);
       libraryEntries = { project: Array.isArray(data.project) ? data.project : [], user: Array.isArray(data.user) ? data.user : [] };
+      draftEntries = Array.isArray(drafts.drafts) ? drafts.drafts : [];
       libraryLoaded = true;
     } catch (error) {
       libraryError = error instanceof Error ? error.message : String(error);
@@ -213,6 +223,47 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     });
   };
 
+  const refreshDrafts = async (silent = false): Promise<void> => {
+    if (!isHcanvasAgentUiEnabled()) return;
+    try {
+      const data = await deps.request<{ drafts?: HcComponentDraft[] }>('/api/component-library/drafts');
+      const next = Array.isArray(data.drafts) ? data.drafts : [];
+      if (JSON.stringify(next.map(draft => [draft.id, draft.updatedAt])) === JSON.stringify(draftEntries.map(draft => [draft.id, draft.updatedAt]))) return;
+      draftEntries = next;
+      if (view === 'library') render();
+    } catch (error) {
+      if (!silent) deps.toast(error instanceof Error ? error.message : String(error), 'error');
+    }
+  };
+
+  const openGenerateDialog = async (): Promise<void> => {
+    if (!isHcanvasAgentUiEnabled()) return;
+    let sessions: Array<{ id: string; title?: string; preview?: string }> = [];
+    try {
+      const listing = await deps.request<{ sessions?: Array<{ id: string; title?: string; preview?: string }> }>('/api/integration/v1/hadamard/sessions');
+      sessions = Array.isArray(listing.sessions) ? listing.sessions : [];
+    } catch { sessions = []; }
+    const doc = deps.getDoc();
+    const page = deps.getPage();
+    const selected = deps.getSelectedIds();
+    const reference = doc && page
+      ? (selected.length ? { kind: 'selection', docId: doc.id, pageId: page.id, itemIds: selected.slice(0, 200) } : { kind: 'page', docId: doc.id, pageId: page.id })
+      : undefined;
+    openComponentDraftDialog({
+      sessions,
+      referenceLabel: selected.length ? selected.length + ' selected block(s)' : (page?.name || 'Current page'),
+      onSubmit: async payload => {
+        await deps.request('/api/integration/v1/hadamard/component-draft', {
+          method: 'POST',
+          body: JSON.stringify({ prompt: payload.prompt, target: payload.target, ...(reference ? { reference } : {}) }),
+        });
+        deps.toast('Component draft request sent to Hadamard', 'success');
+        try { await deps.openHadamard?.(); } catch { /* focus is best-effort */ }
+        void refreshDrafts(true);
+      },
+    });
+  };
+
   const render = (): void => {
     closeMoveMenu();
     clearDragUi();
@@ -230,14 +281,18 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
       const scopes = '<div class="components-library-scopes" role="group" aria-label="Library scope">' +
         '<button type="button" class="components-library-scope' + (libraryScope === 'project' ? ' active' : '') + '" data-library-scope-btn="project">Project</button>' +
         '<button type="button" class="components-library-scope' + (libraryScope === 'user' ? ' active' : '') + '" data-library-scope-btn="user">User</button></div>';
-      const toolbar = '<div class="components-toolbar">' + scopes + '<div class="components-toolbar-actions"><button type="button" class="btn tiny" id="refreshComponentLibraryBtn" title="Refresh library">Refresh</button><button type="button" class="btn tiny" id="importComponentLibraryBtn">Import pack</button></div></div>';
+      const generateButton = isHcanvasAgentUiEnabled() ? '<button type="button" class="btn tiny primary" id="generateComponentWithHadamardBtn" title="Generate a component draft with Hadamard">Generate with Hadamard</button>' : '';
+      const toolbar = '<div class="components-toolbar">' + scopes + '<div class="components-toolbar-actions">' + generateButton + '<button type="button" class="btn tiny" id="refreshComponentLibraryBtn" title="Refresh library">Refresh</button><button type="button" class="btn tiny" id="importComponentLibraryBtn">Import pack</button></div></div>';
       const filter = '<input class="components-filter" type="search" placeholder="Search library…" aria-label="Search library" value="' + esc(libraryQuery) + '">';
+      const draftsHtml = isHcanvasAgentUiEnabled() && draftEntries.length
+        ? '<div class="component-drafts-section"><div class="component-drafts-head"><strong>AI component drafts</strong><small>' + draftEntries.length + '</small></div>' + draftEntries.map(componentDraftEntryHtml).join('') + '</div>'
+        : '';
       let body: string;
       if (libraryLoading && !libraryLoaded) body = '<p class="empty-state">Loading component library…</p>';
       else if (libraryError) body = '<p class="empty-state">' + esc(libraryError) + '</p>';
       else if (!entries.length) body = '<p class="empty-state">No component packs in this library yet. Save a selection or import a .hcanvas-pack.</p>';
       else body = entries.map(entry => componentLibraryEntryHtml(entry, libraryScope)).join('') + '<p class="empty-state component-library-no-match" hidden>No component packs match this search.</p>';
-      mount.innerHTML = tabs + toolbar + filter + '<div class="components-list component-library-list">' + body + '</div>' +
+      mount.innerHTML = tabs + toolbar + filter + draftsHtml + '<div class="components-list component-library-list">' + body + '</div>' +
         '<input id="componentLibraryFileInput" type="file" accept=".hcanvas-pack,.json,application/json" hidden>';
       applyLibraryFilter();
       return;
@@ -387,6 +442,7 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     }
     if (target.closest('#refreshComponentLibraryBtn')) { libraryLoaded = false; libraryError = ''; void loadLibrary(); return; }
     if (target.closest('#importComponentLibraryBtn')) { mount.querySelector<HTMLInputElement>('#componentLibraryFileInput')?.click(); return; }
+    if (target.closest('#generateComponentWithHadamardBtn')) { void openGenerateDialog(); return; }
     if (target.closest('#saveComponentLibraryBtn')) {
       const selected = deps.getSelectedIds();
       if (!selected.length) { deps.toast('Select an SVG block or frame first.', 'info'); return; }
@@ -403,6 +459,50 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     if (target.closest('#addSvgComponentBtn')) { void deps.addSvg(); return; }
     if (target.closest('#importComponentPackPanelBtn')) {
       mount.querySelector<HTMLInputElement>('#componentPackPanelFileInput')?.click();
+      return;
+    }
+    const draftAction = target.closest<HTMLElement>('[data-draft-action]');
+    if (draftAction) {
+      const actionName = draftAction.dataset.draftAction || '';
+      const draftId = draftAction.dataset.draftId || '';
+      const draft = draftEntries.find(item => item.id === draftId);
+      if (!draft) return;
+      const discardDraftRecord = async (): Promise<void> => {
+        await deps.request('/api/component-library/drafts/' + encodeURIComponent(draft.id) + '/discard', { method: 'POST' });
+        draftEntries = draftEntries.filter(item => item.id !== draft.id);
+        render();
+      };
+      const saveDraftToLibrary = async (): Promise<void> => {
+        const result = await deps.request<{ entry: HcComponentLibraryEntry }>('/api/component-library/drafts/' + encodeURIComponent(draft.id) + '/save', { method: 'POST', body: JSON.stringify({ scope: libraryScope }) });
+        upsertLibraryEntry(libraryScope, result.entry);
+        draftEntries = draftEntries.filter(item => item.id !== draft.id);
+        deps.toast('Saved AI draft to component library', 'success');
+        render();
+      };
+      const insertDraft = async (values?: Record<string, Record<string, string>>): Promise<void> => {
+        const inserted = await deps.importPack(draft.pack, values);
+        if (inserted === false) throw new Error('Could not insert the AI draft into the canvas.');
+        await discardDraftRecord();
+      };
+      try {
+        if (actionName === 'preview') {
+          openComponentPackPreview(draft.pack, {
+            title: 'AI component draft preview',
+            actions: [
+              { id: 'save', label: 'Save to library', primary: true, onClick: async () => { await saveDraftToLibrary(); } },
+              { id: 'insert', label: 'Insert into canvas', onClick: async (_pack, values) => { await insertDraft(values); } },
+            ],
+          });
+        } else if (actionName === 'save') {
+          await saveDraftToLibrary();
+        } else if (actionName === 'insert') {
+          await insertDraft();
+        } else if (actionName === 'discard') {
+          if (!(await deps.confirm('Discard AI component draft "' + draft.pack.name + '"?'))) return;
+          await discardDraftRecord();
+          deps.toast('AI component draft discarded', 'info');
+        }
+      } catch (error) { deps.toast(error instanceof Error ? error.message : String(error), 'error'); }
       return;
     }
     const libraryAction = target.closest<HTMLElement>('[data-library-action]');
@@ -598,6 +698,9 @@ export function createComponentsPanel(mount: HTMLElement, deps: ComponentsPanelD
     const selected = new Set(deps.getSelectedIds());
     mount.querySelectorAll<HTMLElement>('.component-row').forEach(row => row.classList.toggle('active', selected.has(row.dataset.componentId || '')));
   });
+  if (isHcanvasAgentUiEnabled()) {
+    window.setInterval(() => { if (view === 'library') void refreshDrafts(true); }, 4000);
+  }
 
   return { render };
 }

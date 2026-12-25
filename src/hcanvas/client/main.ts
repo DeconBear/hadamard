@@ -976,6 +976,7 @@ function bindStaticActions(): void {
     },
     importPack: (pack, values) => importComponentPack(pack, values),
     request: api,
+    openHadamard: async () => { if (window.hcanvasDesktop?.openHadamard) await hcanvasIntegration.openCurrent(); },
     setComponentFolders: async folders => { const page = activePage(); if (page) await applyOps([{ op: 'update_page', pageId: page.id, patch: { componentFolders: folders } } as HcOp], { refreshArtboard: false }); },
     exportFolder: async folderId => {
       const doc = state.doc; const page = activePage(); if (!doc || !page) return;
@@ -1587,10 +1588,10 @@ async function exportSelectedComponentPack(): Promise<void> {
   } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
 }
 
-async function importComponentPack(pack: unknown, values?: Record<string, Record<string, string>>): Promise<void> {
+async function importComponentPack(pack: unknown, values?: Record<string, Record<string, string>>): Promise<boolean> {
   const doc = state.doc;
   const page = activePage();
-  if (!doc || !page) { toast('Open a canvas page before importing a component pack.', 'info'); return; }
+  if (!doc || !page) { toast('Open a canvas page before importing a component pack.', 'info'); return false; }
   try {
     const result = await api<{ doc: HcDocument; rootBlockIds: string[] }>('/api/component-pack/import', {
       method: 'POST',
@@ -1601,7 +1602,8 @@ async function importComponentPack(pack: unknown, values?: Record<string, Record
     renderAll();
     setBlockSelection(result.rootBlockIds, result.rootBlockIds[0] || null);
     toast('Component pack imported', 'success');
-  } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); }
+    return true;
+  } catch (error) { toast(error instanceof Error ? error.message : String(error), 'error'); return false; }
 }
 
 async function setActiveBlockLayer(direction: 'front' | 'back'): Promise<void> {

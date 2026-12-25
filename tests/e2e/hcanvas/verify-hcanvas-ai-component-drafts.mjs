@@ -1,0 +1,108 @@
+import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { startHcanvasServer } from '../../../dist/hcanvas-node/hcanvas/server.js';
+
+const root = process.cwd();
+const temp = await mkdtemp(path.join(os.tmpdir(), 'hcanvas-ai-drafts-e2e-'));
+const previousConfig = process.env.HCANVAS_CONFIG_HOME;
+const previousAgentUi = process.env.HCANVAS_AGENT_UI;
+process.env.HCANVAS_CONFIG_HOME = path.join(temp, 'user-config');
+process.env.HCANVAS_AGENT_UI = '1';
+const workspace = path.join(temp, 'workspace');
+const outDir = path.join(root, 'plan', 'acceptance', 'hcanvas');
+await mkdir(outDir, { recursive: true });
+let browser;
+let server;
+try {
+  server = await startHcanvasServer({ workspace, port: 0, staticDir: path.resolve('dist/hcanvas') });
+  const base = server.url.replace(/\/$/, '');
+  const headers = { 'x-hcanvas-token': server.token, 'content-type': 'application/json' };
+  const state = await (await fetch(base + '/api/state', { headers })).json();
+  const docId = state.active.docId;
+  const doc = (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc;
+  const pageId = doc.pages.find(page => page.mode === 'infinite').id;
+  await fetch(base + '/api/context/activate', { method: 'POST', headers, body: JSON.stringify({ docId, pageId }) });
+  const readDoc = async () => (await (await fetch(base + '/api/docs/' + docId, { headers })).json()).doc;
+  const readDrafts = async () => (await (await fetch(base + '/api/component-library/drafts', { headers })).json()).drafts;
+  const submitDraft = async (name, summary, svg) => {
+    const response = await fetch(base + '/api/integration/v1/component-drafts', { method: 'POST', headers, body: JSON.stringify({ version: 1, requestId: 'req-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), summary, name, svg, width: 140, height: 60 }) });
+    const body = await response.json();
+    if (!body.ok) throw new Error('Draft submission failed: ' + JSON.stringify(body));
+    return body;
+  };
+  const badgeSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 60"><rect data-field="fill" data-field-label="Fill" data-field-kind="color" data-field-attr="fill" width="140" height="60" fill="#e8eefc"/><text data-field="label" data-field-label="Label" data-field-kind="text" x="10" y="36" fill="#111111">Badge</text></svg>';
+
+  const candidates = [process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright', 'chromium-1234', 'chrome-win64', 'chrome.exe')].filter(Boolean);
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], ...(candidates.find(candidate => existsSync(candidate)) ? { executablePath: candidates.find(candidate => existsSync(candidate)) } : {}) });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(base + '/?token=' + encodeURIComponent(server.token), { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1200);
+  await page.locator('#componentsTab').click();
+  await page.locator('[data-components-view="library"]').click();
+  await page.locator('#generateComponentWithHadamardBtn').waitFor();
+  await page.locator('#generateComponentWithHadamardBtn').click();
+  await page.locator('#componentDraftForm').waitFor();
+  await page.locator('#componentDraftSubmit').click();
+  if (!(await page.locator('#componentDraftStatus').innerText()).includes('Describe')) throw new Error('Generate dialog did not require a prompt');
+  await page.locator('#componentDraftPrompt').fill('Create a compact calibration badge');
+  await page.locator('#componentDraftTarget').selectOption('');
+  await page.locator('#componentDraftForm [data-draft-dialog-close]').last().click();
+  await page.locator('#componentDraftForm').waitFor({ state: 'detached' });
+
+  const first = await submitDraft('AI Badge', 'AI preview badge', badgeSvg);
+  await page.locator('#refreshComponentLibraryBtn').click();
+  await page.locator('.component-draft-entry').first().waitFor();
+  if ((await page.locator('.component-draft-entry').first().innerText()).indexOf('AI Badge') < 0) throw new Error('Pending AI draft is not listed in the library view');
+  await page.locator('.component-draft-entry .component-library-main').first().click();
+  await page.locator('.pack-preview-modal').waitFor();
+  const modalHead = await page.locator('.pack-preview-modal .modal-head').innerText();
+  if (!modalHead.includes('AI component draft preview')) throw new Error('AI draft preview title missing');
+  const trial = page.locator('[data-preview-param="label"]').first();
+  await trial.fill('AI Trial');
+  await trial.dispatchEvent('change');
+  await page.waitForTimeout(150);
+  if (!(await page.locator('.pack-preview-stage').first().innerHTML()).includes('AI Trial')) throw new Error('AI draft preview trial failed');
+  await page.screenshot({ path: path.join(outDir, 'ai-component-draft.png') });
+  await page.locator('[data-preview-action="insert"]').click();
+  await page.locator('.pack-preview-modal').waitFor({ state: 'detached' });
+  await page.waitForTimeout(800);
+  const updated = await readDoc();
+  const blocks = updated.pages.find(page => page.id === pageId).blocks;
+  const instance = blocks.find(block => block.data?.component);
+  if (!instance || instance.data.component.values?.label !== 'AI Trial') throw new Error('AI draft insert did not apply trial values');
+  if (!blocks.some(block => block.type === 'svg' && String(block.data?.svg || '').includes('AI Trial'))) throw new Error('AI draft insert did not update SVG source');
+  if ((await readDrafts()).length !== 0) throw new Error('Inserted AI draft was not cleared from pending drafts');
+
+  await submitDraft('AI Saved', 'AI saved badge', badgeSvg);
+  await page.locator('#refreshComponentLibraryBtn').click();
+  await page.locator('.component-draft-entry').first().waitFor();
+  await page.locator('.component-draft-entry [data-draft-action="save"]').first().click();
+  await page.waitForTimeout(600);
+  const library = await (await fetch(base + '/api/component-library', { headers })).json();
+  if (!library.project.some(entry => entry.name === 'AI Saved')) throw new Error('Saving AI draft to the project library failed');
+  if ((await readDrafts()).length !== 0) throw new Error('Saved AI draft was not cleared from pending drafts');
+
+  await submitDraft('AI Discard', 'AI discard badge', badgeSvg);
+  await page.locator('#refreshComponentLibraryBtn').click();
+  await page.locator('.component-draft-entry').first().waitFor();
+  await page.locator('.component-draft-entry [data-draft-action="discard"]').first().click();
+  await page.locator('#confirmOk').click();
+  await page.waitForTimeout(500);
+  if ((await readDrafts()).length !== 0) throw new Error('Discarding AI draft failed');
+  if (first.ok !== true) throw new Error('Initial draft submission failed');
+  if (errors.length) throw new Error(errors.join('; '));
+  console.log(JSON.stringify({ ok: true, savedLibrary: library.project.length }));
+} finally {
+  await browser?.close().catch(() => undefined);
+  await server?.close().catch(() => undefined);
+  if (previousConfig === undefined) delete process.env.HCANVAS_CONFIG_HOME;
+  else process.env.HCANVAS_CONFIG_HOME = previousConfig;
+  if (previousAgentUi === undefined) delete process.env.HCANVAS_AGENT_UI;
+  else process.env.HCANVAS_AGENT_UI = previousAgentUi;
+  await rm(temp, { recursive: true, force: true }).catch(() => undefined);
+}

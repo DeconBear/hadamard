@@ -56,6 +56,7 @@ try {
 
   await page.locator('[data-components-view="library"]').click();
   await page.locator('.component-library-entry').first().waitFor();
+  if (await page.locator('#generateComponentWithHadamardBtn').count() !== 0) throw new Error('Hadamard AI entry should stay hidden unless HCANVAS_AGENT_UI=1');
   await page.locator('.component-library-entry .component-library-main').click();
   await page.locator('.pack-preview-modal').waitFor();
   const previewStage = page.locator('.pack-preview-stage').first();

@@ -207,6 +207,7 @@ hcanvas doctor
 - 组件支持类似文件夹的分类：**New folder** 创建文件夹并支持嵌套子文件夹，可直接拖拽组件或文件夹到目标文件夹，也可通过组件行的 **Move to folder** 菜单归类；文件夹可折叠、重命名和删除，删除文件夹只解除归类，不会删除画布上的组件。分类保存在页面数据中，跟随文档同步并支持撤销/重做。文件夹行提供 **⇩**（Export folder），会把该文件夹及子文件夹内的组件打包成一个 `.hcanvas-pack`，包内保留文件夹层级并在导入时恢复归类。
 - 右侧 **组件** 标签提供 **This page / Component library** 切换：项目库与用户库分别持久化，支持保存当前选区或文件夹、整包导入、插入画布、导出、重命名、删除以及显式的版本切换。安装同 ID 的新版本不会自动覆盖当前激活版本，同版本不同内容会被拒绝。
 - 组件库条目支持预览与参数试用：显示文件夹与组合结构、实时 SVG 预览、参数重置与错误提示；插入画布时可带试用参数值。选中组件实例后，检查器的 **Component parameters** 面板可修改参数并同步更新所有绑定 SVG 后代，**Reset parameters** 恢复默认值。
+- 启用 `HCANVAS_AGENT_UI=1` 后，组件库提供 **Generate with Hadamard**：Hcanvas 将提示词与当前页面/选区引用作为 Hadamard composer draft 发送；Hadamard 通过受控工具 `hcanvas_component_draft` 提交完整 pack 或 `name + svg`。草稿经 Hcanvas 校验后只作为待审 **AI 组件草稿**显示，不会自动写入画布、覆盖组件库或发布；用户可在预览中试用参数后选择保存到项目/用户库、插入画布或丢弃。跨产品能力通过 `hcanvas.component-drafts.v1` 协议声明。
 - 原子 SVG 保留源码、参数和样式；组合组件保留透明容器、嵌套 frameId、相对坐标和 z-order，安装后可整体移动，也可进入子组件单独编辑。
 - 导入时重新生成内部 block ID 并重映射 frameId/绑定，避免与现有文档冲突；实例根节点保存组件 ID、版本和参数值。
 - 内置和自定义 SVG 预设也可通过预设卡片上的下载按钮导出为同一种包；旧 `svg-presets.json` 不需要改写。
