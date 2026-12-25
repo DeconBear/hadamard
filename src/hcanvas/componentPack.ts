@@ -1,6 +1,6 @@
 import { expandSelectionWithFrameDescendants } from './blockClipboard.js';
 import { componentFolderDescendantIds, normalizeComponentFolders, orderedComponentFolders } from './componentFolders.js';
-import { inspectSvgFields, type SvgFieldKind } from './svgFields.js';
+import { applySvgFieldValue, inspectSvgFields, type SvgFieldKind } from './svgFields.js';
 import { sanitizeSvgMarkup } from './svgMarkup.js';
 import type { HcBlock } from './types.js';
 
@@ -280,6 +280,28 @@ export function buildComponentPack(pageBlocks: HcBlock[], selectedBlockIds: stri
   });
   const component = packComponentFromBlock(root, children, root.name);
   return normalizeComponentPack(packEnvelope(meta, [component], component.name));
+}
+
+function applyPreviewValues(blocks: HcBlock[], component: HcComponentPackComponent, values?: Record<string, string>): HcBlock[] {
+  if (!values) return blocks;
+  return blocks.map(block => {
+    if (block.type !== 'svg') return block;
+    let svg = String(block.data?.svg || '');
+    if (!svg) return block;
+    for (const parameter of component.parameters) {
+      if (!(parameter.key in values)) continue;
+      for (const binding of parameter.bindings) {
+        if (binding.blockId === block.id) svg = applySvgFieldValue(svg, binding.fieldKey, values[parameter.key] ?? '');
+      }
+    }
+    return { ...block, data: { ...(block.data || {}), svg } };
+  });
+}
+
+/** Render a trial preview for one component with optional parameter overrides; never executes component code. */
+export function renderComponentPackPreview(component: HcComponentPackComponent, values?: Record<string, string>): { svg: string } {
+  const source = component.kind === 'svg' ? [component.block!] : [component.root!, ...(component.children || [])];
+  return componentPreview(applyPreviewValues(source, component, values), component.name, component.bounds);
 }
 
 export function buildComponentFolderPack(pageBlocks: HcBlock[], pageFolders: unknown, folderId: string, meta: HcComponentPackExportMeta = {}): HcComponentPack {
