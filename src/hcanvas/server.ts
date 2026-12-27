@@ -135,7 +135,7 @@ function openFolderInFileManager(folder: string): Promise<void> {
 function blockLine(block: HcBlock): string {
   const label = blockAgentSummary(block) || '(no label)';
   return '- block ' + block.id + ' [' + block.type + '] ' + String(label).slice(0, 100) +
-    ' at ' + block.x + ',' + block.y + ' ' + block.w + '脳' + block.h + ' z=' + block.z;
+    ' at ' + block.x + ',' + block.y + ' ' + block.w + '×' + block.h + ' z=' + block.z;
 }
 
 function outlineDocument(doc: HcDocument, pageId?: string): string {
@@ -144,7 +144,7 @@ function outlineDocument(doc: HcDocument, pageId?: string): string {
   lines.push('');
   const pages = pageId ? doc.pages.filter(page => page.id === pageId) : doc.pages;
   for (const page of pages) {
-    lines.push('## Page: ' + page.name + ' [' + page.mode + '] ' + page.width + '脳' + page.height + ' (id=' + page.id + ')');
+    lines.push('## Page: ' + page.name + ' [' + page.mode + '] ' + page.width + '×' + page.height + ' (id=' + page.id + ')');
     if (page.notes) lines.push('Notes: ' + page.notes);
     if (page.mode === 'html') {
       const rows = htmlOutline(page.html || '');
