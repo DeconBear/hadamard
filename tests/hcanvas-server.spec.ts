@@ -55,6 +55,15 @@ describe('hcanvas server', () => {
     expect(saved.blocks?.some(block => block.id === 'block_external')).toBe(true);
   });
 
+  it('uses the multiplication sign in outline dimensions', async () => {
+    const server = await start();
+    const state = await api<{ active: { docId: string } }>(server, '/api/state');
+    const outline = await api<{ content: string }>(server, '/api/docs/' + state.active.docId + '/read?format=outline');
+
+    expect.soft(outline.content).toContain('## Page: Canvas playground [canvas] 1280×720');
+    expect.soft(outline.content).toContain(' at 72,64 520×120 z=0');
+  });
+
   it('serves state, reads, patches, proposals and exports', async () => {
     const server = await start();
     const state = await api<{ active: { docId: string; pageId: string }; docs: unknown[] }>(server, '/api/state');
